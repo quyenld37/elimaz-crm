@@ -13,7 +13,8 @@
 //   Xóa: chọn hóa đơn bán thì xóa luôn các hóa đơn điều chỉnh còn chờ của nó; chọn riêng điều chỉnh → invoice_not_draft.
 //   Tải hóa đơn: người thiếu quyền xem SĐT (?thu=bo-customer.phone.read) tải hóa đơn có SĐT người mua → 403.
 //   Tab Xuất hóa đơn của đơn: gửi SĐT còn dấu * → 422 phone_masked.
-import { orderFacts } from "./fakeDon.ts";
+import type { VariantSearchHit } from "../src/api/index.ts";
+import { donGia, orderFacts } from "./fakeDon.ts";
 import { CATEGORIES } from "./fakeDanhMuc.ts";
 import { PRODUCTS } from "./fakeSanPhamList.ts";
 import { ago, errOf, ok, uuid, type Reply } from "./reply.ts";
@@ -639,15 +640,26 @@ function entityApi(method: string, path: string, body: Obj): Reply {
   return ok(entity);
 }
 
+/** Như máy chủ: trả kèm tên các sản phẩm "không tạo hóa đơn" theo thứ tự mã; mã không còn trong danh mục thì bỏ qua. */
+function settingsOut() {
+  const url = new URL("http://gia/api/v1/catalog/variants/search?q=&limit=100000");
+  const all = (donGia("GET", url, {})?.body ?? []) as VariantSearchHit[];
+  const skipVariants = settings.skipVariantIds.flatMap((id) => {
+    const v = all.find((x) => x.variantId === id);
+    return v === undefined ? [] : [{ variantId: id, productName: v.productName, color: v.color, size: v.size }];
+  });
+  return { ...settings, skipVariants };
+}
+
 function settingsApi(method: string, body: Obj): Reply {
-  if (method === "GET") return ok(settings);
+  if (method === "GET") return ok(settingsOut());
   if (Number(body.version) !== settings.version) return err(409, "version_conflict");
   for (const f of ["buyerName", "buyerAddress"]) {
     if (str(body[f]).includes("CUSTOMER_MOBILE")) return errField("setting_out_of_range", f);
   }
   if (ids(body.skipVariantIds).length > 200) return errField("setting_out_of_range", "skipVariantIds");
   settings = { ...settings, ...body, skipVariantIds: ids(body.skipVariantIds), version: settings.version + 1 };
-  return ok(settings);
+  return ok(settingsOut());
 }
 
 function productsApi(method: string, path: string, url: URL, body: Obj): Reply {

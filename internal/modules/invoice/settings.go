@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"elimaz.com.vn/crm/internal/modules/invoice/internal/store"
 	"elimaz.com.vn/crm/internal/platform/settings"
 )
 
@@ -184,4 +185,33 @@ func PutSettings(ctx context.Context, tx pgx.Tx, version int64, s Settings, acto
 		return fmt.Errorf("ghi cài đặt hóa đơn điện tử: %w", err)
 	}
 	return nil
+}
+
+// SkipVariant là tên một sản phẩm (màu, size) trong danh sách "không tạo hóa đơn", để màn cài đặt hiện.
+type SkipVariant struct {
+	VariantID                uuid.UUID
+	ProductName, Color, Size string
+}
+
+// SkipVariants trả tên các sản phẩm ids của người bán sellerID, theo thứ tự của ids. Mã không còn trong danh mục (hay của
+// shop khác) thì bỏ qua: cài đặt vẫn giữ mã, màn chỉ không có tên.
+func SkipVariants(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, ids []uuid.UUID) ([]SkipVariant, error) {
+	if len(ids) == 0 {
+		return []SkipVariant{}, nil
+	}
+	rows, err := store.New(tx).SkipVariants(ctx, store.SkipVariantsParams{SellerID: sellerID, VariantIds: ids})
+	if err != nil {
+		return nil, fmt.Errorf("đọc tên sản phẩm không tạo hóa đơn: %w", err)
+	}
+	found := make(map[uuid.UUID]SkipVariant, len(rows))
+	for _, r := range rows {
+		found[r.VariantID] = SkipVariant{VariantID: r.VariantID, ProductName: r.ProductName, Color: r.Color, Size: r.Size}
+	}
+	out := make([]SkipVariant, 0, len(rows))
+	for _, id := range ids {
+		if v, ok := found[id]; ok {
+			out = append(out, v)
+		}
+	}
+	return out, nil
 }

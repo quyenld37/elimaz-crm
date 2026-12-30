@@ -3,9 +3,14 @@ package httpapi
 import (
 	"fmt"
 	"net/http"
+	"reflect"
 	"testing"
 
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
 	"elimaz.com.vn/crm/internal/adapters/cfaccess/cfaccesstest"
+	"elimaz.com.vn/crm/internal/modules/catalog"
 	"elimaz.com.vn/crm/internal/testkit"
 )
 
@@ -75,5 +80,77 @@ func TestInvoiceSettings_PermissionRequired(t *testing.T) {
 	}
 	if leaked := count(`after::text LIKE '%CUSTOMER_%' OR before::text LIKE '%Bán cho%'`); leaked != 0 {
 		t.Errorf("audit có mẫu thông tin người mua: %d dòng", leaked)
+	}
+}
+
+// Cài đặt trả kèm tên các sản phẩm "không tạo hóa đơn" (skipVariants) ở cả GET và PUT, theo thứ tự của skipVariantIds;
+// mã không còn trong danh mục thì chỉ còn ở skipVariantIds. Shop khác lưu mã của shop này không đọc được tên.
+func TestInvoiceSettings_SkipVariantNames(t *testing.T) {
+	t.Parallel()
+	const (
+		manager      = "hoa-don@elimaz.test"
+		managerOther = "hoa-don-c@elimaz.test"
+		path         = "/api/v1/invoice/settings"
+	)
+	e := newCatalogAPIEnv(t)
+	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, manager, "active"), []string{"invoice.settings.manage"}, "all", "")
+	other := e.staff.Tenant(t, "C")
+	e.staff.Exec(t, other, func(tx pgx.Tx) error {
+		_, err := catalog.EnsureDefaultSeller(t.Context(), tx, other)
+		return err //nolint:wrapcheck // test
+	})
+	e.staff.Grant(t, other, e.staff.User(t, other, managerOther, "active"), []string{"invoice.settings.manage"}, "all", "")
+	variants := e.createDam01()["variants"].([]any) //nolint:forcetypeassert // test
+	// named trả mã và dòng tên máy chủ phải trả cho sản phẩm (màu, size) thứ i của mẫu DAM01.
+	named := func(i int) (string, map[string]any) {
+		v := variants[i].(map[string]any) //nolint:forcetypeassert // test
+		id := v["id"].(string)            //nolint:forcetypeassert // test
+		return id, map[string]any{"variantId": id, "productName": "Đầm lụa xòe", "color": v["color"], "size": v["size"]}
+	}
+	first, firstName := named(0)
+	second, secondName := named(1)
+	gone := uuid.NewString()
+	put := putAs(t, e.srv, e.keys, path, "invoice-skip")
+	body := fmt.Sprintf(`{"version":0,"orders":false,"startDay":"","apply":"draft",`+
+		`"block":{"noName":true,"noUnit":true,"belowCost":false,"negativeStock":false,"zeroTotal":true},`+
+		`"parentName":false,"parentCode":false,"skipVariantIds":[%q,%q,%q],"zero":"show","zeroSuffix":"","ship":"none",`+
+		`"pay":"tmck","buyerName":"","buyerPhone":"","buyerAddress":""}`, second, gone, first)
+	check := func(what string, got map[string]any) {
+		t.Helper()
+		if ids, ok := got["skipVariantIds"].([]any); !ok || len(ids) != 3 {
+			t.Fatalf("%s: skipVariantIds %v", what, got["skipVariantIds"])
+		}
+		names, ok := got["skipVariants"].([]any)
+		if !ok || len(names) != 2 {
+			t.Fatalf("%s: skipVariants %v, mong 2 sản phẩm còn trong danh mục", what, got["skipVariants"])
+		}
+		for i, want := range []map[string]any{secondName, firstName} {
+			if !reflect.DeepEqual(names[i], want) {
+				t.Errorf("%s: skipVariants[%d] = %v, mong %v", what, i, names[i], want)
+			}
+		}
+	}
+
+	if empty, ok := mustOK(t, "chưa lưu", e.do(http.MethodGet, path, manager, "", ""), http.StatusOK)["skipVariants"].([]any); !ok || len(empty) != 0 {
+		t.Fatalf("skipVariants mặc định phải là danh sách rỗng: %v", empty)
+	}
+	code, saved := put(manager, body)
+	if code != http.StatusOK {
+		t.Fatalf("ghi: %d %v", code, saved)
+	}
+	check("PUT", saved)
+	check("GET", mustOK(t, "đọc lại", e.do(http.MethodGet, path, manager, "", ""), http.StatusOK))
+
+	// Shop khác lưu mã sản phẩm của shop này: mã vẫn lưu, tên không đọc được.
+	code, theirs := put(managerOther, body)
+	if code != http.StatusOK {
+		t.Fatalf("shop khác ghi: %d %v", code, theirs)
+	}
+	for what, got := range map[string]map[string]any{
+		"PUT": theirs, "GET": mustOK(t, "shop khác đọc lại", e.do(http.MethodGet, path, managerOther, "", ""), http.StatusOK),
+	} {
+		if names, ok := got["skipVariants"].([]any); !ok || len(names) != 0 {
+			t.Errorf("shop khác %s đọc được tên sản phẩm: %v", what, got["skipVariants"])
+		}
 	}
 }

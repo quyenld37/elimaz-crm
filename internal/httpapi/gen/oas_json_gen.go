@@ -79280,6 +79280,14 @@ func (s *InvoiceSettings) encodeFields(e *jx.Encoder) {
 		e.ArrEnd()
 	}
 	{
+		e.FieldStart("skipVariants")
+		e.ArrStart()
+		for _, elem := range s.SkipVariants {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
 		e.FieldStart("zero")
 		s.Zero.Encode(e)
 	}
@@ -79313,7 +79321,7 @@ func (s *InvoiceSettings) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfInvoiceSettings = [15]string{
+var jsonFieldsNameOfInvoiceSettings = [16]string{
 	0:  "orders",
 	1:  "startDay",
 	2:  "apply",
@@ -79321,14 +79329,15 @@ var jsonFieldsNameOfInvoiceSettings = [15]string{
 	4:  "parentName",
 	5:  "parentCode",
 	6:  "skipVariantIds",
-	7:  "zero",
-	8:  "zeroSuffix",
-	9:  "ship",
-	10: "pay",
-	11: "buyerName",
-	12: "buyerPhone",
-	13: "buyerAddress",
-	14: "version",
+	7:  "skipVariants",
+	8:  "zero",
+	9:  "zeroSuffix",
+	10: "ship",
+	11: "pay",
+	12: "buyerName",
+	13: "buyerPhone",
+	14: "buyerAddress",
+	15: "version",
 }
 
 // Decode decodes InvoiceSettings from json.
@@ -79428,8 +79437,26 @@ func (s *InvoiceSettings) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"skipVariantIds\"")
 			}
-		case "zero":
+		case "skipVariants":
 			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				s.SkipVariants = make([]InvoiceSkipVariant, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem InvoiceSkipVariant
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.SkipVariants = append(s.SkipVariants, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"skipVariants\"")
+			}
+		case "zero":
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.Zero.Decode(d); err != nil {
 					return err
@@ -79439,7 +79466,7 @@ func (s *InvoiceSettings) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"zero\"")
 			}
 		case "zeroSuffix":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				v, err := d.Str()
 				s.ZeroSuffix = string(v)
@@ -79451,7 +79478,7 @@ func (s *InvoiceSettings) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"zeroSuffix\"")
 			}
 		case "ship":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.Ship.Decode(d); err != nil {
 					return err
@@ -79461,7 +79488,7 @@ func (s *InvoiceSettings) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"ship\"")
 			}
 		case "pay":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				if err := s.Pay.Decode(d); err != nil {
 					return err
@@ -79471,7 +79498,7 @@ func (s *InvoiceSettings) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"pay\"")
 			}
 		case "buyerName":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				v, err := d.Str()
 				s.BuyerName = string(v)
@@ -79483,7 +79510,7 @@ func (s *InvoiceSettings) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"buyerName\"")
 			}
 		case "buyerPhone":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.BuyerPhone = string(v)
@@ -79495,7 +79522,7 @@ func (s *InvoiceSettings) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"buyerPhone\"")
 			}
 		case "buyerAddress":
-			requiredBitSet[1] |= 1 << 5
+			requiredBitSet[1] |= 1 << 6
 			if err := func() error {
 				v, err := d.Str()
 				s.BuyerAddress = string(v)
@@ -79507,7 +79534,7 @@ func (s *InvoiceSettings) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"buyerAddress\"")
 			}
 		case "version":
-			requiredBitSet[1] |= 1 << 6
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				v, err := d.Int64()
 				s.Version = int64(v)
@@ -79529,7 +79556,7 @@ func (s *InvoiceSettings) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b01111111,
+		0b11111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -79741,6 +79768,153 @@ func (s InvoiceSettingsZero) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *InvoiceSettingsZero) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *InvoiceSkipVariant) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *InvoiceSkipVariant) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("variantId")
+		json.EncodeUUID(e, s.VariantId)
+	}
+	{
+		e.FieldStart("productName")
+		e.Str(s.ProductName)
+	}
+	{
+		e.FieldStart("color")
+		e.Str(s.Color)
+	}
+	{
+		e.FieldStart("size")
+		e.Str(s.Size)
+	}
+}
+
+var jsonFieldsNameOfInvoiceSkipVariant = [4]string{
+	0: "variantId",
+	1: "productName",
+	2: "color",
+	3: "size",
+}
+
+// Decode decodes InvoiceSkipVariant from json.
+func (s *InvoiceSkipVariant) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode InvoiceSkipVariant to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "variantId":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := json.DecodeUUID(d)
+				s.VariantId = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"variantId\"")
+			}
+		case "productName":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.ProductName = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"productName\"")
+			}
+		case "color":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Color = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"color\"")
+			}
+		case "size":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.Size = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"size\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode InvoiceSkipVariant")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00001111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfInvoiceSkipVariant) {
+					name = jsonFieldsNameOfInvoiceSkipVariant[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *InvoiceSkipVariant) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *InvoiceSkipVariant) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

@@ -58,3 +58,10 @@ FROM catalog.variants_v AS v
 JOIN catalog.products_v AS p ON p.product_id = v.product_id AND p.seller_id = v.seller_id
 LEFT JOIN invoice.variant_names AS m ON m.variant_id = v.variant_id
 WHERE v.seller_id = @seller_id AND p.deleted_at IS NULL;
+
+-- name: SkipVariants :many
+-- Tên các sản phẩm (màu, size) trong danh sách "không tạo hóa đơn" của cài đặt; mã không còn trong danh mục thì
+-- không có dòng.
+SELECT v.variant_id, v.product_name, v.color, v.size
+FROM catalog.variants_v AS v
+WHERE v.seller_id = @seller_id AND v.variant_id = ANY (@variant_ids::uuid[]);

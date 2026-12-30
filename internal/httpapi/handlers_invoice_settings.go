@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
+	"elimaz.com.vn/crm/internal/modules/catalog"
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/invoice"
 )
@@ -20,15 +21,18 @@ import (
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) GetInvoiceSettings(ctx context.Context) (gen.GetInvoiceSettingsRes, error) {
-	var s invoice.Settings
-	var version int64
-	if err := h.catalogRead(ctx, func(tx pgx.Tx) (err error) {
-		s, version, err = invoice.GetSettings(ctx, tx)
-		return err //nolint:wrapcheck // invoice đã bọc
+	var out *gen.InvoiceSettings
+	if err := h.catalogRead(ctx, func(tx pgx.Tx) error {
+		s, version, err := invoice.GetSettings(ctx, tx)
+		if err != nil {
+			return err //nolint:wrapcheck // invoice đã bọc
+		}
+		out, err = invoiceSettingsOut(ctx, tx, s, version)
+		return err
 	}); err != nil {
 		return nil, fmt.Errorf("đọc cài đặt hóa đơn điện tử: %w", err)
 	}
-	return invoiceSettingsOut(s, version), nil
+	return out, nil
 }
 
 // PutInvoiceSettings (PUT /api/v1/invoice/settings): ghi khi version khớp (0: chưa lưu lần nào; lệch → 409); ô sai luật →
@@ -55,9 +59,12 @@ func (h *handler) PutInvoiceSettings(ctx context.Context, req *gen.PutInvoiceSet
 			if err := invoice.PutSettings(ctx, tx, req.Version, next, u.UserID); err != nil {
 				return nil, err //nolint:wrapcheck // sentinel của invoice
 			}
-			return invoiceSettingsOut(next, req.Version+1),
-				h.audit(ctx, tx, u, "invoice.settings.update", "invoice.settings", u.TenantID,
-					invoiceSettingsAudit(before), invoiceSettingsAudit(next))
+			out, err := invoiceSettingsOut(ctx, tx, next, req.Version+1)
+			if err != nil {
+				return nil, err
+			}
+			return out, h.audit(ctx, tx, u, "invoice.settings.update", "invoice.settings", u.TenantID,
+				invoiceSettingsAudit(before), invoiceSettingsAudit(next))
 		})
 	if err != nil {
 		return nil, err
@@ -75,10 +82,26 @@ func invoiceSettingsAudit(s invoice.Settings) map[string]any {
 	}
 }
 
-func invoiceSettingsOut(s invoice.Settings, version int64) *gen.InvoiceSettings {
+// invoiceSettingsOut dựng câu trả lời, kèm tên các sản phẩm "không tạo hóa đơn" của người bán mặc định (ADR-29). Danh
+// sách rỗng thì không hỏi người bán.
+func invoiceSettingsOut(ctx context.Context, tx pgx.Tx, s invoice.Settings, version int64) (*gen.InvoiceSettings, error) {
 	skip := s.SkipVariantIDs
 	if skip == nil {
 		skip = []uuid.UUID{}
+	}
+	names := make([]gen.InvoiceSkipVariant, 0, len(skip))
+	if len(skip) > 0 {
+		seller, err := catalog.DefaultSeller(ctx, tx)
+		if err != nil {
+			return nil, fmt.Errorf("đọc người bán mặc định: %w", err)
+		}
+		variants, err := invoice.SkipVariants(ctx, tx, seller, skip)
+		if err != nil {
+			return nil, err //nolint:wrapcheck // invoice đã bọc
+		}
+		for _, v := range variants {
+			names = append(names, gen.InvoiceSkipVariant{VariantId: v.VariantID, ProductName: v.ProductName, Color: v.Color, Size: v.Size})
+		}
 	}
 	return &gen.InvoiceSettings{
 		Orders: s.Orders, StartDay: s.StartDay, Apply: gen.InvoiceSettingsApply(s.Apply),
@@ -86,9 +109,9 @@ func invoiceSettingsOut(s invoice.Settings, version int64) *gen.InvoiceSettings 
 			NoName: s.Block.NoName, NoUnit: s.Block.NoUnit, BelowCost: s.Block.BelowCost,
 			NegativeStock: s.Block.NegativeStock, ZeroTotal: s.Block.ZeroTotal,
 		},
-		ParentName: s.ParentName, ParentCode: s.ParentCode, SkipVariantIds: skip,
+		ParentName: s.ParentName, ParentCode: s.ParentCode, SkipVariantIds: skip, SkipVariants: names,
 		Zero: gen.InvoiceSettingsZero(s.Zero), ZeroSuffix: s.ZeroSuffix, Ship: gen.InvoiceSettingsShip(s.Ship),
 		Pay: gen.InvoiceSettingsPay(s.Pay), BuyerName: s.BuyerName, BuyerPhone: s.BuyerPhone, BuyerAddress: s.BuyerAddress,
 		Version: version,
-	}
+	}, nil
 }

@@ -59,6 +59,7 @@ import {
   settingsQuery,
   type InvoiceEntity,
   type InvoiceSettings,
+  type PutInvoiceSettingsRequest,
 } from "../../shared/invoice";
 
 const KEYWORD_TEXT: Readonly<Record<(typeof KEYWORDS)[number], string>> = {
@@ -68,27 +69,9 @@ const KEYWORD_TEXT: Readonly<Record<(typeof KEYWORDS)[number], string>> = {
   CUSTOMER_ADDRESS: "Địa chỉ khách hàng",
 };
 
-/**
- * Tên các sản phẩm "không tạo hóa đơn" đã chọn trên máy này. Máy chủ chỉ giữ id (skipVariantIds) và chưa có đường đọc
- * tên theo id, nên tên nhớ ở trình duyệt; máy khác hiện mã rút gọn.
- */
-const SKIP_NAMES = "crm.hoa-don.khong-tao";
-function skipNames(): Record<string, string> {
-  try {
-    const v: unknown = JSON.parse(localStorage.getItem(SKIP_NAMES) ?? "{}");
-    if (typeof v !== "object" || v === null) return {};
-    return Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === "string"));
-  } catch {
-    return {};
-  }
-}
-function rememberSkipName(id: string, name: string) {
-  try {
-    localStorage.setItem(SKIP_NAMES, JSON.stringify({ ...skipNames(), [id]: name }));
-  } catch {
-    // Trình duyệt chặn bộ nhớ: chỉ mất tên hiển thị.
-  }
-}
+/** Chữ trên nút của một sản phẩm "không tạo hóa đơn". */
+const skipName = (v: { productName: string; color: string; size: string }) =>
+  `${v.productName} · ${[v.color, v.size].filter((x) => x !== "").join(" / ")}`;
 
 function LockedLine({ children }: { children: ReactNode }) {
   return (
@@ -321,8 +304,13 @@ export function SettingsTab() {
 
 function SettingsForm({ entity, settings }: { entity: InvoiceEntity | null; settings: InvoiceSettings }) {
   const qc = useQueryClient();
-  const [draft, setDraft] = useState(settings);
-  const [names, setNames] = useState(skipNames);
+  // Tên máy chủ trả kèm cài đặt (không gửi lại khi lưu); sản phẩm vừa thêm thì lấy tên từ ô tìm. Mã không còn trong danh
+  // mục hiện mã rút gọn.
+  const { skipVariants, ...saved } = settings;
+  const [draft, setDraft] = useState<PutInvoiceSettingsRequest>(saved);
+  const [names, setNames] = useState(() =>
+    Object.fromEntries(skipVariants.map((v): [string, string] => [v.variantId, skipName(v)])),
+  );
   const [editing, setEditing] = useState(false);
   const [tried, setTried] = useState(false);
   const [askOff, setAskOff] = useState(false);
@@ -331,7 +319,7 @@ function SettingsForm({ entity, settings }: { entity: InvoiceEntity | null; sett
   const leave = useLeaveGuard("Cài đặt hóa đơn điện tử");
   useLeaveBlock(leave);
 
-  const put = (patch: Partial<InvoiceSettings>) => {
+  const put = (patch: Partial<PutInvoiceSettingsRequest>) => {
     leave.setDirty(true);
     setDraft((d) => ({ ...d, ...patch }));
   };
@@ -575,9 +563,7 @@ function SettingsForm({ entity, settings }: { entity: InvoiceEntity | null; sett
                     placeholder="Gõ mã hoặc tên sản phẩm để thêm"
                     keep={(v) => !draft.skipVariantIds.includes(v.variantId)}
                     onPick={(v) => {
-                      const name = `${v.productName} · ${[v.color, v.size].filter((x) => x !== "").join(" / ")}`;
-                      rememberSkipName(v.variantId, name);
-                      setNames((n) => ({ ...n, [v.variantId]: name }));
+                      setNames((n) => ({ ...n, [v.variantId]: skipName(v) }));
                       put({ skipVariantIds: [...draft.skipVariantIds, v.variantId] });
                     }}
                   />

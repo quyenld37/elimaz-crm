@@ -6110,6 +6110,16 @@ export type InvoiceBlockRules = {
 };
 
 /**
+ * Tên một sản phẩm (màu, size) trong danh sách không tạo hóa đơn.
+ */
+export type InvoiceSkipVariant = {
+    variantId: string;
+    productName: string;
+    color: string;
+    size: string;
+};
+
+/**
  * Cài đặt hóa đơn điện tử của shop.
  */
 export type InvoiceSettings = {
@@ -6138,6 +6148,10 @@ export type InvoiceSettings = {
      * Sản phẩm (màu, size) không tạo hóa đơn
      */
     skipVariantIds: Array<string>;
+    /**
+     * Chỉ đọc: tên các sản phẩm trong skipVariantIds, cùng thứ tự. Mã không còn trong danh mục thì không có dòng ở đây
+     */
+    skipVariants: Array<InvoiceSkipVariant>;
     /**
      * Dòng tổng tiền 0đ: giữ, bỏ, hay xuất nguyên giá
      */
