@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { FilePlus2, Info, Lock, RefreshCw } from "lucide-react";
-import { listOrders } from "../../../api";
+import { ChevronLeft, ChevronRight, FilePlus2, Info, Lock, RefreshCw } from "lucide-react";
+import { toast } from "sonner";
+import { getMe, listOrders } from "../../../api";
 import { unwrap } from "../../../app/errors";
 import { queryKey } from "../../../app/queryClient";
 import { useNow } from "../../../app/useNow";
@@ -14,12 +15,12 @@ import { Card } from "@/components/ui/card";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   ColumnMenu,
   EmptyBlock,
   LoadingLines,
   LockedField,
-  LockedItems,
   Money,
   PickField,
   TextField,
@@ -31,7 +32,10 @@ import { useReportAccess } from "../reportAccess";
 import { ReportHead } from "../ReportFrame";
 import { ReportPager, rowsBefore, useReportPage } from "../ReportPager";
 import { ReportTable, useReportColumns, type SummaryRow, type TableColumn } from "../ReportTable";
-import { DEMO_CHANNELS, demoLedger, demoWait, type LedgerResult, type LedgerRow } from "./ledgerDemo";
+import { LedgerActions } from "./LedgerActions";
+import { DEMO_CHANNELS, demoLedger, demoWait, type LedgerRow } from "./ledgerDemo";
+import { noteOf, periodText, type Made } from "./ledgerForm";
+import { saveLedger, savedAtText, useSavedLedgers, type SavedLedger } from "./ledgerSaved";
 import {
   INDUSTRIES,
   LEDGERS,
@@ -70,8 +74,6 @@ function remember(sp: URLSearchParams) {
     // Trình duyệt chặn lưu thì lần sau nhập lại.
   }
 }
-
-const noteOf = (r: LedgerRow) => (r.kind === "return" ? `Khách trả hàng, phiếu ${r.code}` : `Bán hàng, đơn ${r.code}`);
 
 function amount(value: number | undefined) {
   if (value === undefined) return null;
@@ -118,20 +120,11 @@ function LedgerPicker({ ledger, onPick }: { ledger: Ledger; onPick: (id: string)
   );
 }
 
-function LedgerTable({
-  ledger,
-  result,
-  viewKey,
-  canOpen,
-}: {
-  ledger: Ledger;
-  result: LedgerResult;
-  viewKey: string;
-  canOpen: boolean;
-}) {
+function LedgerTable({ made, canOpen, actions }: { made: Made; canOpen: boolean; actions: React.ReactNode }) {
+  const { ledger, result } = made;
   const [sp] = useSearchParams();
   const slots = orderSlots();
-  const page = useReportPage([viewKey], "50");
+  const page = useReportPage([made.key], "50");
   const first = rowsBefore(page);
   const rows = result.rows.slice(first, first + Number(page.size));
   const linkTo = (id: string) => {
@@ -183,7 +176,7 @@ function LedgerTable({
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        <LockedItems items={["Báo cáo đã lưu", "Xuất dữ liệu", "In báo cáo"]} />
+        {actions}
         <div className="ml-auto max-md:hidden">
           <ColumnMenu c={columns} />
         </div>
@@ -232,10 +225,75 @@ function LedgerTable({
   );
 }
 
-interface Made {
-  key: string;
-  ledger: Ledger;
-  result: LedgerResult;
+const KEPT = ["so", "tu", "den", "kenh", "nganh", "gtgt", "tncn", "mau"] as const;
+
+/** Bộ lọc đọc từ đường link: dùng cho màn, và để tạo lại một sổ đã lưu. */
+function readFilters(sp: URLSearchParams, today: string) {
+  const ledger = ledgerOf(sp.get("so"));
+  const period = ledgerPeriod(sp.get("tu"), sp.get("den"), today);
+  const channel = DEMO_CHANNELS.find((c) => c.id === sp.get("kenh"));
+  const industry = INDUSTRIES.find((i) => i.id === sp.get("nganh"));
+  const rateText = (t: TaxField) => sp.get(TAX_PARAM[t]) ?? "";
+  const taxes = ledger.taxes;
+  const industryError = taxes.length > 0 && industry === undefined ? "Chọn nhóm ngành nghề của hộ" : undefined;
+  return {
+    ledger,
+    period,
+    channel,
+    industry,
+    rateText,
+    industryError,
+    invalid: industryError !== undefined || taxes.some((t) => rateError(t, rateText(t)) !== undefined),
+    sample: sp.get("mau"),
+    viewKey: [
+      ledger.id,
+      period.from,
+      period.to,
+      channel?.id ?? "",
+      ...(taxes.length > 0 ? [industry?.id ?? ""] : []),
+      ...taxes.map(rateText),
+      sp.get("mau") ?? "",
+    ].join("|"),
+    params: new URLSearchParams(KEPT.flatMap((k) => (sp.has(k) ? [[k, sp.get(k) ?? ""]] : []))).toString(),
+  };
+}
+
+function SavedList({ items, onOpen }: { items: readonly SavedLedger[]; onOpen: (id: string) => void }) {
+  if (items.length === 0) {
+    return (
+      <Card className="p-4">
+        <EmptyBlock
+          title="Chưa lưu sổ nào"
+          text="Tạo sổ ở tab Bộ lọc rồi bấm Lưu sổ. Sổ đã lưu giữ nguyên số lúc lưu."
+        />
+      </Card>
+    );
+  }
+  return (
+    <Card className="gap-0 divide-y overflow-hidden py-0">
+      {items.map((s) => (
+        <Button
+          key={s.id}
+          variant="ghost"
+          className="h-auto justify-start gap-3 rounded-none px-4 py-3 text-left whitespace-normal"
+          onClick={() => {
+            onOpen(s.id);
+          }}
+        >
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="text-sm font-semibold">
+              {s.made.ledger.code} · {s.made.ledger.name}
+            </span>
+            <span className="text-xs font-normal text-foreground-mid tabular-nums">
+              {periodText(s.made.from, s.made.to)} · {s.savedBy} lưu lúc {savedAtText(s.savedAt)}
+            </span>
+          </span>
+          <Money value={s.made.result.total.amount} className="text-sm font-semibold" />
+          <ChevronRight className="text-muted-foreground" aria-hidden />
+        </Button>
+      ))}
+    </Card>
+  );
 }
 
 export function LedgerReport() {
@@ -259,11 +317,12 @@ export function LedgerReport() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const ledger = ledgerOf(sp.get("so"));
-  const period = ledgerPeriod(sp.get("tu"), sp.get("den"), today);
-  const channel = DEMO_CHANNELS.find((c) => c.id === sp.get("kenh"));
-  const industry = INDUSTRIES.find((i) => i.id === sp.get("nganh"));
-  const rateText = (t: TaxField) => sp.get(TAX_PARAM[t]) ?? "";
+  const f = readFilters(sp, today);
+  const { ledger, period, channel, industry, rateText, industryError } = f;
+  const tab = sp.get("tab") === "da-luu" ? "saved" : "filter";
+  const savedItems = useSavedLedgers();
+  const viewing = savedItems.find((x) => x.id === sp.get("xem"));
+  const me = useQuery({ queryKey: queryKey("identity.me"), queryFn: () => unwrap(getMe()) });
   const set = (values: Readonly<Record<string, string>>) => {
     setSp(
       (prev) => {
@@ -286,43 +345,63 @@ export function LedgerReport() {
   });
 
   const taxes = ledger.taxes;
-  const viewKey = [
-    ledger.id,
-    period.from,
-    period.to,
-    channel?.id ?? "",
-    ...(taxes.length > 0 ? [industry?.id ?? ""] : []),
-    ...taxes.map(rateText),
-    sp.get("mau") ?? "",
-  ].join("|");
-  const industryError = taxes.length > 0 && industry === undefined ? "Chọn nhóm ngành nghề của hộ" : undefined;
-  const invalid = industryError !== undefined || taxes.some((t) => rateError(t, rateText(t)) !== undefined);
-  const stale = made !== null && made.key !== viewKey;
+  const stale = made !== null && made.key !== f.viewKey;
 
-  const create = async () => {
+  /** Tạo sổ theo bộ lọc `from` (mặc định: bộ lọc đang hiện). */
+  const create = async (from = f, link = sp) => {
     setPressed(true);
-    if (invalid || busy) return;
+    if (from.invalid || busy) return;
     setBusy(true);
     await demoWait();
     const rates: Partial<Record<TaxField, number>> = {};
-    for (const t of taxes) rates[t] = parseRate(rateText(t)) ?? 0;
+    for (const t of from.ledger.taxes) rates[t] = parseRate(from.rateText(t)) ?? 0;
     const result = demoLedger({
-      from: period.from,
-      to: period.to,
-      channel: channel?.name ?? "",
+      from: from.period.from,
+      to: from.period.to,
+      channel: from.channel?.name ?? "",
       rates,
       today,
-      sample: sp.get("mau"),
+      sample: from.sample,
       known: (known.data?.items ?? []).map((o) => ({
         id: o.id,
         code: o.code,
         isReturn: o.kind === "customer_return",
       })),
     });
-    remember(sp);
-    setMade({ key: viewKey, ledger, result });
+    remember(link);
+    setMade({
+      key: from.viewKey,
+      ledger: from.ledger,
+      result,
+      from: from.period.from,
+      to: from.period.to,
+      industry: from.ledger.taxes.length > 0 ? (from.industry?.name ?? "") : "",
+      rates,
+      params: from.params,
+    });
     setBusy(false);
     setPressed(false);
+  };
+
+  const save = (m: Made) => {
+    const who = me.data?.displayName ?? me.data?.email ?? "";
+    const item = saveLedger(m, who === "" ? "Bạn" : who, Date.now());
+    toast.success("Đã lưu sổ", {
+      description: `${m.ledger.code} · ${periodText(m.from, m.to)}, số liệu lúc ${savedAtText(item.savedAt)}`,
+      action: {
+        label: "Xem",
+        onClick: () => {
+          set({ tab: "da-luu", xem: item.id });
+        },
+      },
+    });
+  };
+
+  /** Tính lại sổ đã lưu bằng đúng bộ lọc cũ, để so với số lúc lưu. */
+  const recreate = (s: SavedLedger) => {
+    const next = new URLSearchParams(s.made.params);
+    setSp(next, { replace: true });
+    void create(readFilters(next, today), next);
   };
 
   const monthOptions = monthsBack(today, 24).map((m) => ({ id: m, name: `Tháng ${monthText(m)}` }));
@@ -334,10 +413,12 @@ export function LedgerReport() {
         title="Sổ kế toán"
         sub="Theo Thông tư 152/2025/TT-BTC, sổ của hộ kinh doanh"
         actions={
-          <Button size="lg" disabled={busy} onClick={() => void create()} className="max-md:h-11 max-md:w-full">
-            {busy ? <Spinner /> : made === null ? <FilePlus2 /> : <RefreshCw />}
-            Tạo sổ
-          </Button>
+          tab === "filter" && (
+            <Button size="lg" disabled={busy} onClick={() => void create()} className="max-md:h-11 max-md:w-full">
+              {busy ? <Spinner /> : made === null ? <FilePlus2 /> : <RefreshCw />}
+              Tạo sổ
+            </Button>
+          )
         }
       />
 
@@ -346,114 +427,201 @@ export function LedgerReport() {
         <AlertDescription>Số liệu mẫu để xem màn, chưa phải số thật của shop. Không dùng để kê khai.</AlertDescription>
       </Alert>
 
-      <Card className="grid grid-cols-2 gap-x-3 gap-y-4 p-4 lg:grid-cols-4">
-        <LedgerPicker
-          ledger={ledger}
-          onPick={(id) => {
-            set({ so: id });
-          }}
-        />
-        <PickField
-          label="Từ tháng"
-          empty="Chọn tháng"
-          value={period.from}
-          options={fromOptions}
-          disabled={busy}
-          onChange={(v) => {
-            set({ tu: v, den: period.to });
-          }}
-        />
-        <PickField
-          label="Đến tháng"
-          empty="Chọn tháng"
-          value={period.to}
-          options={monthOptions}
-          disabled={busy}
-          onChange={(v) => {
-            set({ den: v, tu: period.from <= v ? period.from : v });
-          }}
-        />
-        <LockedField label="Cửa hàng" text="ELIMAZ" />
-        <PickField
-          label="Kênh bán"
-          empty="Chọn kênh bán"
-          value={channel?.id ?? ALL}
-          options={[{ id: ALL, name: "Tất cả kênh bán" }, ...DEMO_CHANNELS]}
-          disabled={busy}
-          onChange={(v) => {
-            set({ kenh: v === ALL ? "" : v });
-          }}
-        />
-        {taxes.length > 0 && (
-          <div className="col-span-2 flex flex-col gap-1.5 lg:col-span-1">
+      <Tabs
+        value={tab}
+        onValueChange={(v) => {
+          set({ tab: v === "saved" ? "da-luu" : "", xem: "" });
+        }}
+      >
+        <div className="no-scrollbar overflow-x-auto border-b">
+          <TabsList variant="line" aria-label="Sổ đang tạo hay sổ đã lưu" className="h-11 min-w-max justify-start">
+            <TabsTrigger value="filter" className="flex-none px-3 after:bg-primary data-active:text-primary-strong">
+              Bộ lọc
+            </TabsTrigger>
+            <TabsTrigger
+              value="saved"
+              className="flex-none gap-1.5 px-3 after:bg-primary data-active:text-primary-strong"
+            >
+              Báo cáo đã lưu <span className="tabular-nums">{savedItems.length}</span>
+            </TabsTrigger>
+          </TabsList>
+        </div>
+      </Tabs>
+
+      {tab === "saved" ? (
+        viewing === undefined ? (
+          <SavedList
+            items={savedItems}
+            onOpen={(id) => {
+              set({ xem: id });
+            }}
+          />
+        ) : (
+          <>
+            <Alert>
+              <Info />
+              <AlertDescription className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <span className="mr-auto">
+                  {viewing.made.ledger.code} · {periodText(viewing.made.from, viewing.made.to)}. Số liệu lúc{" "}
+                  {savedAtText(viewing.savedAt)}, {viewing.savedBy} lưu. Đơn đổi sau giờ này không có trong sổ.
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    set({ xem: "" });
+                  }}
+                >
+                  <ChevronLeft /> Sổ đã lưu
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => {
+                    recreate(viewing);
+                  }}
+                >
+                  <RefreshCw /> Tạo lại
+                </Button>
+              </AlertDescription>
+            </Alert>
+            <LedgerTable
+              key={viewing.id}
+              made={viewing.made}
+              canOpen={canOpen}
+              actions={<LedgerActions made={viewing.made} disabled={false} />}
+            />
+          </>
+        )
+      ) : (
+        <>
+          <Card className="grid grid-cols-2 gap-x-3 gap-y-4 p-4 lg:grid-cols-4">
+            <LedgerPicker
+              ledger={ledger}
+              onPick={(id) => {
+                set({ so: id });
+              }}
+            />
             <PickField
-              label="Nhóm ngành nghề"
-              empty="Chọn nhóm ngành nghề"
-              value={industry?.id ?? ""}
-              options={INDUSTRIES}
+              label="Từ tháng"
+              empty="Chọn tháng"
+              value={period.from}
+              options={fromOptions}
               disabled={busy}
               onChange={(v) => {
-                set({ nganh: v });
+                set({ tu: v, den: period.to });
               }}
             />
-            {pressed && industryError !== undefined && <p className="text-sm text-destructive">{industryError}</p>}
-          </div>
-        )}
-        {taxes.map((t) => {
-          const text = rateText(t);
-          return (
-            <TextField
-              key={t}
-              id={`thue-${t}`}
-              label={`${TAX_LABEL[t]} (%)`}
-              placeholder="VD: 1"
-              inputMode="decimal"
-              value={text}
+            <PickField
+              label="Đến tháng"
+              empty="Chọn tháng"
+              value={period.to}
+              options={monthOptions}
               disabled={busy}
-              error={pressed || text !== "" ? rateError(t, text) : undefined}
-              onChange={(e) => {
-                set({ [TAX_PARAM[t]]: e.target.value });
+              onChange={(v) => {
+                set({ den: v, tu: period.from <= v ? period.from : v });
               }}
             />
-          );
-        })}
-      </Card>
+            <LockedField label="Cửa hàng" text="ELIMAZ" />
+            <PickField
+              label="Kênh bán"
+              empty="Chọn kênh bán"
+              value={channel?.id ?? ALL}
+              options={[{ id: ALL, name: "Tất cả kênh bán" }, ...DEMO_CHANNELS]}
+              disabled={busy}
+              onChange={(v) => {
+                set({ kenh: v === ALL ? "" : v });
+              }}
+            />
+            {taxes.length > 0 && (
+              <div className="col-span-2 flex flex-col gap-1.5 lg:col-span-1">
+                <PickField
+                  label="Nhóm ngành nghề"
+                  empty="Chọn nhóm ngành nghề"
+                  value={industry?.id ?? ""}
+                  options={INDUSTRIES}
+                  disabled={busy}
+                  onChange={(v) => {
+                    set({ nganh: v });
+                  }}
+                />
+                {pressed && industryError !== undefined && <p className="text-sm text-destructive">{industryError}</p>}
+              </div>
+            )}
+            {taxes.map((t) => {
+              const text = rateText(t);
+              return (
+                <TextField
+                  key={t}
+                  id={`thue-${t}`}
+                  label={`${TAX_LABEL[t]} (%)`}
+                  placeholder="VD: 1"
+                  inputMode="decimal"
+                  value={text}
+                  disabled={busy}
+                  error={pressed || text !== "" ? rateError(t, text) : undefined}
+                  onChange={(e) => {
+                    set({ [TAX_PARAM[t]]: e.target.value });
+                  }}
+                />
+              );
+            })}
+          </Card>
 
-      {stale && !busy && (
-        <Alert>
-          <Info />
-          <AlertDescription>Bộ lọc đã đổi, bấm Tạo sổ để tính lại.</AlertDescription>
-        </Alert>
-      )}
+          {stale && !busy && (
+            <Alert>
+              <Info />
+              <AlertDescription>Bộ lọc đã đổi, bấm Tạo sổ để tính lại.</AlertDescription>
+            </Alert>
+          )}
 
-      {busy ? (
-        <Card className="gap-3 p-4">
-          <p className="flex items-center gap-2 text-sm text-foreground-mid">
-            <Spinner /> Đang tính sổ…
-          </p>
-          <LoadingLines n={8} />
-        </Card>
-      ) : made === null ? (
-        <Card className="p-4">
-          <EmptyBlock
-            icon={FilePlus2}
-            title="Chưa tạo sổ"
-            text="Chọn sổ, kỳ và thuế suất rồi bấm Tạo sổ."
-            action={
-              <Button variant="outline" onClick={() => void create()}>
-                Tạo sổ
-              </Button>
-            }
-          />
-        </Card>
-      ) : made.result.rows.length === 0 ? (
-        <Card className={stale ? "p-4 opacity-50" : "p-4"}>
-          <EmptyBlock title="Kỳ này chưa có doanh thu" text="Không có đơn giao thành công hay hàng trả lại trong kỳ." />
-        </Card>
-      ) : (
-        <div className={stale ? "flex flex-col gap-4 opacity-50" : "flex flex-col gap-4"} aria-disabled={stale}>
-          <LedgerTable key={made.key} ledger={made.ledger} result={made.result} viewKey={made.key} canOpen={canOpen} />
-        </div>
+          {busy ? (
+            <Card className="gap-3 p-4">
+              <p className="flex items-center gap-2 text-sm text-foreground-mid">
+                <Spinner /> Đang tính sổ…
+              </p>
+              <LoadingLines n={8} />
+            </Card>
+          ) : made === null ? (
+            <Card className="p-4">
+              <EmptyBlock
+                icon={FilePlus2}
+                title="Chưa tạo sổ"
+                text="Chọn sổ, kỳ và thuế suất rồi bấm Tạo sổ."
+                action={
+                  <Button variant="outline" onClick={() => void create()}>
+                    Tạo sổ
+                  </Button>
+                }
+              />
+            </Card>
+          ) : made.result.rows.length === 0 ? (
+            <Card className={stale ? "p-4 opacity-50" : "p-4"}>
+              <EmptyBlock
+                title="Kỳ này chưa có doanh thu"
+                text="Không có đơn giao thành công hay hàng trả lại trong kỳ."
+              />
+            </Card>
+          ) : (
+            <div className={stale ? "flex flex-col gap-4 opacity-50" : "flex flex-col gap-4"} aria-disabled={stale}>
+              <LedgerTable
+                key={made.key}
+                made={made}
+                canOpen={canOpen}
+                actions={
+                  <LedgerActions
+                    made={made}
+                    disabled={stale}
+                    onSave={() => {
+                      save(made);
+                    }}
+                  />
+                }
+              />
+            </div>
+          )}
+        </>
       )}
     </div>
   );
