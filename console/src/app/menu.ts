@@ -140,7 +140,7 @@ export const LOCKED: Readonly<Partial<Record<MenuKey, readonly LockedGroup[]>>> 
   channels: [
     {
       title: "Cửa hàng",
-      // Thứ tự của Nhanh (docs/plan/kenh-ban.md, việc A1). "Bán lẻ" đã có màn; "Tìm hóa đơn", "Trả hàng" làm ở A4, A5.
+      // Thứ tự của Nhanh (docs/plan/kenh-ban.md, việc A1). "Tìm hóa đơn", "Bán lẻ", "Trả hàng" đã có màn (screens/quay).
       items: ["Tìm hóa đơn", "Hóa đơn nháp", "Bán lẻ", "Bán sỉ", "Hóa đơn điện tử", "Trả hàng", "Nợ quà tặng"],
     },
     { title: "Sàn TMĐT", items: ["Shopee", "Tiktok", "Lazada", "Tiki", "Facebook Shop"] },

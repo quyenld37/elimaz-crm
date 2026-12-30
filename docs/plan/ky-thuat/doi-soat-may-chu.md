@@ -65,11 +65,11 @@ ALTER TABLE cash.cod_statements
 - Chỉ mở rộng hợp đồng: trường mới đều không bắt buộc ở yêu cầu; ở câu trả lời thì thêm vào `required` được vì client
   sinh lại cùng PR.
 
-- [ ] **Bước 1: test thất bại.** `TestImport_DateAndNote`, `_NoteTooLong`, `_FutureDate`.
+- [x] **Bước 1: test thất bại.** `TestImport_DateAndNote`, `_NoteTooLong`, `_FutureDate`.
   `TestListStatements_Sums` (3 dòng khớp, 1 dòng ngoài hệ thống → `orderCount` 3). `TestListStatements_FilterTracking`,
   `_FilterOrderCode`, `_FilterCreated`, `_FilterCode`. `TestListStatements_TotalsFollowFilters`.
   `TestListStatements_OtherSeller` (nhân viên chỉ thấy bảng kê của shop mình, như `seller_scope_test.go` đang kiểm).
-- [ ] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → reviewer ĐẠT → commit → pull request → CI xanh → đánh ✅.
+- [x] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → reviewer ĐẠT → commit → pull request → CI xanh → đánh ✅.
 
 ## PR DS-2. Tải tệp mẫu
 
@@ -87,9 +87,9 @@ func StatementTemplate() ([]byte, error) // .xlsx: dòng 1 tiêu đề, dòng 2 
   `mau-doi-soat-cod.xlsx`. Chép cách trả tệp của `getFallbackTemplate` (`openapi.yaml:12437`,
   `order/fallback_template.go:118`).
 
-- [ ] **Bước 1: test thất bại.** `TestTemplate_ParsesBack` (đưa tệp mẫu qua đúng bộ đọc của `elimaz_v1`: 1 dòng, không
+- [x] **Bước 1: test thất bại.** `TestTemplate_ParsesBack` (đưa tệp mẫu qua đúng bộ đọc của `elimaz_v1`: 1 dòng, không
   lỗi). `TestTemplate_HeadersMatchFormat`. `TestTemplate_PermissionRequired`.
-- [ ] **Bước 2:** như DS-1.
+- [x] **Bước 2:** như DS-1.
 
 ## PR DS-3. Quyền cho kế toán
 
@@ -118,12 +118,12 @@ functions.tsv}` và test, `docs/quyen.md`, `docs/plan/phan-quyen-bang-khop.md`.
 - Migration cấp ba khóa cho nhóm `accounting` đã bị sửa tay, theo mẫu `0870_unlocked_screens_permissions.sql`. Nhóm chưa
   sửa tay thì `SyncDefaultRoles` tự lo.
 
-- [ ] **Bước 1: test thất bại.** Cập nhật `TestDefaultRoles_Content`, `TestSyncDefaultRoles_M3`, `TestFunctions_States`,
+- [x] **Bước 1: test thất bại.** Cập nhật `TestDefaultRoles_Content`, `TestSyncDefaultRoles_M3`, `TestFunctions_States`,
   `TestPermissionsDoc_MatchesCode`. Giữ nguyên, phải còn xanh: `TestFunctions_UnlockedScreens` (nhóm CSKH không có
   `cash.adjust`, `cash.statements.import`). Thêm `TestAccounting_NoAdjust`, `TestAccounting_CanImportEndToEnd` (tài
   khoản kế toán: tạo upload → hoàn tất → nhập → chốt, đều 2xx; gọi `createCodAdjustment` → 403).
   `TestMigration_CustomizedAccountingRole`.
-- [ ] **Bước 2:** như DS-1, reviewer `model: opus`.
+- [x] **Bước 2:** như DS-1, reviewer `model: opus`.
 
 ## PR DS-4. Chặn chốt bảng kê không ghi được dòng nào
 
@@ -137,9 +137,9 @@ nhưng `PostBatchLines` không ghi gì vì không dòng nào có `shipment_id`. 
 - Lỗi mới: sentinel → `errors_cash.go` → `x-error-codes` → `errors_snapshot_test.go`.
 - Từ chối không lưu vào `Idempotency-Key`, như các từ chối khác của lệnh này.
 
-- [ ] **Bước 1: test thất bại.** `TestConfirm_NothingToPost`. `TestConfirm_OneMatchedAmongExternal` (vẫn chốt được, ghi
+- [x] **Bước 1: test thất bại.** `TestConfirm_NothingToPost`. `TestConfirm_OneMatchedAmongExternal` (vẫn chốt được, ghi
   đúng một dòng). Các test chốt đang có phải còn xanh.
-- [ ] **Bước 2:** như DS-1.
+- [x] **Bước 2:** như DS-1.
 
 ---
 
@@ -173,6 +173,7 @@ Ghi lại để phiên dựng màn không đoán. Không cần sửa máy chủ.
 |---|---|
 | Nhóm "Đối soát viên" có được nhập tệp, chốt không | Tạm không cấp; chủ shop mới chốt cho kế toán |
 | Ô "ID" của Nhanh là số tăng dần, CRM dùng uuid | Hiện 8 ký tự cuối của `id`, lọc theo đuôi |
+| Hai dòng "Chênh lệch đối soát COD", "Báo cáo đơn đối soát chưa chuyển tiền" của bảng tích | DS-3 để nguyên khóa: mỗi khóa chỉ là khóa chính của một dòng, `cash.cod.read` đã thuộc dòng "Xem tiền thu hộ và khoản phải hoàn" (Kế toán, Giám đốc đã có). Quyền xem không đổi |
 
 ## Đã đổi so với plan module, cần chủ shop biết
 

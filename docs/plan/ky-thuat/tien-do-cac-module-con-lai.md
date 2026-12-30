@@ -270,8 +270,8 @@ Plan: `../tien-cod.md` bản 2, `doi-soat-may-chu.md`. Chủ shop bảo triển 
 | Màn 5 | Chưa chuyển tiền | Sonnet | ⬜ Chưa |  |  |
 | Màn 6 | Tiền phải hoàn khách | Sonnet | ⬜ Chưa |  |  |
 | Màn 7 | Tự kiểm | Opus | ⬜ Chưa |  |  |
-| DS-1 | Ngày đối soát, Ghi chú, lọc và tổng | Sonnet | 🔄 Đang làm | 30/12 | nhánh `feat/ds-1-ngay-ghi-chu-loc-tong-3012`, PR #355 |
+| DS-1 | Ngày đối soát, Ghi chú, lọc và tổng | Sonnet | ✅ Xong | 30/12 | PR #355 (dòng này vào `main` cùng lúc PR gộp, CI xanh) |
 | DS-2 | Tải tệp mẫu | Sonnet | ✅ Xong | 30/12 | PR #357 đã gộp, CI xanh |
-| DS-3 | Quyền cho kế toán | Opus | ⬜ Chưa |  |  |
+| DS-3 | Quyền cho kế toán | Opus | ✅ Xong | 30/12 | PR #360 đã gộp, CI xanh |
 | DS-4 | Chặn chốt bảng kê không ghi được dòng nào | Sonnet | ✅ Xong | 30/12 | PR #359 đã gộp, CI xanh |
 | Màn 9 | Nối API thật, chạy thử trọn luồng | Opus | ⬜ Chưa |  |  |
