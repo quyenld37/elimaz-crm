@@ -929,6 +929,10 @@ type GetSalesDiscountsReportRes interface {
 	getSalesDiscountsReportRes()
 }
 
+type GetSalesLedgerRes interface {
+	getSalesLedgerRes()
+}
+
 type GetSalesOrdersReportRes interface {
 	getSalesOrdersReportRes()
 }

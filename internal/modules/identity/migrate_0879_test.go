@@ -11,12 +11,12 @@ import (
 	"elimaz.com.vn/crm/migrations"
 )
 
-// Migration 0877: ai có promotion.manage (dòng Cài đặt Coupon, cùng nhóm tích sẵn với Cài đặt tích điểm) nhận thêm
+// Migration 0879: ai có promotion.manage (dòng Cài đặt Coupon, cùng nhóm tích sẵn với Cài đặt tích điểm) nhận thêm
 // promotion.loyalty.manage, một lần kể cả khi tệp chạy lại: nhóm đã sửa và quyền riêng. Không có khóa chính thì không nhận.
-func TestMigration0877_Loyalty(t *testing.T) {
+func TestMigration0879_Loyalty(t *testing.T) {
 	t.Parallel()
 	s := testkit.OpenStaff(t)
-	body, err := migrations.FS.ReadFile("0877_loyalty_permissions.sql")
+	body, err := migrations.FS.ReadFile("0879_loyalty_permissions.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
