@@ -93,7 +93,7 @@ func (h *handler) CreatePaymentAccount(ctx context.Context, req *gen.CreatePayme
 	return h.writePaymentAccount(ctx, http.StatusCreated, "create",
 		func(tx pgx.Tx, u identity.AuthUser) (cash.ProviderAccount, []string, error) {
 			a, err := h.d.Cash.CreateProviderAccount(ctx, tx, u.TenantID, in)
-			return a, a.ChangedFields(cash.ProviderAccount{}), err //nolint:wrapcheck // sentinel của cash
+			return a, a.ChangedFields(cash.ProviderAccount{}), err
 		})
 }
 
@@ -105,7 +105,7 @@ func (h *handler) UpdatePaymentAccount(ctx context.Context, req *gen.UpdatePayme
 	return h.writePaymentAccount(ctx, http.StatusOK, "update",
 		func(tx pgx.Tx, _ identity.AuthUser) (cash.ProviderAccount, []string, error) {
 			before, after, err := h.d.Cash.UpdateProviderAccount(ctx, tx, params.ID, req.Version, in)
-			return after, after.ChangedFields(before), err //nolint:wrapcheck // sentinel của cash
+			return after, after.ChangedFields(before), err
 		})
 }
 

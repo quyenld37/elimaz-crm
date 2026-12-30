@@ -80,6 +80,15 @@ func (e *payConfEnv) putKeys(id uuid.UUID, version int64, keys cash.ProviderKeys
 	return out
 }
 
+// update sửa tài khoản id của tenant A, trả bản trước và sau.
+func (e *payConfEnv) update(id uuid.UUID, version int64, in cash.ProviderAccountInput) (before, after cash.ProviderAccount, err error) {
+	err = e.as(e.a, func(tx pgx.Tx) (err error) {
+		before, after, err = e.svc.UpdateProviderAccount(e.t.Context(), tx, id, version, in)
+		return err //nolint:wrapcheck // test
+	})
+	return before, after, err
+}
+
 func (e *payConfEnv) resolve(tenant, id uuid.UUID) (out cash.ProviderKeys, err error) {
 	err = e.as(tenant, func(tx pgx.Tx) (err error) {
 		out, err = e.svc.ResolveProviderKeys(e.t.Context(), tx, id)
@@ -201,14 +210,7 @@ func TestProviderAccount_OneProviderPerTenant(t *testing.T) {
 	})
 	next := payInput()
 	next.AccountNumber, next.Status = "999988887777", cash.ProviderAccountPaused
-	update := func(version int64, in cash.ProviderAccountInput) (before, after cash.ProviderAccount, err error) {
-		err = e.as(e.a, func(tx pgx.Tx) (err error) {
-			before, after, err = e.svc.UpdateProviderAccount(ctx, tx, acc.ID, version, in)
-			return err //nolint:wrapcheck // test
-		})
-		return before, after, err
-	}
-	before, after, err := update(2, next)
+	before, after, err := e.update(acc.ID, 2, next)
 	if err != nil || after.AccountNumber != next.AccountNumber || after.Status != cash.ProviderAccountPaused || after.Version != 3 ||
 		!after.HasAPIKey || !after.HasWebhookKey || after.LastCheckAt != nil || after.LastCheckResult != "" ||
 		before.LastCheckResult != "ok" || after.WebhookURL != acc.WebhookURL {
@@ -217,7 +219,7 @@ func TestProviderAccount_OneProviderPerTenant(t *testing.T) {
 	if got := after.ChangedFields(before); !slices.Equal(got, []string{"accountNumber", "status"}) {
 		t.Errorf("ô đã đổi: %v", got)
 	}
-	if _, _, err := update(2, payInput()); !errors.Is(err, cash.ErrPaymentConfigConflict) {
+	if _, _, err := e.update(acc.ID, 2, payInput()); !errors.Is(err, cash.ErrPaymentConfigConflict) {
 		t.Errorf("version cũ: %v", err)
 	}
 	for field, edit := range map[string]func(*cash.ProviderAccountInput){
@@ -230,7 +232,7 @@ func TestProviderAccount_OneProviderPerTenant(t *testing.T) {
 	} {
 		bad := payInput()
 		edit(&bad)
-		if _, _, err := update(3, bad); !errors.Is(err, cash.ErrPaymentConfigInvalid) || !strings.HasSuffix(err.Error(), "ô "+field) {
+		if _, _, err := e.update(acc.ID, 3, bad); !errors.Is(err, cash.ErrPaymentConfigInvalid) || !strings.HasSuffix(err.Error(), "ô "+field) {
 			t.Errorf("ô %s sai: %v", field, err)
 		}
 	}

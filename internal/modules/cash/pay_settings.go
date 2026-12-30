@@ -100,7 +100,7 @@ type WebPayment struct {
 	ExpiresMinutes int
 }
 
-// GetWebPayment: QR chỉ bật khi công tắc web bật và tài khoản nhận tiền vẫn dùng được (đang dùng, đủ hai khóa).
+// GetWebPayment trả phần website cần: QR chỉ bật khi công tắc web bật và tài khoản nhận tiền vẫn dùng được (đang dùng, đủ hai khóa).
 func GetWebPayment(ctx context.Context, tx pgx.Tx) (WebPayment, error) {
 	p, _, err := GetPaySettings(ctx, tx)
 	if err != nil {
