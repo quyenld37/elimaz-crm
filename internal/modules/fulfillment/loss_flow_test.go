@@ -262,3 +262,32 @@ func TestRecordLoss_Concurrent(t *testing.T) {
 	}
 	e.stockAll(map[uuid.UUID][3]int32{vA: {4, 0, 0}, vB: {8, 0, 0}})
 }
+
+// Đóng tay việc mất, hỏng không giả được lần ghi mất hàng: hai cách xử lý của RecordLoss bị từ chối, chữ khác thì đóng được.
+func TestResolveAnomaly_LossReserved(t *testing.T) {
+	t.Parallel()
+	e, _, _, _, s := newD1Shipment(t)
+	e.apply(s.ID, ev("p", fulfillment.CanonPickedUp, 8, 0), ev("l", fulfillment.CanonLost, 9, 0))
+	for _, c := range []struct {
+		res  string
+		want error
+	}{
+		{"staff_lost", fulfillment.ErrShipInvalid},
+		{" staff_returning ", fulfillment.ErrShipInvalid},
+		{"SPX nhận đền", nil},
+	} {
+		if err := e.app(func(tx pgx.Tx) error {
+			var id uuid.UUID
+			if err := tx.QueryRow(t.Context(), `SELECT id FROM fulfillment.shipment_anomalies
+				WHERE shipment_id = $1 AND kind = 'lost_or_damaged'`, s.ID).Scan(&id); err != nil {
+				return err //nolint:wrapcheck // test
+			}
+			_, err := e.svc.ResolveAnomaly(t.Context(), tx, id, fulfillment.AnomalyResolveInput{
+				Resolution: c.res, Authorize: func(uuid.UUID) error { return nil },
+			}, fulfillment.Actor{TenantID: e.tenant, UserID: e.actor.UserID})
+			return err //nolint:wrapcheck // test
+		}); !errors.Is(err, c.want) {
+			t.Errorf("%q: %v, muốn %v", c.res, err, c.want)
+		}
+	}
+}

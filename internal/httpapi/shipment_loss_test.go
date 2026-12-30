@@ -11,8 +11,10 @@ import (
 )
 
 const (
-	lossUser   = "ghi-mat-hang@elimaz.test"
-	lossNoRecv = "khong-nhan-hoan@elimaz.test"
+	lossUser = "ghi-mat-hang@elimaz.test"
+	// lossOtherWh có đủ quyền ghi nhưng chỉ xem vận đơn của kho khác.
+	lossOtherWh = "kho-khac-ghi-mat@elimaz.test"
+	lossNoRecv  = "khong-nhan-hoan@elimaz.test"
 )
 
 // reportLoss mở việc hãng báo mất hàng của vận đơn như ApplyTracking.
@@ -29,7 +31,7 @@ func (e *shipAPIEnv) reportLoss(shipment string) {
 	})
 }
 
-// Hãng báo mất → getShipment có lossReport. Thiếu fulfillment.correct hay order.return.receive → 403; kết quả lạ → 400;
+// Hãng báo mất → getShipment có lossReport. Thiếu fulfillment.correct hay order.return.receive → 403; vận đơn kho khác → 404; kết quả lạ → 400;
 // ghi mất → 200, lossReport hết, một audit có ghi chú đã che SĐT; cùng khóa → cùng thân; khóa khác → 409
 // invalid_transition.
 func TestRecordShipmentLossAPI(t *testing.T) {
@@ -37,8 +39,11 @@ func TestRecordShipmentLossAPI(t *testing.T) {
 	e := newShipAPIEnv(t)
 	tenant := e.shop.Tenant
 	e.staff.Grant(t, tenant, e.staff.User(t, tenant, lossUser, "active"),
-		[]string{"fulfillment.correct", "order.return.receive"}, "all", "")
-	e.staff.Grant(t, tenant, e.staff.User(t, tenant, lossNoRecv, "active"), []string{"fulfillment.correct"}, "all", "")
+		[]string{"fulfillment.read", "fulfillment.correct", "order.return.receive"}, "all", "")
+	other := e.staff.User(t, tenant, lossOtherWh, "active")
+	e.staff.Grant(t, tenant, other, []string{"fulfillment.correct", "order.return.receive"}, "all", "")
+	e.staff.Grant(t, tenant, other, []string{"fulfillment.read"}, "warehouse", uuid.NewString())
+	e.staff.Grant(t, tenant, e.staff.User(t, tenant, lossNoRecv, "active"), []string{"fulfillment.read", "fulfillment.correct"}, "all", "")
 	id := e.awaitingShipment("a")
 	path := "/api/v1/shipments/" + id + "/loss"
 	body := `{"outcome":"lost","note":"SPX hẹn trả lời, gọi 0912345678"}`
@@ -58,6 +63,9 @@ func TestRecordShipmentLossAPI(t *testing.T) {
 		if c, b := do(u, "k-"+u[:4], body); c != http.StatusForbidden {
 			t.Fatalf("%s = %d %s, muốn 403", u, c, b)
 		}
+	}
+	if c, b := do(lossOtherWh, "k-kho", body); c != http.StatusNotFound {
+		t.Fatalf("kho khác = %d %s, muốn 404", c, b)
 	}
 	if c, b := do(lossUser, "k1", `{"outcome":"la"}`); c != http.StatusBadRequest {
 		t.Fatalf("kết quả lạ = %d %s", c, b)
@@ -84,9 +92,16 @@ func TestRecordShipmentLossAPI(t *testing.T) {
 func TestShipmentReviewKindsAPI(t *testing.T) {
 	t.Parallel()
 	e, srv, _, _, inDoubt, missing := newListsAPI(t)
+	e.staff.Grant(t, e.shop.Tenant, e.staff.User(t, e.shop.Tenant, lossUser, "active"),
+		[]string{"fulfillment.read", "customer.read"}, "all", "")
+	// Không có customer.read → không có tên khách.
+	if rec := serveAs(srv, e.keys, http.MethodGet, "/api/v1/shipments/review", shipAll, "", ""); rec.Code != http.StatusOK ||
+		strings.Contains(rec.Body.String(), "customerName") {
+		t.Fatalf("thiếu customer.read = %d %s", rec.Code, rec.Body.String())
+	}
 	read := func(query string) (items []map[string]any, counts map[string]any) {
 		t.Helper()
-		rec := serveAs(srv, e.keys, http.MethodGet, "/api/v1/shipments/review"+query, shipAll, "", "")
+		rec := serveAs(srv, e.keys, http.MethodGet, "/api/v1/shipments/review"+query, lossUser, "", "")
 		body := decodeJSON(t, rec)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("review%s = %d %v", query, rec.Code, body)

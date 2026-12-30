@@ -544,6 +544,10 @@ func (s *Service) ResolveAnomaly(ctx context.Context, tx pgx.Tx, id uuid.UUID, i
 	if st.Status != anomalyOpen || !lists.Resolvable(st.Kind) {
 		return Anomaly{}, ErrAnomalyNotResolvable
 	}
+	// LossRecorded tin cách xử lý này là lần ghi mất hàng thật: chỉ RecordLoss được đặt.
+	if st.Kind == shipstate.AnomalyLostOrDamaged && (res == resolutionLost || res == resolutionLossReturning) {
+		return Anomaly{}, fmt.Errorf("cách xử lý dành riêng cho ghi mất, hỏng: %w", ErrShipInvalid)
+	}
 	r, err := q.ResolveAnomaly(ctx, store.ResolveAnomalyParams{Resolution: res, ResolvedBy: db.NullUUID(&a.UserID), ID: id})
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):

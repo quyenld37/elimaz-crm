@@ -27,6 +27,10 @@ func (h *handler) RecordShipmentLoss(ctx context.Context, req *gen.RecordShipmen
 			if !identity.Can(u, "order.return.receive", nil) {
 				return nil, errForbiddenTarget
 			}
+			// fulfillment.correct không có phạm vi kho: chỉ ghi được vận đơn người gọi nhìn thấy.
+			if _, err := readableShipment(ctx, tx, u, params.ID); err != nil {
+				return nil, err
+			}
 			v, err := svc.RecordLoss(ctx, tx, params.ID, fulfillment.LossOutcome(req.Outcome), orderActor(u))
 			if err != nil {
 				return nil, err //nolint:wrapcheck // sentinel của fulfillment

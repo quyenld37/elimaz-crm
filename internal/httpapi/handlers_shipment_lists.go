@@ -138,6 +138,9 @@ func (h *handler) ListShipmentsForReview(ctx context.Context, params gen.ListShi
 		if p, err = svc.ListForReview(ctx, tx, f); err != nil {
 			return err //nolint:wrapcheck // sentinel của fulfillment
 		}
+		if !identity.Can(u, permCustomerRead, nil) { // không xem được khách thì danh sách không có tên
+			return nil
+		}
 		return reviewCustomerNames(ctx, tx, p.Items, names)
 	}); err != nil {
 		return nil, fmt.Errorf("đọc việc cần xem: %w", err)
