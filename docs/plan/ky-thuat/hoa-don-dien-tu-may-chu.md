@@ -194,10 +194,10 @@ API: `GET`, `POST /invoice/names`, `PATCH /invoice/names/{id}` (tắt tên thì 
 - [x] `make gen`, build, vet; console `tsc`, `eslint`, `vitest` thư mục đã sửa.
 - [ ] `reviewer`, mở pull request, CI xanh.
 
-Khác plan, theo mã (migration 0896, 0897):
+Khác plan, theo mã (migration 0897, 0898):
 
 - Hai migration, mỗi schema một tệp: 0897 thêm `catalog.products.unit` và nối `unit` vào cuối `catalog.variants_v`;
-  0896 tạo `invoice.names`, `invoice.variant_names`. `variant_names.variant_id` không có khóa ngoại sang `catalog` (module
+  0898 tạo `invoice.names`, `invoice.variant_names`. `variant_names.variant_id` không có khóa ngoại sang `catalog` (module
   chỉ nhắc schema của mình); có thêm index `(tenant_id, name_id)`.
 - `name_fold` phân biệt dấu (chủ shop chốt 30/12/2026): là `foldName` của tên trong module `invoice` (đưa về NFC, viết
   thường, gộp khoảng trắng, giữ dấu), không phải `textnorm.Fold`. "Váy bò" và "Váy bó" là hai tên; "váy  BÒ" trùng
