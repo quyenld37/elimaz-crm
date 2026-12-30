@@ -831,6 +831,33 @@ func (s *AddressPatch) SetOldWardCode(val OptString) {
 	s.OldWardCode = val
 }
 
+// Ref: #/components/schemas/AdjustCustomerPointsRequest
+type AdjustCustomerPointsRequest struct {
+	// Dương là tặng, âm là trừ; khác 0.
+	Points int    `json:"points"`
+	Reason string `json:"reason"`
+}
+
+// GetPoints returns the value of Points.
+func (s *AdjustCustomerPointsRequest) GetPoints() int {
+	return s.Points
+}
+
+// GetReason returns the value of Reason.
+func (s *AdjustCustomerPointsRequest) GetReason() string {
+	return s.Reason
+}
+
+// SetPoints sets the value of Points.
+func (s *AdjustCustomerPointsRequest) SetPoints(val int) {
+	s.Points = val
+}
+
+// SetReason sets the value of Reason.
+func (s *AdjustCustomerPointsRequest) SetReason(val string) {
+	s.Reason = val
+}
+
 // Ref: #/components/schemas/AdjustmentRequest
 type AdjustmentRequest struct {
 	Amount SignedMoney `json:"amount"`
@@ -23599,8 +23626,10 @@ type Customer struct {
 	Identities []CustomerIdentity `json:"identities"`
 	Addresses  []CustomerAddress  `json:"addresses"`
 	Tags       []CustomerTagLink  `json:"tags"`
-	Version    int64              `json:"version"`
-	CreatedAt  time.Time          `json:"createdAt"`
+	// Điểm tích lũy của cả nhóm hồ sơ; luôn có (TD-3).
+	Points    OptInt    `json:"points"`
+	Version   int64     `json:"version"`
+	CreatedAt time.Time `json:"createdAt"`
 }
 
 // GetID returns the value of ID.
@@ -23661,6 +23690,11 @@ func (s *Customer) GetAddresses() []CustomerAddress {
 // GetTags returns the value of Tags.
 func (s *Customer) GetTags() []CustomerTagLink {
 	return s.Tags
+}
+
+// GetPoints returns the value of Points.
+func (s *Customer) GetPoints() OptInt {
+	return s.Points
 }
 
 // GetVersion returns the value of Version.
@@ -23731,6 +23765,11 @@ func (s *Customer) SetAddresses(val []CustomerAddress) {
 // SetTags sets the value of Tags.
 func (s *Customer) SetTags(val []CustomerTagLink) {
 	s.Tags = val
+}
+
+// SetPoints sets the value of Points.
+func (s *Customer) SetPoints(val OptInt) {
+	s.Points = val
 }
 
 // SetVersion sets the value of Version.
@@ -24481,14 +24520,16 @@ func (s *CustomerLifecycle) UnmarshalText(data []byte) error {
 // Ref: #/components/schemas/CustomerListItem
 type CustomerListItem struct {
 	// Mã gốc.
-	ID             uuid.UUID                    `json:"id"`
-	Code           string                       `json:"code"`
-	FullName       string                       `json:"fullName"`
-	Phones         []string                     `json:"phones"`
-	MatchedBy      OptCustomerListItemMatchedBy `json:"matchedBy"`
-	Stats          CustomerStats                `json:"stats"`
-	Birthday       OptDate                      `json:"birthday"`
-	DefaultAddress OptCustomerAddress           `json:"defaultAddress"`
+	ID        uuid.UUID                    `json:"id"`
+	Code      string                       `json:"code"`
+	FullName  string                       `json:"fullName"`
+	Phones    []string                     `json:"phones"`
+	MatchedBy OptCustomerListItemMatchedBy `json:"matchedBy"`
+	Stats     CustomerStats                `json:"stats"`
+	// Điểm tích lũy của cả nhóm hồ sơ; luôn có (TD-3).
+	Points         OptInt             `json:"points"`
+	Birthday       OptDate            `json:"birthday"`
+	DefaultAddress OptCustomerAddress `json:"defaultAddress"`
 }
 
 // GetID returns the value of ID.
@@ -24519,6 +24560,11 @@ func (s *CustomerListItem) GetMatchedBy() OptCustomerListItemMatchedBy {
 // GetStats returns the value of Stats.
 func (s *CustomerListItem) GetStats() CustomerStats {
 	return s.Stats
+}
+
+// GetPoints returns the value of Points.
+func (s *CustomerListItem) GetPoints() OptInt {
+	return s.Points
 }
 
 // GetBirthday returns the value of Birthday.
@@ -24559,6 +24605,11 @@ func (s *CustomerListItem) SetMatchedBy(val OptCustomerListItemMatchedBy) {
 // SetStats sets the value of Stats.
 func (s *CustomerListItem) SetStats(val CustomerStats) {
 	s.Stats = val
+}
+
+// SetPoints sets the value of Points.
+func (s *CustomerListItem) SetPoints(val OptInt) {
+	s.Points = val
 }
 
 // SetBirthday sets the value of Birthday.
@@ -24801,6 +24852,24 @@ func (s *CustomerPage) SetTotal(val OptInt32) {
 }
 
 func (*CustomerPage) listCustomersRes() {}
+
+// Ref: #/components/schemas/CustomerPointsBalance
+type CustomerPointsBalance struct {
+	// Điểm của khách sau khi ghi.
+	Balance int `json:"balance"`
+}
+
+// GetBalance returns the value of Balance.
+func (s *CustomerPointsBalance) GetBalance() int {
+	return s.Balance
+}
+
+// SetBalance sets the value of Balance.
+func (s *CustomerPointsBalance) SetBalance(val int) {
+	s.Balance = val
+}
+
+func (*CustomerPointsBalance) adjustCustomerPointsRes() {}
 
 // Ref: #/components/schemas/CustomerPurchase
 type CustomerPurchase struct {
@@ -26993,6 +27062,8 @@ type Error struct {
 	// hiện tại; ở stock_short — tồn thực còn cho dòng giữ hàng bị chặn (kiểm kho
 	// đã ghi thấp hơn phần giữ).
 	Available OptInt32 `json:"available"`
+	// Chỉ có ở points_insufficient — số điểm khách đang có (TD-3).
+	Balance OptInt `json:"balance"`
 	// Chỉ có ở identity_taken — gốc của khách đang giữ danh tính.
 	OwnerId OptUUID `json:"ownerId"`
 	// Chỉ có ở affiliate_phone_taken khi nhân viên thêm, sửa CTV — hồ sơ đang giữ SĐT;
@@ -27082,6 +27153,11 @@ func (s *Error) GetVariantId() OptUUID {
 // GetAvailable returns the value of Available.
 func (s *Error) GetAvailable() OptInt32 {
 	return s.Available
+}
+
+// GetBalance returns the value of Balance.
+func (s *Error) GetBalance() OptInt {
+	return s.Balance
 }
 
 // GetOwnerId returns the value of OwnerId.
@@ -27252,6 +27328,11 @@ func (s *Error) SetVariantId(val OptUUID) {
 // SetAvailable sets the value of Available.
 func (s *Error) SetAvailable(val OptInt32) {
 	s.Available = val
+}
+
+// SetBalance sets the value of Balance.
+func (s *Error) SetBalance(val OptInt) {
+	s.Balance = val
 }
 
 // SetOwnerId sets the value of OwnerId.
@@ -27498,6 +27579,7 @@ func (*ErrorStatusCode) addFlashItemRes()                   {}
 func (*ErrorStatusCode) addFlashSlotsRes()                  {}
 func (*ErrorStatusCode) addOrderNoteRes()                   {}
 func (*ErrorStatusCode) addVariantRes()                     {}
+func (*ErrorStatusCode) adjustCustomerPointsRes()           {}
 func (*ErrorStatusCode) applyCatalogImportRes()             {}
 func (*ErrorStatusCode) applyShipmentCorrectionRes()        {}
 func (*ErrorStatusCode) applyStocktakeRes()                 {}
@@ -27797,6 +27879,7 @@ func (*ErrorStatusCode) listCustomerCallsRes()              {}
 func (*ErrorStatusCode) listCustomerConversationsRes()      {}
 func (*ErrorStatusCode) listCustomerExportsRes()            {}
 func (*ErrorStatusCode) listCustomerMergeCandidatesRes()    {}
+func (*ErrorStatusCode) listCustomerPointEntriesRes()       {}
 func (*ErrorStatusCode) listCustomerPurchasesRes()          {}
 func (*ErrorStatusCode) listCustomerTagsRes()               {}
 func (*ErrorStatusCode) listCustomersRes()                  {}
@@ -58413,6 +58496,221 @@ func (s *PlatformHealth) SetAlerts(val []AlertSummary) {
 }
 
 func (*PlatformHealth) getPlatformHealthRes() {}
+
+// Ref: #/components/schemas/PointEntry
+type PointEntry struct {
+	ID        uuid.UUID      `json:"id"`
+	CreatedAt time.Time      `json:"createdAt"`
+	Kind      PointEntryKind `json:"kind"`
+	// Phần định ghi: dương là cộng, âm là trừ.
+	Points int `json:"points"`
+	// Phần trừ không thực hiện được vì khách hết điểm; số dư đổi thật là
+	// points + shortfall.
+	Shortfall int `json:"shortfall"`
+	// Điểm của khách (cả nhóm hồ sơ) sau dòng này.
+	Balance int `json:"balance"`
+	// Không có khi dòng không gắn đơn, hay người xem không được thấy đơn đó.
+	OrderId OptUUID `json:"orderId"`
+	// Đi cùng orderId.
+	OrderCode OptString `json:"orderCode"`
+	// Lý do người tặng.
+	Reason OptString `json:"reason"`
+	// Người làm; không có khi máy tự ghi.
+	ActorName OptString `json:"actorName"`
+}
+
+// GetID returns the value of ID.
+func (s *PointEntry) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *PointEntry) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetKind returns the value of Kind.
+func (s *PointEntry) GetKind() PointEntryKind {
+	return s.Kind
+}
+
+// GetPoints returns the value of Points.
+func (s *PointEntry) GetPoints() int {
+	return s.Points
+}
+
+// GetShortfall returns the value of Shortfall.
+func (s *PointEntry) GetShortfall() int {
+	return s.Shortfall
+}
+
+// GetBalance returns the value of Balance.
+func (s *PointEntry) GetBalance() int {
+	return s.Balance
+}
+
+// GetOrderId returns the value of OrderId.
+func (s *PointEntry) GetOrderId() OptUUID {
+	return s.OrderId
+}
+
+// GetOrderCode returns the value of OrderCode.
+func (s *PointEntry) GetOrderCode() OptString {
+	return s.OrderCode
+}
+
+// GetReason returns the value of Reason.
+func (s *PointEntry) GetReason() OptString {
+	return s.Reason
+}
+
+// GetActorName returns the value of ActorName.
+func (s *PointEntry) GetActorName() OptString {
+	return s.ActorName
+}
+
+// SetID sets the value of ID.
+func (s *PointEntry) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *PointEntry) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetKind sets the value of Kind.
+func (s *PointEntry) SetKind(val PointEntryKind) {
+	s.Kind = val
+}
+
+// SetPoints sets the value of Points.
+func (s *PointEntry) SetPoints(val int) {
+	s.Points = val
+}
+
+// SetShortfall sets the value of Shortfall.
+func (s *PointEntry) SetShortfall(val int) {
+	s.Shortfall = val
+}
+
+// SetBalance sets the value of Balance.
+func (s *PointEntry) SetBalance(val int) {
+	s.Balance = val
+}
+
+// SetOrderId sets the value of OrderId.
+func (s *PointEntry) SetOrderId(val OptUUID) {
+	s.OrderId = val
+}
+
+// SetOrderCode sets the value of OrderCode.
+func (s *PointEntry) SetOrderCode(val OptString) {
+	s.OrderCode = val
+}
+
+// SetReason sets the value of Reason.
+func (s *PointEntry) SetReason(val OptString) {
+	s.Reason = val
+}
+
+// SetActorName sets the value of ActorName.
+func (s *PointEntry) SetActorName(val OptString) {
+	s.ActorName = val
+}
+
+// Earn: đơn giao thành công; earn_reversal: trừ lại điểm đã cộng; redeem: tiêu
+// điểm; redeem_release: trả lại điểm đã tiêu; adjust: tặng, trừ tay.
+// Ref: #/components/schemas/PointEntryKind
+type PointEntryKind string
+
+const (
+	PointEntryKindEarn          PointEntryKind = "earn"
+	PointEntryKindEarnReversal  PointEntryKind = "earn_reversal"
+	PointEntryKindRedeem        PointEntryKind = "redeem"
+	PointEntryKindRedeemRelease PointEntryKind = "redeem_release"
+	PointEntryKindAdjust        PointEntryKind = "adjust"
+)
+
+// AllValues returns all PointEntryKind values.
+func (PointEntryKind) AllValues() []PointEntryKind {
+	return []PointEntryKind{
+		PointEntryKindEarn,
+		PointEntryKindEarnReversal,
+		PointEntryKindRedeem,
+		PointEntryKindRedeemRelease,
+		PointEntryKindAdjust,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PointEntryKind) MarshalText() ([]byte, error) {
+	switch s {
+	case PointEntryKindEarn:
+		return []byte(s), nil
+	case PointEntryKindEarnReversal:
+		return []byte(s), nil
+	case PointEntryKindRedeem:
+		return []byte(s), nil
+	case PointEntryKindRedeemRelease:
+		return []byte(s), nil
+	case PointEntryKindAdjust:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PointEntryKind) UnmarshalText(data []byte) error {
+	switch PointEntryKind(data) {
+	case PointEntryKindEarn:
+		*s = PointEntryKindEarn
+		return nil
+	case PointEntryKindEarnReversal:
+		*s = PointEntryKindEarnReversal
+		return nil
+	case PointEntryKindRedeem:
+		*s = PointEntryKindRedeem
+		return nil
+	case PointEntryKindRedeemRelease:
+		*s = PointEntryKindRedeemRelease
+		return nil
+	case PointEntryKindAdjust:
+		*s = PointEntryKindAdjust
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/PointEntryPage
+type PointEntryPage struct {
+	Items      []PointEntry `json:"items"`
+	NextCursor OptString    `json:"nextCursor"`
+}
+
+// GetItems returns the value of Items.
+func (s *PointEntryPage) GetItems() []PointEntry {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *PointEntryPage) GetNextCursor() OptString {
+	return s.NextCursor
+}
+
+// SetItems sets the value of Items.
+func (s *PointEntryPage) SetItems(val []PointEntry) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *PointEntryPage) SetNextCursor(val OptString) {
+	s.NextCursor = val
+}
+
+func (*PointEntryPage) listCustomerPointEntriesRes() {}
 
 type Position int32
 

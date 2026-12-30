@@ -58,6 +58,7 @@ export const ACTION_TEXT: Readonly<Record<string, string>> = {
   "customer.merge": "Gộp khách",
   "customer.merge_undo": "Bỏ gộp khách",
   "customer.note_add": "Ghi chú khách",
+  "customer.points_adjust": "Tặng, trừ điểm khách",
   "customer.tag_add": "Gắn nhãn khách",
   "customer.tag_remove": "Bỏ nhãn khách",
   "customer.feedback.submit": "Nhận góp ý",

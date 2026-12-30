@@ -13,6 +13,7 @@ import (
 // Mã lỗi chỉ vùng promotion trả.
 const (
 	codeCouponRejected       = "coupon_rejected"
+	codePointsInsufficient   = "points_insufficient"
 	codeCouponLockedAfterUse = "coupon_locked_after_use"
 	codeMaxUsesBelowUsed     = "max_uses_below_used"
 	codePreviewRequired      = "preview_required"
@@ -35,9 +36,8 @@ const (
 // sang mã HTTP. RejectError có thân riêng (kèm
 // reason) ở detailedError.
 func promotionError(err error) (status int, code string, ok bool) {
-	// Cài đặt tích điểm ngoài khoảng (TD-1): kiểm riêng, ngoài bảng dưới.
-	if errors.Is(err, promotion.ErrSettingOutOfRange) {
-		return http.StatusUnprocessableEntity, codeSettingOutOfRange, true
+	if status, code, ok = pointsError(err); ok {
+		return status, code, true
 	}
 	return matchError(err, []errorMapping{
 		{promotion.ErrCouponRejected, http.StatusUnprocessableEntity, codeCouponRejected},
@@ -67,8 +67,16 @@ func promotionError(err error) (status int, code string, ok bool) {
 	})
 }
 
+// pointsError đổi lỗi tích điểm: cài đặt ngoài khoảng (TD-1), khách không đủ điểm (TD-3).
+func pointsError(err error) (status int, code string, ok bool) {
+	return matchError(err, []errorMapping{
+		{promotion.ErrSettingOutOfRange, http.StatusUnprocessableEntity, codeSettingOutOfRange},
+		{promotion.ErrPointsInsufficient, http.StatusConflict, codePointsInsufficient},
+	})
+}
+
 // promotionDetail: lỗi promotion có thân riêng: mã bị từ chối kèm lý do, danh sách mã trùng của đợt tự nhập (KM-1), món
-// flash sale thiếu hàng, ô cài đặt tích điểm ngoài khoảng.
+// flash sale thiếu hàng, ô cài đặt tích điểm ngoài khoảng, khách không đủ điểm kèm số đang có.
 func promotionDetail(err error) (errorBody, int, bool) {
 	if e, ok := errors.AsType[*promotion.RejectError](err); ok {
 		reason := string(e.Reason)
@@ -79,6 +87,9 @@ func promotionDetail(err error) (errorBody, int, bool) {
 	}
 	if e, ok := errors.AsType[*promotion.SettingOutOfRangeError](err); ok {
 		return errorBody{Error: codeSettingOutOfRange, Field: &e.Field}, http.StatusUnprocessableEntity, true
+	}
+	if e, ok := errors.AsType[*promotion.PointsInsufficientError](err); ok {
+		return errorBody{Error: codePointsInsufficient, Balance: &e.Balance}, http.StatusConflict, true
 	}
 	return flashShortageDetail(err)
 }

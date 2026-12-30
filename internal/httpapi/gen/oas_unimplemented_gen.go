@@ -125,6 +125,17 @@ func (UnimplementedHandler) AddVariant(ctx context.Context, req *AddVariantReque
 	return r, ht.ErrNotImplemented
 }
 
+// AdjustCustomerPoints implements adjustCustomerPoints operation.
+//
+// Chạy được cả khi chương trình tích điểm đang tắt. Trừ quá số đang có →
+// 409 points_insufficient kèm balance, không ghi gì; số điểm bằng 0, lý do toàn khoảng
+// trắng → 400 invalid_input; khách không có hay đã xóa → 404 not_found.
+//
+// POST /api/v1/customers/{id}/points/adjust
+func (UnimplementedHandler) AdjustCustomerPoints(ctx context.Context, req *AdjustCustomerPointsRequest, params AdjustCustomerPointsParams) (r AdjustCustomerPointsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ApplyCatalogImport implements applyCatalogImport operation.
 //
 // Cần thêm catalog.cost.read, vì tệp ghi được giá nhập; thiếu → 403 forbidden.
@@ -3148,6 +3159,15 @@ func (UnimplementedHandler) ListCustomerExports(ctx context.Context, params List
 //
 // GET /api/v1/customers/{id}/merge-candidates
 func (UnimplementedHandler) ListCustomerMergeCandidates(ctx context.Context, params ListCustomerMergeCandidatesParams) (r ListCustomerMergeCandidatesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListCustomerPointEntries implements listCustomerPointEntries operation.
+//
+// Sổ chỉ ghi thêm. Khách không có → 404 not_found; con trỏ hỏng → 400 invalid_input.
+//
+// GET /api/v1/customers/{id}/point-entries
+func (UnimplementedHandler) ListCustomerPointEntries(ctx context.Context, params ListCustomerPointEntriesParams) (r ListCustomerPointEntriesRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

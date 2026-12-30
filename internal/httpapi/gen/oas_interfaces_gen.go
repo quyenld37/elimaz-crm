@@ -49,6 +49,10 @@ type AddVariantRes interface {
 	addVariantRes()
 }
 
+type AdjustCustomerPointsRes interface {
+	adjustCustomerPointsRes()
+}
+
 type ApplyCatalogImportRes interface {
 	applyCatalogImportRes()
 }
@@ -1247,6 +1251,10 @@ type ListCustomerExportsRes interface {
 
 type ListCustomerMergeCandidatesRes interface {
 	listCustomerMergeCandidatesRes()
+}
+
+type ListCustomerPointEntriesRes interface {
+	listCustomerPointEntriesRes()
 }
 
 type ListCustomerPurchasesRes interface {

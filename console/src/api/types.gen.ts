@@ -19,6 +19,10 @@ export type Error = {
      */
     available?: number;
     /**
+     * Chỉ có ở points_insufficient — số điểm khách đang có (TD-3)
+     */
+    balance?: number;
+    /**
      * Chỉ có ở identity_taken — gốc của khách đang giữ danh tính
      */
     ownerId?: string;
@@ -4451,6 +4455,10 @@ export type Customer = {
     identities: Array<CustomerIdentity>;
     addresses: Array<CustomerAddress>;
     tags: Array<CustomerTagLink>;
+    /**
+     * Điểm tích lũy của cả nhóm hồ sơ; luôn có (TD-3)
+     */
+    points?: number;
     version: number;
     createdAt: string;
 };
@@ -4465,8 +4473,71 @@ export type CustomerListItem = {
     phones: Array<string>;
     matchedBy?: 'code' | 'phone' | 'phone_tail' | 'name';
     stats: CustomerStats;
+    /**
+     * Điểm tích lũy của cả nhóm hồ sơ; luôn có (TD-3)
+     */
+    points?: number;
     birthday?: string;
     defaultAddress?: CustomerAddress;
+};
+
+/**
+ * earn: đơn giao thành công; earn_reversal: trừ lại điểm đã cộng; redeem: tiêu điểm; redeem_release: trả lại điểm đã tiêu; adjust: tặng, trừ tay
+ */
+export type PointEntryKind = 'earn' | 'earn_reversal' | 'redeem' | 'redeem_release' | 'adjust';
+
+export type PointEntry = {
+    id: string;
+    createdAt: string;
+    kind: PointEntryKind;
+    /**
+     * Phần định ghi: dương là cộng, âm là trừ
+     */
+    points: number;
+    /**
+     * Phần trừ không thực hiện được vì khách hết điểm; số dư đổi thật là points + shortfall
+     */
+    shortfall: number;
+    /**
+     * Điểm của khách (cả nhóm hồ sơ) sau dòng này
+     */
+    balance: number;
+    /**
+     * Không có khi dòng không gắn đơn, hay người xem không được thấy đơn đó
+     */
+    orderId?: string;
+    /**
+     * Đi cùng orderId
+     */
+    orderCode?: string;
+    /**
+     * Lý do người tặng
+     */
+    reason?: string;
+    /**
+     * Người làm; không có khi máy tự ghi
+     */
+    actorName?: string;
+};
+
+export type PointEntryPage = {
+    items: Array<PointEntry>;
+    nextCursor?: string;
+};
+
+export type AdjustCustomerPointsRequest = {
+    /**
+     * Dương là tặng, âm là trừ; khác 0
+     */
+    points: number;
+    reason: string;
+};
+
+export type CustomerPointsBalance = {
+    /**
+     * Điểm của khách sau khi ghi
+     */
+    balance: number;
 };
 
 export type CustomerPage = {
@@ -16642,6 +16713,72 @@ export type ListCustomerPurchasesResponses = {
 };
 
 export type ListCustomerPurchasesResponse = ListCustomerPurchasesResponses[keyof ListCustomerPurchasesResponses];
+
+export type ListCustomerPointEntriesData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
+         */
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/customers/{id}/point-entries';
+};
+
+export type ListCustomerPointEntriesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListCustomerPointEntriesError = ListCustomerPointEntriesErrors[keyof ListCustomerPointEntriesErrors];
+
+export type ListCustomerPointEntriesResponses = {
+    /**
+     * listCustomerPointEntries
+     */
+    200: PointEntryPage;
+};
+
+export type ListCustomerPointEntriesResponse = ListCustomerPointEntriesResponses[keyof ListCustomerPointEntriesResponses];
+
+export type AdjustCustomerPointsData = {
+    body: AdjustCustomerPointsRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/customers/{id}/points/adjust';
+};
+
+export type AdjustCustomerPointsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type AdjustCustomerPointsError = AdjustCustomerPointsErrors[keyof AdjustCustomerPointsErrors];
+
+export type AdjustCustomerPointsResponses = {
+    /**
+     * adjustCustomerPoints
+     */
+    200: CustomerPointsBalance;
+};
+
+export type AdjustCustomerPointsResponse = AdjustCustomerPointsResponses[keyof AdjustCustomerPointsResponses];
 
 export type AddCustomerNoteData = {
     body: AddCustomerNoteRequest;

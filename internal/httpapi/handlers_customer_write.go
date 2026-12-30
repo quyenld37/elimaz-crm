@@ -13,6 +13,7 @@ import (
 	"elimaz.com.vn/crm/internal/httpapi/gen"
 	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/identity"
+	"elimaz.com.vn/crm/internal/modules/promotion"
 	"elimaz.com.vn/crm/internal/platform/queue"
 )
 
@@ -39,16 +40,30 @@ func (h *handler) CreateCustomer(ctx context.Context, req *gen.CreateCustomerReq
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) GetCustomer(ctx context.Context, params gen.GetCustomerParams) (gen.GetCustomerRes, error) {
-	var p customer.Profile
-	err := h.catalogRead(ctx, func(tx pgx.Tx) error {
-		var err error
-		p, err = customer.Get(ctx, tx, params.ID)
-		return err //nolint:wrapcheck // lỗi của customer đã bọc
+	var out *gen.Customer
+	err := h.catalogRead(ctx, func(tx pgx.Tx) (err error) {
+		out, err = h.customerProfile(ctx, tx, params.ID)
+		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("đọc khách: %w", err)
 	}
-	return customerOut(p, h.now()), nil
+	return out, nil
+}
+
+// customerProfile dựng Customer của hợp đồng: hồ sơ theo gốc của id kèm điểm tích lũy (customer không nhập promotion).
+func (h *handler) customerProfile(ctx context.Context, tx pgx.Tx, id uuid.UUID) (*gen.Customer, error) {
+	p, err := customer.Get(ctx, tx, id)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // sentinel của customer
+	}
+	points, err := promotion.Balance(ctx, tx, id)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // promotion đã bọc
+	}
+	out := customerOut(p, h.now())
+	out.Points = gen.NewOptInt(points)
+	return out, nil
 }
 
 // UpdateCustomer (PATCH /api/v1/customers/{id}, customer.write): sửa tên, ngày sinh khi version còn khớp (409
@@ -144,11 +159,7 @@ func (h *handler) customerWrite(ctx context.Context, status int,
 		if err != nil {
 			return nil, err
 		}
-		p, err := customer.Get(ctx, tx, id)
-		if err != nil {
-			return nil, err //nolint:wrapcheck // sentinel của customer
-		}
-		return customerOut(p, h.now()), nil
+		return h.customerProfile(ctx, tx, id)
 	})
 	if err != nil {
 		return nil, err

@@ -593,3 +593,6 @@ crm/tien-hoan		1	Tiền hoàn
 crm/tien-hoan/tien-hoan	crm/tien-hoan	2	Tiền hoàn				
 crm/tien-hoan/tien-hoan/xem-tien-thu-ho-va-khoan-phai-hoan	crm/tien-hoan/tien-hoan	3	Xem tiền thu hộ và khoản phải hoàn	ready	cash.cod.read		accounting director
 crm/tien-hoan/tien-hoan/ghi-hoan-tien-cho-khach	crm/tien-hoan/tien-hoan	3	Ghi hoàn tiền cho khách	ready	cash.refunds.record		accounting
+crm/tich-diem		1	Tích điểm				
+crm/tich-diem/tich-diem	crm/tich-diem	2	Tích điểm				
+crm/tich-diem/tich-diem/tang-tru-diem-cua-khach	crm/tich-diem/tich-diem	3	Tặng, trừ điểm của khách	ready	customer.points.adjust		

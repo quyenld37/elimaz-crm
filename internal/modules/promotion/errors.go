@@ -37,6 +37,8 @@ var (
 	ErrInvalidGiftSettings = errors.New("promotion: cài đặt quà sinh nhật không hợp lệ")
 	// ErrSettingOutOfRange: cài đặt tích điểm ngoài khoảng; lỗi cụ thể là *SettingOutOfRangeError (tên ô).
 	ErrSettingOutOfRange = errors.New("promotion: cài đặt ngoài khoảng cho phép")
+	// ErrPointsInsufficient: khách không đủ điểm để trừ; lỗi cụ thể là *PointsInsufficientError (số đang có).
+	ErrPointsInsufficient = errors.New("promotion: khách không đủ điểm")
 )
 
 // Reason là lý do mã bị từ chối (CouponRejectReason của hợp đồng API).
@@ -94,3 +96,15 @@ func (e *SettingOutOfRangeError) Error() string {
 
 // Is cho errors.Is(err, ErrSettingOutOfRange).
 func (e *SettingOutOfRangeError) Is(target error) bool { return target == ErrSettingOutOfRange }
+
+// PointsInsufficientError là chi tiết của ErrPointsInsufficient: số điểm khách đang có.
+type PointsInsufficientError struct {
+	Balance int
+}
+
+func (e *PointsInsufficientError) Error() string {
+	return fmt.Sprintf("promotion: khách chỉ có %d điểm", e.Balance)
+}
+
+// Is cho errors.Is(err, ErrPointsInsufficient).
+func (e *PointsInsufficientError) Is(target error) bool { return target == ErrPointsInsufficient }

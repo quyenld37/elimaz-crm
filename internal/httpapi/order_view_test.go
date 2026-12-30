@@ -245,10 +245,12 @@ func TestOrderView_ListsHideOthers(t *testing.T) {
 	e.staff.Exec(t, e.shop.Tenant, func(tx pgx.Tx) error {
 		return tx.QueryRow(t.Context(), "SELECT code, customer_id::text FROM ord.orders WHERE id = $1", ids[refOrder]).Scan(&code, &customer)
 	})
+	e.staff.ExecSQL(t, e.shop.Tenant, `INSERT INTO promotion.point_entries (tenant_id, customer_id, order_id, kind, points)
+		VALUES ($1, $2, $3, 'earn', 9)`, e.shop.Tenant, customer, ids[refOrder])
 	seeded := map[string]bool{
 		"listOrders": true, "listReturns": true, "listOrderRequests": true, "listCallbackTasks": true, "listStockMoves": true,
 		"listStockMoveLines": true, "listAffiliateAttributions": true, "listCustomerPurchases": true,
-		"listAffiliateChangeRequests": true,
+		"listAffiliateChangeRequests": true, "listCustomerPointEntries": true,
 	}
 	lists := orderLists(t, seeded)
 	leak := func(rt Route) string {

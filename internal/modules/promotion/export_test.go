@@ -1,7 +1,11 @@
 package promotion
 
 import (
+	"context"
 	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/platform/events"
 	"elimaz.com.vn/crm/internal/platform/queue"
@@ -39,3 +43,14 @@ func FlashTickHandler(now func() time.Time) queue.Handler {
 const ProgramCountSQL = programCountSQL
 
 func ProgramListSQL(f ProgramFilter) (string, []any, error) { return programListSQL(f) }
+
+// PointMove, CreditPoints, DebitPoints cho test gói ngoài: cộng, trừ điểm như đường theo đơn sẽ gọi.
+type PointMove = pointMove
+
+func CreditPoints(ctx context.Context, tx pgx.Tx, customerID uuid.UUID, m PointMove) error {
+	return credit(ctx, tx, customerID, m)
+}
+
+func DebitPoints(ctx context.Context, tx pgx.Tx, members []uuid.UUID, m PointMove, allowShortfall bool) (int, error) {
+	return debit(ctx, tx, members, m, allowShortfall)
+}

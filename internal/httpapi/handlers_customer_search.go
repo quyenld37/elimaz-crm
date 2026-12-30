@@ -31,7 +31,10 @@ func (h *handler) ListCustomers(ctx context.Context, params gen.ListCustomersPar
 		} else {
 			out, err = h.listFilteredCustomers(ctx, tx, params)
 		}
-		return err
+		if err != nil {
+			return err
+		}
+		return addListPoints(ctx, tx, out.Items)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("tìm khách: %w", err)

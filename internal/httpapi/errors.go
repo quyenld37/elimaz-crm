@@ -78,6 +78,8 @@ type errorBody struct {
 	// làm được (có thể bán).
 	VariantID *string `json:"variantId,omitempty"`
 	Available *int32  `json:"available,omitempty"`
+	// Chỉ có ở points_insufficient (TD-3): số điểm khách đang có.
+	Balance *int `json:"balance,omitempty"`
 	// Chi tiết của lỗi M2 (Task M2-02), chỉ mã, không dữ liệu cá nhân: identity_taken (gốc của khách đang giữ danh
 	// tính), merge_not_latest (lần gộp phải hoàn tác trước), coupon_rejected (lý do).
 	OwnerID         *string `json:"ownerId,omitempty"`
