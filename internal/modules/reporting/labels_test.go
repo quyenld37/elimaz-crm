@@ -7,7 +7,7 @@ import (
 )
 
 // Chữ nhãn trạng thái của báo cáo theo cách gọi Nhanh đã chốt 29/11 (10-thuat-ngu; Task 635): đơn Mới chờ hàng là
-// "Chờ hàng" ("Hết hàng" chỉ cho đơn hủy), hoàn một tên "Đang hoàn"; đủ chữ cho cả 17 nhãn.
+// "Chờ hàng" ("Hết hàng" chỉ cho đơn hủy), hoàn một tên "Đang hoàn"; đủ chữ cho cả 18 nhãn.
 func TestRowLabel_StatusNhanh(t *testing.T) {
 	t.Parallel()
 	want := map[orderview.LabelKey]string{

@@ -21,7 +21,7 @@ import (
 // Số liệu cho các màn rà UI 29/11 vòng 2 (Task 576): số đếm của nhãn lọc nhanh (đơn, mẫu, khách, mã) và Việc cần làm
 // ngay. Handler mỏng: mỗi số đi qua public API của module sở hữu hay gói đọc queries.
 
-// CountOrders (GET /api/v1/orders/counts, order.read): số đơn theo 17 nhãn cùng bộ lọc của listOrders trừ nhãn; q
+// CountOrders (GET /api/v1/orders/counts, order.read): số đơn theo 18 nhãn cùng bộ lọc của listOrders trừ nhãn; q
 // (không ghi log) và customerId giải như listOrders (q không khớp khách nào → mọi nhãn 0). statusGroups chỉ trả khi có
 // createdFrom.
 //
@@ -61,7 +61,7 @@ func (h *handler) CountOrders(ctx context.Context, params gen.CountOrdersParams)
 	return out, nil
 }
 
-// orderCountsOut là OrderCounts của countOrders: 17 nhãn theo thứ tự thanh, total; 6 nhóm Nhanh (số, số cần xử lý, nhãn
+// orderCountsOut là OrderCounts của countOrders: 18 nhãn theo thứ tự thanh, total; 6 nhóm Nhanh (số, số cần xử lý, nhãn
 // con) cộng từ chính số của nhãn nên tổng nhóm = total; 4 loại hủy (Task 635); 3 ô con của Đóng gói, số chưa in nhãn
 // (Task 693).
 func orderCountsOut(c queries.OrderCountsResult) *gen.OrderCounts {

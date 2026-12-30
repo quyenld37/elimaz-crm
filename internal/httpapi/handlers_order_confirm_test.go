@@ -157,6 +157,26 @@ func TestOrderConfirm_Pending(t *testing.T) {
 		http.StatusUnprocessableEntity, "invalid_transition")
 }
 
+// Đơn chờ khách chuyển khoản (TT-2): hiện nhãn awaiting_payment; xác nhận và đặt lý do chờ khác → 409 awaiting_payment;
+// nhân viên không tự đặt lý do này (400).
+func TestOrderConfirm_AwaitingPayment(t *testing.T) {
+	t.Parallel()
+	e := newOrderConfirmEnv(t)
+	v := e.variant(e.shop.Seller, 250000, 5)
+	o := e.mustCreate("w1", m2Body("new", fullAddr, 0, m2Line(v, 1, 0)))
+	expect(t, "nhân viên đặt chờ chuyển khoản", e.orderAction(confirmSale, "w1a", o["id"], "pending",
+		`{"version":1,"reason":"awaiting_payment"}`), http.StatusBadRequest, "")
+	e.staff.ExecSQL(t, e.shop.Tenant, `UPDATE ord.orders SET pending_reason = 'awaiting_payment' WHERE id = $1`, o["id"])
+	expect(t, "xác nhận", e.orderAction(confirmSale, "w1b", o["id"], "confirm", versionBody(1)),
+		http.StatusConflict, "awaiting_payment")
+	expect(t, "đặt chờ khách", e.orderAction(confirmSale, "w1c", o["id"], "pending",
+		`{"version":1,"reason":"awaiting_customer"}`), http.StatusConflict, "awaiting_payment")
+	got := mustOK(t, "chi tiết", e.get(confirmSale, fmt.Sprintf("/api/v1/orders/%v", o["id"])), http.StatusOK)
+	if got["label"] != "awaiting_payment" || got["pendingReason"] != "awaiting_payment" {
+		t.Errorf("nhãn %v, lý do chờ %v", got["label"], got["pendingReason"])
+	}
+}
+
 // 50 confirm song song cùng khóa → 1 dòng lịch sử new → confirmed (200 hoặc 409 request_in_progress); hai khóa khác,
 // cùng version → một 200, một 409 version_conflict.
 func TestOrderConfirm_Parallel(t *testing.T) {

@@ -2995,7 +2995,7 @@ paths:
   /api/v1/orders/counts:
     get:
       operationId: countOrders
-      summary: 'Số đơn theo từng nhãn gộp (17 nhãn) cùng bộ lọc của listOrders trừ nhãn (Task 576, rà UI 29/11)'
+      summary: 'Số đơn theo từng nhãn gộp (18 nhãn) cùng bộ lọc của listOrders trừ nhãn (Task 576, rà UI 29/11)'
       description: >-
         Đếm trên các đơn của người bán mặc định khớp bộ lọc (kênh, nguồn, người phụ trách, khách, ngày lên, q, nghi trùng,
         kho); mỗi nhãn đếm bằng đúng điều kiện nhãn của listOrders. total là tổng mọi nhãn. q như listOrders, không ghi
@@ -3157,7 +3157,8 @@ paths:
       operationId: createShipment
       summary: Tạo vận đơn cho đơn bằng một tài khoản hãng (vận đơn creating, lệnh tạo ở hãng chạy nền)
       description: >-
-        Quyền fulfillment.ship theo đích kho của tài khoản hãng. Đơn đã có vận đơn chưa hủy → shipment_exists. Đơn đổi
+        Quyền fulfillment.ship theo đích kho của tài khoản hãng. Đơn đã có vận đơn chưa hủy → shipment_exists. Đơn chờ
+        khách chuyển khoản → 409 awaiting_payment (TT-2). Đơn đổi
         chưa có phiếu cấn trừ tiền món trả → 409 exchange_credit_pending (bỏ qua bằng skipExchangeCredit, Task 524). Bỏ qua
         mà đơn gốc đã chi hoa hồng cho CTV thì chỉ Chủ shop làm được; người khác → 409 affiliate_commission_paid kèm
         paidCommissionAmount (CTV-9).
@@ -4486,7 +4487,7 @@ paths:
   /api/v1/orders/{id}/confirm:
     post:
       operationId: confirmOrder
-      summary: 'Xác nhận đơn mới hoặc chốt đơn nháp (cần địa chỉ đủ); chờ duyệt giảm giá → 422 needs_approval (Task M2-19)'
+      summary: 'Xác nhận đơn mới hoặc chốt đơn nháp (cần địa chỉ đủ); chờ duyệt giảm giá → 422 needs_approval; chờ khách chuyển khoản → 409 awaiting_payment (Task M2-19, TT-2)'
       x-permission: order.confirm
       parameters:
         - $ref: "#/components/parameters/OrderID"
@@ -4532,7 +4533,7 @@ paths:
   /api/v1/orders/{id}/pending:
     post:
       operationId: setOrderPending
-      summary: 'Đặt hoặc bỏ lý do chờ của đơn mới (chờ khách, hết hàng) (Task M2-19)'
+      summary: 'Đặt hoặc bỏ lý do chờ của đơn mới (chờ khách, hết hàng); đơn chờ khách chuyển khoản → 409 awaiting_payment (Task M2-19, TT-2)'
       x-permission: order.cancel
       parameters:
         - $ref: "#/components/parameters/OrderID"
@@ -15867,6 +15868,7 @@ components:
         - upload_missing
         # Khách, đơn, mã giảm giá (M2, Task M2-02)
         - address_incomplete
+        - awaiting_payment
         - coupon_locked_after_use
         - coupon_rejected
         - points_below_min
@@ -19737,7 +19739,7 @@ components:
                 format: int32
         labels:
           type: array
-          description: Đủ 17 nhãn theo thứ tự thanh nhãn, nhãn không có đơn là 0
+          description: Đủ 18 nhãn theo thứ tự thanh nhãn, nhãn không có đơn là 0
           items:
             type: object
             required: [label, count]
@@ -20633,6 +20635,7 @@ components:
       enum:
         - draft
         - new
+        - awaiting_payment
         - awaiting_discount_approval
         - awaiting_customer
         - out_of_stock
@@ -22229,6 +22232,7 @@ components:
       enum:
         - draft
         - new
+        - awaiting_payment
         - awaiting_discount_approval
         - awaiting_customer
         - out_of_stock
@@ -22255,7 +22259,7 @@ components:
     OrderReportColumn:
       type: string
       description: >-
-        Cột của báo cáo Đơn hàng theo trạng thái (orderview.ReportColumnOf): new Mới (gồm nháp, chờ duyệt giảm giá),
+        Cột của báo cáo Đơn hàng theo trạng thái (orderview.ReportColumnOf): new Mới (gồm nháp, chờ chuyển khoản, chờ duyệt giảm giá),
         awaiting Chờ xác nhận, confirmed Đã xác nhận, out_of_stock Hết hàng, transfer Đổi kho hàng (luôn 0), packing Đang
         đóng gói, packed Đã đóng gói, awaiting_pickup Chờ thu gom, shipping Đang chuyển, delivered Thành công, failed Thất
         bại, cancel_customer Khách hủy, cancel_system Hệ thống hủy, cancel_carrier HVC hủy, returning Đang hoàn,
@@ -22275,16 +22279,16 @@ components:
       enum: [to_send, to_pack, to_pickup]
     OrderCancelKind:
       type: string
-      description: 'Loại hủy theo Nhanh của đơn đã hủy (Task 635, orderview.CancelKindOf): customer Khách hủy, out_of_stock Hết hàng, system Hệ thống hủy (nháp quá hạn, đơn trùng do hệ thống gộp, đơn bị xóa), carrier HVC hủy (hủy qua hãng, dù lý do là gì). Đơn có kiểu hủy nhân viên chọn thì theo kiểu đó; đơn cũ suy từ lý do. Ở Order chỉ getOrder điền (phản hồi của lệnh ghi không có)'
+      description: 'Loại hủy theo Nhanh của đơn đã hủy (Task 635, orderview.CancelKindOf): customer Khách hủy, out_of_stock Hết hàng, system Hệ thống hủy (nháp quá hạn, quá hạn chuyển khoản, đơn trùng do hệ thống gộp, đơn bị xóa), carrier HVC hủy (hủy qua hãng, dù lý do là gì). Đơn có kiểu hủy nhân viên chọn thì theo kiểu đó; đơn cũ suy từ lý do. Ở Order chỉ getOrder điền (phản hồi của lệnh ghi không có)'
       enum: [customer, out_of_stock, system, carrier]
     PendingReason:
       type: string
-      description: Lý do đơn mới còn chờ; không có trường này nghĩa là không chờ
-      enum: [awaiting_customer, out_of_stock, discount_approval]
+      description: Lý do đơn mới còn chờ (awaiting_payment chờ khách chuyển khoản, hệ thống đặt); không có trường này nghĩa là không chờ
+      enum: [awaiting_customer, out_of_stock, discount_approval, awaiting_payment]
     CancelReason:
       type: string
-      description: Lý do hủy (Q18, thêm lý do của Nhanh); draft_expired, deleted do hệ thống đặt; duplicate do hệ thống đặt hoặc nhân viên chọn ở kiểu Khách hủy
-      enum: [customer_changed_mind, out_of_stock, unreachable, wrong_info, other, draft_expired, duplicate, wrong_product, shipping_fee_high, no_prepay, slow_delivery, bought_in_store, deleted]
+      description: Lý do hủy (Q18, thêm lý do của Nhanh); draft_expired, payment_timeout (quá hạn chuyển khoản), deleted do hệ thống đặt; duplicate do hệ thống đặt hoặc nhân viên chọn ở kiểu Khách hủy
+      enum: [customer_changed_mind, out_of_stock, unreachable, wrong_info, other, draft_expired, duplicate, wrong_product, shipping_fee_high, no_prepay, slow_delivery, bought_in_store, deleted, payment_timeout]
     CouponRejectReason:
       type: string
       enum: [not_found, disabled, not_started, expired, exhausted, min_subtotal, channel, bound_other, customer_limit, seller, zero_discount]
@@ -23836,7 +23840,7 @@ components:
           format: int64
         reason:
           type: string
-          description: Bỏ trống → bỏ lý do chờ (không bỏ được discount_approval)
+          description: Bỏ trống → bỏ lý do chờ (không bỏ được discount_approval, awaiting_payment)
           enum: [awaiting_customer, out_of_stock]
     CancelOrderRequest:
       type: object

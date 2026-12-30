@@ -27,7 +27,7 @@ type groupOrder struct {
 	group                      orderview.StatusGroup
 }
 
-// groupOrders: 22 kiểu đơn phủ đủ 17 nhãn, 4 loại hủy, đơn đang yêu cầu hủy.
+// groupOrders: 24 kiểu đơn phủ đủ 18 nhãn, 4 loại hủy, đơn đang yêu cầu hủy.
 func groupOrders() []groupOrder {
 	const (
 		none, fresh = orderview.StatusGroup(""), orderview.StatusGroupNew
@@ -42,6 +42,7 @@ func groupOrders() []groupOrder {
 		{steps: []string{"draft"}, group: none},
 		{steps: []string{"new"}, group: fresh},
 		{steps: []string{"new"}, pending: "discount_approval", group: fresh},
+		{steps: []string{"new"}, pending: "awaiting_payment", group: fresh},
 		{steps: []string{"new"}, pending: "awaiting_customer", group: none},
 		{steps: []string{"new"}, pending: "out_of_stock", group: none},
 		{steps: confirmed, group: packing},
@@ -58,6 +59,7 @@ func groupOrders() []groupOrder {
 		{steps: cancelled, cancelReason: "customer_changed_mind", group: back},
 		{steps: cancelled, cancelReason: "out_of_stock", cancelKind: "out_of_stock", group: none},
 		{steps: cancelled, cancelReason: "draft_expired", group: back},
+		{steps: cancelled, cancelReason: "payment_timeout", group: back},
 		{steps: cancelled, cancelReason: "out_of_stock", viaCarrier: true, group: back},
 		{steps: []string{"new", "confirmed", "delivered"}, shipment: "delivered", group: none},
 		{steps: []string{"new", "confirmed", "returned"}, shipment: "returned", group: back},
@@ -248,12 +250,12 @@ func drawOrderColumns(rt *rapid.T) orderColumns {
 	c := orderColumns{
 		axes: orderview.Axes{
 			Status:        draw("status", "draft", "new", "confirmed", "cancel_requested", "cancelled", "delivered", "returned"),
-			PendingReason: draw("pending", "", "awaiting_customer", "out_of_stock", "discount_approval"),
+			PendingReason: draw("pending", "", "awaiting_customer", "out_of_stock", "discount_approval", "awaiting_payment"),
 			PackingStatus: draw("packing", "none", "picking", "packed"),
 			ShipmentStatus: draw("shipment", "", "creating", "awaiting_pickup", "shipping", "delivery_failed", "returning",
 				"returned", "delivered", "cancel_requested", "cancelled"),
 		},
-		reason: draw("reason", "", "customer_changed_mind", "out_of_stock", "duplicate", "deleted", "draft_expired", "other"),
+		reason: draw("reason", "", "customer_changed_mind", "out_of_stock", "duplicate", "deleted", "draft_expired", "payment_timeout", "other"),
 		kind:   draw("kind", "", "customer", "out_of_stock"),
 		via:    rapid.Bool().Draw(rt, "via"),
 	}

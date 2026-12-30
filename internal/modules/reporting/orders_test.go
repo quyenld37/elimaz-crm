@@ -300,7 +300,7 @@ func TestStatusLabelCond_Domain(t *testing.T) {
 	t.Parallel()
 	e := newSetEnv(t)
 	st, pr, pk, ss, ot, axes := labelDomain()
-	if len(axes) != 1680 {
+	if len(axes) != 2100 {
 		t.Fatalf("miền có %d bộ", len(axes))
 	}
 	seen := make([]int, len(axes))
@@ -339,7 +339,7 @@ func TestStatusLabelCond_Domain(t *testing.T) {
 // chưa có vận đơn hiện hành), dạng năm mảng song song và bộ trục.
 func labelDomain() (st, pr, pk, ss, ot []string, axes []orderview.Axes) {
 	for _, s := range []string{"draft", "new", "confirmed", "cancel_requested", "cancelled", "delivered", "returned"} {
-		for _, p := range []string{"", "awaiting_customer", "out_of_stock", "discount_approval"} {
+		for _, p := range []string{"", "awaiting_customer", "out_of_stock", "discount_approval", "awaiting_payment"} {
 			for _, k := range []string{"none", "picking", "packed"} {
 				for _, h := range []string{
 					"", "creating", "awaiting_pickup", "shipping", "cancel_requested", "returning",

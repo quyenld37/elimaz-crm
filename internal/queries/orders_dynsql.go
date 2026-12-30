@@ -290,10 +290,11 @@ func OrderLabelCond(l orderview.LabelKey) (string, error) {
 		orderview.LabelReturned:
 		return "o.status = '" + string(l) + "'", nil
 	case orderview.LabelNew:
-		return "(o.status = 'new' AND o.pending_reason NOT IN ('discount_approval', 'awaiting_customer', 'out_of_stock'))", nil
+		return "(o.status = 'new' AND o.pending_reason NOT IN " +
+			"('discount_approval', 'awaiting_customer', 'out_of_stock', 'awaiting_payment'))", nil
 	case orderview.LabelAwaitingDiscountApproval:
 		return "(o.status = 'new' AND o.pending_reason = 'discount_approval')", nil
-	case orderview.LabelAwaitingCustomer, orderview.LabelOutOfStock:
+	case orderview.LabelAwaitingPayment, orderview.LabelAwaitingCustomer, orderview.LabelOutOfStock:
 		return "(o.status = 'new' AND o.pending_reason = '" + string(l) + "')", nil
 	default:
 		return "", fmt.Errorf("nhãn đơn lạ: %w", ErrInvalidOrderFilter)
@@ -396,7 +397,7 @@ func cancelKindCond(k orderview.CancelKind) (string, error) {
 		notVia    = cancelled + "NOT o.cancelled_via_carrier AND "
 		kind      = "COALESCE(o.cancel_kind, '')"
 		reason    = "COALESCE(o.cancel_reason, '')"
-		system    = "(" + reason + " IN ('draft_expired', 'deleted') OR (" + reason + " = 'duplicate' AND " + kind + " = ''))"
+		system    = "(" + reason + " IN ('draft_expired', 'payment_timeout', 'deleted') OR (" + reason + " = 'duplicate' AND " + kind + " = ''))"
 		outOf     = "(" + kind + " = 'out_of_stock' OR (" + kind + " <> 'customer' AND " + reason + " = 'out_of_stock'))"
 	)
 	switch k {

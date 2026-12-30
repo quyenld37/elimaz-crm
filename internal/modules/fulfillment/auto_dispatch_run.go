@@ -699,7 +699,7 @@ func shipRefused(err error) bool {
 	for _, e := range []error{
 		ErrShipmentExists, ErrOrderNotShippable, ErrOrderNotFound, ErrAccountNotFound, ErrAccountUnavailable,
 		ErrQuoteStale, ErrAddressUnmapped, ErrShipInvalid, ErrItemWeightMissing, order.ErrInvalidTransition, order.ErrNeedsApproval,
-		order.ErrAddressIncomplete, order.ErrVersionConflict, order.ErrNotFound,
+		order.ErrAwaitingPayment, order.ErrAddressIncomplete, order.ErrVersionConflict, order.ErrNotFound,
 	} {
 		if errors.Is(err, e) {
 			return true

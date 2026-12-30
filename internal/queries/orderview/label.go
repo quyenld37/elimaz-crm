@@ -1,7 +1,7 @@
 package orderview
 
 // Axes là ba trục của một đơn. Status là một trong 7 trạng thái đơn; PendingReason (”, awaiting_customer,
-// out_of_stock, discount_approval) chỉ có nghĩa ở draft, new; PackingStatus là none, picking, packed; ShipmentStatus là
+// out_of_stock, discount_approval, awaiting_payment) chỉ có nghĩa ở draft, new; PackingStatus là none, picking, packed; ShipmentStatus là
 // trạng thái của vận đơn hiện hành, "" khi đơn chưa có vận đơn hiện hành. OrderType là loại đơn (ship, exchange,
 // customer_return; rỗng như ship): chỉ đơn trả hàng đổi nhãn (ADR-52).
 type Axes struct {
@@ -15,13 +15,14 @@ const orderTypeReturn = "customer_return"
 // IsReturnOrder báo đơn trả hàng (ADR-52): hàng đang từ khách về shop, không vận đơn, không đóng gói.
 func (a Axes) IsReturnOrder() bool { return a.OrderType == orderTypeReturn }
 
-// LabelKey là khóa của nhãn gộp (17 giá trị, Labels: 16 của M2 cộng sending của M3).
+// LabelKey là khóa của nhãn gộp (18 giá trị, Labels: 16 của M2 cộng sending của M3, awaiting_payment của TT-2).
 type LabelKey string
 
-// 17 nhãn gộp; chú thích là chữ hiển thị trên màn hình.
+// 18 nhãn gộp; chú thích là chữ hiển thị trên màn hình.
 const (
 	LabelDraft                    LabelKey = "draft"                      // Nháp
 	LabelNew                      LabelKey = "new"                        // Mới
+	LabelAwaitingPayment          LabelKey = "awaiting_payment"           // Chờ khách chuyển khoản (TT-2)
 	LabelAwaitingDiscountApproval LabelKey = "awaiting_discount_approval" // Chờ duyệt giảm giá
 	LabelAwaitingCustomer         LabelKey = "awaiting_customer"          // Chờ khách xác nhận
 	LabelOutOfStock               LabelKey = "out_of_stock"               // Chờ hàng (trước gọi Hết hàng; Task 564)
@@ -39,11 +40,11 @@ const (
 	LabelReturned                 LabelKey = "returned"                   // Đã hoàn
 )
 
-// Labels trả đủ 17 nhãn theo thứ tự thanh nhãn của màn danh sách đơn; mỗi lần gọi một slice mới.
+// Labels trả đủ 18 nhãn theo thứ tự thanh nhãn của màn danh sách đơn; mỗi lần gọi một slice mới.
 func Labels() []LabelKey {
 	return []LabelKey{
-		LabelDraft, LabelNew, LabelAwaitingDiscountApproval, LabelAwaitingCustomer, LabelOutOfStock, LabelConfirmed,
-		LabelPacking, LabelPacked, LabelSending, LabelAwaitingPickup, LabelShipping, LabelDeliveryFailed, LabelReturning,
+		LabelDraft, LabelNew, LabelAwaitingPayment, LabelAwaitingDiscountApproval, LabelAwaitingCustomer, LabelOutOfStock,
+		LabelConfirmed, LabelPacking, LabelPacked, LabelSending, LabelAwaitingPickup, LabelShipping, LabelDeliveryFailed, LabelReturning,
 		LabelCancelRequested, LabelCancelled, LabelDelivered, LabelReturned,
 	}
 }
@@ -77,6 +78,8 @@ func Label(a Axes) LabelKey {
 
 func newLabel(pendingReason string) LabelKey {
 	switch pendingReason {
+	case "awaiting_payment":
+		return LabelAwaitingPayment
 	case "discount_approval":
 		return LabelAwaitingDiscountApproval
 	case "awaiting_customer":
@@ -109,11 +112,11 @@ func confirmedLabel(packing, shipment string) LabelKey {
 	return LabelConfirmed
 }
 
-// CustomerLabel là nhãn gộp cho khách (website, Task 196): Label, trừ bốn nhãn chỉ nội bộ (nháp, chờ duyệt giảm, chờ
-// khách, hết hàng) gộp về new để khách không thấy quy trình nội bộ.
+// CustomerLabel là nhãn gộp cho khách (website, Task 196): Label, trừ năm nhãn chỉ nội bộ (nháp, chờ chuyển khoản, chờ
+// duyệt giảm, chờ khách, hết hàng) gộp về new để khách không thấy quy trình nội bộ.
 func CustomerLabel(a Axes) LabelKey {
 	switch l := Label(a); l {
-	case LabelDraft, LabelAwaitingDiscountApproval, LabelAwaitingCustomer, LabelOutOfStock:
+	case LabelDraft, LabelAwaitingPayment, LabelAwaitingDiscountApproval, LabelAwaitingCustomer, LabelOutOfStock:
 		return LabelNew
 	default:
 		return l

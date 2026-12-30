@@ -46,7 +46,7 @@ func (c *countSeed) cancelSeed(t *testing.T) map[orderview.CancelKind][]uuid.UUI
 		},
 		orderview.CancelBySystem: {
 			add("cancelled", "", "duplicate", false), add("cancelled", "", "draft_expired", false),
-			add("cancelled", "", "deleted", false),
+			add("cancelled", "", "deleted", false), add("cancelled", "", "payment_timeout", false),
 		},
 		orderview.CancelByCarrier: {add("cancelled", "", "out_of_stock", true), add("cancelled", "customer", "other", true)},
 	}
@@ -99,7 +99,7 @@ func (c *countSeed) rows(t *testing.T, tx pgx.Tx, f queries.OrderFilter) []queri
 }
 
 // checkKindCounts: đủ 4 loại; mỗi loại đếm = số dòng lọc loại đó = số đơn mong đợi, dòng mang đúng loại và nhãn
-// cancelled; tổng loại = nhãn cancelled = 13; đơn đang yêu cầu hủy chỉ ở nhãn của nó; OrderLabelCounts khớp.
+// cancelled; tổng loại = nhãn cancelled = 14; đơn đang yêu cầu hủy chỉ ở nhãn của nó; OrderLabelCounts khớp.
 func (c *countSeed) checkKindCounts(t *testing.T, tx pgx.Tx, want map[orderview.CancelKind][]uuid.UUID) {
 	t.Helper()
 	got := c.counts(t, tx)
@@ -119,12 +119,12 @@ func (c *countSeed) checkKindCounts(t *testing.T, tx pgx.Tx, want map[orderview.
 			}
 		}
 	}
-	if sum != got.Labels[orderview.LabelCancelled] || sum != 13 || got.Labels[orderview.LabelCancelRequested] != 1 {
-		t.Errorf("tổng loại hủy %d, nhãn cancelled %d (muốn 13), đang yêu cầu hủy %d (muốn 1)", sum,
+	if sum != got.Labels[orderview.LabelCancelled] || sum != 14 || got.Labels[orderview.LabelCancelRequested] != 1 {
+		t.Errorf("tổng loại hủy %d, nhãn cancelled %d (muốn 14), đang yêu cầu hủy %d (muốn 1)", sum,
 			got.Labels[orderview.LabelCancelled], got.Labels[orderview.LabelCancelRequested])
 	}
-	if labels := c.labelCounts(t, tx, queries.OrderFilter{}); labels[orderview.LabelCancelled] != 13 {
-		t.Errorf("OrderLabelCounts cancelled = %d, muốn 13", labels[orderview.LabelCancelled])
+	if labels := c.labelCounts(t, tx, queries.OrderFilter{}); labels[orderview.LabelCancelled] != 14 {
+		t.Errorf("OrderLabelCounts cancelled = %d, muốn 14", labels[orderview.LabelCancelled])
 	}
 }
 

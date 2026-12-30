@@ -146,6 +146,7 @@ describe("orderMenu", () => {
     expect(open).toEqual([
       "draft",
       "new",
+      "awaiting_payment",
       "awaiting_discount_approval",
       "awaiting_customer",
       "out_of_stock",

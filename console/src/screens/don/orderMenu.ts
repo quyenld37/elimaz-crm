@@ -77,6 +77,7 @@ const NEED: Readonly<Record<ActKey, Need | undefined>> = {
 export const UNCONFIRMED: readonly OrderLabel[] = [
   "draft",
   "new",
+  "awaiting_payment",
   "awaiting_discount_approval",
   "awaiting_customer",
   "out_of_stock",
@@ -126,6 +127,7 @@ function entries(o: MenuOrder): readonly Entry[] {
   switch (o.label) {
     case "draft":
     case "new":
+    case "awaiting_payment":
     case "awaiting_discount_approval":
     case "awaiting_customer":
     case "out_of_stock":

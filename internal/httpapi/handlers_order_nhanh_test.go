@@ -27,7 +27,7 @@ func TestOrderAPI_NhanhGroups(t *testing.T) {
 	labels := labelCounts(t, body)
 	groups := countGroups(t, body)
 	if c := groups["confirm"]; c.count != 1 || c.attention != 1 || !slices.Equal(c.labels,
-		[]string{"draft", "new", "awaiting_discount_approval", "awaiting_customer", "out_of_stock"}) {
+		[]string{"draft", "new", "awaiting_payment", "awaiting_discount_approval", "awaiting_customer", "out_of_stock"}) {
 		t.Errorf("nhóm Xác nhận: %+v", c)
 	}
 	if p, c := groups["pack"], groups["cancel"]; p.count != 1 || p.attention != 0 || c.count != 2 || c.attention != 0 ||
