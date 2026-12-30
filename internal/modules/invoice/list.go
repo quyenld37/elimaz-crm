@@ -94,10 +94,7 @@ func ListInvoices(ctx context.Context, tx pgx.Tx, f Filter) (items []Invoice, ne
 	}
 	for _, l := range lines {
 		inv := &items[at[l.InvoiceID]]
-		inv.Lines = append(inv.Lines, Line{
-			LineNo: l.LineNo, Kind: l.Kind, VariantID: l.VariantID, Code: l.Code, Name: l.Name, Unit: l.Unit, Qty: l.Qty,
-			UnitPrice: l.UnitPrice, Amount: l.Amount,
-		})
+		inv.Lines = append(inv.Lines, lineOf(l))
 	}
 	return items, next, nil
 }
@@ -163,5 +160,12 @@ func invoiceOf(r store.ListInvoicesRow) Invoice {
 		Total: r.Total, Version: r.Version, SoldAt: r.SoldAt, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 		Number: r.Number.String, TaxAuthCode: r.TaxAuthCode.String, IssuedAt: r.IssuedAt,
 		OriginRef: r.OriginRef, OriginNumber: r.OriginNumber, Lines: []Line{},
+	}
+}
+
+func lineOf(l store.ListInvoiceLinesRow) Line {
+	return Line{
+		LineNo: l.LineNo, Kind: l.Kind, VariantID: l.VariantID, OrderItemID: l.OrderItemID, Code: l.Code, Name: l.Name,
+		Unit: l.Unit, Qty: l.Qty, UnitPrice: l.UnitPrice, Amount: l.Amount,
 	}
 }

@@ -106,7 +106,7 @@ func PutOrderBuyer(ctx context.Context, tx pgx.Tx, tenantID, sellerID, orderID u
 		return OrderBuyer{}, fmt.Errorf("lưu thông tin xuất hóa đơn của đơn: %w", err)
 	}
 	if found {
-		if err := rebuildLocked(ctx, tx, tenantID, inv.ID, o, &by); err != nil {
+		if _, err := rebuildLocked(ctx, tx, tenantID, inv.ID, o, &by); err != nil {
 			return OrderBuyer{}, err
 		}
 	}

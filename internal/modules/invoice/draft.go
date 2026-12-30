@@ -135,7 +135,8 @@ func draftOrder(ctx context.Context, tx pgx.Tx, tenantID, entityID uuid.UUID, o 
 }
 
 // buildFor đọc điều build cần (phần khách đã nhận của đơn, sản phẩm của các dòng, thông tin xuất hóa đơn của đơn, tên
-// tỉnh xã) rồi dựng. Đơn giao một phần: hóa đơn chỉ gồm phần khách đã nhận; phí ship giữ nguyên của đơn.
+// tỉnh xã) rồi dựng. Đơn giao một phần: hóa đơn chỉ gồm phần khách đã nhận; hàng khách trả mà kho đã nhận cũng không
+// vào hóa đơn (tiền trừ đúng số tiền hàng của phiếu trả); phí ship giữ nguyên của đơn.
 func buildFor(ctx context.Context, tx pgx.Tx, o order.Order, s Settings) (Built, error) {
 	q := store.New(tx)
 	facts := orderFacts{
@@ -148,11 +149,11 @@ func buildFor(ctx context.Context, tx pgx.Tx, o order.Order, s Settings) (Built,
 			NetAmount: it.NetAmount,
 		})
 	}
-	undelivered, err := undeliveredOf(ctx, tx, o)
+	undelivered, back, err := goneOf(ctx, tx, o)
 	if err != nil {
 		return Built{}, err
 	}
-	facts.Items = deliveredItems(facts.Items, undelivered)
+	facts.Items = afterReturns(deliveredItems(facts.Items, undelivered), back)
 	vs, err := variantsOf(ctx, q, o.SellerID, facts.Items)
 	if err != nil {
 		return Built{}, err
@@ -200,11 +201,15 @@ func writeLines(ctx context.Context, q *store.Queries, tenantID, id uuid.UUID, l
 	if len(lines) > 0 {
 		p := store.InsertInvoiceLinesParams{TenantID: tenantID, InvoiceID: id}
 		for _, l := range lines {
-			vid := uuid.Nil
+			vid, item := uuid.Nil, uuid.Nil
 			if l.VariantID != nil {
 				vid = *l.VariantID
 			}
+			if l.OrderItemID != nil {
+				item = *l.OrderItemID
+			}
 			p.LineNos, p.Kinds, p.VariantIds = append(p.LineNos, l.LineNo), append(p.Kinds, l.Kind), append(p.VariantIds, vid)
+			p.OrderItemIds = append(p.OrderItemIds, item)
 			p.Codes, p.Names, p.Units = append(p.Codes, l.Code), append(p.Names, l.Name), append(p.Units, l.Unit)
 			p.Qtys, p.UnitPrices, p.Amounts = append(p.Qtys, l.Qty), append(p.UnitPrices, l.UnitPrice), append(p.Amounts, l.Amount)
 		}
@@ -224,58 +229,85 @@ func editable(status string) bool {
 }
 
 // Rebuild dựng lại các hóa đơn ids (đơn của người bán sellerID) từ đơn và cài đặt hiện tại (sau khi ghép tên, thêm đơn vị tính, sửa cài đặt), trong
-// tx của bên gọi; khóa các hóa đơn theo mã tăng dần. Hóa đơn đang hoặc đã phát hành, hóa đơn không có, đơn không còn:
-// bỏ qua kèm lý do. Lỗi: ErrTooMany.
+// tx của bên gọi; khóa các hóa đơn (và hóa đơn gốc của các hóa đơn điều chỉnh trong ids) theo mã tăng dần. Hóa đơn bán
+// dựng theo phần khách còn giữ, các hóa đơn điều chỉnh chờ của nó bị xóa; hóa đơn điều chỉnh dựng lại theo hóa đơn gốc và
+// phiếu trả (rebuildAdjust). Bỏ qua kèm lý do: hóa đơn đang hoặc đã phát hành, hóa đơn không có, đơn không còn, đơn
+// không còn ở Thành công (SkipOrderNotDelivered), hóa đơn điều chỉnh mà hóa đơn gốc chưa phát hành (SkipBlocked). Lỗi:
+// ErrTooMany.
 func Rebuild(ctx context.Context, tx pgx.Tx, tenantID, sellerID uuid.UUID, ids []uuid.UUID, by uuid.UUID) (BulkResult, error) {
-	rows, res, err := lockForBulk(ctx, tx, ids)
+	rows, res, err := lockForRebuild(ctx, tx, ids)
 	if err != nil {
 		return BulkResult{}, err
 	}
 	for _, r := range rows {
-		if !editable(r.Status) {
-			res.Skipped = append(res.Skipped, BulkSkip{Ref: r.Ref, Code: SkipIssuedLocked})
-			continue
-		}
-		o, err := order.Get(ctx, tx, sellerID, r.OrderID)
-		if errors.Is(err, order.ErrNotFound) {
-			res.Skipped = append(res.Skipped, BulkSkip{Ref: r.Ref, Code: SkipNotFound})
-			continue
+		skip := SkipIssuedLocked
+		switch {
+		case !editable(r.Status):
+		case r.Kind == KindAdjust:
+			skip, err = rebuildAdjust(ctx, tx, tenantID, sellerID, r.ID, &by)
+		default:
+			skip, err = rebuildSale(ctx, tx, tenantID, sellerID, r, &by)
 		}
 		if err != nil {
-			return BulkResult{}, fmt.Errorf("đọc đơn của hóa đơn cần dựng lại: %w", err)
-		}
-		if err := rebuildLocked(ctx, tx, tenantID, r.ID, o, &by); err != nil {
 			return BulkResult{}, err
+		}
+		if skip != "" {
+			res.Skipped = append(res.Skipped, BulkSkip{Ref: r.Ref, Code: skip})
+			continue
 		}
 		res.Done++
 	}
 	return res, nil
 }
 
-// rebuildLocked dựng lại hóa đơn id (bên gọi đã khóa dòng và thấy còn sửa được) từ đơn o: ghi đè phần đầu, thay toàn bộ
-// dòng, thêm một dòng lịch sử.
-func rebuildLocked(ctx context.Context, tx pgx.Tx, tenantID, id uuid.UUID, o order.Order, by *uuid.UUID) error {
+// rebuildSale dựng lại hóa đơn bán r (đã khóa, chưa gửi hãng) từ đơn của nó; trả mã bỏ qua, rỗng là đã làm.
+func rebuildSale(ctx context.Context, tx pgx.Tx, tenantID, sellerID uuid.UUID, r store.LockInvoicesRow, by *uuid.UUID,
+) (skip string, err error) {
+	o, err := order.Get(ctx, tx, sellerID, r.OrderID)
+	if errors.Is(err, order.ErrNotFound) {
+		return SkipNotFound, nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("đọc đơn của hóa đơn cần dựng lại: %w", err)
+	}
+	rebuilt, err := rebuildLocked(ctx, tx, tenantID, r.ID, o, by)
+	if err != nil || rebuilt {
+		return "", err
+	}
+	return SkipOrderNotDelivered, nil
+}
+
+// rebuildLocked dựng lại hóa đơn bán id (bên gọi đã khóa dòng và thấy còn sửa được) từ đơn o: xóa các hóa đơn điều chỉnh
+// chờ của nó (nội dung mới đã trừ hàng trả), ghi đè phần đầu, thay toàn bộ dòng, thêm một dòng lịch sử. Đơn không còn ở
+// Thành công (đã lùi trạng thái, hãng hoàn) thì không đổi gì, rebuilt false.
+func rebuildLocked(ctx context.Context, tx pgx.Tx, tenantID, id uuid.UUID, o order.Order, by *uuid.UUID) (rebuilt bool, err error) {
+	if o.Status != order.StatusDelivered {
+		return false, nil
+	}
 	s, _, err := GetSettings(ctx, tx)
 	if err != nil {
-		return err
+		return false, err
 	}
 	b, err := buildFor(ctx, tx, o, s)
 	if err != nil {
-		return err
+		return false, err
 	}
 	q := store.New(tx)
+	if _, err := dropAdjusts(ctx, q, []uuid.UUID{id}, false); err != nil {
+		return false, err
+	}
 	err = q.UpdateRebuiltInvoice(ctx, store.UpdateRebuiltInvoiceParams{
 		ID: id, Status: b.Status, Reason: b.Reason, ErrorText: b.ErrorText, BuyerName: b.Buyer.Name,
 		BuyerPhone: string(b.Buyer.Phone), BuyerAddress: string(b.Buyer.Address), BuyerTaxCode: b.Buyer.TaxCode,
 		PayMethod: b.PayMethod, Total: b.Total, SoldAt: o.CreatedAt, Channel: o.Channel,
 	})
 	if err != nil {
-		return fmt.Errorf("ghi hóa đơn dựng lại: %w", err)
+		return false, fmt.Errorf("ghi hóa đơn dựng lại: %w", err)
 	}
 	if err := q.DeleteInvoiceLines(ctx, []uuid.UUID{id}); err != nil {
-		return fmt.Errorf("xóa dòng cũ của hóa đơn: %w", err)
+		return false, fmt.Errorf("xóa dòng cũ của hóa đơn: %w", err)
 	}
-	return writeLines(ctx, q, tenantID, id, b.Lines, EventRebuilt, by)
+	return true, writeLines(ctx, q, tenantID, id, b.Lines, EventRebuilt, by)
 }
 
 // Delete xóa các hóa đơn ids đang là nháp hoặc cần xử lý, trong tx của bên gọi (xóa xong, đơn tạo lại hóa đơn được).
@@ -300,32 +332,50 @@ func Delete(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (BulkResult, error)
 		return res, nil
 	}
 	q := store.New(tx)
+	if _, err := dropAdjusts(ctx, q, gone, false); err != nil { // hóa đơn điều chỉnh chờ của hóa đơn bán bị xóa
+		return BulkResult{}, err
+	}
 	if err := q.DeleteInvoiceLines(ctx, gone); err != nil {
 		return BulkResult{}, fmt.Errorf("xóa dòng của hóa đơn nháp: %w", err)
 	}
 	if err := q.DeleteInvoiceEvents(ctx, gone); err != nil {
 		return BulkResult{}, fmt.Errorf("xóa lịch sử của hóa đơn nháp: %w", err)
 	}
-	n, err := q.DeleteInvoices(ctx, gone)
-	if err != nil {
+	if _, err := q.DeleteInvoices(ctx, gone); err != nil {
 		return BulkResult{}, fmt.Errorf("xóa hóa đơn nháp: %w", err)
 	}
-	res.Done = int(n)
+	res.Done = len(gone) // đã khóa và thấy là nháp, cần xử lý; hóa đơn điều chỉnh trong ids có thể đã đi cùng hóa đơn gốc ở bước trên
 	return res, nil
 }
 
 // lockForBulk khóa các hóa đơn ids (bỏ mã lặp) theo mã tăng dần; mã không có hóa đơn vào Skipped với SkipNotFound.
 func lockForBulk(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) ([]store.LockInvoicesRow, BulkResult, error) {
+	return lockWith(ctx, tx, ids, nil)
+}
+
+// lockForRebuild là lockForBulk khóa thêm hóa đơn gốc của các hóa đơn điều chỉnh trong ids, cùng một lượt theo mã tăng
+// dần (hóa đơn gốc không đổi sau khi chèn nên đọc trước khi khóa là đủ); chỉ trả các hóa đơn trong ids.
+func lockForRebuild(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) ([]store.LockInvoicesRow, BulkResult, error) {
+	origins, err := store.New(tx).AdjustOrigins(ctx, ids)
+	if err != nil {
+		return nil, BulkResult{}, fmt.Errorf("đọc hóa đơn gốc của hóa đơn điều chỉnh: %w", err)
+	}
+	return lockWith(ctx, tx, ids, origins)
+}
+
+// lockWith khóa các hóa đơn ids và extra theo mã tăng dần, trả các hóa đơn trong ids.
+func lockWith(ctx context.Context, tx pgx.Tx, ids, extra []uuid.UUID) ([]store.LockInvoicesRow, BulkResult, error) {
 	ids = slices.Clone(ids)
 	slices.SortFunc(ids, func(a, b uuid.UUID) int { return strings.Compare(a.String(), b.String()) })
 	ids = slices.Compact(ids)
 	if len(ids) == 0 || len(ids) > MaxBulk {
 		return nil, BulkResult{}, ErrTooMany
 	}
-	rows, err := store.New(tx).LockInvoices(ctx, ids)
+	rows, err := store.New(tx).LockInvoices(ctx, slices.Concat(ids, extra))
 	if err != nil {
 		return nil, BulkResult{}, fmt.Errorf("khóa hóa đơn: %w", err)
 	}
+	rows = slices.DeleteFunc(rows, func(r store.LockInvoicesRow) bool { return !slices.Contains(ids, r.ID) })
 	res := BulkResult{Skipped: []BulkSkip{}}
 	for range len(ids) - len(rows) {
 		res.Skipped = append(res.Skipped, BulkSkip{Code: SkipNotFound})

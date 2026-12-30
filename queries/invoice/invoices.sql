@@ -64,13 +64,15 @@ DELETE FROM invoice.invoices
 WHERE id = ANY (@ids::uuid[]) AND status IN ('todo', 'draft');
 
 -- name: InsertInvoiceLines :exec
--- Chèn các dòng đã dựng của một hóa đơn; variant_ids là uuid toàn số 0 ở dòng phí vận chuyển, chiết khấu (lưu NULL).
+-- Chèn các dòng đã dựng của một hóa đơn; variant_ids, order_item_ids là uuid toàn số 0 ở dòng phí vận chuyển, chiết
+-- khấu (lưu NULL).
 INSERT INTO invoice.invoice_lines (tenant_id, invoice_id, line_no, kind, variant_id, code, name, unit, qty,
-                                   unit_price, amount)
+                                   unit_price, amount, order_item_id)
 SELECT @tenant_id::uuid, @invoice_id::uuid, unnest(@line_nos::int[]), unnest(@kinds::text[]),
        NULLIF(unnest(@variant_ids::uuid[]), '00000000-0000-0000-0000-000000000000'::uuid), unnest(@codes::text[]),
        unnest(@names::text[]), unnest(@units::text[]), unnest(@qtys::int[]), unnest(@unit_prices::bigint[]),
-       unnest(@amounts::bigint[]);
+       unnest(@amounts::bigint[]),
+       NULLIF(unnest(@order_item_ids::uuid[]), '00000000-0000-0000-0000-000000000000'::uuid);
 
 -- name: InsertInvoiceEvent :exec
 INSERT INTO invoice.invoice_events (tenant_id, invoice_id, kind, by)
@@ -113,7 +115,7 @@ FROM invoice.invoices AS i
 WHERE ord.order_visible(i.order_id);
 
 -- name: ListInvoiceLines :many
-SELECT invoice_id, line_no, kind, variant_id, code, name, unit, qty, unit_price, amount
+SELECT invoice_id, line_no, kind, variant_id, code, name, unit, qty, unit_price, amount, order_item_id
 FROM invoice.invoice_lines
 WHERE invoice_id = ANY (@invoice_ids::uuid[])
 ORDER BY invoice_id, line_no;
@@ -225,3 +227,110 @@ SET polled_at = now()
 FROM picked
 WHERE i.id = picked.id
 RETURNING i.id;
+
+-- Hóa đơn điều chỉnh (PR HD-5). Mọi đường lập, dựng lại hóa đơn điều chỉnh giữ khóa theo đơn (LockOrderInvoice) rồi khóa
+-- dòng hóa đơn gốc FOR UPDATE trước khi đọc các hóa đơn điều chỉnh đã có: hai phiếu trả về cùng lúc xếp hàng ở đó, nên
+-- số thứ tự DC không trùng và tổng điều chỉnh không vượt hóa đơn gốc.
+
+-- name: LockAdjustOrigin :one
+-- Khóa hóa đơn bán của đơn trước khi lập hóa đơn điều chỉnh hoặc đổi, xóa nháp theo phiếu trả.
+SELECT id, status, total, (tax_auth_code IS NOT NULL)::bool AS has_tax_code
+FROM invoice.invoices
+WHERE order_id = @order_id AND kind = 'sale'
+FOR UPDATE;
+
+-- name: AdjustOrigins :many
+-- Hóa đơn gốc của các hóa đơn điều chỉnh trong ids (origin_id không đổi sau khi chèn): lệnh Tạo lại khóa chúng cùng
+-- lượt, theo mã tăng dần.
+SELECT DISTINCT origin_id::uuid AS origin_id
+FROM invoice.invoices
+WHERE id = ANY (@ids::uuid[]) AND origin_id IS NOT NULL;
+
+-- name: AdjustFacts :one
+-- Hóa đơn điều chỉnh và hóa đơn gốc của nó, cho lệnh Tạo lại (bên gọi đã khóa cả hai dòng).
+SELECT a.status, a.return_id, a.order_id, o.id AS origin_id, o.status AS origin_status, o.total AS origin_total,
+       (o.tax_auth_code IS NOT NULL)::bool AS origin_has_tax_code
+FROM invoice.invoices AS a
+JOIN invoice.invoices AS o ON o.id = a.origin_id
+WHERE a.id = @id AND a.kind = 'adjust';
+
+-- name: PriorAdjustLines :many
+-- Dòng của các hóa đơn điều chỉnh khác (trừ @except_id) của hóa đơn gốc, mọi trạng thái trừ Không xuất hóa đơn: phần đã
+-- giảm trên từng dòng của hóa đơn gốc. Bên gọi đã khóa hóa đơn gốc.
+SELECT l.line_no, l.qty, l.amount
+FROM invoice.invoice_lines AS l
+JOIN invoice.invoices AS a ON a.id = l.invoice_id
+WHERE a.origin_id = @origin_id::uuid AND a.status <> 'skipped' AND a.id <> @except_id::uuid;
+
+-- name: ReturnAdjust :one
+-- Hóa đơn điều chỉnh đã lập cho phiếu trả (mỗi phiếu tối đa một).
+SELECT id
+FROM invoice.invoices
+WHERE return_id = @return_id::uuid;
+
+-- name: LockPendingAdjusts :many
+-- Khóa các hóa đơn điều chỉnh chưa gửi hãng của các hóa đơn gốc, theo mã tăng dần. reversal_only: chỉ hóa đơn lập lúc
+-- đơn bị lùi Thành công (chưa gắn phiếu trả).
+SELECT id, status
+FROM invoice.invoices
+WHERE origin_id = ANY (@origin_ids::uuid[]) AND status IN ('todo', 'draft', 'skipped')
+  AND (NOT @reversal_only::bool OR return_id IS NULL)
+ORDER BY id
+FOR UPDATE;
+
+-- name: DeleteAdjustInvoices :exec
+-- Xóa hóa đơn điều chỉnh chưa gửi hãng (bên gọi đã khóa dòng, đã xóa dòng hàng và lịch sử).
+DELETE FROM invoice.invoices
+WHERE id = ANY (@ids::uuid[]) AND kind = 'adjust' AND status IN ('todo', 'draft', 'skipped');
+
+-- name: InsertAdjustInvoice :one
+-- Chèn hóa đơn điều chỉnh của hóa đơn gốc (đã khóa): số thứ tự kế tiếp, mã tham chiếu <mã gốc>-DC<số>, người mua, hình
+-- thức thanh toán, ngày bán chép từ hóa đơn gốc. Phiếu trả đã có hóa đơn điều chỉnh (sự kiện tới lần hai) thì không
+-- chèn và trả 0 dòng.
+INSERT INTO invoice.invoices (tenant_id, entity_id, ref, order_id, order_code, channel, kind, origin_id, seq, return_id,
+                              status, action, reason, error_text, buyer_name, buyer_phone, buyer_address,
+                              buyer_tax_code, pay_method, total, sold_at)
+SELECT o.tenant_id, o.entity_id, o.ref || '-DC' || n.seq, o.order_id, o.order_code, o.channel, 'adjust', o.id, n.seq,
+       sqlc.narg(return_id)::uuid, @status, 'adjust', @reason, @error_text, o.buyer_name, o.buyer_phone,
+       o.buyer_address, o.buyer_tax_code, o.pay_method, @total, o.sold_at
+FROM invoice.invoices AS o
+CROSS JOIN LATERAL (SELECT coalesce(max(a.seq), 0) + 1 AS seq
+                    FROM invoice.invoices AS a
+                    WHERE a.origin_id = o.id) AS n
+WHERE o.id = @origin_id::uuid AND o.kind = 'sale'
+ON CONFLICT DO NOTHING
+RETURNING id;
+
+-- name: UpdateAdjustInvoice :exec
+-- Ghi kết quả dựng lại hóa đơn điều chỉnh chưa gửi hãng (bên gọi đã khóa dòng); return_id khác NULL: gắn phiếu trả.
+UPDATE invoice.invoices
+SET status = @status, reason = @reason, error_text = @error_text, total = @total,
+    return_id = coalesce(sqlc.narg(return_id)::uuid, return_id), version = version + 1, updated_at = now()
+WHERE id = @id AND kind = 'adjust' AND status IN ('todo', 'draft', 'skipped');
+
+-- name: PromoteAdjusts :exec
+-- Hóa đơn gốc vừa phát hành hoặc vừa có mã cơ quan thuế: các hóa đơn điều chỉnh của nó đang chờ (lập lúc hóa đơn gốc
+-- còn Đang phát hành, hoặc chờ mã cơ quan thuế) sang nháp; hóa đơn gốc chưa có mã thì sang chờ mã. Khóa theo mã tăng dần.
+WITH waiting AS MATERIALIZED (
+    SELECT a.id
+    FROM invoice.invoices AS a
+    WHERE a.origin_id = @origin_id::uuid AND a.status = 'todo' AND a.return_id IS NOT NULL
+      AND (a.reason = 'noTaxCode' OR a.error_text = @waiting_text::text)
+    ORDER BY a.id
+    FOR UPDATE
+)
+UPDATE invoice.invoices AS i
+SET status = CASE WHEN o.tax_auth_code IS NULL THEN 'todo' ELSE 'draft' END,
+    reason = CASE WHEN o.tax_auth_code IS NULL THEN 'noTaxCode' ELSE '' END,
+    error_text = CASE WHEN o.tax_auth_code IS NULL THEN @no_tax_text::text ELSE '' END,
+    version = i.version + 1, updated_at = now()
+FROM waiting, invoice.invoices AS o
+WHERE i.id = waiting.id AND o.id = @origin_id::uuid AND o.status = 'issued';
+
+-- name: BlockSaleWithAdjusts :execrows
+-- Hóa đơn bán vừa về nháp sau một lần phát hành không xong mà trong lúc đó đã có hóa đơn điều chỉnh chờ (hàng trả, đơn
+-- lùi trạng thái): đưa về Cần xử lý, để không phát hành lại nội dung cũ trước khi Tạo lại.
+UPDATE invoice.invoices AS i
+SET status = 'todo', error_text = @error_text, version = i.version + 1, updated_at = now()
+WHERE i.id = @id AND i.kind = 'sale' AND i.status = 'draft'
+  AND EXISTS (SELECT 1 FROM invoice.invoices AS a WHERE a.origin_id = i.id AND a.status IN ('todo', 'draft'));

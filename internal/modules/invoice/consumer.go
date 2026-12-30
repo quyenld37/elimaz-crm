@@ -18,24 +18,51 @@ import (
 // ConsumerName là tên consumer lập hóa đơn nháp khi đơn giao thành công.
 const ConsumerName = "invoice_draft"
 
-// draftConsumer nghe order.delivered và lập hóa đơn của đơn (plan hoa-don-dien-tu-may-chu, PR HD-3). Chạy trong tx của
-// sổ consumer, không gọi mạng, không khóa dòng đơn. Sự kiện phát lại, hay đơn giao một phần rồi giao nốt, vẫn ra đúng
-// một hóa đơn (ref là mã đơn).
+// draftConsumer nghe order.delivered và lập hóa đơn của đơn (plan hoa-don-dien-tu-may-chu, PR HD-3); nghe
+// order.delivery_reversed, order.returned, order.partially_returned để xóa, dựng lại nháp hoặc lập hóa đơn điều chỉnh
+// (PR HD-5, adjust.go). Chạy trong tx của sổ consumer, không gọi mạng, không khóa dòng đơn. Sự kiện phát lại, hay đơn
+// giao một phần rồi giao nốt, vẫn ra đúng một hóa đơn bán (ref là mã đơn) và mỗi phiếu trả một hóa đơn điều chỉnh.
 type draftConsumer struct{ queue queue.JobQueue }
 
 // Name trả tên consumer.
 func (draftConsumer) Name() string { return ConsumerName }
 
 // Topics trả các topic consumer nghe.
-func (draftConsumer) Topics() []string { return []string{order.TopicOrderDelivered} }
+func (draftConsumer) Topics() []string {
+	return []string{
+		order.TopicOrderDelivered, order.TopicOrderDeliveryReversed, order.TopicOrderReturned,
+		order.TopicOrderPartiallyReturned,
+	}
+}
 
-// Handle lập hóa đơn cho đơn của sự kiện e; cài đặt "Tự động phát hành hóa đơn" thì hóa đơn vừa lập mà là nháp (không vi
-// phạm luật chặn nào) được xếp lệnh phát hành ngay trong cùng transaction. Bỏ qua (không lỗi) khi dòng Đơn hàng tắt, kiểu tự tạo là manual, đơn không
-// còn, đơn không được lập hóa đơn (invoiceable), shop chưa có pháp nhân dùng được.
+// Handle chia sự kiện e theo topic: đơn giao thành công (onDelivered), đơn lùi Thành công (onReversed), kho nhận phiếu
+// trả, phiếu hoàn (onReturned). Payload hỏng → queue.ErrPermanent.
 func (c draftConsumer) Handle(ctx context.Context, e events.StoredEvent, tx pgx.Tx) error {
+	if e.Topic == order.TopicOrderReturned || e.Topic == order.TopicOrderPartiallyReturned {
+		var p order.ReturnReceived
+		if err := json.Unmarshal(e.Payload, &p); err != nil {
+			return badPayload(e.ID)
+		}
+		return c.onReturned(ctx, tx, e.TenantID, p)
+	}
 	var p order.Changed
 	if err := json.Unmarshal(e.Payload, &p); err != nil {
-		return fmt.Errorf("sự kiện %s: payload sai: %w", e.ID, queue.ErrPermanent)
+		return badPayload(e.ID)
+	}
+	if e.Topic == order.TopicOrderDeliveryReversed {
+		return c.onReversed(ctx, tx, e.TenantID, p)
+	}
+	return c.onDelivered(ctx, tx, e.TenantID, p)
+}
+
+// onDelivered lập hóa đơn cho đơn vừa giao; cài đặt "Tự động phát hành hóa đơn" thì hóa đơn vừa lập mà là nháp (không vi
+// phạm luật chặn nào) được xếp lệnh phát hành ngay trong cùng transaction. Đơn đã có hóa đơn bán (sự kiện phát lại, đơn
+// lùi Thành công rồi giao lại): không lập nữa, chỉ xóa hóa đơn điều chỉnh chờ lập lúc lùi. Bỏ qua (không lỗi) khi dòng
+// Đơn hàng tắt, kiểu tự tạo là manual, đơn không còn, đơn không được lập hóa đơn (invoiceable), shop chưa có pháp nhân
+// dùng được.
+func (c draftConsumer) onDelivered(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, p order.Changed) error {
+	if had, err := onRedelivered(ctx, tx, p.OrderID); had || err != nil {
+		return err
 	}
 	s, _, err := GetSettings(ctx, tx)
 	if err != nil {
@@ -61,11 +88,11 @@ func (c draftConsumer) Handle(ctx context.Context, e events.StoredEvent, tx pgx.
 	if err != nil {
 		return err
 	}
-	id, created, err := draftOrder(ctx, tx, e.TenantID, ent.ID, o, s, nil)
+	id, created, err := draftOrder(ctx, tx, tenantID, ent.ID, o, s, nil)
 	if err != nil || !created || s.Apply != ApplyIssue {
 		return err
 	}
-	_, err = startIssue(ctx, tx, c.queue, e.TenantID, id, nil)
+	_, err = startIssue(ctx, tx, c.queue, tenantID, id, nil)
 	return err
 }
 

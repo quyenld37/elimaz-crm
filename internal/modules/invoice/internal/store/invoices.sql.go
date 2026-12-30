@@ -13,6 +13,90 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const adjustFacts = `-- name: AdjustFacts :one
+SELECT a.status, a.return_id, a.order_id, o.id AS origin_id, o.status AS origin_status, o.total AS origin_total,
+       (o.tax_auth_code IS NOT NULL)::bool AS origin_has_tax_code
+FROM invoice.invoices AS a
+JOIN invoice.invoices AS o ON o.id = a.origin_id
+WHERE a.id = $1 AND a.kind = 'adjust'
+`
+
+type AdjustFactsRow struct {
+	Status           string
+	ReturnID         *uuid.UUID
+	OrderID          uuid.UUID
+	OriginID         uuid.UUID
+	OriginStatus     string
+	OriginTotal      int64
+	OriginHasTaxCode bool
+}
+
+// Hóa đơn điều chỉnh và hóa đơn gốc của nó, cho lệnh Tạo lại (bên gọi đã khóa cả hai dòng).
+func (q *Queries) AdjustFacts(ctx context.Context, id uuid.UUID) (AdjustFactsRow, error) {
+	row := q.db.QueryRow(ctx, adjustFacts, id)
+	var i AdjustFactsRow
+	err := row.Scan(
+		&i.Status,
+		&i.ReturnID,
+		&i.OrderID,
+		&i.OriginID,
+		&i.OriginStatus,
+		&i.OriginTotal,
+		&i.OriginHasTaxCode,
+	)
+	return i, err
+}
+
+const adjustOrigins = `-- name: AdjustOrigins :many
+SELECT DISTINCT origin_id::uuid AS origin_id
+FROM invoice.invoices
+WHERE id = ANY ($1::uuid[]) AND origin_id IS NOT NULL
+`
+
+// Hóa đơn gốc của các hóa đơn điều chỉnh trong ids (origin_id không đổi sau khi chèn): lệnh Tạo lại khóa chúng cùng
+// lượt, theo mã tăng dần.
+func (q *Queries) AdjustOrigins(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, adjustOrigins, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var origin_id uuid.UUID
+		if err := rows.Scan(&origin_id); err != nil {
+			return nil, err
+		}
+		items = append(items, origin_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const blockSaleWithAdjusts = `-- name: BlockSaleWithAdjusts :execrows
+UPDATE invoice.invoices AS i
+SET status = 'todo', error_text = $1, version = i.version + 1, updated_at = now()
+WHERE i.id = $2 AND i.kind = 'sale' AND i.status = 'draft'
+  AND EXISTS (SELECT 1 FROM invoice.invoices AS a WHERE a.origin_id = i.id AND a.status IN ('todo', 'draft'))
+`
+
+type BlockSaleWithAdjustsParams struct {
+	ErrorText string
+	ID        uuid.UUID
+}
+
+// Hóa đơn bán vừa về nháp sau một lần phát hành không xong mà trong lúc đó đã có hóa đơn điều chỉnh chờ (hàng trả, đơn
+// lùi trạng thái): đưa về Cần xử lý, để không phát hành lại nội dung cũ trước khi Tạo lại.
+func (q *Queries) BlockSaleWithAdjusts(ctx context.Context, arg BlockSaleWithAdjustsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, blockSaleWithAdjusts, arg.ErrorText, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const countInvoices = `-- name: CountInvoices :one
 SELECT count(*) FILTER (WHERE i.status = 'todo') AS todo, count(*) FILTER (WHERE i.status = 'draft') AS draft,
        count(*) FILTER (WHERE i.status = 'issuing') AS issuing, count(*) FILTER (WHERE i.status = 'issued') AS issued,
@@ -41,6 +125,17 @@ func (q *Queries) CountInvoices(ctx context.Context) (CountInvoicesRow, error) {
 		&i.Skipped,
 	)
 	return i, err
+}
+
+const deleteAdjustInvoices = `-- name: DeleteAdjustInvoices :exec
+DELETE FROM invoice.invoices
+WHERE id = ANY ($1::uuid[]) AND kind = 'adjust' AND status IN ('todo', 'draft', 'skipped')
+`
+
+// Xóa hóa đơn điều chỉnh chưa gửi hãng (bên gọi đã khóa dòng, đã xóa dòng hàng và lịch sử).
+func (q *Queries) DeleteAdjustInvoices(ctx context.Context, ids []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteAdjustInvoices, ids)
+	return err
 }
 
 const deleteInvoiceEvents = `-- name: DeleteInvoiceEvents :exec
@@ -178,6 +273,48 @@ func (q *Queries) HasIssuingInvoices(ctx context.Context) (bool, error) {
 	return exists, err
 }
 
+const insertAdjustInvoice = `-- name: InsertAdjustInvoice :one
+INSERT INTO invoice.invoices (tenant_id, entity_id, ref, order_id, order_code, channel, kind, origin_id, seq, return_id,
+                              status, action, reason, error_text, buyer_name, buyer_phone, buyer_address,
+                              buyer_tax_code, pay_method, total, sold_at)
+SELECT o.tenant_id, o.entity_id, o.ref || '-DC' || n.seq, o.order_id, o.order_code, o.channel, 'adjust', o.id, n.seq,
+       $1::uuid, $2, 'adjust', $3, $4, o.buyer_name, o.buyer_phone,
+       o.buyer_address, o.buyer_tax_code, o.pay_method, $5, o.sold_at
+FROM invoice.invoices AS o
+CROSS JOIN LATERAL (SELECT coalesce(max(a.seq), 0) + 1 AS seq
+                    FROM invoice.invoices AS a
+                    WHERE a.origin_id = o.id) AS n
+WHERE o.id = $6::uuid AND o.kind = 'sale'
+ON CONFLICT DO NOTHING
+RETURNING id
+`
+
+type InsertAdjustInvoiceParams struct {
+	ReturnID  *uuid.UUID
+	Status    string
+	Reason    string
+	ErrorText string
+	Total     int64
+	OriginID  uuid.UUID
+}
+
+// Chèn hóa đơn điều chỉnh của hóa đơn gốc (đã khóa): số thứ tự kế tiếp, mã tham chiếu <mã gốc>-DC<số>, người mua, hình
+// thức thanh toán, ngày bán chép từ hóa đơn gốc. Phiếu trả đã có hóa đơn điều chỉnh (sự kiện tới lần hai) thì không
+// chèn và trả 0 dòng.
+func (q *Queries) InsertAdjustInvoice(ctx context.Context, arg InsertAdjustInvoiceParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, insertAdjustInvoice,
+		arg.ReturnID,
+		arg.Status,
+		arg.Reason,
+		arg.ErrorText,
+		arg.Total,
+		arg.OriginID,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const insertInvoice = `-- name: InsertInvoice :one
 INSERT INTO invoice.invoices (tenant_id, entity_id, ref, order_id, order_code, channel, status, reason,
                               error_text, buyer_name, buyer_phone, buyer_address, buyer_tax_code, pay_method, total,
@@ -258,28 +395,31 @@ func (q *Queries) InsertInvoiceEvent(ctx context.Context, arg InsertInvoiceEvent
 
 const insertInvoiceLines = `-- name: InsertInvoiceLines :exec
 INSERT INTO invoice.invoice_lines (tenant_id, invoice_id, line_no, kind, variant_id, code, name, unit, qty,
-                                   unit_price, amount)
+                                   unit_price, amount, order_item_id)
 SELECT $1::uuid, $2::uuid, unnest($3::int[]), unnest($4::text[]),
        NULLIF(unnest($5::uuid[]), '00000000-0000-0000-0000-000000000000'::uuid), unnest($6::text[]),
        unnest($7::text[]), unnest($8::text[]), unnest($9::int[]), unnest($10::bigint[]),
-       unnest($11::bigint[])
+       unnest($11::bigint[]),
+       NULLIF(unnest($12::uuid[]), '00000000-0000-0000-0000-000000000000'::uuid)
 `
 
 type InsertInvoiceLinesParams struct {
-	TenantID   uuid.UUID
-	InvoiceID  uuid.UUID
-	LineNos    []int32
-	Kinds      []string
-	VariantIds []uuid.UUID
-	Codes      []string
-	Names      []string
-	Units      []string
-	Qtys       []int32
-	UnitPrices []int64
-	Amounts    []int64
+	TenantID     uuid.UUID
+	InvoiceID    uuid.UUID
+	LineNos      []int32
+	Kinds        []string
+	VariantIds   []uuid.UUID
+	Codes        []string
+	Names        []string
+	Units        []string
+	Qtys         []int32
+	UnitPrices   []int64
+	Amounts      []int64
+	OrderItemIds []uuid.UUID
 }
 
-// Chèn các dòng đã dựng của một hóa đơn; variant_ids là uuid toàn số 0 ở dòng phí vận chuyển, chiết khấu (lưu NULL).
+// Chèn các dòng đã dựng của một hóa đơn; variant_ids, order_item_ids là uuid toàn số 0 ở dòng phí vận chuyển, chiết
+// khấu (lưu NULL).
 func (q *Queries) InsertInvoiceLines(ctx context.Context, arg InsertInvoiceLinesParams) error {
 	_, err := q.db.Exec(ctx, insertInvoiceLines,
 		arg.TenantID,
@@ -293,6 +433,7 @@ func (q *Queries) InsertInvoiceLines(ctx context.Context, arg InsertInvoiceLines
 		arg.Qtys,
 		arg.UnitPrices,
 		arg.Amounts,
+		arg.OrderItemIds,
 	)
 	return err
 }
@@ -415,23 +556,24 @@ func (q *Queries) ListInvoiceEvents(ctx context.Context, invoiceID uuid.UUID) ([
 }
 
 const listInvoiceLines = `-- name: ListInvoiceLines :many
-SELECT invoice_id, line_no, kind, variant_id, code, name, unit, qty, unit_price, amount
+SELECT invoice_id, line_no, kind, variant_id, code, name, unit, qty, unit_price, amount, order_item_id
 FROM invoice.invoice_lines
 WHERE invoice_id = ANY ($1::uuid[])
 ORDER BY invoice_id, line_no
 `
 
 type ListInvoiceLinesRow struct {
-	InvoiceID uuid.UUID
-	LineNo    int32
-	Kind      string
-	VariantID *uuid.UUID
-	Code      string
-	Name      string
-	Unit      string
-	Qty       int32
-	UnitPrice int64
-	Amount    int64
+	InvoiceID   uuid.UUID
+	LineNo      int32
+	Kind        string
+	VariantID   *uuid.UUID
+	Code        string
+	Name        string
+	Unit        string
+	Qty         int32
+	UnitPrice   int64
+	Amount      int64
+	OrderItemID *uuid.UUID
 }
 
 func (q *Queries) ListInvoiceLines(ctx context.Context, invoiceIds []uuid.UUID) ([]ListInvoiceLinesRow, error) {
@@ -454,6 +596,7 @@ func (q *Queries) ListInvoiceLines(ctx context.Context, invoiceIds []uuid.UUID) 
 			&i.Qty,
 			&i.UnitPrice,
 			&i.Amount,
+			&i.OrderItemID,
 		); err != nil {
 			return nil, err
 		}
@@ -604,6 +747,37 @@ func (q *Queries) ListInvoices(ctx context.Context, arg ListInvoicesParams) ([]L
 	return items, nil
 }
 
+const lockAdjustOrigin = `-- name: LockAdjustOrigin :one
+
+SELECT id, status, total, (tax_auth_code IS NOT NULL)::bool AS has_tax_code
+FROM invoice.invoices
+WHERE order_id = $1 AND kind = 'sale'
+FOR UPDATE
+`
+
+type LockAdjustOriginRow struct {
+	ID         uuid.UUID
+	Status     string
+	Total      int64
+	HasTaxCode bool
+}
+
+// Hóa đơn điều chỉnh (PR HD-5). Mọi đường lập, dựng lại hóa đơn điều chỉnh giữ khóa theo đơn (LockOrderInvoice) rồi khóa
+// dòng hóa đơn gốc FOR UPDATE trước khi đọc các hóa đơn điều chỉnh đã có: hai phiếu trả về cùng lúc xếp hàng ở đó, nên
+// số thứ tự DC không trùng và tổng điều chỉnh không vượt hóa đơn gốc.
+// Khóa hóa đơn bán của đơn trước khi lập hóa đơn điều chỉnh hoặc đổi, xóa nháp theo phiếu trả.
+func (q *Queries) LockAdjustOrigin(ctx context.Context, orderID uuid.UUID) (LockAdjustOriginRow, error) {
+	row := q.db.QueryRow(ctx, lockAdjustOrigin, orderID)
+	var i LockAdjustOriginRow
+	err := row.Scan(
+		&i.ID,
+		&i.Status,
+		&i.Total,
+		&i.HasTaxCode,
+	)
+	return i, err
+}
+
 const lockInvoices = `-- name: LockInvoices :many
 SELECT id, ref, order_id, kind, status
 FROM invoice.invoices
@@ -661,6 +835,47 @@ SELECT pg_advisory_xact_lock(hashtextextended('invoice.order:' || current_settin
 func (q *Queries) LockOrderInvoice(ctx context.Context, orderID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, lockOrderInvoice, orderID)
 	return err
+}
+
+const lockPendingAdjusts = `-- name: LockPendingAdjusts :many
+SELECT id, status
+FROM invoice.invoices
+WHERE origin_id = ANY ($1::uuid[]) AND status IN ('todo', 'draft', 'skipped')
+  AND (NOT $2::bool OR return_id IS NULL)
+ORDER BY id
+FOR UPDATE
+`
+
+type LockPendingAdjustsParams struct {
+	OriginIds    []uuid.UUID
+	ReversalOnly bool
+}
+
+type LockPendingAdjustsRow struct {
+	ID     uuid.UUID
+	Status string
+}
+
+// Khóa các hóa đơn điều chỉnh chưa gửi hãng của các hóa đơn gốc, theo mã tăng dần. reversal_only: chỉ hóa đơn lập lúc
+// đơn bị lùi Thành công (chưa gắn phiếu trả).
+func (q *Queries) LockPendingAdjusts(ctx context.Context, arg LockPendingAdjustsParams) ([]LockPendingAdjustsRow, error) {
+	rows, err := q.db.Query(ctx, lockPendingAdjusts, arg.OriginIds, arg.ReversalOnly)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockPendingAdjustsRow{}
+	for rows.Next() {
+		var i LockPendingAdjustsRow
+		if err := rows.Scan(&i.ID, &i.Status); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const lockSaleInvoiceOfOrder = `-- name: LockSaleInvoiceOfOrder :one
@@ -767,6 +982,91 @@ func (q *Queries) PollInvoices(ctx context.Context, arg PollInvoicesParams) ([]u
 	return items, nil
 }
 
+const priorAdjustLines = `-- name: PriorAdjustLines :many
+SELECT l.line_no, l.qty, l.amount
+FROM invoice.invoice_lines AS l
+JOIN invoice.invoices AS a ON a.id = l.invoice_id
+WHERE a.origin_id = $1::uuid AND a.status <> 'skipped' AND a.id <> $2::uuid
+`
+
+type PriorAdjustLinesParams struct {
+	OriginID uuid.UUID
+	ExceptID uuid.UUID
+}
+
+type PriorAdjustLinesRow struct {
+	LineNo int32
+	Qty    int32
+	Amount int64
+}
+
+// Dòng của các hóa đơn điều chỉnh khác (trừ @except_id) của hóa đơn gốc, mọi trạng thái trừ Không xuất hóa đơn: phần đã
+// giảm trên từng dòng của hóa đơn gốc. Bên gọi đã khóa hóa đơn gốc.
+func (q *Queries) PriorAdjustLines(ctx context.Context, arg PriorAdjustLinesParams) ([]PriorAdjustLinesRow, error) {
+	rows, err := q.db.Query(ctx, priorAdjustLines, arg.OriginID, arg.ExceptID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PriorAdjustLinesRow{}
+	for rows.Next() {
+		var i PriorAdjustLinesRow
+		if err := rows.Scan(&i.LineNo, &i.Qty, &i.Amount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const promoteAdjusts = `-- name: PromoteAdjusts :exec
+WITH waiting AS MATERIALIZED (
+    SELECT a.id
+    FROM invoice.invoices AS a
+    WHERE a.origin_id = $2::uuid AND a.status = 'todo' AND a.return_id IS NOT NULL
+      AND (a.reason = 'noTaxCode' OR a.error_text = $3::text)
+    ORDER BY a.id
+    FOR UPDATE
+)
+UPDATE invoice.invoices AS i
+SET status = CASE WHEN o.tax_auth_code IS NULL THEN 'todo' ELSE 'draft' END,
+    reason = CASE WHEN o.tax_auth_code IS NULL THEN 'noTaxCode' ELSE '' END,
+    error_text = CASE WHEN o.tax_auth_code IS NULL THEN $1::text ELSE '' END,
+    version = i.version + 1, updated_at = now()
+FROM waiting, invoice.invoices AS o
+WHERE i.id = waiting.id AND o.id = $2::uuid AND o.status = 'issued'
+`
+
+type PromoteAdjustsParams struct {
+	NoTaxText   string
+	OriginID    uuid.UUID
+	WaitingText string
+}
+
+// Hóa đơn gốc vừa phát hành hoặc vừa có mã cơ quan thuế: các hóa đơn điều chỉnh của nó đang chờ (lập lúc hóa đơn gốc
+// còn Đang phát hành, hoặc chờ mã cơ quan thuế) sang nháp; hóa đơn gốc chưa có mã thì sang chờ mã. Khóa theo mã tăng dần.
+func (q *Queries) PromoteAdjusts(ctx context.Context, arg PromoteAdjustsParams) error {
+	_, err := q.db.Exec(ctx, promoteAdjusts, arg.NoTaxText, arg.OriginID, arg.WaitingText)
+	return err
+}
+
+const returnAdjust = `-- name: ReturnAdjust :one
+SELECT id
+FROM invoice.invoices
+WHERE return_id = $1::uuid
+`
+
+// Hóa đơn điều chỉnh đã lập cho phiếu trả (mỗi phiếu tối đa một).
+func (q *Queries) ReturnAdjust(ctx context.Context, returnID uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, returnAdjust, returnID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const saleInvoiceOfOrder = `-- name: SaleInvoiceOfOrder :one
 SELECT id, status
 FROM invoice.invoices
@@ -853,6 +1153,35 @@ func (q *Queries) StartIssue(ctx context.Context, id uuid.UUID) (int32, error) {
 	var issue_attempt int32
 	err := row.Scan(&issue_attempt)
 	return issue_attempt, err
+}
+
+const updateAdjustInvoice = `-- name: UpdateAdjustInvoice :exec
+UPDATE invoice.invoices
+SET status = $1, reason = $2, error_text = $3, total = $4,
+    return_id = coalesce($5::uuid, return_id), version = version + 1, updated_at = now()
+WHERE id = $6 AND kind = 'adjust' AND status IN ('todo', 'draft', 'skipped')
+`
+
+type UpdateAdjustInvoiceParams struct {
+	Status    string
+	Reason    string
+	ErrorText string
+	Total     int64
+	ReturnID  *uuid.UUID
+	ID        uuid.UUID
+}
+
+// Ghi kết quả dựng lại hóa đơn điều chỉnh chưa gửi hãng (bên gọi đã khóa dòng); return_id khác NULL: gắn phiếu trả.
+func (q *Queries) UpdateAdjustInvoice(ctx context.Context, arg UpdateAdjustInvoiceParams) error {
+	_, err := q.db.Exec(ctx, updateAdjustInvoice,
+		arg.Status,
+		arg.Reason,
+		arg.ErrorText,
+		arg.Total,
+		arg.ReturnID,
+		arg.ID,
+	)
+	return err
 }
 
 const updateRebuiltInvoice = `-- name: UpdateRebuiltInvoice :exec
