@@ -341,6 +341,13 @@ const patch = (ids: readonly string[], f: (i: Invoice) => Invoice) => {
   set({ invoices: state.invoices.map((i) => (ids.includes(i.id) ? f(i) : i)) });
 };
 
+/** Trong các dòng được chọn: mã nào đang ở trạng thái làm được (`ok`), kết quả báo lại màn. */
+const pick = (ids: readonly string[], allowed: readonly Invoice["status"][]) => {
+  const picked = state.invoices.filter((i) => ids.includes(i.id));
+  const ok = picked.filter((i) => allowed.includes(i.status)).map((i) => i.id);
+  return { ok, result: { done: ok.length, skipped: picked.filter((i) => !ok.includes(i.id)).map((i) => i.ref) } };
+};
+
 export const demo = {
   saveEntity(e: Entity) {
     set({ entity: e });
@@ -368,8 +375,7 @@ export const demo = {
   },
   /** Trả về số hóa đơn đã nhận và các mã bị bỏ qua. */
   issue(ids: readonly string[]): { done: number; skipped: string[] } {
-    const picked = state.invoices.filter((i) => ids.includes(i.id));
-    const ok = picked.filter((i) => i.status === "draft").map((i) => i.id);
+    const { ok, result } = pick(ids, ["draft"]);
     patch(ok, (i) => ({
       ...i,
       status: "issuing",
@@ -379,13 +385,12 @@ export const demo = {
     setTimeout(() => {
       patch(ok, (i) => (i.status === "issuing" && i.silent !== true ? issued(i) : i));
     }, 1800);
-    return { done: ok.length, skipped: picked.filter((i) => !ok.includes(i.id)).map((i) => i.ref) };
+    return result;
   },
   rebuild(ids: readonly string[]): { done: number; skipped: string[] } {
-    const picked = state.invoices.filter((i) => ids.includes(i.id));
-    const ok = picked.filter((i) => i.status === "todo" || i.status === "skipped").map((i) => i.id);
+    const { ok, result } = pick(ids, ["todo", "skipped"]);
     patch(ok, rebuilt);
-    return { done: ok.length, skipped: picked.filter((i) => !ok.includes(i.id)).map((i) => i.ref) };
+    return result;
   },
   /** Tạo nháp cho một đơn Thành công (menu đơn, việc 9). Trả về hóa đơn đã có nếu đơn đã có hóa đơn. */
   createForOrder(o: { code: string; total: number; buyer: string; createdAt: string }): Invoice {
@@ -412,10 +417,9 @@ export const demo = {
     patch(ids, (i) => (i.status === "issuing" ? issued(i) : i));
   },
   remove(ids: readonly string[]): { done: number; skipped: string[] } {
-    const picked = state.invoices.filter((i) => ids.includes(i.id));
-    const ok = picked.filter((i) => i.status === "draft" || i.status === "todo").map((i) => i.id);
+    const { ok, result } = pick(ids, ["draft", "todo"]);
     set({ invoices: state.invoices.filter((i) => !ok.includes(i.id)) });
-    return { done: ok.length, skipped: picked.filter((i) => !ok.includes(i.id)).map((i) => i.ref) };
+    return result;
   },
 };
 

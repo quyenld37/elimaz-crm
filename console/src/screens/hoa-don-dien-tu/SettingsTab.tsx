@@ -17,7 +17,6 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
-import { cn } from "cn";
 import {
   DateField,
   EmptyBlock,
@@ -32,6 +31,7 @@ import {
   useLeaveBlock,
   useLeaveGuard,
 } from "../../shared/khung";
+import { cn } from "cn";
 import { EntityDialog } from "./EntityDialog";
 import {
   APPLY_MODES,
@@ -117,9 +117,9 @@ function Pick<T extends string>({
         <SelectValue placeholder={`Chọn ${label.toLowerCase()}`} />
       </SelectTrigger>
       <SelectContent>
-        {options.map((o) => (
-          <SelectItem key={o.id} value={o.id}>
-            {o.name}
+        {options.map(({ id, name }) => (
+          <SelectItem key={id} value={id}>
+            {name}
           </SelectItem>
         ))}
       </SelectContent>
