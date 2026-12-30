@@ -114,12 +114,12 @@ WHERE r.shipment_id = @shipment_id::uuid AND r.kind = 'carrier_return' AND r.sta
 -- name: ListReturnItemsOf :many
 -- Dòng của các phiếu ids (bên gọi đã đọc phiếu qua đơn của người bán) kèm tên, SKU, giá lúc mua; discount: mọi phần giảm
 -- (giảm dòng, giảm cả đơn, mã) của số trả = đơn giá × số trả − tiền hàng của số đó, nên cộng lại đúng tiền trên đơn trả.
--- Tiền hàng là tiền hoàn của dòng; dòng về thiếu (tiền hoàn đã giảm) hay không hoàn tiền thì chia từ dòng đơn, làm tròn
--- xuống. product_id: mẫu của biến thể, để lấy ảnh.
+-- Tiền hàng là tiền hoàn của dòng, không vượt đơn giá × số trả (như returnOrderLines); dòng về thiếu (tiền hoàn đã giảm)
+-- hay không hoàn tiền thì chia từ dòng đơn, làm tròn xuống, có thể lệch đơn trả vài đồng. product_id: mẫu của biến thể, để lấy ảnh.
 SELECT ri.id, ri.return_id, ri.order_item_id, ri.quantity, ri.condition, ri.refund_amount, ri.sellable_qty, ri.damaged_qty,
        ri.missing_qty, i.name_snapshot, i.sku_snapshot, i.unit_price, i.variant_id, v.product_id,
        (i.unit_price * ri.quantity - CASE
-           WHEN ri.missing_qty = 0 AND ri.refund_amount > 0 THEN ri.refund_amount
+           WHEN ri.missing_qty = 0 AND ri.refund_amount > 0 THEN least(ri.refund_amount, i.unit_price * ri.quantity)
            ELSE div(i.net_amount::numeric * ri.quantity, i.quantity)
        END)::bigint AS discount
 FROM ord.return_items AS ri

@@ -118,6 +118,22 @@ func TestReturnOrder_OrderDiscount(t *testing.T) {
 	}
 }
 
+// Giảm 1đ của 3 món 100.000, trả từng món: món cuối gánh phần lẻ (hoàn 100.001) nhưng chiết khấu không âm.
+func TestReturnOrder_DiscountNotNegative(t *testing.T) {
+	t.Parallel()
+	e := newM2Env(t)
+	a := e.variant(100000, 10)
+	o := e.deliveredOrder(ln(a, 3, 1))
+	it := itemOf(t, o, a)
+	for i, want := range []int64{1, 1, 0} {
+		r := e.mustReturn(o.ID, custReturn(rl(it.ID, 1)))
+		ro := e.get(*r.ReturnOrderID)
+		if got := e.listedReturn(ro.ID).Items[0].Discount; got != want || ro.DiscountTotal != want {
+			t.Errorf("lần %d: chiết khấu trên danh sách %d, đơn trả %d, muốn %d", i, got, ro.DiscountTotal, want)
+		}
+	}
+}
+
 // 50 lệnh nhận cùng một phiếu → đúng một lần: đơn trả Thành công, tồn +1, một sự kiện của đơn gốc mang 255.000.
 func TestReturnOrder_ReceiveOnce(t *testing.T) {
 	t.Parallel()
