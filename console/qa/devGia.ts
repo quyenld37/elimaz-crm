@@ -18,6 +18,7 @@ import { hopChatGia, hopChatGrants, hopChatLacks, hopChatOrder, hopChatStream } 
 import { khachGia } from "./fakeKhach.ts";
 import { phanQuyenGia } from "./fakeMatrix.ts";
 import { goiLaiGia } from "./fakeGoiLai.ts";
+import { hoaDonGia } from "./fakeHoaDon.ts";
 import { quayGia } from "./fakeQuay.ts";
 import { suCoGia } from "./fakeSuCo.ts";
 import { thanhToanGia } from "./fakeThanhToan.ts";
@@ -90,6 +91,24 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
         });
         return;
       }
+    }
+    // Hóa đơn điện tử: pháp nhân, cài đặt, ghép sản phẩm, hóa đơn và phần nằm trong đơn sống trong bộ nhớ.
+    if (profile === "thuong" && /^\/api\/v1\/(invoice\/|orders\/[^/]+\/(invoice-buyer|invoices)$)/u.test(pathname)) {
+      void readJSON(req).then((body) => {
+        const idem = req.headers["idempotency-key"];
+        const account = accountFromCookie(req.headers.cookie);
+        send(
+          hoaDonGia(
+            req.method ?? "GET",
+            url,
+            body,
+            typeof idem === "string" ? idem : undefined,
+            accountPerms(account, spec.permissions),
+            req.headers.referer,
+          ) ?? { status: 404, body: { error: "not_found" } },
+        );
+      });
+      return;
     }
     if (pathname === "/api/v1/stream") {
       // Kênh realtime: im, trừ tin bơm thử của Hộp chat giả; có nhịp tim như máy chủ.
