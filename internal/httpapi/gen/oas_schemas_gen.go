@@ -68920,18 +68920,21 @@ func (s *SaveWebCarrierSettingsRequest) SetVersion(val int32) {
 // đọc một sổ).
 // Ref: #/components/schemas/SavedLedger
 type SavedLedger struct {
-	ID          uuid.UUID        `json:"id"`
-	Ledger      LedgerForm       `json:"ledger"`
-	Period      ReportPeriod     `json:"period"`
-	Channel     []OrderChannel   `json:"channel"`
-	VatRate     OptLedgerTaxRate `json:"vatRate"`
-	PitRate     OptLedgerTaxRate `json:"pitRate"`
-	Industry    string           `json:"industry"`
-	RowCount    int              `json:"rowCount"`
-	Total       SalesLedgerTotal `json:"total"`
-	SavedBy     uuid.UUID        `json:"savedBy"`
-	SavedByName string           `json:"savedByName"`
-	SavedAt     time.Time        `json:"savedAt"`
+	ID       uuid.UUID        `json:"id"`
+	Ledger   LedgerForm       `json:"ledger"`
+	Period   ReportPeriod     `json:"period"`
+	Channel  []OrderChannel   `json:"channel"`
+	VatRate  OptLedgerTaxRate `json:"vatRate"`
+	PitRate  OptLedgerTaxRate `json:"pitRate"`
+	Industry string           `json:"industry"`
+	RowCount int              `json:"rowCount"`
+	Total    SalesLedgerTotal `json:"total"`
+	// True: sổ gồm đơn của cả shop; false: người lưu chỉ có quyền trên một số Page
+	// nên sổ chỉ gồm đơn của các Page đó.
+	FullScope   bool      `json:"fullScope"`
+	SavedBy     uuid.UUID `json:"savedBy"`
+	SavedByName string    `json:"savedByName"`
+	SavedAt     time.Time `json:"savedAt"`
 }
 
 // GetID returns the value of ID.
@@ -68977,6 +68980,11 @@ func (s *SavedLedger) GetRowCount() int {
 // GetTotal returns the value of Total.
 func (s *SavedLedger) GetTotal() SalesLedgerTotal {
 	return s.Total
+}
+
+// GetFullScope returns the value of FullScope.
+func (s *SavedLedger) GetFullScope() bool {
+	return s.FullScope
 }
 
 // GetSavedBy returns the value of SavedBy.
@@ -69037,6 +69045,11 @@ func (s *SavedLedger) SetRowCount(val int) {
 // SetTotal sets the value of Total.
 func (s *SavedLedger) SetTotal(val SalesLedgerTotal) {
 	s.Total = val
+}
+
+// SetFullScope sets the value of FullScope.
+func (s *SavedLedger) SetFullScope(val bool) {
+	s.FullScope = val
 }
 
 // SetSavedBy sets the value of SavedBy.

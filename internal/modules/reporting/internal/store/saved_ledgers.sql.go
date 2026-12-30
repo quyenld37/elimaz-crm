@@ -19,13 +19,14 @@ SELECT l.id, l.ledger, l.period_from, l.period_to, l.channels, l.vat_rate, l.pit
        coalesce(u.display_name, '')::text AS saved_by_name, l.result
 FROM reporting.saved_ledgers AS l
 LEFT JOIN identity.users_v AS u ON u.id = l.saved_by
-WHERE l.id = $1 AND ($2::boolean OR l.saved_by = $3)
+WHERE l.id = $1 AND ($2::boolean OR (l.saved_by = $3 AND NOT l.full_scope AND l.page_ids <@ $4::uuid[]))
 `
 
 type GetSavedLedgerParams struct {
-	ID     uuid.UUID
-	SeeAll bool
-	Viewer uuid.UUID
+	ID          uuid.UUID
+	SeeAll      bool
+	Viewer      uuid.UUID
+	ViewerPages []uuid.UUID
 }
 
 type GetSavedLedgerRow struct {
@@ -50,7 +51,12 @@ type GetSavedLedgerRow struct {
 
 // Một sổ đã lưu kèm các dòng; cùng luật xem với ListSavedLedgers.
 func (q *Queries) GetSavedLedger(ctx context.Context, arg GetSavedLedgerParams) (GetSavedLedgerRow, error) {
-	row := q.db.QueryRow(ctx, getSavedLedger, arg.ID, arg.SeeAll, arg.Viewer)
+	row := q.db.QueryRow(ctx, getSavedLedger,
+		arg.ID,
+		arg.SeeAll,
+		arg.Viewer,
+		arg.ViewerPages,
+	)
 	var i GetSavedLedgerRow
 	err := row.Scan(
 		&i.ID,
@@ -79,9 +85,9 @@ const insertSavedLedger = `-- name: InsertSavedLedger :one
 WITH ins AS (
     INSERT INTO reporting.saved_ledgers (tenant_id, seller_id, ledger, period_from, period_to, channels, vat_rate, pit_rate,
                                          industry, row_count, total_amount, total_vat, total_pit, result, full_scope,
-                                         saved_by, saved_at)
+                                         page_ids, saved_by, saved_at)
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
-            $10, $11, $12, $13, $14, $15, $16, $17)
+            $10, $11, $12, $13, $14, $15, $16, $17, $18)
     RETURNING id, saved_by
 )
 SELECT ins.id, coalesce(u.display_name, '')::text AS saved_by_name
@@ -105,6 +111,7 @@ type InsertSavedLedgerParams struct {
 	TotalPit    pgtype.Int8
 	Result      []byte
 	FullScope   bool
+	PageIds     []uuid.UUID
 	SavedBy     uuid.UUID
 	SavedAt     time.Time
 }
@@ -134,6 +141,7 @@ func (q *Queries) InsertSavedLedger(ctx context.Context, arg InsertSavedLedgerPa
 		arg.TotalPit,
 		arg.Result,
 		arg.FullScope,
+		arg.PageIds,
 		arg.SavedBy,
 		arg.SavedAt,
 	)
@@ -148,15 +156,16 @@ SELECT l.id, l.ledger, l.period_from, l.period_to, l.channels, l.vat_rate, l.pit
        coalesce(u.display_name, '')::text AS saved_by_name
 FROM reporting.saved_ledgers AS l
 LEFT JOIN identity.users_v AS u ON u.id = l.saved_by
-WHERE $1::boolean OR l.saved_by = $2
+WHERE ($1::boolean OR (l.saved_by = $2 AND NOT l.full_scope AND l.page_ids <@ $3::uuid[]))
 ORDER BY l.saved_at DESC, l.id DESC
-LIMIT $3
+LIMIT $4
 `
 
 type ListSavedLedgersParams struct {
-	SeeAll bool
-	Viewer uuid.UUID
-	Lim    int32
+	SeeAll      bool
+	Viewer      uuid.UUID
+	ViewerPages []uuid.UUID
+	Lim         int32
 }
 
 type ListSavedLedgersRow struct {
@@ -178,10 +187,15 @@ type ListSavedLedgersRow struct {
 	SavedByName string
 }
 
-// Sổ đã lưu mà người xem mở được, mới nhất trước (chỉ mục saved_ledgers_recent): của chính mình, hoặc mọi sổ khi người
-// xem thấy được mọi Page (@see_all). Không kèm các dòng.
+// Sổ đã lưu mà người xem mở được, mới nhất trước (chỉ mục saved_ledgers_recent): mọi sổ khi người xem thấy được mọi Page
+// (@see_all); không thì chỉ sổ theo Page do chính mình lưu mà các Page lúc lưu còn nằm trong @viewer_pages. Không kèm các dòng.
 func (q *Queries) ListSavedLedgers(ctx context.Context, arg ListSavedLedgersParams) ([]ListSavedLedgersRow, error) {
-	rows, err := q.db.Query(ctx, listSavedLedgers, arg.SeeAll, arg.Viewer, arg.Lim)
+	rows, err := q.db.Query(ctx, listSavedLedgers,
+		arg.SeeAll,
+		arg.Viewer,
+		arg.ViewerPages,
+		arg.Lim,
+	)
 	if err != nil {
 		return nil, err
 	}

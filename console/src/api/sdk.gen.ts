@@ -8558,8 +8558,8 @@ export const getSalesLedger = <ThrowOnError extends boolean = false>(
 /**
  * Sổ kế toán đã lưu, mới nhất trước, tối đa 100 sổ, không kèm các dòng (Sổ kế toán việc 3)
  *
- * Người gọi thấy sổ do chính mình lưu. Người có report.sales.read toàn shop thấy sổ của mọi người; người chỉ có quyền
- * trên một số Page không thấy sổ của người khác.
+ * Xét theo quyền lúc gọi: người có report.sales.read toàn shop thấy sổ của mọi người; người chỉ có quyền trên một số
+ * Page chỉ thấy sổ do chính mình lưu mà các Page lúc lưu còn nằm trong quyền hiện tại.
  *
  */
 export const listSavedLedgers = <ThrowOnError extends boolean = false>(
@@ -8593,7 +8593,7 @@ export const saveSalesLedger = <ThrowOnError extends boolean = false>(
 /**
  * Một sổ kế toán đã lưu kèm các dòng lúc lưu (Sổ kế toán việc 3)
  *
- * Không có, hay của người khác mà người gọi không có report.sales.read toàn shop → 404 not_found.
+ * Không có, hay người gọi không thấy được sổ này theo luật của listSavedLedgers → 404 not_found.
  */
 export const getSavedLedger = <ThrowOnError extends boolean = false>(
   options: Options<GetSavedLedgerData, ThrowOnError>,

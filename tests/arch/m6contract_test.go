@@ -77,8 +77,8 @@ func TestM6Contract_Operations(t *testing.T) {
 			writes++
 		}
 	}
-	if writes != 3 {
-		t.Errorf("M6 có 3 route ghi (tạo lần chạy bán hàng, tồn kho, xuất khách), có %d", writes)
+	if writes != 4 {
+		t.Errorf("M6 có 4 route ghi (tạo lần chạy bán hàng, tồn kho, xuất khách, lưu sổ), có %d", writes)
 	}
 }
 

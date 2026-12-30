@@ -1,8 +1,9 @@
 -- Sổ kế toán đã lưu (docs/plan/ke-toan.md việc 3). Pha mở rộng: thêm một bảng, index, GRANT.
 -- - reporting.saved_ledgers: một sổ doanh thu (S1a, S2a, S2b) kèm bộ lọc và toàn bộ số liệu lúc lưu. Sổ đã lưu không đổi
 --   số khi đơn đổi sau đó, nên bảng chỉ ghi thêm: crm_app chỉ có SELECT, INSERT.
--- - full_scope: lúc lưu người lưu xem được mọi Page (report.sales.read toàn shop). Người khác chỉ mở được sổ của người
---   khác khi chính họ xem được mọi Page; sổ lưu trong phạm vi vài Page vẫn là số của vài Page đó.
+-- - full_scope: lúc lưu người lưu xem được mọi Page (report.sales.read toàn shop); không thì page_ids là các Page lúc lưu.
+--   Người xem được mọi Page mở được mọi sổ. Người chỉ có vài Page chỉ mở được sổ do chính mình lưu, và chỉ khi quyền
+--   hiện tại còn phủ hết page_ids (bị thu quyền sau khi lưu thì không mở lại được).
 -- - seller_id, saved_by là bản ghi lịch sử, không khóa ngoại sang module khác (như report_runs).
 -- - Thứ tự khóa: ADR-46 nhóm 12a, ngay sau stock_daily_snapshots. Bảng chỉ chèn dòng mới, không khóa dòng có sẵn.
 
@@ -25,10 +26,13 @@ CREATE TABLE reporting.saved_ledgers (
     total_pit    bigint,
     result       jsonb NOT NULL,
     full_scope   boolean NOT NULL,
+    page_ids     uuid[] NOT NULL DEFAULT '{}',
     saved_by     uuid NOT NULL,
     saved_at     timestamptz NOT NULL DEFAULT now(),
     UNIQUE (tenant_id, id),
     CONSTRAINT saved_ledgers_period_check CHECK (period_from <= period_to),
+    -- Sổ cả shop không ghi Page; sổ theo Page ghi đủ các Page lúc lưu.
+    CONSTRAINT saved_ledgers_scope_check CHECK (full_scope = (cardinality(page_ids) = 0)),
     -- S1a không có thuế; S2a có GTGT và TNCN; S2b chỉ có GTGT.
     CONSTRAINT saved_ledgers_vat_check CHECK ((ledger = 's1a') = (vat_rate IS NULL)),
     CONSTRAINT saved_ledgers_pit_check CHECK ((ledger = 's2a') = (pit_rate IS NOT NULL)),

@@ -115,18 +115,18 @@ func sameJSON(t *testing.T, name string, got, want any) {
 	}
 }
 
-// Lưu rồi mở: các dòng và Tổng đúng bằng sổ máy chủ tính lúc lưu (hai đơn đã giao của kịch bản), kèm bộ lọc, người lưu, giờ
+// Lưu rồi mở: các dòng và Tổng đúng bằng sổ máy chủ tính lúc lưu (O1, O9 đã giao và phiếu khách trả của O9), kèm bộ lọc, người lưu, giờ
 // lưu; danh sách có sổ, mới nhất trước, không kèm các dòng. Kỳ không có chứng từ vẫn lưu được (0 dòng).
 func TestSavedLedger_SaveAndGet(t *testing.T) {
 	t.Parallel()
 	e := newRunsEnv(t)
 	u := e.user(t, "ketoan@elimaz.test", ledgerPerms(), "all", "")
 	want := e.freshLedger(t, u, s2bInput())
-	if len(want.Rows) != 2 || want.Total.Vat == 0 {
-		t.Fatalf("kịch bản: sổ %d dòng, thuế %d; mong 2 dòng có thuế", len(want.Rows), want.Total.Vat)
+	if len(want.Rows) != 3 || want.Total.Vat == 0 {
+		t.Fatalf("kịch bản: sổ %d dòng, thuế %d; mong 3 dòng có thuế", len(want.Rows), want.Total.Vat)
 	}
 	saved := e.mustSaveLedger(t, u, s2bInput())
-	if saved.RowCount != 2 || saved.Total != want.Total || saved.SavedBy != u.UserID || saved.Kind != reporting.LedgerS2b ||
+	if saved.RowCount != 3 || !saved.FullScope || saved.Total != want.Total || saved.SavedBy != u.UserID || saved.Kind != reporting.LedgerS2b ||
 		saved.Industry != s2bInput().Industry || saved.Period.FromDay != runDay || saved.Period.ToDay != runDay ||
 		saved.VatRate == nil || *saved.VatRate != 100 || saved.PitRate != nil || saved.Ledger != nil {
 		t.Errorf("câu trả lời lúc lưu: %+v", saved)
@@ -136,7 +136,7 @@ func TestSavedLedger_SaveAndGet(t *testing.T) {
 		t.Fatalf("mở sổ: %+v, %v", got, err)
 	}
 	sameJSON(t, "các dòng đã lưu", *got.Ledger, want)
-	if got.Total != want.Total || got.RowCount != 2 || got.Period.FromDay != runDay || got.VatRate == nil || *got.VatRate != 100 ||
+	if got.Total != want.Total || got.RowCount != 3 || !got.FullScope || got.Period.FromDay != runDay || got.VatRate == nil || *got.VatRate != 100 ||
 		got.PitRate != nil || !got.SavedAt.Equal(saved.SavedAt) || got.Kind != reporting.LedgerS2b {
 		t.Errorf("sổ mở ra: %+v", got)
 	}
@@ -180,23 +180,32 @@ func TestSavedLedger_AppendOnly(t *testing.T) {
 	}
 }
 
-// Ai xem: người lưu; người xem được mọi Page thấy sổ của người khác; người chỉ có một Page không thấy sổ của người khác
-// (ErrSavedLedgerNotFound, danh sách rỗng) nhưng thấy sổ mình lưu, và sổ đó chỉ gồm đơn của Page mình; tenant khác không thấy.
+// Ai xem, theo quyền lúc mở: người xem được mọi Page mở được mọi sổ; người chỉ có Page P2 không thấy sổ cả shop của người khác
+// (ErrSavedLedgerNotFound) nhưng thấy sổ mình lưu, và sổ đó chỉ gồm đơn của Page mình (P2 không có đơn đã giao: 0 dòng,
+// FullScope false); tenant khác không thấy. Bị thu quyền sau khi lưu: người lưu sổ cả shop nay chỉ còn một Page, hay người lưu
+// sổ của P1 và P2 nay chỉ còn P2, không mở lại được sổ đó.
 func TestSavedLedger_Visibility(t *testing.T) {
 	t.Parallel()
 	e := newRunsEnv(t)
 	owner := e.user(t, "ketoan@elimaz.test", ledgerPerms(), "all", "")
 	other := e.user(t, "chu@elimaz.test", ledgerPerms(), "all", "")
-	paged := e.user(t, "page1@elimaz.test", ledgerPerms(), "page", e.sc.P1.String())
+	paged := e.user(t, "page2@elimaz.test", ledgerPerms(), "page", e.sc.P2.String())
+	both := e.user(t, "haipage@elimaz.test", ledgerPerms(), "page", e.sc.P1.String())
+	e.st.Grant(t, e.tenant, both.UserID, []string{"report.sales.read"}, "page", e.sc.P2.String())
+	both = e.reload(t, both.UserID)
 	noSales := e.user(t, "khoa@elimaz.test", []string{"report.revenue.read"}, "all", "")
 	full := e.mustSaveLedger(t, owner, s2bInput())
 	part := e.mustSaveLedger(t, paged, s2bInput())
-	if part.RowCount >= full.RowCount || part.Total.Amount >= full.Total.Amount {
-		t.Errorf("sổ của người một Page %d dòng %d đồng, cả shop %d dòng %d đồng: phải ít hơn", part.RowCount, part.Total.Amount,
-			full.RowCount, full.Total.Amount)
+	wide := e.mustSaveLedger(t, both, s2bInput())
+	if !full.FullScope || full.RowCount != 3 || part.FullScope || part.RowCount != 0 || wide.FullScope || wide.RowCount != 3 {
+		t.Errorf("cả shop %d dòng (cả shop: %v), Page P2 %d dòng (cả shop: %v), P1 và P2 %d dòng (cả shop: %v); mong 3, 0, 3 và chỉ sổ đầu là cả shop",
+			full.RowCount, full.FullScope, part.RowCount, part.FullScope, wide.RowCount, wide.FullScope)
 	}
 	foreign := owner
 	foreign.TenantID = e.st.Tenant(t, "b")
+	// Cùng người, quyền đã bị thu hẹp sau khi lưu.
+	ownerNowPaged, bothNowP2 := owner, both
+	ownerNowPaged.Grants, bothNowP2.Grants = paged.Grants, paged.Grants
 	for _, c := range []struct {
 		name string
 		u    identity.AuthUser
@@ -207,7 +216,11 @@ func TestSavedLedger_Visibility(t *testing.T) {
 		{"người khác xem mọi Page", other, full.ID, true},
 		{"người một Page mở sổ cả shop", paged, full.ID, false},
 		{"người một Page mở sổ của mình", paged, part.ID, true},
+		{"người hai Page mở sổ của mình", both, wide.ID, true},
+		{"người một Page mở sổ theo Page của người khác", paged, wide.ID, false},
 		{"người xem mọi Page mở sổ một Page", owner, part.ID, true},
+		{"người lưu sổ cả shop nay chỉ còn một Page", ownerNowPaged, full.ID, false},
+		{"người lưu sổ hai Page nay chỉ còn P2", bothNowP2, wide.ID, false},
 		{"không có phạm vi bán hàng", noSales, full.ID, false},
 		{"tenant khác", foreign, full.ID, false},
 		{"mã lạ", owner, uuid.New(), false},
@@ -220,7 +233,10 @@ func TestSavedLedger_Visibility(t *testing.T) {
 	for name, c := range map[string]struct {
 		u    identity.AuthUser
 		want int
-	}{"người lưu": {owner, 2}, "người khác xem mọi Page": {other, 2}, "người một Page": {paged, 1}, "không phạm vi": {noSales, 0}, "tenant khác": {foreign, 0}} {
+	}{
+		"người lưu": {owner, 3}, "người khác xem mọi Page": {other, 3}, "người một Page": {paged, 1}, "người hai Page": {both, 1},
+		"người lưu nay chỉ còn một Page": {ownerNowPaged, 0}, "không phạm vi": {noSales, 0}, "tenant khác": {foreign, 0},
+	} {
 		if ids := e.listLedgers(t, c.u); len(ids) != c.want {
 			t.Errorf("danh sách của %s: %d sổ, mong %d", name, len(ids), c.want)
 		}

@@ -19,7 +19,7 @@ func checkSavedLedger(t *testing.T, name string, s map[string]any) {
 	period := mapOf(s["period"])
 	if s["ledger"] != "s2b" || s["rowCount"] != 1.0 || s["vatRate"] != 100.0 || s["industry"] != "Phân phối, cung cấp hàng hóa" ||
 		period["from"] != "2026-11-01" || period["to"] != "2026-11-30" || total["amount"] != 200_000.0 || total["vat"] != 2_000.0 ||
-		s["savedBy"] == "" || s["savedAt"] == "" {
+		s["savedBy"] == "" || s["savedAt"] == "" || s["fullScope"] != true {
 		t.Errorf("%s: %v", name, s)
 	}
 	for _, absent := range []string{"pitRate", "rows", "report"} {

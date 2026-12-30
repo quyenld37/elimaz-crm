@@ -131650,6 +131650,10 @@ func (s *SavedLedger) encodeFields(e *jx.Encoder) {
 		s.Total.Encode(e)
 	}
 	{
+		e.FieldStart("fullScope")
+		e.Bool(s.FullScope)
+	}
+	{
 		e.FieldStart("savedBy")
 		json.EncodeUUID(e, s.SavedBy)
 	}
@@ -131663,7 +131667,7 @@ func (s *SavedLedger) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfSavedLedger = [12]string{
+var jsonFieldsNameOfSavedLedger = [13]string{
 	0:  "id",
 	1:  "ledger",
 	2:  "period",
@@ -131673,9 +131677,10 @@ var jsonFieldsNameOfSavedLedger = [12]string{
 	6:  "industry",
 	7:  "rowCount",
 	8:  "total",
-	9:  "savedBy",
-	10: "savedByName",
-	11: "savedAt",
+	9:  "fullScope",
+	10: "savedBy",
+	11: "savedByName",
+	12: "savedAt",
 }
 
 // Decode decodes SavedLedger from json.
@@ -131791,8 +131796,20 @@ func (s *SavedLedger) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"total\"")
 			}
-		case "savedBy":
+		case "fullScope":
 			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				v, err := d.Bool()
+				s.FullScope = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"fullScope\"")
+			}
+		case "savedBy":
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				v, err := json.DecodeUUID(d)
 				s.SavedBy = v
@@ -131804,7 +131821,7 @@ func (s *SavedLedger) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"savedBy\"")
 			}
 		case "savedByName":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.SavedByName = string(v)
@@ -131816,7 +131833,7 @@ func (s *SavedLedger) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"savedByName\"")
 			}
 		case "savedAt":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.SavedAt = v
@@ -131838,7 +131855,7 @@ func (s *SavedLedger) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11001111,
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

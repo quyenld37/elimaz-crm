@@ -121,7 +121,7 @@ func savedLedgerOut(s reporting.SavedLedger) gen.SavedLedger {
 			Amount: gen.SignedMoney(s.Total.Amount), Shipping: gen.SignedMoney(s.Total.Shipping),
 			Vat: tax(s.VatRate, s.Total.Vat), Pit: tax(s.PitRate, s.Total.Pit),
 		},
-		SavedBy: s.SavedBy, SavedByName: s.SavedByName, SavedAt: s.SavedAt,
+		FullScope: s.FullScope, SavedBy: s.SavedBy, SavedByName: s.SavedByName, SavedAt: s.SavedAt,
 	}
 	for _, c := range s.Channels {
 		out.Channel = append(out.Channel, gen.OrderChannel(c))

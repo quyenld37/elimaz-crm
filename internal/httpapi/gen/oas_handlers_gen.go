@@ -22003,8 +22003,8 @@ func (s *Server) handleGetSalesRevenueRequest(args [0]string, argsEscaped bool, 
 
 // handleGetSavedLedgerRequest handles getSavedLedger operation.
 //
-// Không có, hay của người khác mà người gọi không có report.sales.read toàn shop →
-// 404 not_found.
+// Không có, hay người gọi không thấy được sổ này theo luật của listSavedLedgers
+// → 404 not_found.
 //
 // GET /api/v1/reports/sales/ledgers/{id}
 func (s *Server) handleGetSavedLedgerRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -32659,9 +32659,9 @@ func (s *Server) handleListSalesReportRunsRequest(args [0]string, argsEscaped bo
 
 // handleListSavedLedgersRequest handles listSavedLedgers operation.
 //
-// Người gọi thấy sổ do chính mình lưu. Người có report.sales.read toàn shop thấy
-// sổ của mọi người; người chỉ có quyền trên một số Page không thấy sổ của
-// người khác.
+// Xét theo quyền lúc gọi: người có report.sales.read toàn shop thấy sổ của mọi
+// người; người chỉ có quyền trên một số Page chỉ thấy sổ do chính mình lưu
+// mà các Page lúc lưu còn nằm trong quyền hiện tại.
 //
 // GET /api/v1/reports/sales/ledgers
 func (s *Server) handleListSavedLedgersRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {

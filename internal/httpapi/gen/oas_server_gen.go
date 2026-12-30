@@ -1699,8 +1699,8 @@ type Handler interface {
 	GetSalesRevenue(ctx context.Context, params GetSalesRevenueParams) (GetSalesRevenueRes, error)
 	// GetSavedLedger implements getSavedLedger operation.
 	//
-	// Không có, hay của người khác mà người gọi không có report.sales.read toàn shop →
-	// 404 not_found.
+	// Không có, hay người gọi không thấy được sổ này theo luật của listSavedLedgers
+	// → 404 not_found.
 	//
 	// GET /api/v1/reports/sales/ledgers/{id}
 	GetSavedLedger(ctx context.Context, params GetSavedLedgerParams) (GetSavedLedgerRes, error)
@@ -2513,9 +2513,9 @@ type Handler interface {
 	ListSalesReportRuns(ctx context.Context, params ListSalesReportRunsParams) (ListSalesReportRunsRes, error)
 	// ListSavedLedgers implements listSavedLedgers operation.
 	//
-	// Người gọi thấy sổ do chính mình lưu. Người có report.sales.read toàn shop thấy
-	// sổ của mọi người; người chỉ có quyền trên một số Page không thấy sổ của
-	// người khác.
+	// Xét theo quyền lúc gọi: người có report.sales.read toàn shop thấy sổ của mọi
+	// người; người chỉ có quyền trên một số Page chỉ thấy sổ do chính mình lưu
+	// mà các Page lúc lưu còn nằm trong quyền hiện tại.
 	//
 	// GET /api/v1/reports/sales/ledgers
 	ListSavedLedgers(ctx context.Context) (ListSavedLedgersRes, error)

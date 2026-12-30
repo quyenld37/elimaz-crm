@@ -9668,6 +9668,10 @@ export type SavedLedger = {
     industry: string;
     rowCount: number;
     total: SalesLedgerTotal;
+    /**
+     * true: sổ gồm đơn của cả shop; false: người lưu chỉ có quyền trên một số Page nên sổ chỉ gồm đơn của các Page đó
+     */
+    fullScope: boolean;
     savedBy: string;
     savedByName: string;
     savedAt: string;

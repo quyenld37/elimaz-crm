@@ -17,8 +17,9 @@ import (
 )
 
 // Sổ kế toán đã lưu (docs/plan/ke-toan.md việc 3): lưu là máy chủ tự tính lại sổ theo bộ lọc rồi ghi cả các dòng, nên số đã
-// lưu luôn là số của máy chủ lúc lưu và không đổi khi đơn đổi sau đó (bảng chỉ ghi thêm). Ai xem: người lưu, và người xem
-// được mọi Page (report.sales.read toàn shop); người chỉ có vài Page không mở được sổ của người khác.
+// lưu luôn là số của máy chủ lúc lưu và không đổi khi đơn đổi sau đó (bảng chỉ ghi thêm). Ai xem, xét theo quyền lúc mở:
+// người xem được mọi Page (report.sales.read toàn shop) mở được mọi sổ; người chỉ có vài Page chỉ mở được sổ do chính mình
+// lưu khi các Page lúc lưu còn nằm trong quyền hiện tại (sổ cả shop thì không mở lại được sau khi bị thu quyền).
 
 // Ba sổ doanh thu của Thông tư 152/2025/TT-BTC. S1a không có thuế, S2a có GTGT và TNCN, S2b chỉ có GTGT.
 const (
@@ -57,7 +58,9 @@ type SavedLedger struct {
 	SavedBy          uuid.UUID
 	SavedByName      string
 	SavedAt          time.Time
-	Ledger           *Ledger
+	// FullScope: lúc lưu người lưu xem được mọi Page; false là sổ chỉ gồm đơn của một số Page.
+	FullScope bool
+	Ledger    *Ledger
 }
 
 // checkSavedLedger kiểm loại sổ khớp thuế suất và tên ngành nghề; trả kỳ đã đọc.
@@ -86,10 +89,14 @@ func checkSavedLedger(in SaveLedgerInput) (Period, error) {
 	return in.Params.Period()
 }
 
-// seesAllSales: u xem được đơn của mọi Page.
-func seesAllSales(u identity.AuthUser) bool {
-	all, _ := scopeIDs(u.Grants, permSalesRead, identity.ScopePage)
-	return all
+// salesPages là phạm vi bán hàng hiện tại của u: all khi xem được đơn của mọi Page, không thì các Page được xem (không nil,
+// để so với cột page_ids).
+func salesPages(u identity.AuthUser) (all bool, pages []uuid.UUID) {
+	all, ids := scopeIDs(u.Grants, permSalesRead, identity.ScopePage)
+	if all || ids == nil {
+		return all, []uuid.UUID{}
+	}
+	return false, ids
 }
 
 // SaveLedger tính sổ theo in trong phạm vi của u rồi lưu kèm các dòng, trong tx của bên gọi (ngữ cảnh tenant). Loại sổ lạ,
@@ -124,9 +131,13 @@ func SaveLedger(ctx context.Context, tx pgx.Tx, u identity.AuthUser, in SaveLedg
 	if channels == nil {
 		channels = []string{}
 	}
+	pageIDs := []uuid.UUID{}
+	if !scope.AllPages {
+		pageIDs = scope.PageIDs
+	}
 	out := SavedLedger{
 		Kind: in.Kind, Period: period, Channels: channels, VatRate: p.VatRate, PitRate: p.PitRate, Industry: in.Industry,
-		RowCount: len(l.Rows), Total: l.Total, SavedBy: u.UserID, SavedAt: now.UTC(),
+		RowCount: len(l.Rows), Total: l.Total, SavedBy: u.UserID, SavedAt: now.UTC(), FullScope: scope.AllPages,
 	}
 	ins, err := store.New(tx).InsertSavedLedger(ctx, store.InsertSavedLedgerParams{
 		TenantID: u.TenantID, SellerID: seller, Ledger: in.Kind,
@@ -134,7 +145,7 @@ func SaveLedger(ctx context.Context, tx pgx.Tx, u identity.AuthUser, in SaveLedg
 		Channels: channels, VatRate: pgRate(p.VatRate), PitRate: pgRate(p.PitRate), Industry: in.Industry,
 		RowCount:    int32(len(l.Rows)), //nolint:gosec // đã chặn ở maxSavedLedgerRows
 		TotalAmount: l.Total.Amount, TotalVat: pgTax(p.VatRate, l.Total.Vat), TotalPit: pgTax(p.PitRate, l.Total.Pit),
-		Result: body, FullScope: scope.AllPages, SavedBy: u.UserID, SavedAt: out.SavedAt,
+		Result: body, FullScope: scope.AllPages, PageIds: pageIDs, SavedBy: u.UserID, SavedAt: out.SavedAt,
 	})
 	if err != nil {
 		return SavedLedger{}, fmt.Errorf("lưu sổ: %w", err)
@@ -163,8 +174,9 @@ func pgTax(rate *int, v int64) pgtype.Int8 {
 
 // ListSavedLedgers liệt kê tối đa 100 sổ đã lưu mà u mở được, mới nhất trước, không kèm các dòng.
 func ListSavedLedgers(ctx context.Context, tx pgx.Tx, u identity.AuthUser) ([]SavedLedger, error) {
+	all, pages := salesPages(u)
 	rows, err := store.New(tx).ListSavedLedgers(ctx, store.ListSavedLedgersParams{
-		SeeAll: seesAllSales(u), Viewer: u.UserID, Lim: savedLedgerListLimit,
+		SeeAll: all, Viewer: u.UserID, ViewerPages: pages, Lim: savedLedgerListLimit,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("liệt kê sổ đã lưu: %w", err)
@@ -180,10 +192,11 @@ func ListSavedLedgers(ctx context.Context, tx pgx.Tx, u identity.AuthUser) ([]Sa
 	return out, nil
 }
 
-// GetSavedLedger đọc sổ đã lưu id kèm các dòng. Không có, của tenant khác, hay của người khác mà u không xem được mọi Page
-// → ErrSavedLedgerNotFound.
+// GetSavedLedger đọc sổ đã lưu id kèm các dòng. Không có, của tenant khác, hay u không mở được theo quyền hiện tại (xem đầu
+// tệp) → ErrSavedLedgerNotFound.
 func GetSavedLedger(ctx context.Context, tx pgx.Tx, u identity.AuthUser, id uuid.UUID) (SavedLedger, error) {
-	r, err := store.New(tx).GetSavedLedger(ctx, store.GetSavedLedgerParams{ID: id, SeeAll: seesAllSales(u), Viewer: u.UserID})
+	all, pages := salesPages(u)
+	r, err := store.New(tx).GetSavedLedger(ctx, store.GetSavedLedgerParams{ID: id, SeeAll: all, Viewer: u.UserID, ViewerPages: pages})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return SavedLedger{}, fmt.Errorf("sổ đã lưu %s: %w", id, ErrSavedLedgerNotFound)
 	}
@@ -221,6 +234,6 @@ func savedLedgerOf(r store.ListSavedLedgersRow) (SavedLedger, error) {
 		ID: r.ID, Kind: r.Ledger, Period: period, Channels: r.Channels, VatRate: rate(r.VatRate), PitRate: rate(r.PitRate),
 		Industry: r.Industry, RowCount: int(r.RowCount),
 		Total:   LedgerTotal{Amount: r.TotalAmount, Vat: r.TotalVat.Int64, Pit: r.TotalPit.Int64},
-		SavedBy: r.SavedBy, SavedByName: r.SavedByName, SavedAt: r.SavedAt,
+		SavedBy: r.SavedBy, SavedByName: r.SavedByName, SavedAt: r.SavedAt, FullScope: r.FullScope,
 	}, nil
 }
