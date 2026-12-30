@@ -62,7 +62,7 @@ function OrderCode({ t, openOrder }: { t: BankTxn; openOrder: RowProps["openOrde
 
 const Reason = ({ t }: { t: BankTxn }) =>
   t.reviewReason === undefined ? null : (
-    <StatusBadge hue={rowTone(t)?.hue ?? "gray"}>{reasonText(t.reviewReason)}</StatusBadge>
+    <StatusBadge hue={rowTone(t)?.hue ?? "gray"}>{reasonText(t.reviewReason, t.orderCancelled)}</StatusBadge>
   );
 
 function Amount({ t }: { t: BankTxn }) {

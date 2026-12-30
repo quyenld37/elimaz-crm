@@ -14,14 +14,19 @@ import { DEBT_REFRESH, debtKey } from "../don/RefundDebt";
 import { remaining } from "../don/refundRules";
 import { useOrderAttempt } from "./attemptData";
 import { Line } from "./PayLine";
-import { convertRemainderToCOD, resolveBankTransaction } from "./pendingApi";
-import { NOTE_MAX, validateNote } from "./reviewRules";
+import { convertRemainderToCOD, resolveBankTransaction, type BankTxn } from "./pendingApi";
+import { NOTE_MAX, refundDoneText, validateNote } from "./reviewRules";
 import { OrderPart, TxnPopup, Warn, useTxnWrite, type JobProps } from "./TxnPopup";
 
 const LEAVES = "Dòng này rời tab Cần xử lý, vẫn xem được ở Tất cả thanh toán";
 
-/** Báo xong một khoản hoàn, kèm đường mở đơn để ghi đã trả. */
-export function refundToast({ t, openOrder }: Pick<JobProps, "t" | "openOrder">) {
+/** Báo xong một khoản hoàn, kèm đường mở đơn để ghi đã trả. `done`: giao dịch máy chủ trả về. */
+export function refundToast({ t, openOrder }: Pick<JobProps, "t" | "openOrder">, done: BankTxn) {
+  const paid = refundDoneText(done);
+  if (paid !== null) {
+    toast.success(paid);
+    return;
+  }
   const { orderId } = t;
   toast.success(`Khoản hoàn của đơn ${t.orderCode ?? ""} nằm ở Cần hoàn khách`, {
     description: "Chuyển khoản cho khách rồi bấm Đã trả khách.",
@@ -53,7 +58,7 @@ export function RefundDialog({ t, openOrder, onClose, excess = false }: JobProps
   const submit = async () => {
     const r = await write.run({ id: t.id, version: t.version, resolution: "refund_opened" });
     if (!r.ok) return;
-    refundToast({ t, openOrder });
+    refundToast({ t, openOrder }, r.data);
     onClose();
   };
   return (

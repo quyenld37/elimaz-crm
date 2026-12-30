@@ -87,7 +87,8 @@ const REASON_TEXT: Readonly<Record<ReviewReason, string>> = {
   unmatched: "Không khớp đơn nào",
   order_shipped: "Đơn đã gửi hãng",
 };
-export const reasonText = (r: ReviewReason): string => REASON_TEXT[r];
+export const reasonText = (r: ReviewReason, orderCancelled = false): string =>
+  r === "underpaid" && orderCancelled ? "Chuyển thiếu, đơn đã hủy" : REASON_TEXT[r];
 
 /** Tiền về khác số đơn cần thu. */
 export const expectedText = (t: BankTxn): string | null =>

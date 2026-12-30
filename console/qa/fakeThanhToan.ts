@@ -1,10 +1,11 @@
 // Máy chủ giả của thanh toán trực tuyến (đường đề xuất ở src/screens/payments/pendingApi.ts). Chạy trong bộ nhớ, khởi
 // động lại là về "chưa cài". Khóa gửi lên không được giữ lại: chỉ nhớ đã có và đúng hay sai (chữ "sai" trong khóa API
 // là khóa sai). Thử lỗi trên đường dẫn màn: ?thu=khoa-sai, ?thu=sepay-loi, ?thu=bo-payment.settings.manage.
-// Lượt thanh toán của đơn: đơn mẫu DH26009001 đến DH26009005 dựng ở yêu cầu /orders đầu tiên. ?thu=tien-ve-<mã đơn>: màn
-// mở vài giây thì tiền của đơn đó về; Kiểm tra lại, Chuyển sang COD thì về ngay. Đơn nhân viên lên DH26009006 đến
-// DH26009008 để thử link thanh toán; ?thu=bat-link: coi như công tắc link ở Cài đặt đang bật; ?thu=link-ngan: link mới
-// chỉ sống 20 giây; ?thu=mat-ket-noi: tài khoản nhận tiền đang mất kết nối. Giao dịch ngân hàng: fakeGiaoDich.ts.
+// Lượt thanh toán của đơn: đơn mẫu DH26009001 đến DH26009005 và DH26009011 (chuyển thiếu rồi quá hạn) dựng ở yêu cầu
+// /orders đầu tiên. ?thu=tien-ve-<mã đơn>: màn mở vài giây thì tiền của đơn đó về; Kiểm tra lại, Chuyển sang COD thì về
+// ngay. Đơn nhân viên lên DH26009006 đến DH26009008 để thử link thanh toán; ?thu=bat-link: coi như công tắc link ở Cài
+// đặt đang bật; ?thu=link-ngan: link mới chỉ sống 20 giây; ?thu=mat-ket-noi: tài khoản nhận tiền đang mất kết nối. Giao
+// dịch ngân hàng: fakeGiaoDich.ts.
 import type { PayAccount, PaySettings } from "../src/shared/paymentSettings.ts";
 import type { BankTxn, PayAttempt, ReviewReason } from "../src/screens/payments/pendingApi.ts";
 import {
@@ -250,6 +251,13 @@ function boot(): Turn[] {
   const less = addTurn(9, 26, 8, [[10, 500_000]]);
   applyPay(less.orderId, 450_000, at(-2));
   odd(less, "underpaid", { payerName: "DANG THU LAN", amount: 450_000, occurredAt: at(-2), expected: 500_000 });
+  // Chuyển thiếu rồi quá hạn: đơn 620.000đ, đã nhận 600.000đ.
+  const dead = addTurn(11, -90, 2, [
+    [1, 300_000],
+    [4, 320_000],
+  ]);
+  applyPay(dead.orderId, 600_000, at(-100));
+  odd(dead, "underpaid", { payerName: "TRAN THI BINH", amount: 600_000, occurredAt: at(-100), expected: 620_000 });
   seedPayOrder(10, at(-1_500), 9, [[11, 400_000]], { label: "confirmed", prepaid: 400_000 });
   // Đơn nhân viên lên chưa có link, khách đã trả trước một phần.
   seedPayOrder(8, at(-15), 7, [[8, 850_000]], { label: "awaiting_customer", prepaid: 200_000 });
@@ -263,6 +271,7 @@ function boot(): Turn[] {
     paid,
     late,
     less,
+    dead,
     // Đơn nhân viên lên: link còn hạn; link hết hạn, đơn vẫn nguyên.
     newTurn(seedPayOrder(6, at(-60), 4, [[2, 600_000]], { label: "new" }), 27.5, "order_link"),
     newTurn(seedPayOrder(7, at(-200), 5, [[5, 459_000]], { label: "confirmed" }), -40, "order_link"),
@@ -286,7 +295,7 @@ function runJobs(thu: readonly string[]): Turn[] {
       // Link hết hạn chỉ đóng link, đơn nhân viên lên giữ nguyên.
       if (!link) {
         expirePayOrder(t.orderId, t.attempt.expiresAt);
-        // Đơn mẫu có tiền về sau hạn: máy mở khoản phải hoàn đúng số đó.
+        // Đơn mẫu có tiền về sau hạn: máy mở khoản phải hoàn đúng số đó. Đơn đã ghi tiền thì lệnh hủy tự mở.
         if (t.orderCode === "DH26009005") openPayDebt(t.orderId, "order_cancel", t.attempt.amount);
       }
       close(t, "expired");

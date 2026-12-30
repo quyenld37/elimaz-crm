@@ -11,7 +11,7 @@ import { REASON_TEXT, STAFF_REASONS } from "../don/cancelReasons";
 import { TEXT_CONFLICT, failToast } from "../don/orderActions";
 import { useOrder } from "../don/orderData";
 import { ReasonDialog } from "../don/ReasonDialog";
-import { resolveBankTransaction } from "./pendingApi";
+import { resolveBankTransaction, type BankTxn } from "./pendingApi";
 import { RefundDialog, refundToast } from "./ResolveDialog";
 import { isRefundNotOpen, reviewErrorText } from "./reviewRules";
 import { OrderPart, TxnPopup, Warn, reloadTxn, type JobProps } from "./TxnPopup";
@@ -62,8 +62,8 @@ function CancelForm({ t, o, openOrder, onClose }: JobProps & { o: Order }) {
   );
   const resolve = useWriteAction(resolveBankTransaction);
 
-  /** Câu lỗi; null: xong cả hai lệnh. */
-  const work = async (reason: CancelOrderRequest["reason"]): Promise<string | null> => {
+  /** Câu lỗi; xong cả hai lệnh thì là giao dịch máy chủ trả về. */
+  const work = async (reason: CancelOrderRequest["reason"]): Promise<string | BankTxn> => {
     if (!cancelled) {
       const c = await cancel.run({ id: o.id, version: o.version ?? 0, kind: "customer", reason });
       if (!c.ok) return isConflict(c.error) ? TEXT_CONFLICT : reviewErrorText(c.error);
@@ -71,7 +71,7 @@ function CancelForm({ t, o, openOrder, onClose }: JobProps & { o: Order }) {
     }
     for (let i = 1; ; i++) {
       const r = await resolve.run({ id: t.id, version: t.version, resolution: "refund_opened" });
-      if (r.ok) return null;
+      if (r.ok) return r.data;
       if (!isRefundNotOpen(r.error) || i === TRIES) return `Đơn đã hủy. ${reviewErrorText(r.error)}`;
       await new Promise((done) => setTimeout(done, WAIT_MS));
       if (abort.current.signal.aborted) return "";
@@ -80,17 +80,17 @@ function CancelForm({ t, o, openOrder, onClose }: JobProps & { o: Order }) {
   const submit = async (reason: CancelOrderRequest["reason"]) => {
     setBusy(true);
     setError(null);
-    const problem = await work(reason);
+    const done = await work(reason);
     reloadTxn(qc);
     if (abort.current.signal.aborted) return;
     setBusy(false);
-    if (problem === null) {
-      refundToast({ t, openOrder });
+    if (typeof done !== "string") {
+      refundToast({ t, openOrder }, done);
       onClose();
       return;
     }
-    setError(problem);
-    failToast(`Chưa làm xong đơn ${o.code}`, problem);
+    setError(done);
+    failToast(`Chưa làm xong đơn ${o.code}`, done);
   };
   return (
     <ReasonDialog

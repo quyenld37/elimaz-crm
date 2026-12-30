@@ -87,6 +87,7 @@ describe("dòng giao dịch", () => {
     expect(
       (["order_cancelled", "underpaid", "overpaid", "unmatched", "order_shipped"] as const).map((r) => reasonText(r)),
     ).toEqual(["Đơn đã hủy hoặc quá hạn", "Chuyển thiếu", "Chuyển thừa", "Không khớp đơn nào", "Đơn đã gửi hãng"]);
+    expect(reasonText("underpaid", true)).toBe("Chuyển thiếu, đơn đã hủy");
   });
 });
 

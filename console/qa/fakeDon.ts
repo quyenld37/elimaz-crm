@@ -713,8 +713,8 @@ export function applyPay(orderId: string, amount: number, at = nowISO()): number
 /** Trả nốt phần đơn còn thu; trả về số đó. */
 export const payRest = (orderId: string, at?: string) => applyPay(orderId, num(payRow(orderId)?.order.codAmount), at);
 
-/** Món đầu của đơn, để thử ca hết hàng. */
-export const firstVariant = (orderId: string) => str(objs(payRow(orderId)?.order.items)[0]?.variantId);
+/** Các món của đơn, để thử ca hết hàng. */
+export const orderVariants = (orderId: string) => objs(payRow(orderId)?.order.items).map((l) => str(l.variantId));
 /** Khôi phục đơn đã hủy kèm tiền vừa về. */
 export function restorePayOrder(orderId: string, amount: number): boolean {
   const r = payRow(orderId);
@@ -725,7 +725,8 @@ export function restorePayOrder(orderId: string, amount: number): boolean {
   hold(r, 1);
   logStatus(r, "cancelled", "confirmed", { reason: "reopened" });
   relabel(r, "confirmed", { cancelReason: undefined, cancelKind: undefined });
-  applyPay(orderId, amount);
+  // 0: tiền đã nằm trong đơn từ trước (chuyển thiếu), không ghi thêm phiếu thu.
+  if (amount > 0) applyPay(orderId, amount);
   return true;
 }
 

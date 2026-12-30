@@ -2,14 +2,15 @@
 // chuyển, số tài khoản, mã giao dịch đều bịa. Dòng Chờ thanh toán lấy từ lượt đang chờ của fakeThanhToan; tiền về ở đó
 // thì ghi thêm dòng ở đây. Tải giao dịch lần đầu thêm 3 dòng, lần sau không thêm; ?thu=sepay-loi: không kéo được.
 // Lệnh ở tab Cần xử lý đổi thật giao dịch, đơn, khoản phải hoàn (theo bảng của TT-5, TT-7). Thử lỗi: ?thu=het-hang (khôi
-// phục đơn mà hết hàng), ?thu=nguoi-khac (người khác vừa xử lý dòng đó), ?thu=xu-ly-loi (máy chủ lỗi).
+// phục đơn mà hết hàng), ?thu=het-hai-mon (hết hai món), ?thu=da-hoan
+// (khoản hoàn đã ghi trả trước đó), ?thu=nguoi-khac (người khác vừa xử lý dòng đó), ?thu=xu-ly-loi (máy chủ lỗi).
 import type { BankTxn, PayAttempt } from "../src/screens/payments/pendingApi.ts";
 import {
   applyPay,
-  firstVariant,
   fold,
   hasOpenDebt,
   openPayDebt,
+  orderVariants,
   payFacts,
   payOrderToCod,
   restorePayOrder,
@@ -143,6 +144,16 @@ function all(waiting: readonly Waiting[]): { t: BankTxn; at: string }[] {
     },
     at: new Date(Date.parse(a.expiresAt) - 30 * 60_000).toISOString(),
   }));
+  const cancelled = new Set(
+    payFacts()
+      .filter((o) => o.label === "cancelled")
+      .map((o) => o.id),
+  );
+  // Đơn chuyển thiếu đổi trạng thái theo đơn, nên tính lại mỗi lần đọc.
+  for (const t of [...early, ...rows]) {
+    if (t.reviewReason === "underpaid" && cancelled.has(t.orderId ?? "")) t.orderCancelled = true;
+    else delete t.orderCancelled;
+  }
   return [...open, ...[...early, ...rows].map((t) => ({ t, at: t.occurredAt ?? "" }))].sort((a, b) =>
     b.at.localeCompare(a.at),
   );
@@ -249,13 +260,21 @@ function resolve(t: BankTxn, act: string, body: Obj, thu: readonly string[], onP
   switch (act) {
     case "attach":
       return attach(t, String(body.orderId), onPaid);
-    case "restore-order":
-      if (t.reviewReason !== "order_cancelled") return err(422, "invalid_input");
-      if (thu.includes("het-hang")) {
-        const details = { variantId: firstVariant(orderId), available: 0 };
-        return { status: 409, body: { error: "out_of_stock", request_id: "gia-gd", ...details } };
+    case "restore-order": {
+      const underpaid = t.reviewReason === "underpaid";
+      if (t.reviewReason !== "order_cancelled" && !(underpaid && cancelled)) return err(422, "invalid_input");
+      const short = thu.includes("het-hai-mon") ? 2 : thu.includes("het-hang") ? 1 : 0;
+      if (short > 0) {
+        const items = orderVariants(orderId)
+          .slice(0, short)
+          .map((variantId, available) => ({ variantId, available }));
+        return { status: 409, body: { error: "out_of_stock", request_id: "gia-gd", ...items[0], items } };
       }
-      return restorePayOrder(orderId, t.amount) ? finish("order_restored") : err(409, "version_conflict");
+      // Chuyển thiếu: tiền đã nằm trong đơn.
+      return restorePayOrder(orderId, underpaid ? 0 : t.amount)
+        ? finish("order_restored")
+        : err(409, "version_conflict");
+    }
     case "convert-to-cod":
       if (t.reviewReason !== "underpaid" || cancelled) return err(422, "invalid_input");
       payOrderToCod(orderId);
@@ -266,6 +285,7 @@ function resolve(t: BankTxn, act: string, body: Obj, thu: readonly string[], onP
   const note = typeof body.note === "string" ? body.note.trim() : "";
   switch (body.resolution) {
     case "refund_opened":
+      if (thu.includes("da-hoan")) return finish("refunded");
       return hasOpenDebt(orderId) ? finish("refund_opened") : err(409, "refund_not_open");
     case "waiting_more":
       return t.reviewReason === "underpaid" ? finish("waiting_more") : err(422, "invalid_input");

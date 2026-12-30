@@ -62,6 +62,8 @@ export interface BankTxn {
   expected?: number;
   state: "waiting" | "matched" | "review" | "resolved";
   reviewReason?: ReviewReason;
+  /** Đơn chuyển thiếu đã quá hạn, bị hủy: máy chủ trả để màn đổi sang Khôi phục đơn. */
+  orderCancelled?: boolean;
   resolution?: string;
   confirmedBy?: string;
   expiresAt?: string;
