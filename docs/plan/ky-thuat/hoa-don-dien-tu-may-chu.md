@@ -439,10 +439,52 @@ Ghi chú của reviewer HD-3, HD-5 phải tính:
 - `order.delivery_reversed` (lùi Thành công): HD-3 chưa xử lý, nháp `todo`/`draft` của đơn vẫn nằm đó. HD-5 xử lý cả
   nháp chưa phát hành (xóa hoặc đưa về `skipped`) chứ không chỉ hóa đơn đã phát hành (`TestOnReversed_IssuedGoesTodo`).
 
-- [ ] Test viết trước: `TestAdjust_Matrix` (12 ô), `TestAdjust_TwoReturnsDC1DC2`, `TestAdjust_NeverExceeds` (`rapid`),
+- [x] Test viết trước: `TestAdjust_Matrix` (12 ô), `TestAdjust_TwoReturnsDC1DC2`, `TestAdjust_NeverExceeds` (`rapid`),
   `TestAdjust_NoTaxCodeGoesTodo`, `TestOnReturned_NoOriginal`, `TestOnReversed_IssuedGoesTodo`.
-  (`TestPartialDelivery_DraftByDeliveredPart` đã làm ở HD-3.)
-- [ ] build, vet. `reviewer`, mở pull request, CI xanh.
+  (`TestPartialDelivery_DraftByDeliveredPart` đã làm ở HD-3.) Thêm: `TestAdjust_ParallelReturns`,
+  `TestAdjust_OriginIssuingThenIssued`, `TestAdjust_OriginIssuingThenBack`, `TestAdjust_AutoIssue`,
+  `TestAdjust_PartialThenReturn`, `TestCreate_AfterReturnExcludesReturned`, `TestAdjust_DeleteAndRebuild`,
+  `TestAdjust_TenantIsolation`; hàm thuần `TestAdjustLines`, `TestFullAdjustLines`, `TestAfterReturns`,
+  `TestAdjustStatus`, `TestAdjust_MatchesRefund` (`rapid`). Test hàm thuần đã chạy trên máy; test cần database chạy trên CI.
+- [x] build, vet.
+- [ ] `reviewer`, mở pull request, CI xanh.
+
+Khác plan, theo mã (migration 0904):
+
+- Tiền giảm của từng dòng lấy tiền hàng của dòng phiếu trả (`ReturnItem.RefundAmount`: `order` tính bằng
+  `pricing.RefundFor`, là số `cash` hoàn; chưa trừ phí trả hàng, món thiếu không tính), không lấy "đơn giá × số lượng":
+  đơn giá trên hóa đơn đã làm tròn nên nhân lại lệch vài đồng so với tiền hoàn. Phiếu giao một phần: tiền dòng × số
+  không nhận ÷ số mua, làm tròn xuống (như `deliveredItems`). Mỗi dòng bị chặn ở phần còn lại của dòng hóa đơn gốc và
+  của cả hóa đơn gốc (`adjustLines`), có chốt cuối `errAdjustExceeds` trước khi ghi.
+- Hai cột mới: `invoice.invoices.return_id` (unique theo shop: mỗi phiếu trả tối đa một hóa đơn điều chỉnh, sự kiện tới
+  lại không lập thêm, chèn bằng `ON CONFLICT DO NOTHING`) và `invoice.invoice_lines.order_item_id` (khớp dòng phiếu trả
+  với dòng hóa đơn gốc). Dòng điều chỉnh giữ `line_no` của dòng gốc, số lượng dương, tiền âm. Dòng hóa đơn lập trước
+  0904 không có `order_item_id`: phiếu trả của các hóa đơn đó không khớp được dòng, không sinh điều chỉnh (hệ thống đang
+  thử, chưa có hóa đơn thật).
+- Hàng trả đã nằm trong nội dung hóa đơn thì không điều chỉnh lần nữa: số giảm của một dòng không quá số hóa đơn còn ghi
+  thừa so với số khách còn giữ (`heldOf`).
+- Ghi chú reviewer 1: mọi lần dựng hóa đơn bán (consumer, tạo tay, Tạo lại, lưu người mua) trừ phần không giao **và**
+  hàng khách trả kho đã nhận (`goneOf`, `afterReturns`). Không lập đủ rồi sinh điều chỉnh.
+- Ghi chú reviewer 2: `order.delivery_reversed` xóa hóa đơn bán `todo`/`draft` (dòng `skipped` để nguyên). Hóa đơn bán
+  đang hoặc đã phát hành thì không đổi; lập một hóa đơn điều chỉnh giảm toàn bộ ở `todo` kèm câu "Đơn đã lùi trạng thái
+  sau khi phát hành…" (chưa gắn phiếu trả, chưa phát hành được). Kiện hoàn về kho (`carrier_return` đã nhận) thì chính
+  hóa đơn đó gắn phiếu và sang nháp; đơn giao lại (`order.delivered`) thì bị xóa. Plan màn ghi "đưa về Cần xử lý": hóa
+  đơn gốc đã phát hành không sửa được nên dòng nằm ở Cần xử lý là hóa đơn điều chỉnh.
+- Hóa đơn gốc còn `issuing` lúc phiếu trả về: vẫn lập hóa đơn điều chỉnh, ở `todo` kèm câu "Hóa đơn gốc đang phát
+  hành…". Gốc phát hành xong, hoặc có mã cơ quan thuế → các điều chỉnh chờ tự sang nháp (`PromoteAdjusts`, cùng
+  transaction ghi kết quả; plan ghi bấm Tạo lại, vẫn bấm được). Gốc quay về nháp (hãng chưa nhận) → hóa đơn gốc bị giữ ở
+  `todo` kèm câu "Đơn có hàng trả…" (`BlockSaleWithAdjusts`), Tạo lại dựng theo phần khách còn giữ và xóa điều chỉnh chờ.
+- Điều chỉnh được lập cả khi `apply = manual` hay shop đã tắt xuất theo đơn: đó là việc phải làm tiếp của hóa đơn đã phát
+  hành. Tự phát hành điều chỉnh chỉ khi `orders` bật, `apply = issue`, pháp nhân dùng được, và hóa đơn vừa lập là nháp;
+  điều chỉnh tự sang nháp sau (`PromoteAdjusts`) không tự phát hành.
+- Phiếu không còn gì để giảm thì không lập hóa đơn 0đ.
+- Tạo lại: đơn không còn Thành công → bỏ qua với `invoice_order_not_delivered`; hóa đơn điều chỉnh mà hóa đơn gốc chưa
+  phát hành → `invoice_blocked`. Tạo lại, Xóa hóa đơn bán xóa luôn các hóa đơn điều chỉnh chưa gửi hãng của nó.
+- Không thêm API, không thêm quyền: danh sách và `GET /orders/{id}/invoices` đã trả `origin {ref, number}` từ HD-3.
+  openapi chỉ đổi mô tả của Tạo lại. Hãng giả nhận chứng từ `adjust` như chứng từ bán (không đổi).
+- Thứ tự khóa: ADR-46, mục riêng của HD-5 dưới nhóm 12e.
+- Chưa làm: điều chỉnh khi đơn đã Thành công bị hủy thẳng (`order.cancelled`) mà hóa đơn đã phát hành; consumer không
+  nghe topic này.
 
 ## PR HD-6. Nối màn
 

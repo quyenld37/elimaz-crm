@@ -109,13 +109,19 @@ func (e *adjEnv) issuedOrder() (order.Order, uuid.UUID, invoice.Invoice) {
 	e.t.Helper()
 	o := e.place()
 	shipment := e.ship(o)
+	return o, shipment, e.issueSale(o, 660_000)
+}
+
+// issueSale bấm Phát hành hóa đơn bán của đơn o rồi chạy hết lệnh: phải ra Đã phát hành với tổng total.
+func (e *adjEnv) issueSale(o order.Order, total int64) invoice.Invoice {
+	e.t.Helper()
 	e.issue(1, e.sale(o).ID)
 	e.drain()
 	inv := e.sale(o)
-	if inv.Status != invoice.StatusIssued {
-		e.t.Fatalf("hóa đơn bán chưa phát hành: %+v", inv.AuditFields())
+	if inv.Status != invoice.StatusIssued || inv.Total != total {
+		e.t.Fatalf("hóa đơn bán sau khi phát hành: %+v, muốn tổng %d", inv.AuditFields(), total)
 	}
-	return o, shipment, inv
+	return inv
 }
 
 // takeBack: khách trả qty chiếc của dòng thứ item của đơn o, kho nhận đủ, bán lại được (chưa đưa sự kiện cho consumer).
@@ -139,9 +145,9 @@ func (e *adjEnv) takeBack(o order.Order, item, qty int) order.Return {
 
 // receive là kho nhận đủ mọi dòng của phiếu r, hàng bán lại được.
 func (e *adjEnv) receive(tx pgx.Tx, r order.Return) (order.Return, error) {
-	lines := make([]order.ReceiveLine, len(r.Items))
-	for i, it := range r.Items {
-		lines[i] = order.ReceiveLine{OrderItemID: it.OrderItemID, Condition: order.ConditionSellable}
+	var lines []order.ReceiveLine
+	for _, it := range r.Items {
+		lines = append(lines, order.ReceiveLine{OrderItemID: it.OrderItemID, Condition: order.ConditionSellable})
 	}
 	return e.ow().ReceiveReturn(e.t.Context(), tx, e.shop.Seller, r.ID, r.Version, lines, e.actor, later()) //nolint:wrapcheck // test
 }
@@ -336,12 +342,7 @@ func (e *adjEnv) issuedPartialDelivery() {
 	o := e.place()
 	shipment := e.markDeliveredPartial(o)
 	e.delivered(o)
-	e.issue(1, e.sale(o).ID)
-	e.drain()
-	origin := e.sale(o)
-	if origin.Status != invoice.StatusIssued || origin.Total != 660_000 {
-		t.Fatalf("hóa đơn bán đủ cả đơn: %+v", origin.AuditFields())
-	}
+	origin := e.issueSale(o, 660_000) // hóa đơn đủ cả đơn
 	e.partialBack(o, e.partialSlip(o, shipment))
 	adj := e.adjusts(o)
 	if len(adj) != 1 {
@@ -677,12 +678,7 @@ func TestAdjust_PartialThenReturn(t *testing.T) {
 	o := e.place()
 	e.deliverPartial(o)
 	e.delivered(o)
-	e.issue(1, e.sale(o).ID)
-	e.drain()
-	origin := e.sale(o)
-	if origin.Status != invoice.StatusIssued || origin.Total != 420_000 {
-		t.Fatalf("hóa đơn bán của đơn giao một phần: %+v", origin.AuditFields())
-	}
+	origin := e.issueSale(o, 420_000)
 	e.partialBack(o, e.slipOf(o)) // phần không nhận đã trừ lúc dựng hóa đơn: kho nhận lại không sinh điều chỉnh
 	if n := len(e.adjusts(o)); n != 0 {
 		t.Fatalf("kho nhận phần không giao của hóa đơn đã trừ phần đó: %d hóa đơn điều chỉnh", n)
