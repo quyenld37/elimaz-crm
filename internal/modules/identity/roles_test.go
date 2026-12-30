@@ -70,6 +70,7 @@ func TestDefaultRoles_Loyalty(t *testing.T) {
 		"invoice.read":            {"owner"},
 		"invoice.draft.create":    {"owner"},
 		"invoice.draft.delete":    {"owner"},
+		"invoice.issue":           {"owner"},
 	} {
 		if got := rolesWith(p); !slices.Equal(got, want) {
 			t.Errorf("nhóm có %s = %v, mong %v", p, got, want)
