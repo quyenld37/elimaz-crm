@@ -575,7 +575,25 @@ func TestRedeem_RetryTx(t *testing.T) {
 	e.wantPoints("đặt lại cùng số", 100)
 }
 
-// together chạy các việc do cùng lúc, đòi mọi việc xong không lỗi (40P01 là deadlock).
+// wantNoDeadlock trả hàm gọi sau khi chạy xong các việc song song: database thử (riêng của test này) có thêm deadlock thì
+// test đỏ. Phải đếm ở pg_stat_database vì db.RetryTx tự chạy lại khi gặp 40P01, các việc vẫn xong không lỗi. Pool của
+// crm_app được đóng hết kết nối trước khi đọc: backend thoát là đẩy số liệu còn giữ, không sót deadlock ở vòng cuối.
+func (e *orderEnv) wantNoDeadlock() (check func()) {
+	e.t.Helper()
+	const q = `SELECT deadlocks::int FROM pg_stat_database WHERE datname = current_database()`
+	before := e.staff.Count(e.t, q)
+	return func() {
+		e.t.Helper()
+		e.staff.App.Pool.Reset()
+		time.Sleep(1500 * time.Millisecond) // chờ các backend thoát hẳn
+		if after := e.staff.Count(e.t, q); after != before {
+			e.t.Fatalf("pg_stat_database.deadlocks %d → %d", before, after)
+		}
+	}
+}
+
+// together chạy các việc do cùng lúc, đòi mọi việc xong không lỗi. Deadlock được chạy lại nên không hiện ở đây: xem
+// wantNoDeadlock.
 func together(t *testing.T, what string, do ...func() error) {
 	t.Helper()
 	errs := make([]error, len(do))
@@ -587,7 +605,7 @@ func together(t *testing.T, what string, do ...func() error) {
 	close(start)
 	wg.Wait()
 	if err := errors.Join(errs...); err != nil {
-		t.Fatalf("%s (40P01 là deadlock): %v", what, err)
+		t.Fatalf("%s: %v", what, err)
 	}
 }
 
@@ -596,6 +614,7 @@ func TestRedeem_LockOrder(t *testing.T) {
 	t.Parallel()
 	e := newRedeemEnv(t, 100000)
 	edited := e.order(1, 100)
+	check := e.wantNoDeadlock()
 	for i := range 100 {
 		in, points := e.input(1, 100), 100+100*(1+i%2)
 		var created order.CreateResult
@@ -608,6 +627,7 @@ func TestRedeem_LockOrder(t *testing.T) {
 		edited = res.Order
 		e.mustCancel(created.Order)
 	}
+	check()
 	e.wantPoints("chỉ đơn sửa còn giữ điểm", 100000-edited.PointsRedeemed)
 }
 
@@ -639,11 +659,12 @@ func (e redeemEnv) settle(id uuid.UUID) error {
 }
 
 // Không deadlock trên cùng một đơn: sửa điểm, hủy, mở lại, kho nhận hàng hoàn chạy song song với consumer điểm đang
-// trừ lại điểm của đơn đó. Bỏ order.Hold trong consumer thì test này báo 40P01.
+// trừ lại điểm của đơn đó. Bỏ order.Hold trong consumer thì số deadlock của database tăng.
 func TestRedeem_LockOrderSameOrder(t *testing.T) {
 	t.Parallel()
 	e := newRedeemEnv(t, 1000)
 	const rounds = 50
+	check := e.wantNoDeadlock()
 	for range rounds {
 		o := e.order(1, 100)
 		id := o.ID // consumer chạy song song với việc gán lại o
@@ -667,6 +688,7 @@ func TestRedeem_LockOrderSameOrder(t *testing.T) {
 		back, lines := e.openCarrierReturn(o.ID, shipment), fullBack(o)
 		race("kho nhận hàng hoàn", func() error { _, err := e.receiveQty(back, lines...); return err })
 	}
+	check()
 	e.wantPoints("trả hết điểm tiêu, trừ lại hết điểm đã cộng", 1000)
 	if n := e.count(`SELECT count(*) FROM promotion.point_entries WHERE kind = 'earn_reversal' AND points = -1`); n != 4*rounds {
 		t.Errorf("consumer trừ lại %d lần, mong %d", n, 4*rounds)
