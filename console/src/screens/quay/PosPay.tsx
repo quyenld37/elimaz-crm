@@ -28,6 +28,7 @@ import { LockedItem, Money, MoneyInput, PickField, formatCount, formatMoney, mon
 import type { Bill } from "./bills";
 import { FOCUS, DiscountInput } from "./PosItems";
 import { payErrorText, type BillMoney, type Settlement } from "./posMoney";
+import type { CreditUse } from "./returnMoney";
 
 /** Kết quả kiểm mã giảm giá đang hiện dưới ô Coupon. */
 export type CouponState =
@@ -37,14 +38,22 @@ export type CouponState =
   | { kind: "ok"; discount: number }
   | { kind: "rejected"; text: string };
 
-const Row = ({ label, children, strong = false }: { label: ReactNode; children: ReactNode; strong?: boolean }) => (
+export const Row = ({
+  label,
+  children,
+  strong = false,
+}: {
+  label: ReactNode;
+  children: ReactNode;
+  strong?: boolean;
+}) => (
   <div className="flex items-baseline justify-between gap-3">
     <span className={cn("text-sm", strong ? "font-semibold" : "text-foreground-mid")}>{label}</span>
     {children}
   </div>
 );
 
-function Method({
+export function Method({
   icon,
   label,
   on,
@@ -81,6 +90,7 @@ export function PayPanel({
   money,
   pay,
   coupon,
+  credit,
   staff,
   sellerId,
   busy,
@@ -99,6 +109,8 @@ export function PayPanel({
   money: BillMoney;
   pay: Settlement;
   coupon: CouponState;
+  /** Đổi hàng: tiền của phiếu trả trừ vào hóa đơn này; null là hóa đơn thường. */
+  credit: (CreditUse & { code: string }) | null;
   staff: readonly { id: string; name: string }[];
   sellerId: string;
   /** Đang lưu: khóa mọi thao tác. */
@@ -121,6 +133,7 @@ export function PayPanel({
   const off = busy || locked;
   const discountBad = money.error === "discount" || money.error === "discount_exceeds";
   const bankShown = bill.bank ?? moneyInput(pay.bank);
+  const due = credit?.due ?? money.total;
   return (
     <section aria-label="Thanh toán" className="flex flex-col gap-4 rounded-xl border bg-card p-4">
       <PickField
@@ -207,6 +220,23 @@ export function PayPanel({
         <Money value={money.total} className="text-big font-bold tracking-tight" />
       </div>
 
+      {credit !== null && (
+        <div className="flex flex-col gap-2 rounded-lg border border-st-sky-line bg-st-sky-bg p-3">
+          <Row label={`Trừ tiền trả hàng ${credit.code}`} strong>
+            <Money value={-credit.used} className="text-sm font-semibold" />
+          </Row>
+          {credit.back > 0 ? (
+            <Row label="Trả lại khách phần thừa" strong>
+              <Money value={credit.back} className="text-base font-semibold" />
+            </Row>
+          ) : (
+            <Row label="Khách trả thêm" strong>
+              <Money value={credit.due} className="text-base font-semibold" />
+            </Row>
+          )}
+        </div>
+      )}
+
       <div className="flex flex-col gap-2">
         <span className="text-small font-semibold text-foreground-mid">Khách thanh toán (F8)</span>
         <div className="grid grid-cols-2 gap-2">
@@ -238,7 +268,7 @@ export function PayPanel({
             <MoneyInput
               id={FOCUS.cash}
               label="Tiền mặt khách đưa"
-              placeholder={money.total > 0 ? formatCount(money.total) : "VD: 500.000"}
+              placeholder={due > 0 ? formatCount(due) : "VD: 500.000"}
               value={bill.cash}
               disabled={off}
               invalid={pay.error === "cash"}

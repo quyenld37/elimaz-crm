@@ -44,6 +44,19 @@ func loadKey(t *testing.T, d *db.DB, tenant uuid.UUID, full string) identity.Ser
 	return rec
 }
 
+// twoTenants tạo hai shop A, B bằng chủ bảng (lược đồ có thể đang ở mốc cũ).
+func twoTenants(t *testing.T, owner *db.DB) [2]uuid.UUID {
+	t.Helper()
+	var tenants [2]uuid.UUID
+	for i, name := range []string{"A", "B"} {
+		if err := owner.Pool.QueryRow(t.Context(), "INSERT INTO platform.tenants (name) VALUES ($1) RETURNING id", name).
+			Scan(&tenants[i]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return tenants
+}
+
 // Migration 0852 trên dữ liệu cũ: hai shop, ba khóa (một đã thu hồi). Mỗi shop có đúng một website mặc định, mọi khóa gắn
 // website của shop mình, khóa cũ vẫn xác thực được, khóa đã thu hồi vẫn bị từ chối, RLS được ép lại.
 func TestMigration_WebsitesBackfill(t *testing.T) {
@@ -57,13 +70,7 @@ func TestMigration_WebsitesBackfill(t *testing.T) {
 		want   error // lỗi khi xác thực
 	}
 	var keys []oldKey
-	var tenants [2]uuid.UUID
-	for i, name := range []string{"A", "B"} {
-		if err := owner.Pool.QueryRow(t.Context(), "INSERT INTO platform.tenants (name) VALUES ($1) RETURNING id", name).
-			Scan(&tenants[i]); err != nil {
-			t.Fatal(err)
-		}
-	}
+	tenants := twoTenants(t, owner)
 	seeds := []byte{1, 51, 101}
 	for i, k := range []oldKey{{tenant: tenants[0]}, {tenant: tenants[0], want: identity.ErrRevoked}, {tenant: tenants[1]}} {
 		full, prefix, hash, err := identity.GenerateServiceKey(bytes.NewReader(seq(seeds[i], 40)))

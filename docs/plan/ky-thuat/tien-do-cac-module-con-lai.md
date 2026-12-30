@@ -271,7 +271,7 @@ Plan: `../tien-cod.md` bản 2, `doi-soat-may-chu.md`. Plan module và plan kỹ
 | Màn 6 | Tiền phải hoàn khách | Sonnet | ⬜ Chưa |  |  |
 | Màn 7 | Tự kiểm | Opus | ⬜ Chưa |  |  |
 | DS-1 | Ngày đối soát, Ghi chú, lọc và tổng | Sonnet | ⬜ Chưa |  |  |
-| DS-2 | Tải tệp mẫu | Sonnet | 🔄 Đang làm | 30/12 | nhánh `feat/ds-2-tai-tep-mau-3012` |
-| DS-3 | Quyền cho kế toán | Opus | ⬜ Chưa |  |  |
-| DS-4 | Chặn chốt bảng kê không ghi được dòng nào | Sonnet | 🔄 Đang làm | 30/12 | nhánh `feat/ds-4-chan-chot-rong-3012` |
+| DS-2 | Tải tệp mẫu | Sonnet | ✅ Xong | 30/12 | PR #357 đã gộp, CI xanh |
+| DS-3 | Quyền cho kế toán | Opus | 🔄 Đang làm | 30/12 | nhánh `feat/ds-3-quyen-ke-toan-3012`, PR #360 |
+| DS-4 | Chặn chốt bảng kê không ghi được dòng nào | Sonnet | ✅ Xong | 30/12 | PR #359 đã gộp, CI xanh |
 | Màn 9 | Nối API thật, chạy thử trọn luồng | Opus | ⬜ Chưa |  |  |

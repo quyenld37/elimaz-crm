@@ -1,6 +1,6 @@
 // Màn Bán lẻ, khối dưới: tab Khách hàng, Ca làm việc; tab Xuất hóa đơn, Quà tặng còn khóa.
 import { useState } from "react";
-import { DoorOpen, UserCheck, UserPlus, Wallet } from "lucide-react";
+import { DoorOpen, History, LockKeyhole, ReceiptText, UserCheck, UserPlus, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
@@ -10,7 +10,6 @@ import {
   ErrorBlock,
   LoadingLines,
   LockedField,
-  LockedItems,
   LockedTabs,
   MoneyInput,
   PickField,
@@ -43,8 +42,13 @@ export interface ShiftView {
   error: unknown;
   /** undefined: chưa biết; null: chưa mở ca. */
   shift: PosShift | null | undefined;
+  /** Ca mở từ hôm trước chưa kết: phải kết ca cũ trước khi bán. */
+  stale: boolean;
   onRetry: () => void;
   onOpen: () => void;
+  onClose: () => void;
+  onHistory: () => void;
+  onExpense: () => void;
 }
 
 export function BottomTabs({
@@ -235,6 +239,11 @@ function ShiftBlock({ view, busy }: { view: ShiftView; busy: boolean }) {
           {shift.openedByName !== "" && `, ${shift.openedByName} mở`}. Tiền đầu ca {formatMoney(shift.openingCash)}.
         </p>
       )}
+      {view.stale && (
+        <p role="alert" className="text-sm font-medium text-st-amber-fg">
+          Ca này mở từ hôm trước mà chưa kết. Bấm Kết ca, rồi Tiền vào ca để mở ca hôm nay.
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <Button
           variant={shift === null ? "default" : "outline"}
@@ -245,7 +254,27 @@ function ShiftBlock({ view, busy }: { view: ShiftView; busy: boolean }) {
         >
           <Wallet /> Tiền vào ca
         </Button>
-        <LockedItems items={["Kết ca", "Lịch sử kết ca", "Thêm chi phí khác"]} />
+        <Button
+          variant={view.stale ? "default" : "outline"}
+          size="sm"
+          className="max-md:h-11"
+          disabled={busy || shift === null}
+          onClick={view.onClose}
+        >
+          <LockKeyhole /> Kết ca
+        </Button>
+        <Button variant="outline" size="sm" className="max-md:h-11" disabled={busy} onClick={view.onHistory}>
+          <History /> Lịch sử kết ca
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          className="max-md:h-11"
+          disabled={busy || shift === null}
+          onClick={view.onExpense}
+        >
+          <ReceiptText /> Thêm chi phí khác
+        </Button>
       </div>
     </>
   );
