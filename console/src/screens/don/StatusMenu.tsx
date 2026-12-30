@@ -1,5 +1,5 @@
 // Menu trạng thái của đơn (nút Trạng thái ở danh sách, nút Thao tác ở chi tiết): mục làm được, rồi mục còn khóa.
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,16 +27,22 @@ export function StatusMenu({
   can: (perm: string) => boolean;
   /** Việc đã có chỗ bấm riêng ở màn đang mở. */
   hide?: readonly ActKey[];
-  /** Đơn để tạo hóa đơn điện tử; có thì hai mục hóa đơn bấm được ở `npm run dev:gia` (plan hoa-don-dien-tu.md, việc 9). */
+  /** Đơn để tạo hóa đơn điện tử (plan hoa-don-dien-tu.md, việc 9); mục hiện theo quyền của module Hóa đơn. */
   invoice?: InvoiceOrder | undefined;
   onAct: (act: ActKey) => void;
   children: ReactNode;
 }) {
-  const invoiceMenu = useOrderInvoiceMenu(invoice);
+  // Menu mở lần đầu mới hỏi máy chủ đơn có hóa đơn chưa.
+  const [opened, setOpened] = useState(false);
+  const invoiceMenu = useOrderInvoiceMenu(invoice, opened);
   const items = orderMenu(o, can).filter((m) => m.act === undefined || !hide.includes(m.act));
   return (
     <>
-      <DropdownMenu>
+      <DropdownMenu
+        onOpenChange={(open) => {
+          if (open) setOpened(true);
+        }}
+      >
         <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-64">
           {items.map(({ text, act, why, danger }) =>
@@ -58,11 +64,7 @@ export function StatusMenu({
           {invoiceMenu.items !== null && <DropdownMenuSeparator />}
           {invoiceMenu.items}
           <DropdownMenuSeparator />
-          {LATER.filter(
-            (m) =>
-              (invoiceMenu.items === null || !INVOICE_ITEMS.includes(m.text)) &&
-              !(PAY_DEMO && m.text === TEXT_PAY_LINK),
-          ).map((m) => (
+          {LATER.filter((m) => !INVOICE_ITEMS.includes(m.text) && !(PAY_DEMO && m.text === TEXT_PAY_LINK)).map((m) => (
             <LockedItem key={m.text} text={m.text} />
           ))}
           <DropdownMenuLabel className="font-normal">{TEXT_LATER}</DropdownMenuLabel>

@@ -1,8 +1,12 @@
 // Tab Cài đặt của Hóa đơn điện tử (plan việc 2, 3, 4): pháp nhân, dòng Đơn hàng, luật khi xuất, thông tin khách mặc định.
 // Khối và chữ theo màn Cài đặt hóa đơn điện tử của Nhanh; mục CRM chưa làm vẫn hiện, có ổ khóa.
 import { useState, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Lock, MoreHorizontal, Pencil, PlugZap, Plus, Save, X } from "lucide-react";
 import { toast } from "sonner";
+import { ApiError } from "../../app/errors";
+import { useWriteAction } from "../../app/idempotency";
+import { useNow } from "../../app/useNow";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -22,12 +26,16 @@ import {
   EmptyBlock,
   INPUT,
   Labeled,
+  ListPending,
   LockedItems,
   Popup,
   PopupBody,
   PopupFooter,
   Section,
   StatusBadge,
+  VariantSearch,
+  failToast,
+  formatDateTime,
   useLeaveBlock,
   useLeaveGuard,
 } from "../../shared/khung";
@@ -40,23 +48,46 @@ import {
   PAY_MODES,
   SHIP_MODES,
   ZERO_MODES,
-  demo,
-  demoWait,
-  useInvoiceDemo,
-  type Entity,
-  type Settings,
-} from "../../shared/invoiceDemo";
+  checkEntity,
+  entityBadge,
+  entityPollMs,
+  entityQuery,
+  keywordError,
+  providersQuery,
+  reloadEntity,
+  saveSettings,
+  settingsQuery,
+  type InvoiceEntity,
+  type InvoiceSettings,
+} from "../../shared/invoice";
 
 const KEYWORD_TEXT: Readonly<Record<(typeof KEYWORDS)[number], string>> = {
   ORDER_ID: "Mã đơn hàng",
   CUSTOMER_NAME: "Tên khách hàng",
-  CUSTOMER_MOBILE: "Số điện thoại khách hàng",
+  CUSTOMER_MOBILE: "Số điện thoại khách hàng (chỉ dùng ở ô Số điện thoại)",
   CUSTOMER_ADDRESS: "Địa chỉ khách hàng",
 };
 
-/** Từ khóa viết hoa có gạch dưới mà không nằm trong danh sách. */
-function badKeyword(text: string): boolean {
-  return (text.match(/\b[A-Z]+_[A-Z_]+\b/gu) ?? []).some((k) => !KEYWORDS.some((x) => x === k));
+/**
+ * Tên các sản phẩm "không tạo hóa đơn" đã chọn trên máy này. Máy chủ chỉ giữ id (skipVariantIds) và chưa có đường đọc
+ * tên theo id, nên tên nhớ ở trình duyệt; máy khác hiện mã rút gọn.
+ */
+const SKIP_NAMES = "crm.hoa-don.khong-tao";
+function skipNames(): Record<string, string> {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(SKIP_NAMES) ?? "{}");
+    if (typeof v !== "object" || v === null) return {};
+    return Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === "string"));
+  } catch {
+    return {};
+  }
+}
+function rememberSkipName(id: string, name: string) {
+  try {
+    localStorage.setItem(SKIP_NAMES, JSON.stringify({ ...skipNames(), [id]: name }));
+  } catch {
+    // Trình duyệt chặn bộ nhớ: chỉ mất tên hiển thị.
+  }
 }
 
 function LockedLine({ children }: { children: ReactNode }) {
@@ -158,14 +189,34 @@ function Choices({
   );
 }
 
-function EntityBlock({ entity, onEdit }: { entity: Entity | null; onEdit: () => void }) {
-  const [checking, setChecking] = useState(false);
+/** Bấm Kiểm tra kết nối: chờ kết quả của việc nền chừng này lâu. */
+const CHECK_WAIT_MS = 20_000;
+
+function EntityBlock({ entity, onEdit }: { entity: InvoiceEntity | null; onEdit: () => void }) {
+  const qc = useQueryClient();
+  const providers = useQuery(providersQuery);
+  const act = useWriteAction(checkEntity);
+  /** Lần kiểm đang chờ: `from` là lastCheckAt lúc bấm. */
+  const [wait, setWait] = useState<{ from: string; until: number }>();
+  // Đọc lại tới khi lần kiểm có kết quả mới (lastCheckAt đổi) hoặc hết giờ chờ.
+  const live =
+    useQuery({ ...entityQuery, refetchInterval: (q) => entityPollMs(q.state.data, wait, Date.now()) }).data ?? entity;
+  const now = useNow(5000);
+  const waiting = wait !== undefined && now < wait.until && (live?.lastCheckAt ?? "") === wait.from;
+  const checking = act.pending || waiting || live?.status === "checking";
   const check = async () => {
-    setChecking(true);
-    await demoWait(900);
-    setChecking(false);
-    toast.success("Kết nối với Hãng thử tốt");
+    const from = entity?.lastCheckAt ?? "";
+    const r = await act.run(undefined);
+    if (!r.ok) {
+      failToast("Chưa kiểm tra được kết nối", r.error);
+      return;
+    }
+    setWait({ from, until: Date.now() + CHECK_WAIT_MS });
+    toast.info("Đang kiểm tra kết nối với hãng", { description: "Kết quả hiện ở ô Trạng thái sau ít giây." });
+    void reloadEntity(qc);
   };
+  const badge = entity === null ? undefined : entityBadge(entity);
+  const partner = providers.data?.items.find((p) => p.key === entity?.provider)?.name ?? entity?.provider;
   return (
     <Section
       title="Pháp nhân xuất hóa đơn"
@@ -196,7 +247,7 @@ function EntityBlock({ entity, onEdit }: { entity: Entity | null; onEdit: () => 
           <dl className="grid min-w-0 flex-1 gap-x-8 gap-y-3 sm:grid-cols-2 xl:grid-cols-4">
             <div className="min-w-0">
               <dt className="text-xs text-foreground-mid">Tên đối tác</dt>
-              <dd className="mt-0.5 font-semibold">{entity.partner}</dd>
+              <dd className="mt-0.5 font-semibold">{partner}</dd>
             </div>
             <div className="min-w-0 xl:col-span-2">
               <dt className="text-xs text-foreground-mid">Thông tin pháp nhân</dt>
@@ -217,9 +268,12 @@ function EntityBlock({ entity, onEdit }: { entity: Entity | null; onEdit: () => 
             <div className="min-w-0">
               <dt className="text-xs text-foreground-mid">Trạng thái</dt>
               <dd className="mt-0.5">
-                <StatusBadge hue={entity.active ? "green" : "gray"}>
-                  {entity.active ? "Hoạt động" : "Không hoạt động"}
-                </StatusBadge>
+                {badge !== undefined && <StatusBadge hue={badge.hue}>{badge.text}</StatusBadge>}
+                {entity.lastCheckAt !== undefined && (
+                  <span className="mt-0.5 block text-xs text-foreground-mid">
+                    Kiểm tra lần cuối {formatDateTime(entity.lastCheckAt)}
+                  </span>
+                )}
               </dd>
             </div>
           </dl>
@@ -257,23 +311,37 @@ const NOTES = [
 ];
 
 export function SettingsTab() {
-  const { entity, settings, variants } = useInvoiceDemo();
-  const [draft, setDraft] = useState<Settings>(settings);
+  const entity = useQuery(entityQuery);
+  const settings = useQuery(settingsQuery);
+  if (entity.data === undefined) return <ListPending list={entity} what="pháp nhân xuất hóa đơn" />;
+  if (settings.data === undefined) return <ListPending list={settings} what="cài đặt hóa đơn điện tử" />;
+  // Lưu xong hay tải lại sau khi người khác sửa: version đổi, form dựng lại từ bản máy chủ.
+  return <SettingsForm key={settings.data.version} entity={entity.data} settings={settings.data} />;
+}
+
+function SettingsForm({ entity, settings }: { entity: InvoiceEntity | null; settings: InvoiceSettings }) {
+  const qc = useQueryClient();
+  const [draft, setDraft] = useState(settings);
+  const [names, setNames] = useState(skipNames);
   const [editing, setEditing] = useState(false);
   const [tried, setTried] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [askOff, setAskOff] = useState(false);
+  const act = useWriteAction(saveSettings);
+  const busy = act.pending;
   const leave = useLeaveGuard("Cài đặt hóa đơn điện tử");
   useLeaveBlock(leave);
 
-  const put = (patch: Partial<Settings>) => {
+  const put = (patch: Partial<InvoiceSettings>) => {
     leave.setDirty(true);
     setDraft((d) => ({ ...d, ...patch }));
   };
   const dayError = tried && draft.orders && draft.startDay === "" ? "Chọn ngày bắt đầu áp dụng" : undefined;
-  const keywordError = (v: string) => (badKeyword(v) ? "Từ khóa không đúng" : undefined);
+  const fieldError = (key: "buyerName" | "buyerPhone" | "buyerAddress") =>
+    keywordError(draft[key], key === "buyerPhone");
+  const skipFull = draft.skipVariantIds.length >= 200;
   const invalid =
-    (draft.orders && draft.startDay === "") || [draft.buyerName, draft.buyerPhone, draft.buyerAddress].some(badKeyword);
+    (draft.orders && draft.startDay === "") ||
+    (["buyerName", "buyerPhone", "buyerAddress"] as const).some((k) => fieldError(k) !== undefined);
 
   const save = async () => {
     setTried(true);
@@ -281,12 +349,18 @@ export function SettingsTab() {
       toast.error("Chưa lưu được cài đặt", { description: "Còn ô chưa đúng, xem chữ đỏ dưới ô." });
       return;
     }
-    setBusy(true);
-    await demoWait();
-    demo.saveSettings(draft);
+    const r = await act.run(draft);
+    if (!r.ok) {
+      failToast("Chưa lưu được cài đặt", r.error);
+      // Người khác vừa lưu: đọc bản mới, form dựng lại theo version mới (câu báo đã nói sửa lại).
+      if (r.error instanceof ApiError && r.error.code === "version_conflict") {
+        leave.setDirty(false);
+        void qc.invalidateQueries({ queryKey: settingsQuery.queryKey });
+      }
+      return;
+    }
     leave.setDirty(false);
-    setBusy(false);
-    setTried(false);
+    qc.setQueryData(settingsQuery.queryKey, r.data);
     toast.success("Đã lưu cài đặt hóa đơn điện tử");
   };
 
@@ -493,44 +567,37 @@ export function SettingsTab() {
             <LockedLine>Đơn không chứa nhãn</LockedLine>
             <div className="mt-2 flex max-w-xl flex-col gap-2">
               <Labeled label="Đơn có chứa sản phẩm sau" error={undefined}>
-                <Select
-                  value=""
-                  onValueChange={(id) => {
-                    put({ skipVariants: [...draft.skipVariants, id] });
-                  }}
-                >
-                  <SelectTrigger
+                {skipFull ? (
+                  <p className="text-small text-foreground-mid">Đã đủ 200 sản phẩm, bỏ bớt mới thêm được.</p>
+                ) : (
+                  <VariantSearch
                     aria-label="Thêm sản phẩm không tạo hóa đơn"
-                    className="w-full data-[size=default]:h-9 max-md:data-[size=default]:h-11"
-                  >
-                    <SelectValue placeholder="Chọn sản phẩm để thêm" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {variants
-                      .filter((v) => !draft.skipVariants.includes(v.id))
-                      .map((v) => (
-                        <SelectItem key={v.id} value={v.id}>
-                          {v.product} · {v.option}
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
+                    placeholder="Gõ mã hoặc tên sản phẩm để thêm"
+                    keep={(v) => !draft.skipVariantIds.includes(v.variantId)}
+                    onPick={(v) => {
+                      const name = `${v.productName} · ${[v.color, v.size].filter((x) => x !== "").join(" / ")}`;
+                      rememberSkipName(v.variantId, name);
+                      setNames((n) => ({ ...n, [v.variantId]: name }));
+                      put({ skipVariantIds: [...draft.skipVariantIds, v.variantId] });
+                    }}
+                  />
+                )}
               </Labeled>
-              {draft.skipVariants.length > 0 && (
+              {draft.skipVariantIds.length > 0 && (
                 <ul className="flex flex-wrap gap-2">
-                  {draft.skipVariants.map((id) => {
-                    const v = variants.find((x) => x.id === id);
+                  {draft.skipVariantIds.map((id) => {
                     return (
                       <li key={id}>
                         <Button
                           variant="outline"
                           size="sm"
                           className="max-md:h-11"
+                          disabled={busy}
                           onClick={() => {
-                            put({ skipVariants: draft.skipVariants.filter((x) => x !== id) });
+                            put({ skipVariantIds: draft.skipVariantIds.filter((x) => x !== id) });
                           }}
                         >
-                          {v === undefined ? id : `${v.product} · ${v.option}`} <X aria-label="Bỏ" />
+                          {names[id] ?? `Sản phẩm …${id.slice(-6)}`} <X aria-label="Bỏ" />
                         </Button>
                       </li>
                     );
@@ -614,14 +681,14 @@ export function SettingsTab() {
                   ["buyerAddress", "Địa chỉ", "VD: CUSTOMER_ADDRESS"],
                 ] as const
               ).map(([key, label, placeholder]) => (
-                <Labeled key={key} id={`hd-${key}`} label={label} error={keywordError(draft[key])}>
+                <Labeled key={key} id={`hd-${key}`} label={label} error={fieldError(key)}>
                   <Input
                     id={`hd-${key}`}
                     className={INPUT}
                     autoComplete="off"
                     maxLength={120}
                     placeholder={placeholder}
-                    aria-invalid={keywordError(draft[key]) !== undefined}
+                    aria-invalid={fieldError(key) !== undefined}
                     value={draft[key]}
                     onChange={(e) => {
                       put({ [key]: e.target.value });

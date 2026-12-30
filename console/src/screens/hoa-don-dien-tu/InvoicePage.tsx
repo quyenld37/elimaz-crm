@@ -1,40 +1,41 @@
-// Khung trang Hóa đơn điện tử (plan việc 1): ba tab theo thứ tự của Nhanh, tab nằm trên đường link.
-import { useEffect } from "react";
+// Khung trang Hóa đơn điện tử (plan việc 1): ba tab theo thứ tự của Nhanh, tab nằm trên đường link. Tab nào thiếu quyền
+// thì ẩn (việc 11).
+import { useQuery } from "@tanstack/react-query";
 import { FileText } from "lucide-react";
-import { useNavigate, useSearchParams } from "react-router";
+import { Navigate, useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { EmptyBlock, PageHeader } from "../../shared/khung";
-import { demoEmpty, useInvoiceDemo } from "../../shared/invoiceDemo";
+import { EmptyBlock, ListPending, PageHeader, usePerms } from "../../shared/khung";
+import { INVOICE_PATH, INVOICE_PERM, entityQuery } from "../../shared/invoice";
 import { InvoicesTab } from "./InvoicesTab";
 import { ProductsTab } from "./ProductsTab";
 import { SettingsTab } from "./SettingsTab";
 
-export const INVOICE_PATH = "/kenh-ban/hoa-don-dien-tu";
-
 const PAGE_TABS = [
-  { key: "cai-dat", text: "Cài đặt", path: `${INVOICE_PATH}/cai-dat` },
-  { key: "san-pham", text: "Sản phẩm", path: `${INVOICE_PATH}/san-pham` },
-  { key: "hoa-don", text: "Hóa đơn", path: INVOICE_PATH },
+  { key: "cai-dat", text: "Cài đặt", path: `${INVOICE_PATH}/cai-dat`, need: INVOICE_PERM.settings },
+  { key: "san-pham", text: "Sản phẩm", path: `${INVOICE_PATH}/san-pham`, need: INVOICE_PERM.product },
+  { key: "hoa-don", text: "Hóa đơn", path: INVOICE_PATH, need: INVOICE_PERM.read },
 ] as const;
 type PageTab = (typeof PAGE_TABS)[number]["key"];
 
 export function InvoicePage({ tab }: { tab: PageTab }) {
   const navigate = useNavigate();
-  const [sp] = useSearchParams();
-  const { entity } = useInvoiceDemo();
-  const empty = sp.get("mau") === "trong";
-  useEffect(() => {
-    if (empty) demoEmpty();
-  }, [empty]);
+  const { can, loaded } = usePerms();
+  const tabs = PAGE_TABS.filter((t) => can(t.need));
+  const manages = can(INVOICE_PERM.settings);
+  // Pháp nhân chỉ người có quyền Cài đặt đọc được; người khác vào thẳng tab, máy chủ tự chặn việc cần pháp nhân.
+  const entity = useQuery({ ...entityQuery, enabled: manages && tab !== "cai-dat" });
   const go = (key: string) => {
     const to = PAGE_TABS.find((t) => t.key === key);
     if (to !== undefined) void navigate(to.path);
   };
+  // Mục menu mở tab Hóa đơn: người không có quyền xem danh sách thì sang tab đầu tiên mình có.
+  const first = tabs[0];
+  if (loaded && first !== undefined && !tabs.some((t) => t.key === tab)) return <Navigate to={first.path} replace />;
 
   return (
     <div className="flex min-h-0 flex-col gap-4 p-4 md:h-0 md:grow md:px-6 md:pt-5">
-      <PageHeader title="Hóa đơn điện tử" sub="Dữ liệu giả để xem màn, chưa gửi hãng hóa đơn nào" />
+      <PageHeader title="Hóa đơn điện tử" sub="Xuất hóa đơn điện tử cho đơn hàng đã giao thành công" />
       <Tabs value={tab} onValueChange={go}>
         <div className="no-scrollbar overflow-x-auto border-b">
           <TabsList
@@ -42,7 +43,7 @@ export function InvoicePage({ tab }: { tab: PageTab }) {
             aria-label="Phần của Hóa đơn điện tử"
             className="h-11 group-data-horizontal/tabs:h-11"
           >
-            {PAGE_TABS.map((t) => (
+            {tabs.map((t) => (
               <TabsTrigger key={t.key} value={t.key} className="flex-none px-3 max-md:h-11">
                 {t.text}
               </TabsTrigger>
@@ -52,7 +53,9 @@ export function InvoicePage({ tab }: { tab: PageTab }) {
       </Tabs>
       {tab === "cai-dat" ? (
         <SettingsTab />
-      ) : entity === null ? (
+      ) : manages && entity.data === undefined ? (
+        <ListPending list={entity} what="pháp nhân xuất hóa đơn" />
+      ) : manages && entity.data === null ? (
         <EmptyBlock
           icon={FileText}
           title="Chưa có pháp nhân xuất hóa đơn"

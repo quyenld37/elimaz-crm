@@ -1,9 +1,14 @@
 // Tab Sản phẩm của Hóa đơn điện tử (plan việc 5, 6): tên sản phẩm xuất hóa đơn, ghép sản phẩm của CRM vào tên, sản phẩm
 // chưa ghép. Ba tab con như Nhanh, tab nằm trên đường link (?tab=).
 import { useState } from "react";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link2Off, MoreHorizontal, PackageSearch, Pencil, Plus, Save, Tag } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
+import { listCategories, type InvoiceName, type InvoiceVariant } from "../../api";
+import { ApiError, unwrap } from "../../app/errors";
+import { useWriteAction } from "../../app/idempotency";
+import { queryKey } from "../../app/queryClient";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -22,23 +27,42 @@ import {
   ColumnTable,
   EmptyBlock,
   FilterSelect,
+  ListBody,
+  ListPager,
   ListTabs,
   LockedItem,
   LockedItems,
   Money,
+  PickAll,
   Popup,
   PopupBody,
+  PopupError,
   PopupFooter,
   SearchBox,
   StatusBadge,
   TextField,
   TickBox,
   columnHeads,
+  failToast,
   patchParams,
   useColumns,
+  useCursors,
+  useDebounced,
+  usePerms,
+  usePickedCursors,
   type ColumnSpec,
 } from "../../shared/khung";
-import { demo, demoWait, useInvoiceDemo, without, type InvoiceName, type Variant } from "../../shared/invoiceDemo";
+import {
+  activeNamesQuery,
+  addName,
+  editName,
+  matchVariant,
+  namesQuery,
+  reloadInvoices,
+  unmatchVariants,
+  variantCountsQuery,
+  variantsQuery,
+} from "../../shared/invoice";
 
 const SUB_TABS = [
   { key: "ten", text: "Sản phẩm xuất hóa đơn" },
@@ -47,8 +71,8 @@ const SUB_TABS = [
 ] as const;
 type SubTab = (typeof SUB_TABS)[number]["key"];
 
-/** So chữ không phân biệt hoa thường, không dấu. */
-const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/[đĐ]/gu, "d").toLowerCase();
+const without = (d: Readonly<Record<string, string>>, id: string) =>
+  Object.fromEntries(Object.entries(d).filter(([k]) => k !== id));
 
 type NameCol = "id" | "name" | "count" | "status" | "menu";
 const NAME_COLUMNS: readonly ColumnSpec<NameCol>[] = [
@@ -60,34 +84,58 @@ const NAME_COLUMNS: readonly ColumnSpec<NameCol>[] = [
 ];
 
 function NameDialog({ name, onClose }: { name: InvoiceName | undefined; onClose: () => void }) {
-  const { variants } = useInvoiceDemo();
+  const qc = useQueryClient();
   const [text, setText] = useState(name?.name ?? "");
   const [active, setActive] = useState(name?.active ?? true);
-  const [error, setError] = useState<string>();
-  const [busy, setBusy] = useState(false);
+  const [empty, setEmpty] = useState(false);
   const [asked, setAsked] = useState(false);
-  const matched = name === undefined ? 0 : variants.filter((v) => v.nameId === name.id).length;
+  const add = useWriteAction(addName);
+  const edit = useWriteAction(editName);
+  const busy = add.pending || edit.pending;
+  const failed = add.error ?? edit.error;
+  const code = failed instanceof ApiError ? failed.code : undefined;
+  const error = empty ? "Nhập tên sản phẩm xuất hóa đơn" : code === "invoice_name_taken" ? "Tên này đã có" : undefined;
+  const message = code === "invoice_name_taken" ? null : (add.message ?? edit.message);
+  const matched = name?.matchedCount ?? 0;
   const turningOff = name?.active === true && !active && matched > 0;
+  const clear = () => {
+    setEmpty(false);
+    add.reset();
+    edit.reset();
+  };
 
   const save = async () => {
-    if (text.trim() === "") {
-      setError("Nhập tên sản phẩm xuất hóa đơn");
+    const typed = text.trim();
+    if (typed === "") {
+      setEmpty(true);
       return;
     }
     if (turningOff && !asked) {
       setAsked(true);
       return;
     }
-    setBusy(true);
-    await demoWait();
-    setBusy(false);
-    const saved = demo.saveName({ ...(name === undefined ? {} : { id: name.id }), name: text, active });
-    if (saved === null) {
-      setError("Tên này đã có");
-      setAsked(false);
-      return;
+    if (name === undefined) {
+      const r = await add.run({ name: typed, active });
+      if (!r.ok) return;
+      toast.success(`Đã thêm tên ${r.data.name}`);
+    } else {
+      // PATCH chỉ gửi trường đã đổi.
+      const r = await edit.run({
+        id: name.id,
+        version: name.version,
+        ...(typed === name.name ? {} : { name: typed }),
+        ...(active === name.active ? {} : { active }),
+      });
+      if (!r.ok) {
+        setAsked(false);
+        return;
+      }
+      toast.success(
+        `Đã lưu tên ${r.data.name.name}`,
+        r.data.unmatched > 0 ? { description: `Đã gỡ ${String(r.data.unmatched)} sản phẩm đang ghép.` } : {},
+      );
     }
-    toast.success(name === undefined ? `Đã thêm tên ${saved.name}` : `Đã lưu tên ${saved.name}`);
+    void reloadInvoices(qc);
     onClose();
   };
 
@@ -116,7 +164,7 @@ function NameDialog({ name, onClose }: { name: InvoiceName | undefined; onClose:
           error={error}
           value={text}
           onChange={(e) => {
-            setError(undefined);
+            clear();
             setText(e.target.value);
           }}
         />
@@ -131,6 +179,7 @@ function NameDialog({ name, onClose }: { name: InvoiceName | undefined; onClose:
           />
           Hoạt động
         </Label>
+        {message !== null && <PopupError>{message}</PopupError>}
       </PopupBody>
       <PopupFooter
         confirm={asked ? "Tắt và gỡ ghép" : "Lưu"}
@@ -143,21 +192,23 @@ function NameDialog({ name, onClose }: { name: InvoiceName | undefined; onClose:
   );
 }
 
-function NameList({ onMatched }: { onMatched: (name: string) => void }) {
-  const { names, variants } = useInvoiceDemo();
+function NameList({ onMatched }: { onMatched: (nameId: string) => void }) {
   const columns = useColumns("crm.hoa-don.ten-xuat", NAME_COLUMNS);
   const phone = useIsMobile();
   const [q, setQ] = useState("");
-  const [id, setId] = useState("");
   const [status, setStatus] = useState("");
+  const [size, setSize] = useState("50");
   const [form, setForm] = useState<{ name: InvoiceName | undefined }>();
-  const count = (n: InvoiceName) => variants.filter((v) => v.nameId === n.id).length;
-  const rows = names.filter(
-    (n) =>
-      fold(n.name).includes(fold(q.trim())) &&
-      n.id.includes(id.trim()) &&
-      (status === "" || (status === "matched") === count(n) > 0),
-  );
+  const text = useDebounced(q.trim());
+  const filter = {
+    ...(text === "" ? {} : { q: text }),
+    ...(status === "" ? {} : { matched: status === "matched" }),
+    limit: Number(size),
+  };
+  const pages = useCursors(filter);
+  const list = useQuery({ ...namesQuery({ ...filter, ...pages.page }), placeholderData: keepPreviousData });
+  const rows = list.data?.items ?? [];
+  const filtered = text !== "" || status !== "";
 
   const menu = (n: InvoiceName) => (
     <DropdownMenu>
@@ -179,17 +230,17 @@ function NameList({ onMatched }: { onMatched: (name: string) => void }) {
     </DropdownMenu>
   );
   const countLink = (n: InvoiceName) =>
-    count(n) === 0 ? (
+    n.matchedCount === 0 ? (
       <span className="text-foreground-mid tabular-nums">0</span>
     ) : (
       <Button
         variant="link"
         className="h-auto p-0 font-semibold tabular-nums"
         onClick={() => {
-          onMatched(n.name);
+          onMatched(n.id);
         }}
       >
-        {count(n)} sản phẩm
+        {n.matchedCount} sản phẩm
       </Button>
     );
   const badge = (n: InvoiceName) => (
@@ -198,7 +249,11 @@ function NameList({ onMatched }: { onMatched: (name: string) => void }) {
   const cell = (c: NameCol, n: InvoiceName) => {
     switch (c) {
       case "id":
-        return <span className="text-foreground-mid tabular-nums">{n.id.slice(1)}</span>;
+        return (
+          <span className="text-foreground-mid tabular-nums" title={n.id}>
+            {n.id.slice(-6)}
+          </span>
+        );
       case "name":
         return <span className="line-clamp-2 font-semibold break-words">{n.name}</span>;
       case "count":
@@ -221,7 +276,7 @@ function NameList({ onMatched }: { onMatched: (name: string) => void }) {
           value={q}
           onChange={setQ}
         />
-        <SearchBox label="Id" placeholder="Id" maxLength={20} className="w-full md:w-28" value={id} onChange={setId} />
+        <LockedItems items={["Id"]} />
         <FilterSelect
           label="Trạng thái ghép nối"
           value={status}
@@ -247,12 +302,19 @@ function NameList({ onMatched }: { onMatched: (name: string) => void }) {
           </Button>
         </div>
       </div>
-      <div className="min-h-0 flex-1 md:overflow-auto [&_[data-slot=table-container]]:overflow-visible">
-        {names.length === 0 ? (
-          <EmptyBlock icon={Tag} title="Chưa có tên xuất hóa đơn nào" text="Bấm Thêm mới để tạo tên đầu tiên." />
-        ) : rows.length === 0 ? (
-          <EmptyBlock title="Không tìm thấy tên nào" text="Thử chữ khác hoặc bỏ bớt ô lọc." />
-        ) : phone ? (
+      <ListBody
+        list={list}
+        what="tên xuất hóa đơn"
+        at={pages.key + (pages.cursor ?? "")}
+        empty={
+          rows.length > 0 ? null : filtered || pages.cursors.length > 0 ? (
+            <EmptyBlock title="Không tìm thấy tên nào" text="Thử chữ khác hoặc bỏ bớt ô lọc." />
+          ) : (
+            <EmptyBlock icon={Tag} title="Chưa có tên xuất hóa đơn nào" text="Bấm Thêm mới để tạo tên đầu tiên." />
+          )
+        }
+      >
+        {phone ? (
           <ul className="divide-y divide-input">
             {rows.map((n) => (
               <li key={n.id} className="flex items-center gap-2 py-2 pr-1 pl-4">
@@ -277,7 +339,8 @@ function NameList({ onMatched }: { onMatched: (name: string) => void }) {
             <ColumnRows rows={rows} shown={columns.shown} align={{ id: "pl-4" }} cell={cell} />
           </ColumnTable>
         )}
-      </div>
+      </ListBody>
+      <ListPager list={list} pages={pages} size={size} onSize={setSize} />
       {form !== undefined && (
         <NameDialog
           name={form.name}
@@ -307,85 +370,110 @@ const NONE = "none";
 const TRADE = "Phân phối, cung cấp hàng hóa";
 const TAX = "Theo ngành nghề của shop";
 
+type Row = InvoiceVariant & { id: string };
+
 function MatchList({
   unmatchedOnly,
-  nameQ,
-  onNameQ,
+  nameId,
+  onNameId,
 }: {
   unmatchedOnly: boolean;
-  nameQ: string;
-  onNameQ: (v: string) => void;
+  nameId: string;
+  onNameId: (v: string) => void;
 }) {
-  const { names, variants } = useInvoiceDemo();
+  const qc = useQueryClient();
+  const { can } = usePerms();
   const columns = useColumns("crm.hoa-don.ghep", MATCH_COLUMNS);
   const phone = useIsMobile();
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("");
-  const [picked, setPicked] = useState<readonly string[]>([]);
+  const [size, setSize] = useState("50");
   /** Tên vừa chọn trên dòng, chưa lưu. */
   const [draft, setDraft] = useState<Readonly<Record<string, string>>>({});
-  const [saving, setSaving] = useState<string>();
   const [asking, setAsking] = useState(false);
-  const usable = names.filter((n) => n.active);
-  const nameOf = (v: Variant) => names.find((n) => n.id === v.nameId)?.name ?? "";
-  const rows = variants.filter(
-    (v) =>
-      (unmatchedOnly ? v.nameId === undefined : true) &&
-      (fold(v.product).includes(fold(q.trim())) || fold(v.sku).includes(fold(q.trim()))) &&
-      (category === "" || v.category === category) &&
-      fold(nameOf(v)).includes(fold(nameQ.trim())),
-  );
-  const shownPicked = picked.filter((id) => rows.some((v) => v.id === id && v.nameId !== undefined));
-  const categories = [...new Set(variants.map((v) => v.category))].map((c) => ({ id: c, label: c }));
+  const text = useDebounced(q.trim());
+  const filter = {
+    tab: unmatchedOnly ? ("unmatched" as const) : ("all" as const),
+    ...(text === "" ? {} : { q: text }),
+    ...(category === "" ? {} : { categoryId: category }),
+    ...(nameId === "" || unmatchedOnly ? {} : { nameId }),
+    limit: Number(size),
+  };
+  const pages = usePickedCursors(filter);
+  const list = useQuery({
+    ...variantsQuery({ ...filter, ...(pages.cursor === undefined ? {} : { cursor: pages.cursor }) }),
+    placeholderData: keepPreviousData,
+  });
+  const names = useQuery(activeNamesQuery);
+  const cats = useQuery({
+    queryKey: queryKey("catalog.changed", "categories"),
+    queryFn: () => unwrap(listCategories()),
+    enabled: can("catalog.read"),
+  });
+  const match = useWriteAction(matchVariant);
+  const unmatchAct = useWriteAction(unmatchVariants);
+  const busy = match.pending || unmatchAct.pending;
+  const usable = names.data?.items ?? [];
+  const rows: Row[] = (list.data?.items ?? []).map((v) => ({ ...v, id: v.variantId }));
+  const shownPicked = rows.filter((v) => pages.picked.has(v.id) && v.invoiceNameId !== undefined).map((v) => v.id);
+  const categories = (cats.data ?? []).map((c) => ({ id: c.id, label: c.name }));
+  const filtered = text !== "" || category !== "" || (nameId !== "" && !unmatchedOnly);
 
-  const save = async (v: Variant) => {
+  const save = async (v: Row) => {
     const to = draft[v.id];
     if (to === undefined) return;
-    setSaving(v.id);
-    await demoWait(400);
-    setSaving(undefined);
-    const name = names.find((n) => n.id === to);
-    if (name?.active !== true) {
-      toast.error("Tên này đã tắt, chọn tên khác");
+    const r = await match.run({ variantId: v.id, nameId: to });
+    if (!r.ok) {
+      failToast(`Chưa ghép được ${v.sku}`, r.error);
+      // Tên vừa bị tắt hay danh sách đã đổi: đọc lại để ô chọn hết tên cũ.
+      void reloadInvoices(qc);
       return;
     }
-    demo.match(v.id, to);
     setDraft((d) => without(d, v.id));
-    toast.success(`Đã ghép ${v.sku} vào ${name.name}`);
+    toast.success(`Đã ghép ${v.sku} vào ${usable.find((n) => n.id === to)?.name ?? "tên đã chọn"}`);
+    void reloadInvoices(qc);
   };
-  const unmatch = () => {
-    demo.unmatch(shownPicked);
-    toast.success(`Đã hủy ghép ${String(shownPicked.length)} sản phẩm`);
-    setPicked([]);
+  const unmatch = async () => {
+    const r = await unmatchAct.run({ variantIds: shownPicked });
     setAsking(false);
+    if (!r.ok) {
+      failToast("Chưa hủy ghép được", r.error);
+      return;
+    }
+    toast.success(`Đã hủy ghép ${String(r.data.unmatched)} sản phẩm`);
+    pages.pick(new Set());
+    void reloadInvoices(qc);
   };
 
-  const tick = (v: Variant) => (
+  const tick = (v: Row) => (
     <TickBox
       label={`Chọn ${v.sku}`}
-      checked={picked.includes(v.id)}
+      checked={pages.picked.has(v.id)}
+      disabled={busy}
       onChange={(on) => {
-        setPicked(on ? [...picked, v.id] : picked.filter((x) => x !== v.id));
+        pages.toggle(v.id, on);
       }}
     />
   );
-  const product = (v: Variant) => (
+  const product = (v: Row) => (
     <div className="min-w-0">
-      <div className="line-clamp-2 font-semibold break-words">{v.product}</div>
+      <div className="line-clamp-2 font-semibold break-words">{v.productName}</div>
       <div className="text-xs text-foreground-mid tabular-nums">
-        {v.option} · {v.sku}
+        {[v.color, v.size].filter((x) => x !== "").join(" / ")} · {v.sku}
       </div>
     </div>
   );
-  const picker = (v: Variant) => {
-    const value = draft[v.id] ?? v.nameId ?? NONE;
+  const picker = (v: Row) => {
+    const value = draft[v.id] ?? v.invoiceNameId ?? NONE;
     return (
       <div className="flex items-center gap-2">
         <Select
           value={value}
-          disabled={saving !== undefined}
+          disabled={busy}
           onValueChange={(to) => {
-            setDraft((d) => (to === (v.nameId ?? NONE) || to === NONE ? without(d, v.id) : { ...d, [v.id]: to }));
+            setDraft((d) =>
+              to === (v.invoiceNameId ?? NONE) || to === NONE ? without(d, v.id) : { ...d, [v.id]: to },
+            );
           }}
         >
           <SelectTrigger
@@ -395,9 +483,12 @@ function MatchList({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={NONE} disabled={v.nameId !== undefined}>
+            <SelectItem value={NONE} disabled={v.invoiceNameId !== undefined}>
               Chọn tên xuất hóa đơn
             </SelectItem>
+            {v.invoiceNameId !== undefined && !usable.some((n) => n.id === v.invoiceNameId) && (
+              <SelectItem value={v.invoiceNameId}>{v.invoiceName}</SelectItem>
+            )}
             {usable.map((n) => (
               <SelectItem key={n.id} value={n.id}>
                 {n.name}
@@ -406,14 +497,14 @@ function MatchList({
           </SelectContent>
         </Select>
         {draft[v.id] !== undefined && (
-          <Button size="sm" className="max-md:h-11" disabled={saving !== undefined} onClick={() => void save(v)}>
+          <Button size="sm" className="max-md:h-11" disabled={busy} onClick={() => void save(v)}>
             <Save /> Lưu
           </Button>
         )}
       </div>
     );
   };
-  const cell = (c: MatchCol, v: Variant) => {
+  const cell = (c: MatchCol, v: Row) => {
     switch (c) {
       case "pick":
         return tick(v);
@@ -445,13 +536,11 @@ function MatchList({
         />
         <FilterSelect label="Danh mục" value={category} options={categories} onChange={setCategory} />
         {!unmatchedOnly && (
-          <SearchBox
+          <FilterSelect
             label="Tên sản phẩm xuất hóa đơn"
-            placeholder="Tên xuất hóa đơn"
-            maxLength={80}
-            className="w-full md:w-56"
-            value={nameQ}
-            onChange={onNameQ}
+            value={nameId}
+            options={usable.map((n) => ({ id: n.id, label: n.name }))}
+            onChange={onNameId}
           />
         )}
         <LockedItems items={["Cha con", "Đặc điểm", "Mức thuế", "Thuế cho hộ kinh doanh"]} />
@@ -463,7 +552,7 @@ function MatchList({
               variant="outline"
               size="lg"
               className="max-md:h-11"
-              disabled={shownPicked.length === 0}
+              disabled={shownPicked.length === 0 || busy}
               onClick={() => {
                 setAsking(true);
               }}
@@ -477,14 +566,19 @@ function MatchList({
           </div>
         </div>
       </div>
-      <div className="min-h-0 flex-1 md:overflow-auto [&_[data-slot=table-container]]:overflow-visible">
-        {rows.length === 0 ? (
-          unmatchedOnly && q === "" && category === "" ? (
+      <ListBody
+        list={list}
+        what="danh sách sản phẩm"
+        at={pages.key + (pages.cursor ?? "")}
+        empty={
+          rows.length > 0 ? null : unmatchedOnly && !filtered && pages.cursors.length === 0 ? (
             <EmptyBlock icon={PackageSearch} title="Mọi sản phẩm đã ghép tên xuất hóa đơn" />
           ) : (
             <EmptyBlock title="Không tìm thấy sản phẩm nào" text="Thử chữ khác hoặc bỏ bớt ô lọc." />
           )
-        ) : phone ? (
+        }
+      >
+        {phone ? (
           <ul className="divide-y divide-input">
             {rows.map((v) => (
               <li key={v.id} className="flex flex-col gap-2 px-4 py-3">
@@ -505,19 +599,31 @@ function MatchList({
             measure={columns.measure}
             width={columns.total}
             head={columnHeads(columns.shown, { price: "text-right" }, (c) =>
-              c.id === "pick" ? <span className="sr-only">{c.label}</span> : c.label,
+              c.id === "pick" ? (
+                <PickAll
+                  picked={rows.filter((v) => pages.picked.has(v.id)).length}
+                  total={rows.length}
+                  onPickAll={(on) => {
+                    pages.pick(new Set(on ? rows.map((v) => v.id) : []));
+                  }}
+                />
+              ) : (
+                c.label
+              ),
             )}
           >
             <ColumnRows rows={rows} shown={columns.shown} align={{ price: "text-right" }} cell={cell} />
           </ColumnTable>
         )}
-      </div>
+      </ListBody>
+      <ListPager list={list} pages={pages} size={size} onSize={setSize} />
       {asking && (
         <Popup
           icon={Link2Off}
           tone="warning"
           title={`Hủy ghép ${String(shownPicked.length)} sản phẩm?`}
           text="Các sản phẩm này sang tab Sản phẩm chưa ghép. Đơn có sản phẩm chưa ghép sẽ nằm ở Cần xử lý."
+          busy={busy}
           onClose={() => {
             setAsking(false);
           }}
@@ -525,11 +631,12 @@ function MatchList({
           <PopupFooter
             confirm="Hủy ghép"
             cancel="Quay lại"
+            busy={busy}
             focusCancel
             onCancel={() => {
               setAsking(false);
             }}
-            onConfirm={unmatch}
+            onConfirm={() => void unmatch()}
           />
         </Popup>
       )}
@@ -538,36 +645,50 @@ function MatchList({
 }
 
 export function ProductsTab() {
-  const { names, variants } = useInvoiceDemo();
   const [sp, setSp] = useSearchParams();
   const tab: SubTab = SUB_TABS.find((t) => t.key === sp.get("tab"))?.key ?? "ten";
-  const [nameQ, setNameQ] = useState("");
-  const go = (key: string) => {
-    setSp(patchParams(sp, { tab: key === "ten" ? "" : key }), { replace: true });
+  const nameId = sp.get("ten") ?? "";
+  const go = (key: string, more: Record<string, string> = {}) => {
+    setSp(patchParams(sp, { tab: key === "ten" ? "" : key, ...more }), { replace: true });
   };
-  const counts = {
-    ten: names.length,
-    // Như Nhanh: tab Ghép liệt kê mọi sản phẩm, đã ghép hay chưa.
-    ghep: variants.length,
-    "chua-ghep": variants.filter((v) => v.nameId === undefined).length,
-  };
+  // Số ở tab: máy chủ đếm sản phẩm; tên thì đếm được khi một trang 200 tên là hết.
+  const allNames = useQuery(namesQuery({ limit: 200 }));
+  const variants = useQuery(variantCountsQuery);
+  const counts =
+    allNames.data === undefined || allNames.data.nextCursor !== undefined || variants.data === undefined
+      ? undefined
+      : {
+          ten: allNames.data.items.length,
+          // Như Nhanh: tab Ghép liệt kê mọi sản phẩm, đã ghép hay chưa.
+          ghep: variants.data.all,
+          "chua-ghep": variants.data.unmatched,
+        };
 
   return (
     <Card className="min-h-0 flex-1 gap-0 overflow-hidden py-0">
-      <ListTabs label="Phần của Sản phẩm" tabs={SUB_TABS} value={tab} counts={counts} onChange={go} />
+      <ListTabs
+        label="Phần của Sản phẩm"
+        tabs={SUB_TABS}
+        value={tab}
+        counts={counts}
+        onChange={(t) => {
+          go(t);
+        }}
+      />
       {tab === "ten" ? (
         <NameList
-          onMatched={(name) => {
-            setNameQ(name);
-            go("ghep");
+          onMatched={(id) => {
+            go("ghep", { ten: id });
           }}
         />
       ) : (
         <MatchList
           key={tab}
           unmatchedOnly={tab === "chua-ghep"}
-          nameQ={tab === "ghep" ? nameQ : ""}
-          onNameQ={setNameQ}
+          nameId={nameId}
+          onNameId={(v) => {
+            go(tab, { ten: v });
+          }}
         />
       )}
     </Card>
