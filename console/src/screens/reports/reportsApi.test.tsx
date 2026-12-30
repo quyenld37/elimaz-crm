@@ -69,7 +69,7 @@ describe("tham số gửi máy chủ", () => {
 });
 
 describe("parseRevenue", () => {
-  const row = { key: "2026-12-01", placed: 5, delivered: 4, discount: 1, revenue: 3, returnFee: 0 };
+  const row = { key: "2026-12-01", placed: 5, delivered: 4, discount: 1, points: 0, revenue: 3, returnFee: 0 };
   const ok = { status: "ready", period: { from: "2026-12-01", to: "2026-12-07" }, rows: [row], total: row };
   it("đọc đúng kết quả, có hay không có giá vốn", () => {
     expect(parseRevenue(ok)).toEqual(ok);

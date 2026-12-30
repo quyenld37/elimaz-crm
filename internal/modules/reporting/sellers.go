@@ -13,7 +13,8 @@ import (
 )
 
 // Sản phẩm bán chạy theo hàng đã giao (docs/plan/ky-thuat/bao-cao-may-chu.md, PR BC-3): báo cáo Bán chạy và khối cùng tên của
-// Tổng quan. Cùng tập dòng với Doanh thu (salesLinesSQL) nên hai báo cáo cùng kỳ luôn cùng Tổng. Khác bestsellers.go, nơi SL
+// Tổng quan. Cùng tập dòng với Doanh thu (salesLinesSQL) nên hai báo cáo cùng kỳ luôn cùng Tổng; Chiết khấu ở đây
+// còn gồm phần tiêu điểm (Doanh thu tách thành cột riêng). Khác bestsellers.go, nơi SL
 // bán có thể tính trên đơn vừa lên và không có chiết khấu, lợi nhuận.
 
 // Cột và chiều sắp xếp của bán chạy.

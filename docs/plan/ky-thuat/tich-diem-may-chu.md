@@ -362,14 +362,14 @@ func ReleaseOrderRedeem(ctx, tx, orderID uuid.UUID) error               // = Set
 `internal/modules/affiliate`.
 
 - `SalesRevenueRow` thêm `points`: tổng `points_discount` của các đơn tính doanh số trong dòng đó, đã trừ phần ứng với
-  hàng trả (chia theo tỷ lệ `net_amount` trả trên `net_amount` của đơn, cùng cách báo cáo đang trừ hàng trả).
+  hàng trả (chia theo tỷ lệ `net_amount` trả trên `net_amount` của đơn, cùng cách báo cáo đang trừ hàng trả). Đơn được giảm hết tiền hàng (`net_amount` bằng 0) thì chia theo giá bán.
 - `discount` đổi thành `gộp − thực thu − points`. `revenue` không đổi (đã là thực thu). Vậy
   `delivered − discount − points = revenue`.
 - `getSalesDiscountsReport` (`discounts_dynsql.go`): không sửa ở đợt này; ghi vào mục Chưa làm.
 - **Hoa hồng CTV:** không sửa mã. `EligibleAmount` (`affiliate/orders.go:344`) đọc `net_amount`, mà `net_amount` đã trừ
   phần điểm sau TD-5. Thêm một test để khóa điều này lại.
 
-- [ ] **Bước 1: test thất bại.** `TestRevenue_PointsSplit` (đơn 500.000đ, coupon 50.000đ, điểm 30.000đ → discount 50.000,
+- [x] **Bước 1: test thất bại.** `TestRevenue_PointsSplit` (đơn 500.000đ, coupon 50.000đ, điểm 30.000đ → discount 50.000,
   points 30.000, revenue 420.000). `TestRevenue_PointsAfterReturn`. `TestRevenue_NoPointsUnchanged` (số cũ không đổi).
   `TestAffiliate_BaseAfterPoints` (hoa hồng 10% của đơn trên = 42.000đ).
 - [ ] **Bước 2:** như TD-1.
@@ -381,7 +381,7 @@ func ReleaseOrderRedeem(ctx, tx, orderID uuid.UUID) error               // = Set
 - Website tiêu, xem điểm (`webquote.go` truyền 0). Chờ tài khoản khách trên web.
 - Tin báo cộng điểm, lên hạng: sự kiện `points.earned` chưa phát, thêm khi làm module Tin tự động.
 - Gộp khách đang khóa màn; mã đã chịu được gộp và bỏ gộp (TD-3).
-- Báo cáo mã giảm giá (`getSalesDiscountsReport`) chưa tách điểm.
+- Báo cáo mã giảm giá (`getSalesDiscountsReport`) chưa tách điểm; cột Chiết khấu của Bán chạy (`listTopSellers`) còn gồm điểm.
 - Mẫu in: tổng giảm giá trên phiếu đã gồm điểm vì đọc `discount_total`; từ khóa riêng `{__TIEU_DIEM__}` chưa thêm.
 - Điểm hết hạn, đổi quà, chương trình theo danh mục: khóa theo plan module.
 

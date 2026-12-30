@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"elimaz.com.vn/crm/internal/modules/cash"
 	"elimaz.com.vn/crm/internal/modules/customer"
@@ -241,6 +242,42 @@ func TestSell_Replay(t *testing.T) {
 	}
 	if got := e.totals(); got.SaleCount != 1 {
 		t.Errorf("%d hóa đơn trong ca, muốn 1", got.SaleCount)
+	}
+}
+
+// Hàm bán chạy lại giữa chừng (transaction đầu bị PostgreSQL hủy sau khi bán xong), rồi hai yêu cầu cùng khóa gửi song song: mỗi
+// khóa đúng một hóa đơn, một phiếu thu, trừ tồn một lần.
+func TestSell_ReplayRetryAndParallel(t *testing.T) {
+	t.Parallel()
+	e := newSellEnv(t)
+	v := e.variant(100_000, 5)
+	in := bill(v, 1, 100_000)
+	runs := 0
+	var s pos.Sale
+	if err := e.as(e.u, func(tx pgx.Tx) (err error) {
+		runs++
+		if s, err = e.till.Sell(t.Context(), tx, e.u, in, soldAt); err == nil && runs == 1 {
+			return &pgconn.PgError{Code: "40001"}
+		}
+		return err //nolint:wrapcheck // test
+	}); err != nil || runs != 2 || s.Replayed {
+		t.Fatalf("chạy lại: %d lần, %+v, %v", runs, s, err)
+	}
+	same := bill(v, 1, 100_000)
+	out, errs := make([]pos.Sale, 2), make([]error, 2)
+	var wg sync.WaitGroup
+	for i := range out {
+		wg.Go(func() { out[i], errs[i] = e.sell(same) })
+	}
+	wg.Wait()
+	if err := errors.Join(errs...); err != nil || out[0].Order.ID != out[1].Order.ID || out[0].Replayed == out[1].Replayed {
+		t.Fatalf("hai yêu cầu cùng khóa: %+v, %+v, %v", out[0], out[1], err)
+	}
+	if n := e.count("SELECT count(*) FROM cash.payments"); n != 2 {
+		t.Errorf("%d phiếu thu, muốn 2", n)
+	}
+	if got := e.totals(); got.SaleCount != 2 || got.CashSales != 200_000 || e.stock(v).OnHand != 3 {
+		t.Errorf("số của ca %+v, tồn %+v", got, e.stock(v))
 	}
 }
 
@@ -558,6 +595,28 @@ func TestClose_RaceWithSale(t *testing.T) {
 	}
 }
 
+// onlineOrder tạo đơn online đã xác nhận, mỗi biến thể một cái.
+func (e *sellEnv) onlineOrder(variants ...uuid.UUID) (o order.Order) {
+	e.t.Helper()
+	lines := make([]order.LineInput, len(variants))
+	for i, v := range variants {
+		lines[i] = order.LineInput{VariantID: v, Quantity: 1}
+	}
+	if err := e.as(e.u, func(tx pgx.Tx) error {
+		res, err := e.till.Orders.Create(e.t.Context(), tx, order.CreateInput{
+			IdempotencyKey: uuid.New(), Channel: order.ChannelManual, Intent: order.IntentConfirmed,
+			Customer:    customer.OrderCustomerInput{FullName: "Chị Lan"},
+			ShipAddress: &order.ShipAddress{Name: "Chị Lan", Phone: "0901234567", Line: "12 Lê Lợi", ProvinceCode: "T01", WardCode: "T01001"},
+			Lines:       lines,
+		}, order.Actor{TenantID: e.u.TenantID, UserID: e.u.UserID}, soldAt)
+		o = res.Order
+		return err //nolint:wrapcheck // test
+	}); err != nil {
+		e.t.Fatalf("đơn online: %v", err)
+	}
+	return o
+}
+
 // Bán ở quầy song song với sửa đơn online có cùng hai biến thể theo thứ tự ngược: không deadlock, tồn đúng. WithTenant tự chạy
 // lại khi deadlock nên phải đếm ở pg_stat_database, không chỉ nhìn lỗi.
 func TestSell_NoDeadlockWithOrderEdit(t *testing.T) {
@@ -566,19 +625,7 @@ func TestSell_NoDeadlockWithOrderEdit(t *testing.T) {
 	e.staff.SeedAdminUnits(t)
 	a, b := e.variant(100_000, 1000), e.variant(100_000, 1000)
 	actor := order.Actor{TenantID: e.u.TenantID, UserID: e.u.UserID}
-	var o order.Order
-	if err := e.as(e.u, func(tx pgx.Tx) error {
-		res, err := e.till.Orders.Create(t.Context(), tx, order.CreateInput{
-			IdempotencyKey: uuid.New(), Channel: order.ChannelManual, Intent: order.IntentConfirmed,
-			Customer:    customer.OrderCustomerInput{FullName: "Chị Lan"},
-			ShipAddress: &order.ShipAddress{Name: "Chị Lan", Phone: "0901234567", Line: "12 Lê Lợi", ProvinceCode: "T01", WardCode: "T01001"},
-			Lines:       []order.LineInput{{VariantID: b, Quantity: 1}, {VariantID: a, Quantity: 1}},
-		}, actor, soldAt)
-		o = res.Order
-		return err //nolint:wrapcheck // test
-	}); err != nil {
-		t.Fatalf("đơn online: %v", err)
-	}
+	o := e.onlineOrder(b, a)
 	deadlocks := func() int {
 		return e.staff.Count(t, `SELECT deadlocks::int FROM pg_stat_database WHERE datname = current_database()`)
 	}

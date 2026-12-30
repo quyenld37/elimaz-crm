@@ -31,12 +31,15 @@ func runRevenue(ctx context.Context, d *db.DB, s DataScope, p RevenueParams) (Re
 }
 
 func (r RevenueRow) text() string {
-	fee := ""
+	more := ""
 	if r.ReturnFee != 0 {
-		fee = fmt.Sprintf(", phí %d", r.ReturnFee)
+		more = fmt.Sprintf(", phí %d", r.ReturnFee)
+	}
+	if r.Points != 0 {
+		more += fmt.Sprintf(", điểm %d", r.Points)
 	}
 	return fmt.Sprintf("%s: đặt %d, giao %d, giảm %d, thu %d, vốn %d, lãi %d, thiếu %d%s", r.Key, r.Placed, r.Delivered, r.Discount,
-		r.Revenue, r.Cost, r.Profit, r.MissingCost, fee)
+		r.Revenue, r.Cost, r.Profit, r.MissingCost, more)
 }
 
 // wantRevenue so các dòng (mới nhất trước) rồi dòng Tổng của báo cáo.
@@ -161,6 +164,91 @@ func TestRevenue_PlacedReturnDay(t *testing.T) {
 	e.wantRevenue(t, "theo tháng", e.all, byMonth(t, "2026-11-01", "2026-11-30"),
 		"2026-11: đặt 90000, giao 200000, giảm 20000, thu 180000, vốn 0, lãi 0, thiếu 2",
 		"total: đặt 90000, giao 200000, giảm 20000, thu 180000, vốn 0, lãi 0, thiếu 2")
+}
+
+// withPoints dựng đơn đã giao ngày 17 của các dòng items, giảm discount đồng, tiêu điểm points đồng.
+func (e setEnv) withPoints(discount, points int64, items []reportseed.Item, returns ...reportseed.ReturnSpec) uuid.UUID {
+	return e.seed.Order(reportseed.OrderSpec{
+		Items: items, Discount: discount, Points: points, Returns: returns,
+		History: stepsAt(novAt(17, 9, 0, 0), "new", "confirmed", "delivered"),
+	})
+}
+
+// Tiêu điểm là cột riêng, không nằm trong Chiết khấu: đơn 500.000 giảm 50.000, tiêu điểm 30.000, thu 420.000.
+func TestRevenue_PointsSplit(t *testing.T) {
+	t.Parallel()
+	e := newSetEnv(t)
+	e.withPoints(50_000, 30_000, []reportseed.Item{{Variant: e.seed.Variant(e.seed.Own(), "Áo A", "A"), Qty: 2, Price: 250_000}})
+	const row = "đặt 420000, giao 500000, giảm 50000, thu 420000, vốn 0, lãi 0, thiếu 1, điểm 30000"
+	e.wantRevenue(t, "tiêu điểm", e.all, byDay(t, "2026-11-17", "2026-11-17"), "2026-11-17: "+row, "total: "+row)
+}
+
+// Khách trả hàng thì phần điểm của món trả cũng trừ ở ngày kho nhận, theo tiền hàng trả trên tiền hàng của đơn: 3 món 100.000
+// giảm 10.000, điểm 20.000, còn 270.000. Mỗi món hoàn 90.000, điểm floor(20.000 × 90.000 / 270.000) = 6.666, 6.667, 6.667; trả
+// hết thì mọi cột về đúng 0.
+func TestRevenue_PointsAfterReturn(t *testing.T) {
+	t.Parallel()
+	e := newSetEnv(t)
+	e.withPoints(10_000, 20_000, []reportseed.Item{{Variant: e.seed.Variant(e.seed.Own(), "Áo A", "A"), Qty: 3, Price: 100_000}},
+		received(novAt(18, 9, 0, 0), 1, 90_000), received(novAt(19, 9, 0, 0), 1, 90_000), received(novAt(20, 9, 0, 0), 1, 90_000))
+	e.wantRevenue(t, "trả từng món", e.all, byDay(t, "2026-11-17", "2026-11-20"),
+		"2026-11-20: đặt -90000, giao -100000, giảm -3333, thu -90000, vốn 0, lãi 0, thiếu 1, điểm -6667",
+		"2026-11-19: đặt -90000, giao -100000, giảm -3333, thu -90000, vốn 0, lãi 0, thiếu 1, điểm -6667",
+		"2026-11-18: đặt -90000, giao -100000, giảm -3334, thu -90000, vốn 0, lãi 0, thiếu 1, điểm -6666",
+		"2026-11-17: đặt 270000, giao 300000, giảm 10000, thu 270000, vốn 0, lãi 0, thiếu 1, điểm 20000",
+		"total: đặt 0, giao 0, giảm 0, thu 0, vốn 0, lãi 0, thiếu 4")
+}
+
+// Phiếu hai dòng hàng chia điểm một lần theo tiền của cả phiếu, không theo từng dòng. Giao một phần: khách không nhận 1 trong 3
+// món 100.000 thì phần điểm của món đó không vào cột nào.
+func TestRevenue_PointsPartial(t *testing.T) {
+	t.Parallel()
+	e := newSetEnv(t)
+	back := received(novAt(18, 9, 0, 0), 1, 90_000)
+	back.Lines = append(back.Lines, reportseed.ReturnLine{Item: 1, Qty: 1, Sellable: 1, Refund: 270_000})
+	e.withPoints(0, 40_000, []reportseed.Item{
+		{Variant: e.seed.Variant(e.seed.Own(), "Áo A", "A"), Qty: 1, Price: 100_000},
+		{Variant: e.seed.Variant(e.seed.Own(), "Áo B", "B"), Qty: 1, Price: 300_000},
+	}, back)
+	e.wantRevenue(t, "trả cả hai dòng", e.all, byDay(t, "2026-11-18", "2026-11-18"),
+		"2026-11-18: đặt -360000, giao -400000, giảm 0, thu -360000, vốn 0, lãi 0, thiếu 2, điểm -40000",
+		"total: đặt -360000, giao -400000, giảm 0, thu -360000, vốn 0, lãi 0, thiếu 2, điểm -40000")
+
+	e = newSetEnv(t)
+	e.withPoints(0, 30_000, []reportseed.Item{{Variant: e.seed.Variant(e.seed.Own(), "Áo C", "C"), Qty: 3, Price: 100_000}},
+		undelivered(novAt(17, 10, 0, 0), 1))
+	const row = "đặt 270000, giao 200000, giảm 0, thu 180000, vốn 0, lãi 0, thiếu 1, điểm 20000"
+	e.wantRevenue(t, "giao một phần", e.all, byDay(t, "2026-11-17", "2026-11-17"), "2026-11-17: "+row, "total: "+row)
+}
+
+// Giảm và điểm trừ hết tiền hàng (cài đặt cho tiêu tới 100%): doanh thu 0 nên chia điểm theo giá bán, không chia cho 0.
+func TestRevenue_PointsFreeOrder(t *testing.T) {
+	t.Parallel()
+	e := newSetEnv(t)
+	e.withPoints(50_000, 150_000, []reportseed.Item{{Variant: e.seed.Variant(e.seed.Own(), "Áo A", "A"), Qty: 2, Price: 100_000}},
+		received(novAt(18, 9, 0, 0), 1, 0))
+	e.wantRevenue(t, "đơn 0 đồng", e.all, byDay(t, "2026-11-17", "2026-11-18"),
+		"2026-11-18: đặt 0, giao -100000, giảm -25000, thu 0, vốn 0, lãi 0, thiếu 1, điểm -75000",
+		"2026-11-17: đặt 0, giao 200000, giảm 50000, thu 0, vốn 0, lãi 0, thiếu 1, điểm 150000",
+		"total: đặt 0, giao 100000, giảm 25000, thu 0, vốn 0, lãi 0, thiếu 2, điểm 75000")
+}
+
+// Đơn không tiêu điểm giữ nguyên số cũ, kể cả khi cùng ngày có đơn tiêu điểm.
+func TestRevenue_NoPointsUnchanged(t *testing.T) {
+	t.Parallel()
+	e := newSetEnv(t)
+	item := func(sku string) []reportseed.Item {
+		return []reportseed.Item{{Variant: e.seed.Variant(e.seed.Own(), "Áo "+sku, sku), Qty: 2, Price: 100_000}}
+	}
+	e.withPoints(30_000, 0, item("A"), received(novAt(18, 9, 0, 0), 1, 85_000))
+	const back = "2026-11-18: đặt -85000, giao -100000, giảm -15000, thu -85000, vốn 0, lãi 0, thiếu 1"
+	e.wantRevenue(t, "không điểm", e.all, byDay(t, "2026-11-17", "2026-11-18"), back,
+		"2026-11-17: đặt 170000, giao 200000, giảm 30000, thu 170000, vốn 0, lãi 0, thiếu 1",
+		"total: đặt 85000, giao 100000, giảm 15000, thu 85000, vốn 0, lãi 0, thiếu 2")
+	e.withPoints(0, 20_000, item("B"))
+	e.wantRevenue(t, "thêm đơn tiêu điểm", e.all, byDay(t, "2026-11-17", "2026-11-18"), back,
+		"2026-11-17: đặt 350000, giao 400000, giảm 30000, thu 350000, vốn 0, lãi 0, thiếu 2, điểm 20000",
+		"total: đặt 265000, giao 300000, giảm 15000, thu 265000, vốn 0, lãi 0, thiếu 3, điểm 20000")
 }
 
 // Giao tháng 11, khách trả tháng 12: phần trừ nằm ở tháng 12, số tháng 11 không đổi.
@@ -475,7 +563,7 @@ func TestRevenue_Scope(t *testing.T) {
 }
 
 // revOrder sinh một đơn ngẫu nhiên: giao xong thì có thể thiếu giá vốn, có thể trả một phần hay trả hết. Trả tổng tiền hàng,
-// doanh thu, giá vốn, lợi nhuận tính tay của đơn sau khi trả.
+// tiền tiêu điểm, doanh thu, giá vốn, lợi nhuận tính tay của đơn sau khi trả.
 func (w propWorld) revOrder(t *testing.T, rt *rapid.T, e setEnv, i int) RevenueRow {
 	draw := func(name string, lo, hi int) int {
 		return rapid.IntRange(lo, hi).Draw(rt, fmt.Sprintf("%s%d", name, i))
@@ -484,8 +572,12 @@ func (w propWorld) revOrder(t *testing.T, rt *rapid.T, e setEnv, i int) RevenueR
 	steps := w.history(rt, i, po)
 	qty, price := draw("qty", 1, 4), int64(draw("price", 1, 999_999))
 	gross := int64(qty) * price
-	net := gross - int64(draw("disc", 0, int(min(gross, 50_000))))
-	spec := reportseed.OrderSpec{Items: []reportseed.Item{{Variant: w.variant, Qty: qty, Price: price}}, Discount: gross - net, History: steps}
+	disc := int64(draw("disc", 0, int(min(gross, 50_000))))
+	points := int64(draw("points", 0, int(min(gross-disc, 50_000))))
+	net := gross - disc - points
+	spec := reportseed.OrderSpec{
+		Items: []reportseed.Item{{Variant: w.variant, Qty: qty, Price: price}}, Discount: disc, Points: points, History: steps,
+	}
 	sold := po.status == "delivered"
 	back, refund := 0, int64(0)
 	if sold {
@@ -503,7 +595,12 @@ func (w propWorld) revOrder(t *testing.T, rt *rapid.T, e setEnv, i int) RevenueR
 		return RevenueRow{}
 	}
 	left := int64(qty - back)
-	out := RevenueRow{Delivered: left * price, Revenue: net - refund}
+	// Điểm chia theo tiền hàng trả trên tiền hàng của đơn; đơn được giảm hết tiền thì theo số món.
+	out := RevenueRow{Delivered: left * price, Revenue: net - refund, Points: points - points*int64(back)/int64(qty)}
+	if net > 0 {
+		out.Points = points - points*refund/net
+	}
+	out.Discount = out.Delivered - out.Points - out.Revenue
 	if rapid.Bool().Draw(rt, fmt.Sprintf("priced%d", i)) {
 		cost := int64(draw("cost", 0, 500_000))
 		e.issue(t, id, issue{pos: 1, qty: qty, cost: &cost})
@@ -513,13 +610,13 @@ func (w propWorld) revOrder(t *testing.T, rt *rapid.T, e setEnv, i int) RevenueR
 	return out
 }
 
-// checkRevenue: Doanh thu = Đơn thành công − Chiết khấu ở mọi dòng và ở Tổng; Tổng bằng tổng các dòng.
+// checkRevenue: Doanh thu = Đơn thành công − Chiết khấu − Tiêu điểm ở mọi dòng và ở Tổng; Tổng bằng tổng các dòng.
 func checkRevenue(rt *rapid.T, name string, r RevenueReport) {
 	rt.Helper()
 	var sum RevenueRow
 	for _, row := range append(append([]RevenueRow{}, r.Rows...), r.Total) {
-		if row.Revenue != row.Delivered-row.Discount {
-			rt.Errorf("%s: %s: Doanh thu khác Đơn thành công − Chiết khấu", name, row.text())
+		if row.Revenue != row.Delivered-row.Discount-row.Points {
+			rt.Errorf("%s: %s: Doanh thu khác Đơn thành công − Chiết khấu − Tiêu điểm", name, row.text())
 		}
 	}
 	for _, row := range r.Rows {
@@ -533,7 +630,7 @@ func checkRevenue(rt *rapid.T, name string, r RevenueReport) {
 
 func (r RevenueRow) plus(b RevenueRow) RevenueRow {
 	return RevenueRow{
-		r.Key, r.Placed + b.Placed, r.Delivered + b.Delivered, r.Discount + b.Discount, r.Revenue + b.Revenue, r.Cost + b.Cost,
+		r.Key, r.Placed + b.Placed, r.Delivered + b.Delivered, r.Discount + b.Discount, r.Points + b.Points, r.Revenue + b.Revenue, r.Cost + b.Cost,
 		r.Profit + b.Profit, r.MissingCost + b.MissingCost, r.ReturnFee + b.ReturnFee,
 	}
 }
@@ -567,7 +664,8 @@ func TestRevenue_Identity(t *testing.T) {
 			rt.Fatal(err)
 		}
 		checkRevenue(rt, "theo ngày", r)
-		got := RevenueRow{Delivered: r.Total.Delivered, Revenue: r.Total.Revenue, Cost: r.Total.Cost, Profit: r.Total.Profit}
+		got := r.Total
+		got.Key, got.Placed, got.MissingCost = "", 0, 0 // ba số không tính tay ở đây
 		if got != want {
 			rt.Errorf("Tổng %s, tính tay %s", got.text(), want.text())
 		}

@@ -93,6 +93,12 @@ func TestStoreSale_InvisibleToFulfillment(t *testing.T) {
 	}); err == nil {
 		t.Error("gắn được vận đơn vào hóa đơn quầy")
 	}
+	for _, step := range []order.ShipmentStep{order.StepPickedUp, order.StepDelivered} { // hãng báo cho vận đơn không phải của hóa đơn
+		e.mustOnEvent(o.ID, s, step, false)
+	}
+	if n := e.count("SELECT count(*) FROM ord.orders WHERE id = $1 AND status = 'delivered' AND current_shipment_id IS NULL", o.ID); n != 1 {
+		t.Error("sự kiện của hãng đổi hóa đơn quầy")
+	}
 	if b := e.balance(v); b.OnHand != 4 || b.Held != 0 || b.InTransit != 0 {
 		t.Errorf("tồn: %+v", b)
 	}

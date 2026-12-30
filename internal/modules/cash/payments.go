@@ -19,7 +19,7 @@ import (
 // Phiếu thu, cọc trước khi gửi hãng (kế hoạch M3, Task M3-30; Q-17): tổng phiếu của đơn đẩy về đơn bằng
 // order.Writer.ApplyPaymentTotals, COD còn thu tự tính lại; đơn đã gửi hãng thì từ chối (đổi COD phải qua hãng).
 
-// Phương thức của phiếu (CHECK cash.payments.method). Nhân viên chỉ ghi ba phương thức đầu; exchange_credit do đổi hàng
+// Phương thức của phiếu (CHECK cash.payments.method). Nhân viên chỉ ghi ba phương thức đầu; exchange_credit do đổi hàng, RecordReturnCredit
 // (Task M3-25), refund do PayRefund ghi.
 const (
 	MethodBankTransfer   = "bank_transfer"
@@ -145,11 +145,9 @@ func lockPaymentOrder(ctx context.Context, tx pgx.Tx, id uuid.UUID) (order.Snaps
 	return snap, nil
 }
 
-// checkPaymentInput kiểm phương thức, số tiền, mã tham chiếu của in → ErrInvalidInput.
+// checkPaymentInput kiểm số tiền, mã tham chiếu của in → ErrInvalidInput.
 func checkPaymentInput(in PaymentInput) error {
 	switch {
-	case in.Method != MethodBankTransfer && in.Method != MethodDeposit && in.Method != MethodCash:
-		return fmt.Errorf("%w: phương thức %q", ErrInvalidInput, in.Method)
 	case in.Amount <= 0 || in.Amount > maxMoney:
 		return fmt.Errorf("%w: số tiền %d", ErrInvalidInput, in.Amount)
 	case utf8.RuneCountInString(in.Reference) > maxReferenceLen:
@@ -164,6 +162,26 @@ func checkPaymentInput(in PaymentInput) error {
 // (prepaid_total, cod_amount, payment_status của đơn) → phát payment.received. Đầu vào sai → ErrInvalidInput; đơn
 // không có → ErrOrderNotFound. Chạy lại được trong RetryTx.
 func (s *Service) RecordPayment(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, in PaymentInput, a Actor) (PaymentView, error) {
+	if in.Method != MethodBankTransfer && in.Method != MethodDeposit && in.Method != MethodCash {
+		return PaymentView{}, fmt.Errorf("%w: phương thức %q", ErrInvalidInput, in.Method)
+	}
+	return s.record(ctx, tx, tenantID, in, a)
+}
+
+// RecordReturnCredit ghi phần tiền amount của hóa đơn quầy orderID được trừ từ một phiếu trả (đổi hàng tại quầy), phương thức
+// exchange_credit; điều kiện và lỗi như RecordPayment. Bên gọi giữ khóa phiếu trả và bảo đảm phiếu chỉ trừ một lần. Đổi hàng
+// online không đi đường này (consumer khoản phải hoàn tự cấn trừ theo đơn thay thế).
+func (s *Service) RecordReturnCredit(ctx context.Context, tx pgx.Tx, tenantID, orderID uuid.UUID, amount int64, reference string,
+	at time.Time, a Actor,
+) error {
+	_, err := s.record(ctx, tx, tenantID, PaymentInput{
+		OrderID: orderID, Method: MethodExchangeCredit, Amount: amount, Reference: reference, ReceivedAt: at,
+	}, a)
+	return err
+}
+
+// record là phần chung của RecordPayment và RecordReturnCredit, sau khi đã kiểm phương thức.
+func (s *Service) record(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, in PaymentInput, a Actor) (PaymentView, error) {
 	if err := checkPaymentInput(in); err != nil {
 		return PaymentView{}, err
 	}

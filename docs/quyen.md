@@ -183,6 +183,7 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `customer.points.adjust` | none | Tích điểm TD-1 | owner | Tặng, trừ điểm tay của khách; mặc định chỉ Chủ, cấp thêm cho ai thì tích dòng "Tặng, trừ điểm của khách" ở màn Phân quyền |
 | `pos.sell` | none | Bán tại quầy Q-2 | owner, store_manager, cashier, cs_lead, director | Bán tại quầy: lập và xem hóa đơn |
 | `pos.shift` | none | Bán tại quầy Q-2 | owner, store_manager, cashier, cs_lead, director | Kết ca: mở ca, chi phí, kết ca, lịch sử, Báo cáo kết ca |
+| `pos.return` | none | Bán tại quầy Q-4 | owner, store_manager, cashier, cs_lead, director | Trả hàng tại quầy: lập và xem phiếu trả |
 | `invoice.settings.manage` | toàn shop | Hóa đơn điện tử HD-1 | owner | Cài đặt hóa đơn điện tử: dòng Đơn hàng, luật khi xuất, thông tin người mua mặc định, pháp nhân và tài khoản hãng |
 | `order.update` | none | M2 | owner, data_entry, controller, reconciler, store_manager, cashier, cs_lead, cs, stock_keeper, stock_staff, director | Sửa đơn (kiểm phiên bản); ghi chú cần `order.note`, đổi giảm tay cần thêm `order.discount`, đổi giá bán cần thêm `order.price` |
 | `order.confirm` | none | M2 | owner, controller, cs_lead, cs | Xác nhận đơn, chốt đơn nháp, mở lại đơn đã hủy (ADR-51) |

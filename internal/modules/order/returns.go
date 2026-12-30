@@ -159,6 +159,24 @@ type ReturnReceived struct {
 func (w Writer) CreateReturn(ctx context.Context, tx pgx.Tx, sellerID, orderID uuid.UUID, in CreateReturnInput,
 	a Actor, now time.Time,
 ) (Return, error) {
+	return w.createReturn(ctx, tx, sellerID, orderID, in, false, a, now)
+}
+
+// CreateStoreReturn là đường riêng của quầy (pos.Till.Return): phiếu khách trả của hóa đơn kênh store đã giao, phí fee, tiền trả
+// khách là tiền hàng trừ phí. Đơn kênh khác hay chưa giao → ErrReturnNotAllowed; mọi món đã trả hết → ErrStoreSaleReturned; phí
+// lớn hơn tiền hàng trả → ErrReturnFeeExceeds; còn lại như CreateReturn. Hàng chưa vào kho: bên gọi nhận bằng ReceiveReturn.
+func (w Writer) CreateStoreReturn(ctx context.Context, tx pgx.Tx, sellerID, orderID uuid.UUID, lines []ReturnLineInput, fee int64,
+	reason string, a Actor, now time.Time,
+) (Return, error) {
+	return w.createReturn(ctx, tx, sellerID, orderID, CreateReturnInput{
+		Kind: ReturnCustomer, Lines: lines, Reason: reason, ReturnFee: fee,
+	}, true, a, now)
+}
+
+// createReturn là phần chung của CreateReturn và CreateStoreReturn (counter).
+func (w Writer) createReturn(ctx context.Context, tx pgx.Tx, sellerID, orderID uuid.UUID, in CreateReturnInput, counter bool,
+	a Actor, now time.Time,
+) (Return, error) {
 	if err := w.wired(); err != nil {
 		return Return{}, err
 	}
@@ -172,13 +190,16 @@ func (w Writer) CreateReturn(ctx context.Context, tx pgx.Tx, sellerID, orderID u
 		}
 	}
 	q := store.New(tx)
-	b, err := lockForNewReturn(ctx, q, sellerID, orderID, in.Kind)
+	b, err := lockForNewReturn(ctx, q, sellerID, orderID, in.Kind, counter)
 	if err != nil {
 		return Return{}, err
 	}
 	lines, goods, err := priceReturnLines(b.items, b.prior, in.Lines)
 	if err != nil {
 		return Return{}, err
+	}
+	if counter && in.ReturnFee > goods {
+		return Return{}, fmt.Errorf("%w: %d > %d", ErrReturnFeeExceeds, in.ReturnFee, goods)
 	}
 	refund, err := refundOf(in, goods)
 	if err != nil {
@@ -240,20 +261,21 @@ type newReturnBase struct {
 }
 
 // lockForNewReturn khóa đơn orderID rồi dòng đơn, đọc dòng phiếu chưa hủy cho phiếu mới loại kind; đơn đã xóa →
-// ErrNotFound, hóa đơn tại quầy (kênh store) → ErrReturnNotAllowed. Phiếu khách trả: đơn ở trạng thái nào cũng được, trừ đơn có phiếu hoàn của hãng → ErrReturnNotAllowed
+// ErrNotFound. Hóa đơn tại quầy (kênh store) chỉ nhận qua đường của quầy (counter) và ngược lại, không thì ErrReturnNotAllowed;
+// quầy còn đòi đơn delivered, còn món chưa trả (không → ErrStoreSaleReturned). Phiếu khách trả: đơn ở trạng thái nào cũng được, trừ đơn có phiếu hoàn của hãng → ErrReturnNotAllowed
 // (phiếu đó đủ mọi dòng, thêm phiếu khách trả thì kho nhận hàng hai lần). Loại khác: đơn không delivered →
 // ErrReturnNotAllowed. Phiếu giao một phần không tính phiếu khách trả tạo từ trước khi giao: số chưa giao là việc của
 // hãng, tính vào thì không ghi được lần giao.
-func lockForNewReturn(ctx context.Context, q *store.Queries, sellerID, orderID uuid.UUID, kind string,
+func lockForNewReturn(ctx context.Context, q *store.Queries, sellerID, orderID uuid.UUID, kind string, counter bool,
 ) (newReturnBase, error) {
 	o, err := lockLiveOrder(ctx, q, sellerID, orderID)
 	if err != nil {
 		return newReturnBase{}, err
 	}
-	if o.Channel == ChannelStore { // tiền trả khách ở quầy phải vào ca: chỉ quầy nhận trả
-		return newReturnBase{}, fmt.Errorf("%w: hóa đơn tại quầy chỉ đổi, trả ở quầy", ErrReturnNotAllowed)
+	if (o.Channel == ChannelStore) != counter { // tiền trả khách ở quầy phải vào ca: chỉ quầy nhận trả hóa đơn quầy
+		return newReturnBase{}, fmt.Errorf("%w: hóa đơn tại quầy chỉ đổi, trả ở quầy; đơn khác thì không", ErrReturnNotAllowed)
 	}
-	if kind != ReturnCustomer && o.Status != StatusDelivered {
+	if (counter || kind != ReturnCustomer) && o.Status != StatusDelivered {
 		return newReturnBase{}, fmt.Errorf("%w: đơn %s chưa giao", ErrReturnNotAllowed, o.Status)
 	}
 	b := newReturnBase{order: o}
@@ -266,12 +288,31 @@ func lockForNewReturn(ctx context.Context, q *store.Queries, sellerID, orderID u
 		return newReturnBase{}, fmt.Errorf("đọc phiếu trả của đơn: %w", err)
 	}
 	switch {
+	case counter && allReturned(b.items, b.prior):
+		return newReturnBase{}, ErrStoreSaleReturned
 	case kind == ReturnCustomer && byCarrierReturn(b.prior):
 		return newReturnBase{}, fmt.Errorf("%w: hãng đang hoàn hay đã hoàn hàng của đơn", ErrReturnNotAllowed)
 	case kind == ReturnPartialDelivery:
 		b.prior = slices.DeleteFunc(b.prior, func(p store.ReturnedLinesOfOrderRow) bool { return p.Kind == ReturnCustomer })
 	}
 	return b, nil
+}
+
+// allReturned cho biết mọi dòng items đã trả đủ số mua ở các phiếu prior.
+func allReturned(items []store.LockOrderItemsForReturnRow, prior []store.ReturnedLinesOfOrderRow) bool {
+	left := make(map[uuid.UUID]int64, len(items))
+	for _, it := range items {
+		left[it.ID] = int64(it.Quantity)
+	}
+	for _, p := range prior {
+		left[p.OrderItemID] -= int64(p.Quantity)
+	}
+	for _, n := range left {
+		if n > 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // byCarrierReturn: trong dòng của các phiếu chưa hủy có phiếu Hãng hoàn, tức cả đơn về kho bằng phiếu đó.

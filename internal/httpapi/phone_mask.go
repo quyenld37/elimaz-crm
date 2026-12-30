@@ -85,7 +85,7 @@ func phoneSearch() map[string]bool {
 	return map[string]bool{
 		"listOrders": true, "countOrders": true, "listReturns": true, "listOrderRequests": true, "listCustomers": true,
 		"listConversations": true, "listCareTasks": true, "listCareHistory": true, "listCareWaits": true,
-		"listPosSales": true,
+		"listPosSales": true, "listPosReturns": true,
 	}
 }
 

@@ -162,7 +162,7 @@ ban-hang/hoa-don-nhap/xoa-hoa-don-nhap	ban-hang/hoa-don-nhap	3	Xóa hóa đơn n
 ban-hang/pos-tool	ban-hang	2	/pos/tool				
 ban-hang/tra-hang	ban-hang	2	Trả hàng				
 ban-hang/tra-hang/danh-sach-hoa-don-tra-hang	ban-hang/tra-hang	3	Danh sách hóa đơn trả hàng	ready	order.return.read		
-ban-hang/tra-hang/tra-hang-tu-hoa-don-ban-le	ban-hang/tra-hang	3	Trả hàng từ hóa đơn bán lẻ	locked			
+ban-hang/tra-hang/tra-hang-tu-hoa-don-ban-le	ban-hang/tra-hang	3	Trả hàng từ hóa đơn bán lẻ	ready	pos.return		store_manager cashier cs_lead director
 ban-hang/tra-hang/sua-hoa-don-tra-hang	ban-hang/tra-hang	3	Sửa hóa đơn trả hàng	locked			
 ban-hang/tra-hang/sua-hoa-don-tra-hang-khong-can-hoa-don	ban-hang/tra-hang	3	Sửa hóa đơn trả hàng không cần hóa đơn	locked			
 ban-hang/tra-hang/tra-hang-tu-don-hang-online	ban-hang/tra-hang	3	Trả hàng từ đơn hàng online	ready	order.return		
