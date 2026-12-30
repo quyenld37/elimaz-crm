@@ -52,5 +52,38 @@
       {"key": "gia", "label": "Giá bán", "group": "Sản phẩm", "type": "text", "list": "sanPham"},
       {"key": "tien", "label": "Tiền trả", "group": "Sản phẩm", "type": "text", "list": "sanPham"}
     ]
+  },
+  {
+    "kinds": ["hoadon"],
+    "keywords": [
+      {"key": "tenShop", "label": "Tên shop", "group": "Cửa hàng", "type": "text"},
+      {"key": "sdtShop", "label": "SĐT shop", "group": "Cửa hàng", "type": "text"},
+      {"key": "diaChiShop", "label": "Địa chỉ shop", "group": "Cửa hàng", "type": "text"},
+      {"key": "maHoaDon", "label": "Mã hóa đơn", "group": "Hóa đơn", "type": "text"},
+      {"key": "ngayGio", "label": "Ngày giờ bán", "group": "Hóa đơn", "type": "text"},
+      {"key": "nguoiBan", "label": "Người bán", "group": "Hóa đơn", "type": "text"},
+      {"key": "ghiChu", "label": "Ghi chú", "group": "Hóa đơn", "type": "text"},
+      {"key": "tenKhach", "label": "Tên khách", "group": "Khách hàng", "type": "text"},
+      {"key": "sanPham", "label": "Danh sách sản phẩm (lặp từng dòng)", "group": "Sản phẩm", "type": "list"},
+      {"key": "stt", "label": "Số thứ tự dòng", "group": "Sản phẩm", "type": "text", "list": "sanPham"},
+      {"key": "ma", "label": "Mã sản phẩm", "group": "Sản phẩm", "type": "text", "list": "sanPham"},
+      {"key": "ten", "label": "Tên sản phẩm", "group": "Sản phẩm", "type": "text", "list": "sanPham"},
+      {"key": "phanLoai", "label": "Màu, size", "group": "Sản phẩm", "type": "text", "list": "sanPham"},
+      {"key": "sl", "label": "Số lượng", "group": "Sản phẩm", "type": "text", "list": "sanPham"},
+      {"key": "gia", "label": "Giá bán", "group": "Sản phẩm", "type": "text", "list": "sanPham"},
+      {"key": "giam", "label": "Chiết khấu của dòng", "group": "Sản phẩm", "type": "text", "list": "sanPham"},
+      {"key": "tien", "label": "Thành tiền", "group": "Sản phẩm", "type": "text", "list": "sanPham"},
+      {"key": "tongSL", "label": "Tổng số lượng sản phẩm", "group": "Tiền", "type": "text"},
+      {"key": "tongTien", "label": "Tổng tiền", "group": "Tiền", "type": "text"},
+      {"key": "chietKhau", "label": "Chiết khấu hóa đơn", "group": "Tiền", "type": "text"},
+      {"key": "maGiam", "label": "Mã giảm giá", "group": "Tiền", "type": "text"},
+      {"key": "giamMa", "label": "Tiền giảm theo mã", "group": "Tiền", "type": "text"},
+      {"key": "tong", "label": "Tổng thanh toán", "group": "Tiền", "type": "text"},
+      {"key": "thanhToan", "label": "Các khoản đã thu (lặp từng dòng)", "group": "Tiền", "type": "list"},
+      {"key": "cach", "label": "Hình thức thanh toán", "group": "Tiền", "type": "text", "list": "thanhToan"},
+      {"key": "soTien", "label": "Số tiền đã thu", "group": "Tiền", "type": "text", "list": "thanhToan"},
+      {"key": "khachDua", "label": "Tiền mặt khách đưa", "group": "Tiền", "type": "text"},
+      {"key": "tienThua", "label": "Tiền thừa trả khách", "group": "Tiền", "type": "text"}
+    ]
   }
 ]

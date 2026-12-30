@@ -18,7 +18,7 @@ SET length_mm = sqlc.narg(length_mm)::int, width_mm = sqlc.narg(width_mm)::int, 
 WHERE seller_id = @seller_id AND id = @id;
 
 -- name: SetProductUnit :exec
--- Đơn vị tính của mẫu vừa tạo trong cùng transaction (HD-2, migration 0895), chỉ gọi khi khác mặc định của cột
+-- Đơn vị tính của mẫu vừa tạo trong cùng transaction (HD-2, migration 0897), chỉ gọi khi khác mặc định của cột
 -- ("Chiếc"). Không tăng version, như SetProductMeasure; sửa sau đó đi qua UpdateProduct.
 UPDATE catalog.products
 SET unit = @unit

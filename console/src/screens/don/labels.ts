@@ -98,17 +98,19 @@ export function chipText(o: {
   return LABEL_TEXT[shownLabel(o)];
 }
 
-/** Dòng chữ nhỏ dưới nhãn: đơn đang chờ hãng trả lời, hay có sự cố giao hàng cần xử lý. */
+/** Dòng chữ nhỏ dưới nhãn: đơn đang chờ hãng trả lời, có sự cố giao hàng cần xử lý, hay tiền chuyển khoản. */
 export function chipNote(o: {
   label: OrderLabel;
   createState?: string | undefined;
   /** Vận đơn có việc ở tab Sự cố giao hàng. */
   needsReview?: boolean | undefined;
+  /** Dòng của lượt thanh toán: đang chờ chuyển khoản, đã chuyển khoản. */
+  payNote?: string | null | undefined;
 }): string | null {
   if (o.label === "sending") return o.createState === "unknown" ? "Chưa rõ hãng đã nhận" : "Đang gửi hãng";
   if (o.label === "cancel_requested") return "Đã báo hãng hủy";
   if (o.needsReview === true) return "Sự cố giao hàng";
-  return null;
+  return o.payNote ?? null;
 }
 
 export const STATUS_TEXT: Readonly<Record<OrderStatus, string>> = {
@@ -130,7 +132,13 @@ export const PENDING_REASON_TEXT: Readonly<Record<PendingReason, string>> = {
 
 /** Lý do hủy sắp có trong hợp đồng API (PR máy chủ "Kiểu hủy và lý do hủy của Nhanh"); khai sẵn để bảng đủ chữ ở cả hai bản. */
 type NewCancelReason =
-  "wrong_product" | "shipping_fee_high" | "no_prepay" | "slow_delivery" | "bought_in_store" | "deleted";
+  | "wrong_product"
+  | "shipping_fee_high"
+  | "no_prepay"
+  | "slow_delivery"
+  | "bought_in_store"
+  | "deleted"
+  | "payment_timeout";
 
 export const CANCEL_REASON_TEXT: Readonly<Record<CancelReason | NewCancelReason, string>> = {
   wrong_product: REASON_TEXT.wrong_product,
@@ -146,6 +154,7 @@ export const CANCEL_REASON_TEXT: Readonly<Record<CancelReason | NewCancelReason,
   other: "Lý do khác",
   draft_expired: "Đơn nháp hết hạn",
   duplicate: "Đơn trùng",
+  payment_timeout: "Quá hạn thanh toán",
 };
 
 export const RETURN_KIND_TEXT: Readonly<Record<ReturnKind, string>> = {

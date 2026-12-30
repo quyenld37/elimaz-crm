@@ -1483,6 +1483,7 @@ export const SEED_ROWS: readonly SeedRow[] = [
     name: "Sửa đơn hàng",
     state: "ready",
     key: "order.update",
+    with: ["cash.payments.record"],
     needsKey: true,
     defaultFor: [
       "data_entry",

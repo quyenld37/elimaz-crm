@@ -20,7 +20,7 @@ import {
   useLeaveGuard,
 } from "../../shared/khung";
 import { useAct } from "./AffiliateActions";
-import { BANKS, bankOf, searchBanks } from "./banks";
+import { BANKS, bankOf, searchBanks } from "../../shared/nganHang";
 
 interface Draft {
   idNumber: string;

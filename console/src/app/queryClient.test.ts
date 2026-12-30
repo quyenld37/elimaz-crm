@@ -165,9 +165,15 @@ describe("refreshLive (nhịp dự phòng)", () => {
     vi.restoreAllMocks();
   });
 
-  it("chỉ tải lại đơn, vận đơn, tồn kho, hội thoại; quyền, nhân viên, kho, sản phẩm thì không", async () => {
+  it("chỉ tải lại đơn, vận đơn, tồn kho, hội thoại, giao dịch ngân hàng; quyền, nhân viên, kho, sản phẩm thì không", async () => {
     const h = harness();
-    const live = ["order.changed", "shipment.changed", "inventory.balance", "conversation.changed"];
+    const live = [
+      "order.changed",
+      "shipment.changed",
+      "inventory.balance",
+      "conversation.changed",
+      "bank_transaction.changed",
+    ];
     const rest = ["identity.me", "identity.staff", "inventory.warehouses", "catalog.product", "settings.shop"];
     for (const t of [...live, ...rest]) await h.watch(queryKey(t, "x"));
     const before = new Map([...live, ...rest].map((t) => [t, h.count(queryKey(t, "x"))]));

@@ -3523,9 +3523,9 @@ export type StockDocumentPage = {
 export type StockMoveDirection = 'in' | 'out';
 
 /**
- * delivery: giao hàng, khách trả; supplier: nhà cung cấp; stocktake: bù trừ kiểm kho; other: khác
+ * delivery: giao hàng, khách trả; supplier: nhà cung cấp; stocktake: bù trừ kiểm kho; other: khác; retail: bán lẻ tại quầy; retail_return: trả hàng tại quầy
  */
-export type StockMoveSource = 'delivery' | 'supplier' | 'stocktake' | 'other';
+export type StockMoveSource = 'delivery' | 'supplier' | 'stocktake' | 'other' | 'retail' | 'retail_return';
 
 /**
  * Một lần nhập hay xuất kho (dòng danh sách)
@@ -6324,9 +6324,9 @@ export type InvoiceVariantMatch = {
 };
 
 /**
- * Loại phiếu in: phiếu gửi A4, A5, 4 phiếu 1 trang A4, khổ 80 mm, nhãn 105 x 60 mm, phiếu trả hàng A5
+ * Loại phiếu in: phiếu gửi A4, A5, 4 phiếu 1 trang A4, khổ 80 mm, nhãn 105 x 60 mm, phiếu trả hàng A5, hóa đơn bán lẻ 80 mm
  */
-export type PrintKind = 'a4' | 'a5' | 'a4x4' | 'k80' | 'nhan' | 'tra';
+export type PrintKind = 'a4' | 'a5' | 'a4x4' | 'k80' | 'nhan' | 'tra' | 'hoadon';
 
 /**
  * Một từ khóa của mẫu in. text: {{key}}; image: {{{key}}}; list: {{#key}}…{{/key}} lặp theo dòng. Từ khóa nào cũng bọc được khối {{#key}}…{{/key}}, khối chỉ hiện khi từ khóa có giá trị.

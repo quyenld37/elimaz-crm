@@ -72,8 +72,8 @@ func (e *printEnv) current(tenant uuid.UUID, kind string) (out fulfillment.Print
 				out = p
 			}
 		}
-		if len(all) != 6 {
-			e.t.Errorf("mong 6 loại phiếu, có %d", len(all))
+		if len(all) != 7 {
+			e.t.Errorf("mong 7 loại phiếu, có %d", len(all))
 		}
 		return err //nolint:wrapcheck // test
 	})
@@ -262,4 +262,44 @@ func TestTemplate_OtherTenant(t *testing.T) {
 	if !errors.Is(err, fulfillment.ErrPrintVersionNotFound) {
 		t.Errorf("tenant B mở bản của A: %v", err)
 	}
+}
+
+// TestPrintTemplate_HoadonKind (PR Q-5): mẫu "Hóa đơn bán lẻ" lưu được nguyên văn mẫu gốc của màn, đọc lại, có lịch sử;
+// từ khóa lạ bị từ chối; tenant khác không thấy. CHECK của bảng nhận hoadon và vẫn chặn loại lạ.
+func TestPrintTemplate_HoadonKind(t *testing.T) {
+	t.Parallel()
+	e := newPrintEnv(t)
+	base := defaultBody(t, "hoadon")
+	e.mustSave("hoadon", base, 1, 0)
+	e.mustSave("hoadon", "<p>{{maHoaDon}} {{tong}}</p>", 2, 1)
+	if p := e.current(e.tenant, "hoadon"); p.Version != 2 || p.Copies != 2 || bodyOf(p.Body) != "<p>{{maHoaDon}} {{tong}}</p>" {
+		t.Errorf("bản đang dùng: %+v", p)
+	}
+	h := e.history(e.tenant, fulfillment.PrintHistoryFilter{Kind: "hoadon"})
+	if len(h) != 2 || h[0].Version != 2 || h[1].Version != 1 {
+		t.Fatalf("lịch sử: %+v", h)
+	}
+	e.exec(e.tenant, func(tx pgx.Tx) error {
+		d, err := fulfillment.GetPrintTemplateVersion(t.Context(), tx, h[0].ID)
+		if err == nil && bodyOf(d.Previous) != base {
+			t.Errorf("bản trước: %q", bodyOf(d.Previous))
+		}
+		return err //nolint:wrapcheck // test
+	})
+	if _, err := e.save("hoadon", "<p>{{maDon}}</p>", 1, 2); !errors.Is(err, fulfillment.ErrTemplateKeyword) {
+		t.Errorf("từ khóa của loại khác: %v, mong ErrTemplateKeyword", err)
+	}
+	b := e.s.Tenant(t, "B")
+	if p := e.current(b, "hoadon"); p.Version != 0 || p.Body != nil {
+		t.Errorf("tenant B đọc được mẫu của A: %+v", p)
+	}
+	if other := e.history(b, fulfillment.PrintHistoryFilter{Kind: "hoadon"}); len(other) != 0 {
+		t.Errorf("tenant B thấy lịch sử của A: %+v", other)
+	}
+	err := e.app(e.tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `INSERT INTO fulfillment.print_template_versions (tenant_id, kind, version, body, copies, created_by)
+			VALUES ($1, 'bill', 1, NULL, 1, $2)`, e.tenant, e.user)
+		return err //nolint:wrapcheck // test
+	})
+	wantCode(t, "loại phiếu lạ", err, "23514")
 }

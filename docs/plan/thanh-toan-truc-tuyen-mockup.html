@@ -167,11 +167,11 @@ const P = {
   qr:(o)=>`<div class="phone"><div class="top">ELIMAZ</div><div class="pb center"><h4>Quét mã để thanh toán</h4>${qr(o.seed||7)}
     <div class="clock">Còn lại <b>${o.left}</b></div>${o.got?`<p class="note" style="color:var(--amber);margin:0 0 8px">Đã nhận ${đ(o.got)}. Còn thiếu ${đ(o.amount)}.</p>`:""}
     <div class="kv"><div class="row"><span>Số tiền</span><b>${đ(o.amount)}</b></div><div class="row"><span>Ngân hàng</span><b>MB Bank</b></div>
-    <div class="row"><span>Số tài khoản</span><b>0368 222 888</b></div><div class="row"><span>Chủ tài khoản</span><b>HKD ELIMAZ</b></div>
+    <div class="row"><span>Số tài khoản</span><b>0123 456 789</b></div><div class="row"><span>Chủ tài khoản</span><b>HKD ELIMAZ</b></div>
     <div class="row"><span>Nội dung</span><b>${o.code}</b></div></div>
     <button class="cta">Mở app ngân hàng</button><p class="note" style="margin-top:10px">Đơn ${o.order} được giữ hàng tới khi hết giờ. Trang này tự cập nhật khi shop nhận được tiền.</p></div></div>`,
   bank:(o)=>`<div class="phone"><div class="top bank">App ngân hàng của khách</div><div class="pb"><h4>Xác nhận chuyển tiền</h4>
-    <div class="kv"><div class="row"><span>Đến</span><b>HKD ELIMAZ</b></div><div class="row"><span>Tài khoản</span><b>0368 222 888 · MB</b></div>
+    <div class="kv"><div class="row"><span>Đến</span><b>HKD ELIMAZ</b></div><div class="row"><span>Tài khoản</span><b>0123 456 789 · MB</b></div>
     <div class="row"><span>Số tiền</span><b>${đ(o.amount)}</b></div><div class="row"><span>Nội dung</span><b>${o.content}</b></div></div>
     <p class="note" style="text-align:left">${o.note}</p><button class="cta" style="background:#0b3b8f">Xác nhận</button></div></div>`,
   paid:(o)=>`<div class="phone"><div class="top">ELIMAZ</div><div class="pb center"><div class="big ok">✓</div><h4>Đã nhận tiền</h4>
@@ -279,7 +279,7 @@ const SC=[
   capL:"Khách chưa thấy gì",phone:P.checkout("cod").replace('<div class="opt ">','<div class="opt " style="display:none">'),
   crm:shell("Cài đặt › Thanh toán › <b>Tài khoản ngân hàng</b>",`<div class="banner ok">Đã nối. Giao dịch gần nhất 10:05 hôm nay.</div><div class="grid2"><div class="box"><h5>Tài khoản nhận tiền</h5>
    <div class="field"><label>Nhà cung cấp</label><div class="inp ro">SePay</div></div><div class="field"><label>Ngân hàng</label><div class="inp">MB Bank (Quân đội)</div></div>
-   <div class="field"><label>Số tài khoản</label><div class="inp">0368222888</div></div><div class="field"><label>Chủ tài khoản</label><div class="inp">HKD ELIMAZ</div></div>
+   <div class="field"><label>Số tài khoản</label><div class="inp">0123456789</div></div><div class="field"><label>Chủ tài khoản</label><div class="inp">HKD ELIMAZ</div></div>
    <div class="field"><label>Khóa API</label><div class="inp ro">Đã có khóa · <a style="margin-left:6px;color:var(--primary)">Đổi khóa</a></div></div><div class="field"><label>Khóa webhook</label><div class="inp ro">Đã có khóa · <a style="margin-left:6px;color:var(--primary)">Đổi khóa</a></div></div>
    <div class="field"><label>Địa chỉ nhận webhook (dán vào SePay)</label><div class="inp ro">crm.elimaz.com.vn/hooks/sepay/9fK2…Xq</div></div><div class="acts"><button class="btn s">Kiểm tra kết nối</button><button class="btn s">Chép địa chỉ</button></div></div>
    <div><div class="box" style="margin-bottom:12px"><h5>Bật ở đâu</h5><div class="sw"><i></i><span>Nhận chuyển khoản QR trên web</span></div><div class="sw"><i></i><span>Cho tạo link thanh toán trên đơn</span></div></div>

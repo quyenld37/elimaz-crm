@@ -400,7 +400,7 @@ type SetProductUnitParams struct {
 	ID       uuid.UUID
 }
 
-// Đơn vị tính của mẫu vừa tạo trong cùng transaction (HD-2, migration 0895), chỉ gọi khi khác mặc định của cột
+// Đơn vị tính của mẫu vừa tạo trong cùng transaction (HD-2, migration 0897), chỉ gọi khi khác mặc định của cột
 // ("Chiếc"). Không tăng version, như SetProductMeasure; sửa sau đó đi qua UpdateProduct.
 func (q *Queries) SetProductUnit(ctx context.Context, arg SetProductUnitParams) error {
 	_, err := q.db.Exec(ctx, setProductUnit, arg.Unit, arg.SellerID, arg.ID)

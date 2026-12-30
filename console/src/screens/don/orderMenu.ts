@@ -1,6 +1,6 @@
 // Menu trạng thái của một đơn, như menu ở nút trạng thái của Nhanh (plan việc 2): mỗi trạng thái làm được gì, mục nào
 // hiện mà khóa. Dùng chung cho danh sách và menu Thao tác của chi tiết. Máy chủ vẫn kiểm lại từng thao tác.
-import type { CancelReason, OrderCancelKind, OrderLabel } from "../../api";
+import type { OrderCancelKind, OrderLabel } from "../../api";
 import { PERM, visibleItems, type Need } from "../../shared/khung/perms";
 
 export type ActKey =
@@ -19,7 +19,11 @@ export type ActKey =
   | "reopen"
   | "reopenShip"
   | "delete"
-  | "copy";
+  | "copy"
+  | "payLink";
+
+/** Tạo link thanh toán: bấm được, hay hiện mà khóa kèm lý do. */
+export type PayLinkAccess = { ok: true } | { ok: false; why: string };
 
 /** Đơn nhìn từ menu: cả dòng danh sách lẫn đơn đầy đủ đều đọc ra được. */
 export interface MenuOrder {
@@ -31,6 +35,10 @@ export interface MenuOrder {
   backAtShop?: boolean;
   /** Đơn khách trả lại hàng: chỉ xem. */
   isReturn?: boolean;
+  /** Vì sao chưa đổi trạng thái, gửi hãng được (đang chờ khách chuyển khoản). */
+  hold?: string | undefined;
+  /** Không có: đơn không tạo được link thanh toán, menu không có mục này. */
+  payLink?: PayLinkAccess | undefined;
 }
 
 export interface MenuItem {
@@ -62,10 +70,11 @@ const NEED: Readonly<Record<ActKey, Need | undefined>> = {
   reopenShip: [PERM.shipmentShip, PERM.orderConfirm],
   delete: PERM.orderDelete,
   copy: [PERM.orderCopy, PERM.orderCreate],
+  payLink: PERM.orderUpdate,
 };
 
 /** Đơn chưa xác nhận: gửi hãng thì xác nhận trước, nên cần cả quyền xác nhận. */
-const UNCONFIRMED: readonly OrderLabel[] = [
+export const UNCONFIRMED: readonly OrderLabel[] = [
   "draft",
   "new",
   "awaiting_discount_approval",
@@ -73,6 +82,7 @@ const UNCONFIRMED: readonly OrderLabel[] = [
   "out_of_stock",
 ];
 
+export const TEXT_PAY_LINK = "Tạo link thanh toán";
 const TEXT: Readonly<Record<ActKey, string>> = {
   view: "Xem chi tiết",
   confirm: "Xác nhận đơn hàng",
@@ -90,19 +100,23 @@ const TEXT: Readonly<Record<ActKey, string>> = {
   reopenShip: "Gửi sang hãng vận chuyển",
   delete: "Xóa",
   copy: "Copy đơn hàng",
+  payLink: TEXT_PAY_LINK,
 };
 
 const DANGER: readonly ActKey[] = ["cancel", "carrierCancel", "delete"];
 const COMPLAINT: MenuItem = { text: "Khiếu nại" };
 
-/** Mục khóa ở mọi trạng thái, cuối menu. */
+/** Mục khóa ở mọi trạng thái, cuối menu. Mục đầu chỉ còn khóa ở bản chưa nối API thanh toán (StatusMenu bỏ nó). */
 export const LATER: readonly MenuItem[] = [
-  "Tạo link thanh toán",
+  TEXT_PAY_LINK,
   "Hóa đơn bán lẻ",
   "Hóa đơn bán sỉ",
   "Hóa đơn điện tử nháp",
   "Phát hành hóa đơn điện tử",
 ].map((text) => ({ text }));
+
+/** Việc khóa lại khi đơn đang chờ khách chuyển khoản. */
+const HELD: readonly ActKey[] = ["confirm", "ship", "wait", "unwait", "payLink"];
 
 type Entry = ActKey | MenuItem;
 
@@ -168,13 +182,22 @@ function entries(o: MenuOrder): readonly Entry[] {
 }
 
 export function orderMenu(o: MenuOrder, can: (perm: string) => boolean): MenuItem[] {
-  const all = entries(o).map((e): MenuItem => {
+  const { payLink } = o;
+  const link: readonly Entry[] =
+    payLink === undefined
+      ? []
+      : payLink.ok || o.hold !== undefined
+        ? ["payLink"]
+        : [{ text: TEXT.payLink, why: payLink.why, need: PERM.orderUpdate }];
+  const all = [...entries(o), ...link].map((e): MenuItem => {
     if (typeof e !== "string") return e;
     const need = e === "ship" && UNCONFIRMED.includes(o.label) ? [PERM.shipmentShip, PERM.orderConfirm] : NEED[e];
+    const byNeed = need === undefined ? {} : { need };
+    if (o.hold !== undefined && HELD.includes(e)) return { text: TEXT[e], why: o.hold, ...byNeed };
     return {
       text: TEXT[e],
       act: e,
-      ...(need === undefined ? {} : { need }),
+      ...byNeed,
       ...(DANGER.includes(e) ? { danger: true } : {}),
     };
   });
@@ -184,12 +207,13 @@ export function orderMenu(o: MenuOrder, can: (perm: string) => boolean): MenuIte
 /** Loại hủy: danh sách có sẵn của máy chủ, đơn đầy đủ thì suy như máy chủ (orderview.CancelKindOf). */
 export function cancelKindOf(o: {
   cancelKind?: OrderCancelKind | undefined;
-  cancelReason?: CancelReason | undefined;
+  /** Rộng hơn CancelReason: payment_timeout chưa có trong hợp đồng. */
+  cancelReason?: string | undefined;
   cancelledViaCarrier?: boolean | undefined;
 }): OrderCancelKind {
   if (o.cancelKind !== undefined) return o.cancelKind;
   if (o.cancelledViaCarrier === true) return "carrier";
   if (o.cancelReason === "out_of_stock") return "out_of_stock";
-  if (o.cancelReason === "draft_expired" || o.cancelReason === "duplicate") return "system";
+  if (["draft_expired", "duplicate", "payment_timeout"].includes(o.cancelReason ?? "")) return "system";
   return "customer";
 }

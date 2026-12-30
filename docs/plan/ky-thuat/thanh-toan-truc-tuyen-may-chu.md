@@ -9,7 +9,7 @@
 
 **Công nghệ:** Go, pgx, sqlc, ogen, goose. Không thêm thư viện: chuỗi VietQR tự dựng bằng hàm thuần, ảnh QR do màn và web vẽ (`uqr` đã có). **Spec:** `docs/plan/thanh-toan-truc-tuyen.md`, `docs/luong-nhanh/thanh-toan-truc-tuyen.md`. **Làn:** B.
 
-## Khác plan module, chủ shop cần biết
+## Khác plan module (chủ shop duyệt cả bốn đề xuất 30/12/2026: "Duyệt, dựng màn")
 
 | # | Plan module ghi | Mã đang chạy | Đề xuất |
 |---|---|---|---|
@@ -131,6 +131,8 @@ SELECT platform.enable_tenant_rls('cash.payment_provider_accounts');
 - [ ] **Bước 2:** như TT-1.
 
 ## PR TT-4. Lượt thanh toán, chuỗi VietQR, API cho web, hết hạn
+
+**Chủ shop chốt 30/12/2026 ("Tự tạo mã mới"):** sửa đơn web đang chờ chuyển khoản làm đổi số còn phải thu thì trong cùng giao dịch: hủy lượt cũ, tạo lượt mới cho số tiền mới (mã chuyển khoản mới), **giữ nguyên `expires_at` của lượt cũ**; đơn vẫn `awaiting_payment`. Tiền về theo mã cũ → Cần xử lý. Số còn phải thu về 0 → không tạo lượt, gỡ `awaiting_payment`. Test: `TestAttempt_ReissueOnTotalChange_KeepsExpiry`, `TestAttempt_OldCodeAfterReissue_GoesToReview`.
 
 **Model:** Opus. **Tệp:** tạo `migrations/08xx_cash_payment_attempts.sql`, `internal/modules/cash/{attempts.go,attempt_expire.go,vietqr.go,transfer_code.go}` và test, `queries/cash/attempts.sql`, `internal/httpapi/handlers_web_payments.go` và test; sửa `internal/modules/order/web.go` (`CreateFromWeb`), `internal/httpapi/handlers_web_orders.go`, `internal/modules/cash/wire.go` (lịch), `openapi/openapi.yaml`, ADR-46.
 
@@ -254,6 +256,16 @@ type Provider interface { // module không nhập net/http; lớp nối nằm �
 - [ ] **Bước 2:** như TT-1.
 
 ## PR TT-7. Màn Xác nhận thanh toán và xử lý tiền lệch
+
+**Chủ shop chốt thêm 30/12/2026 (ba ca phát hiện khi dựng màn 5):**
+1. **Khoản hoàn đã ghi trả tay trước khi bấm "Hoàn tiền khách":** lệnh không từ chối; thấy khoản hoàn của đơn đã trả thì chỉ đóng giao dịch (`resolution = refunded`, ghi chú hệ thống "đã hoàn trước đó"). Test: `TestResolveRefund_AlreadyPaid_ClosesTxn`.
+2. **Khôi phục đơn khi mã giảm giá hết hạn hoặc hết lượt:** giữ nguyên giá và giảm giá đã ghi trên đơn, không kiểm lại mã, không trừ thêm lượt. Test: `TestRestore_KeepsDiscountWhenVoucherExpired`.
+3. **Đơn chuyển thiếu rồi quá hạn (đã hủy, đã nhận một phần):** thêm lệnh Khôi phục đơn; đơn về Đã xác nhận, tiền đã nhận gắn vào đơn, phần thiếu thành thu hộ (COD). Hết hàng thì từ chối như Khôi phục thường. Test: `TestRestore_Underpaid_RemainderBecomesCOD`.
+4. (Không cần chốt) Khôi phục đơn hết nhiều món: lỗi trả **đủ danh sách** món thiếu, không chỉ món đầu. Test: `TestRestore_OutOfStock_ListsAllItems`.
+
+**Hình dạng API màn 5 đang dùng (commit `7ec48bd62`), TT-7 phải khớp:** giao dịch chuyển thiếu mà đơn đã hủy trả thêm `orderCancelled: true`; `restoreOrderFromTransaction` nhận cả ca này, không chỉ `order_cancelled`; lỗi hết hàng trả `items: [{variantId, available}]`; ca đã hoàn trước trả giao dịch có `resolution: "refunded"`.
+
+**Chủ shop chốt 30/12/2026 ("Có, cho thấy"):** băng "Đang mất kết nối với SePay" hiện cho mọi người mở được màn Xác nhận thanh toán, không chỉ chủ shop. Thêm `GET /api/v1/payments/connection-status` (`getPaymentConnectionStatus`), quyền như đọc danh sách giao dịch, chỉ trả `{connected, since, lastTransactionAt}`; không trả số tài khoản, khóa hay tên nhà cung cấp chi tiết. Test: `TestConnectionStatus_NoSecretsNoAccountNumber`, `TestConnectionStatus_NeedsTxnReadPermission`.
 
 **Model:** Opus. **Tệp:** tạo `internal/modules/cash/bank_resolve.go` và test, `internal/queries/bank_transactions_dynsql.go` và test, `internal/httpapi/handlers_bank_transactions.go` và test; sửa `queries/cash/bank_transactions.sql`, `openapi/openapi.yaml`, `internal/httpapi/errors_cash.go`, `errors_snapshot_test.go`.
 

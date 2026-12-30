@@ -21924,8 +21924,8 @@ components:
       enum: [in, out]
     StockMoveSource:
       type: string
-      enum: [delivery, supplier, stocktake, other]
-      description: 'delivery: giao hàng, khách trả; supplier: nhà cung cấp; stocktake: bù trừ kiểm kho; other: khác'
+      enum: [delivery, supplier, stocktake, other, retail, retail_return]
+      description: 'delivery: giao hàng, khách trả; supplier: nhà cung cấp; stocktake: bù trừ kiểm kho; other: khác; retail: bán lẻ tại quầy; retail_return: trả hàng tại quầy'
     StockMove:
       type: object
       description: Một lần nhập hay xuất kho (dòng danh sách)
@@ -25897,8 +25897,8 @@ components:
         nameId: {type: string, format: uuid}
     PrintKind:
       type: string
-      enum: [a4, a5, a4x4, k80, nhan, tra]
-      description: 'Loại phiếu in: phiếu gửi A4, A5, 4 phiếu 1 trang A4, khổ 80 mm, nhãn 105 x 60 mm, phiếu trả hàng A5'
+      enum: [a4, a5, a4x4, k80, nhan, tra, hoadon]
+      description: 'Loại phiếu in: phiếu gửi A4, A5, 4 phiếu 1 trang A4, khổ 80 mm, nhãn 105 x 60 mm, phiếu trả hàng A5, hóa đơn bán lẻ 80 mm'
     PrintKeyword:
       type: object
       required: [key, label, group, type]

@@ -60,7 +60,8 @@ export const ROW_KEYS: readonly RowKey[] = [
   k("Đơn hàng>Danh sách đơn đặt hàng", "order.read", "fulfillment.read"),
   k("Đơn hàng>Thêm đơn hàng", "order.create"),
   k("Đơn hàng>Cho phép sửa giá sản phẩm khi tạo đơn hàng", "order.price"),
-  k("Đơn hàng>Sửa đơn hàng", "order.update"),
+  // docs/quyen.md: người ghi phiếu thu mặc định trùng đúng người sửa đơn.
+  k("Đơn hàng>Sửa đơn hàng", "order.update", "cash.payments.record"),
   k("Đơn hàng>Sửa ghi chú đơn hàng", "order.note"),
   k("Đơn hàng>Xác nhận đơn hàng", "order.confirm"),
   k("Đơn hàng>Xóa đơn đặt hàng", "order.delete"),

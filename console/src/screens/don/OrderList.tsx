@@ -14,6 +14,8 @@ import {
   type OrderListItem,
 } from "../../api";
 import { unwrap } from "../../app/errors";
+import { useListPayMarks } from "../payments/attemptData";
+import { listAwaitingOrders } from "../payments/pendingApi";
 import { queryKey, subscribeChanged } from "../../app/queryClient";
 import { useNow } from "../../app/useNow";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -229,7 +231,8 @@ export function OrderList() {
   const narrow = useSyncExternalStore(onNarrow, isNarrow);
   const columns = useColumns(ORDER_COLUMNS_KEY, ORDER_COLUMNS, narrow ? NARROW_HIDDEN : []);
   const search = useSearchText();
-  const today = vnMidnight(useNow(), 0);
+  const now = useNow();
+  const today = vnMidnight(now, 0);
   const [printing, setPrinting] = useState<readonly string[] | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
   // Đơn đang copy: nội dung đầu của form Thêm đơn.
@@ -284,18 +287,27 @@ export function OrderList() {
   const view = f.status === undefined ? f.sub?.view : undefined;
   const slice = f.status?.slice ?? f.sub?.slice ?? f.tab?.slice ?? { labels: [] };
   const filter: NonNullable<ListOrdersData["query"]> = { ...base, ...sliceQuery(slice) };
-  const { key: filterKey, cursors, cursor, picked, goTo, pick, toggle } = usePickedCursors([filter, f.size]);
+  const {
+    key: filterKey,
+    cursors,
+    cursor,
+    picked,
+    goTo,
+    pick,
+    toggle,
+  } = usePickedCursors([filter, f.size, slice.awaitingPayment === true]);
   const size = Number(f.size);
   const query = { ...filter, limit: size, ...(cursor === undefined ? {} : { cursor }) };
   const list = useQuery({
-    queryKey: queryKey(ORDER_TOPIC, "list", query),
+    queryKey: queryKey(ORDER_TOPIC, "list", query, slice.awaitingPayment === true),
     enabled: view === undefined,
     meta: { realtimeManual: true },
     refetchInterval: REFRESH_MS,
     placeholderData: keepPreviousData,
-    queryFn: () => unwrap(listOrders({ query })),
+    queryFn: () => (slice.awaitingPayment === true ? listAwaitingOrders(query) : unwrap(listOrders({ query }))),
   });
   const rows: readonly OrderListItem[] = view === undefined ? (list.data?.items ?? []) : [];
+  const payOf = useListPayMarks(rows, now, REFRESH_MS);
   const nextCursor = list.isPlaceholderData ? undefined : list.data?.nextCursor;
   const total = counts.data === undefined ? undefined : sliceCount(counts.data, slice);
 
@@ -335,6 +347,7 @@ export function OrderList() {
       f.set({ don: id, tab: "" });
     },
     busy: jobs.busy,
+    payOf,
     fresh,
     onAct: jobs.run,
     onlyCustomer: (id) => {
@@ -421,6 +434,7 @@ export function OrderList() {
             <EmptyBlock
               title="Không có đơn nào"
               text={
+                (slice.awaitingPayment === true ? "Chưa có đơn nào đang chờ khách chuyển khoản." : undefined) ??
                 (slice.labels.length === 1 && slice.labels[0] !== undefined
                   ? EMPTY_HINT[slice.labels[0]]
                   : undefined) ??
@@ -471,6 +485,7 @@ export function OrderList() {
         <BulkBar
           chosen={chosen}
           can={can}
+          held={(o) => payOf(o).hold !== undefined}
           onPicked={pick}
           onPrint={setPrinting}
           onFix={(id) => {

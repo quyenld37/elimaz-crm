@@ -1,12 +1,15 @@
 // Tab, tab con và ô lọc Trạng thái của danh sách đơn, tên và thứ tự như Nhanh (plan việc 1). Mỗi mục là một lát cắt: các
 // nhãn của máy chủ, riêng đơn đã hủy chia tiếp theo loại hủy.
 import type { ListOrdersData, OrderCancelKind, OrderCounts, OrderLabel } from "../../api";
+import { PAY_DEMO } from "../payments/pendingApi";
 import { CANCEL_KIND_TEXT, LABEL_TEXT } from "./labels";
 
 export interface Slice {
   labels: readonly OrderLabel[];
   /** Có thì đơn đã hủy chỉ lấy các loại này. */
   kinds?: readonly OrderCancelKind[];
+  /** Đơn chờ khách chuyển khoản: nhãn awaiting_payment chưa có trong hợp đồng nên không nằm ở `labels`. */
+  awaitingPayment?: true;
 }
 export interface SubTab {
   key: string;
@@ -20,9 +23,11 @@ export interface Tab extends SubTab {
   subs?: readonly SubTab[];
 }
 
+export const AWAITING_PAYMENT: Slice = { labels: [], awaitingPayment: true };
+
 export const TABS: readonly Tab[] = [
   { key: "all", text: "Tất cả", slice: { labels: [] } },
-  { key: "cho-tien", text: "Xác nhận thanh toán" },
+  { key: "cho-tien", text: "Xác nhận thanh toán", ...(PAY_DEMO ? { slice: AWAITING_PAYMENT } : {}) },
   {
     key: "confirm",
     text: "Xác nhận",
@@ -84,7 +89,13 @@ export const STATUS_FILTERS: readonly Required<Omit<SubTab, "view">>[] = [
   ...(["customer", "out_of_stock", "system", "carrier"] as const).map(cancelled),
 ];
 
-export function sliceCount(c: OrderCounts, s: Slice): number {
+/** Số đếm của máy chủ; nhãn để chữ thường vì có nhãn chưa có trong hợp đồng. */
+type Counts = Pick<OrderCounts, "total" | "cancelKinds"> & {
+  labels: readonly { label: string; count: number }[];
+};
+
+export function sliceCount(c: Counts, s: Slice): number {
+  if (s.awaitingPayment === true) return c.labels.find((x) => x.label === "awaiting_payment")?.count ?? 0;
   if (s.labels.length === 0) return c.total;
   return s.labels.reduce((n, l) => {
     if (l === "cancelled" && s.kinds !== undefined) {

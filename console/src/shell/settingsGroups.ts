@@ -11,7 +11,12 @@ export interface SettingsItem {
   path?: string;
 }
 
-export const SETTINGS_GROUPS: readonly { title: string; items: readonly SettingsItem[] }[] = [
+export const SETTINGS_GROUPS: readonly {
+  title: string;
+  items: readonly SettingsItem[];
+  /** Nhóm có mục mở được nhưng người đổi cài đặt của shop vẫn thấy các mục khóa dù không mở được mục nào. */
+  keepLocked?: true;
+}[] = [
   {
     title: "Nhân viên",
     items: [
@@ -51,11 +56,13 @@ export const SETTINGS_GROUPS: readonly { title: string; items: readonly Settings
   },
   {
     title: "Kết nối",
+    keepLocked: true,
     items: [
+      { label: "Tài khoản ngân hàng", path: "/cai-dat/thanh-toan", desc: "Nhận chuyển khoản QR qua SePay." },
       { label: "Zalo", desc: "Gửi tin mẫu cho khách." },
       { label: "Email", desc: "Máy chủ gửi thư." },
       { label: "SMS", desc: "Gửi tin nhắn cho khách." },
-      { label: "Thanh toán", desc: "MoMo, tài khoản ngân hàng." },
+      { label: "MoMo", desc: "Thanh toán qua ví MoMo." },
     ],
   },
   {
@@ -77,7 +84,7 @@ export const SETTINGS_GROUPS: readonly { title: string; items: readonly Settings
   },
 ];
 
-/** Nhóm toàn mục khóa (không có quyền của màn nào để theo) chỉ hiện cho người đổi được cài đặt của shop. */
+/** Nhóm toàn mục khóa (không có quyền của màn nào để theo), và nhóm keepLocked, chỉ hiện cho người đổi được cài đặt của shop. */
 const LOCKED_ONLY_PERMISSION = "order.settings.manage";
 
 export interface SettingsSection {
@@ -87,15 +94,16 @@ export interface SettingsSection {
 
 /**
  * Trang Cài đặt theo quyền: mục thiếu quyền (hay chưa có màn) bị ẩn. Mục khóa đi theo nhóm: chỉ hiện khi người xem mở
- * được ít nhất một mục của nhóm; nhóm không còn gì thì bỏ cả tiêu đề.
+ * được ít nhất một mục của nhóm (hay theo keepLocked); nhóm không còn gì thì bỏ cả tiêu đề.
  */
 export function groupSettings(screens: readonly Screen[], grants: readonly Grant[]): SettingsSection[] {
   const open = new Set(screens.filter((s) => canSee(grants, s)).map((s) => s.path));
-  return SETTINGS_GROUPS.flatMap(({ title, items }) => {
+  const settings = hasPermission(grants, LOCKED_ONLY_PERMISSION);
+  return SETTINGS_GROUPS.flatMap(({ title, items, keepLocked }) => {
     const shown = items.filter((i) => i.path === undefined || open.has(i.path));
     const visible = items.some((i) => i.path !== undefined)
-      ? shown.some((i) => i.path !== undefined)
-      : hasPermission(grants, LOCKED_ONLY_PERMISSION);
+      ? shown.some((i) => i.path !== undefined) || (keepLocked === true && settings)
+      : settings;
     return visible ? [{ title, items: shown }] : [];
   });
 }

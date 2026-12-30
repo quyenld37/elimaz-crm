@@ -7,6 +7,7 @@
 -- +goose Up
 ALTER TABLE catalog.products
     ADD COLUMN unit text NOT NULL DEFAULT 'Chiếc' CHECK (char_length(unit) <= 50);
+GRANT UPDATE (unit) ON catalog.products TO crm_app;
 
 CREATE OR REPLACE VIEW catalog.variants_v WITH (security_invoker = true) AS
 SELECT v.id AS variant_id, v.seller_id, v.product_id, v.sku, v.barcode, p.code AS product_code, p.name AS product_name,
