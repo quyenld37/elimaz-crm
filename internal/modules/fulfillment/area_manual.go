@@ -104,16 +104,13 @@ func (s *Service) SetManualStatus(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 	if err != nil {
 		return ShipmentView{}, fmt.Errorf("đọc việc hủy tay của vận đơn: %w", err)
 	}
-	if in.CancelOnly && !open {
-		return ShipmentView{}, fmt.Errorf("vận đơn %s không có việc hủy tay: %w", id, ErrManualNotAllowed)
-	}
 	to := shipstate.Status(in.To)
 	if l.Status == string(StatusDelivered) && to == shipstate.Returning {
 		if err := manualCorrectionBlocked(ctx, tx, q, id, l.OrderID); err != nil {
 			return ShipmentView{}, err
 		}
 	}
-	switch manual.Check(manual.Shipment{Mode: l.Mode, CarrierKey: l.CarrierKey, StaffCancelOpen: open}, to, in.Reason) {
+	switch manual.Check(manual.Shipment{Mode: l.Mode, CarrierKey: l.CarrierKey, StaffCancelOpen: open, CancelOnly: in.CancelOnly}, to, in.Reason) {
 	case manual.OK:
 	case manual.ReasonRequired:
 		return ShipmentView{}, ErrManualReasonRequired

@@ -131,6 +131,17 @@ func TestShipmentReviewKindsAPI(t *testing.T) {
 	}
 }
 
+// requestManualCancel đưa vận đơn về đang chờ hủy, có việc hủy tay mở.
+func (e *shipAPIEnv) requestManualCancel(shipment string) {
+	e.t.Helper()
+	e.staff.Exec(e.t, e.shop.Tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(e.t.Context(), `WITH s AS (UPDATE fulfillment.shipments SET status = 'cancel_requested', needs_review = true
+				WHERE id = $1 RETURNING tenant_id, id)
+			INSERT INTO fulfillment.shipment_anomalies (tenant_id, shipment_id, kind) SELECT tenant_id, id, 'manual_cancel' FROM s`, shipment)
+		return err //nolint:wrapcheck // test
+	})
+}
+
 // Hãng không hủy qua API: người có quyền xử lý sự cố ghi được kết quả hủy, không ghi tay được trạng thái, không giao một phần.
 // Thiếu quyền, vận đơn kho khác → 403; lý do khoảng trắng → 422; không có việc hủy tay → 409; ghi rồi → vận đơn đổi, việc
 // đóng, audit đã che SĐT; cùng khóa → cùng thân; khóa khác → 409.
@@ -155,15 +166,7 @@ func TestResolveShipmentCancelAPI(t *testing.T) {
 		if code, b := do(lossUser, path, key+"0", c.body); code != http.StatusConflict || !strings.Contains(b, "invalid_transition") {
 			t.Fatalf("không có việc hủy tay = %d %s", code, b)
 		}
-		e.staff.Exec(t, tenant, func(tx pgx.Tx) error {
-			if _, err := tx.Exec(t.Context(), `UPDATE fulfillment.shipments SET status = 'cancel_requested', needs_review = true
-				WHERE id = $1`, id); err != nil {
-				return err //nolint:wrapcheck // test
-			}
-			_, err := tx.Exec(t.Context(), `INSERT INTO fulfillment.shipment_anomalies (tenant_id, shipment_id, kind)
-				VALUES ($1, $2, 'manual_cancel')`, tenant, id)
-			return err //nolint:wrapcheck // test
-		})
+		e.requestManualCancel(id)
 		for _, u := range []string{shipAll, lossOtherWh} {
 			if code, b := do(u, path, key+u[:4], c.body); code != http.StatusForbidden {
 				t.Fatalf("%s = %d %s, muốn 403", u, code, b)
@@ -181,15 +184,21 @@ func TestResolveShipmentCancelAPI(t *testing.T) {
 		if c1 != http.StatusOK || c2 != http.StatusOK || b1 != b2 || !strings.Contains(b1, `"status":"`+c.status+`"`) {
 			t.Fatalf("ghi kết quả = %d %s\nlần hai = %d %s", c1, b1, c2, b2)
 		}
-		if n := e.count(`SELECT count(*) FROM fulfillment.shipment_anomalies WHERE shipment_id = $1 AND status = 'resolved'`, id); n != 1 {
-			t.Fatalf("việc đã đóng = %d, muốn 1", n)
-		}
-		if n := e.count(`SELECT count(*) FROM identity.audit_logs WHERE action = 'fulfillment.shipment.resolve_cancel'
-			AND entity_id = $1 AND after->>'reason' NOT LIKE '%0912345678%'`, id); n != 1 {
-			t.Fatalf("audit = %d, muốn 1", n)
-		}
+		e.wantCancelRecorded(id)
 		if code, b := do(lossUser, path, key+"3", c.body); code != http.StatusConflict {
 			t.Fatalf("ghi lần hai = %d %s", code, b)
 		}
+	}
+}
+
+// wantCancelRecorded: việc hủy tay đã đóng, có đúng một dòng audit đã che SĐT.
+func (e *shipAPIEnv) wantCancelRecorded(shipment string) {
+	e.t.Helper()
+	if n := e.count(`SELECT count(*) FROM fulfillment.shipment_anomalies WHERE shipment_id = $1 AND status = 'resolved'`, shipment); n != 1 {
+		e.t.Fatalf("việc đã đóng = %d, muốn 1", n)
+	}
+	if n := e.count(`SELECT count(*) FROM identity.audit_logs WHERE action = 'fulfillment.shipment.resolve_cancel'
+		AND entity_id = $1 AND after->>'reason' NOT LIKE '%0912345678%'`, shipment); n != 1 {
+		e.t.Fatalf("audit = %d, muốn 1", n)
 	}
 }
