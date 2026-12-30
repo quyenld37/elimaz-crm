@@ -557,6 +557,24 @@ func (q *Queries) LockReturnItems(ctx context.Context, returnID uuid.UUID) ([]Lo
 	return items, nil
 }
 
+const markCarrierFault = `-- name: MarkCarrierFault :exec
+UPDATE ord.returns SET carrier_fault = true, updated_at = $1::timestamptz
+WHERE order_id = $2 AND shipment_id = $3::uuid AND kind = 'carrier_return' AND status <> 'cancelled'
+`
+
+type MarkCarrierFaultParams struct {
+	Now        time.Time
+	OrderID    uuid.UUID
+	ShipmentID uuid.UUID
+}
+
+// Phiếu hoàn của vận đơn là lỗi hãng (mất, hỏng hàng): không tính vào số đơn hoàn của khách. Không đổi version: người
+// đang mở phiếu để nhận hàng vẫn nhận được.
+func (q *Queries) MarkCarrierFault(ctx context.Context, arg MarkCarrierFaultParams) error {
+	_, err := q.db.Exec(ctx, markCarrierFault, arg.Now, arg.OrderID, arg.ShipmentID)
+	return err
+}
+
 const markReturnReceived = `-- name: MarkReturnReceived :one
 UPDATE ord.returns
 SET status = 'restocked', refund_amount = $1, received_by = $2::uuid,

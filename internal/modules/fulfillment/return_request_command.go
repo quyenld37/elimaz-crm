@@ -119,6 +119,10 @@ func returnByMessage(ctx context.Context, q *store.Queries, id uuid.UUID, ad Car
 // withReturn điền yêu cầu hoàn, phí hoàn (câu ShipmentReturnInfo) và ReturnRequestable của v. Vận đơn chưa rời shop
 // (creating, awaiting_pickup, cancel_requested) không thể có yêu cầu hoàn hay phí hoàn → không đọc (đường Ship).
 func (s *Service) withReturn(ctx context.Context, q *store.Queries, v ShipmentView) (ShipmentView, error) {
+	v, err := withLoss(ctx, q, v)
+	if err != nil {
+		return ShipmentView{}, err
+	}
 	if st := Status(v.Status); st == StatusCreating || st == StatusAwaitingPickup || st == StatusCancelRequested {
 		return v, nil
 	}

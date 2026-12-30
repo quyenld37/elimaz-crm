@@ -111,6 +111,12 @@ JOIN ord.orders AS o ON o.id = r.order_id
 WHERE r.shipment_id = @shipment_id::uuid AND r.kind = 'carrier_return' AND r.status <> 'cancelled'
   AND o.seller_id = @seller_id;
 
+-- name: MarkCarrierFault :exec
+-- Phiếu hoàn của vận đơn là lỗi hãng (mất, hỏng hàng): không tính vào số đơn hoàn của khách. Không đổi version: người
+-- đang mở phiếu để nhận hàng vẫn nhận được.
+UPDATE ord.returns SET carrier_fault = true, updated_at = @now::timestamptz
+WHERE order_id = @order_id AND shipment_id = @shipment_id::uuid AND kind = 'carrier_return' AND status <> 'cancelled';
+
 -- name: ListReturnItemsOf :many
 -- Dòng của các phiếu ids (bên gọi đã đọc phiếu qua đơn của người bán) kèm tên, SKU, giá lúc mua; discount: mọi phần giảm
 -- (giảm dòng, giảm cả đơn, mã) của số trả = đơn giá × số trả − tiền hàng của số đó, nên cộng lại đúng tiền trên đơn trả.

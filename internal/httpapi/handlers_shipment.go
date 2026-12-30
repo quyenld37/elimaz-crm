@@ -194,6 +194,11 @@ func shipmentViewOut(v fulfillment.ShipmentView) *gen.Shipment {
 	if v.TrackingCode != "" {
 		out.TrackingCode = gen.NewOptString(v.TrackingCode)
 	}
+	if v.Loss != nil {
+		out.LossReport = gen.NewOptShipmentLossReport(gen.ShipmentLossReport{
+			Kind: gen.ShipmentLossReportKind(v.Loss.Kind), ReportedAt: v.Loss.ReportedAt,
+		})
+	}
 	out.SortCode, out.ZoneCode, out.ReturnSortCode = nonEmpty(v.Sort.Sort), nonEmpty(v.Sort.Zone), nonEmpty(v.Sort.Return)
 	if v.CancelKind != "" {
 		out.CancelKind = gen.NewOptString(v.CancelKind)

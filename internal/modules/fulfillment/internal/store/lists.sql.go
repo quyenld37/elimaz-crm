@@ -164,7 +164,7 @@ func (q *Queries) ListCarrierCancelledShipments(ctx context.Context, arg ListCar
 
 const listOpenAnomalies = `-- name: ListOpenAnomalies :many
 SELECT x.id, x.shipment_id, s.order_id, o.code AS order_code, x.kind, x.detail, x.created_at, s.last_carrier_error,
-       s.last_carrier_error_at
+       s.last_carrier_error_at, o.customer_id, s.status AS shipment_status, s.carrier_key, s.tracking_code
 FROM fulfillment.shipment_anomalies x
 JOIN fulfillment.shipments s ON s.tenant_id = x.tenant_id AND s.id = x.shipment_id
 JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.carrier_account_id
@@ -173,16 +173,18 @@ WHERE x.status = 'open'
   AND s.seller_id = $1
   AND ord.order_visible(s.order_id)
   AND ($2::bool OR a.warehouse_id = ANY ($3::uuid[]))
-  AND ($4::timestamptz IS NULL
-       OR (x.created_at, x.id) > ($4::timestamptz, $5::uuid))
+  AND ($4::text[] IS NULL OR x.kind = ANY ($4::text[]))
+  AND ($5::timestamptz IS NULL
+       OR (x.created_at, x.id) > ($5::timestamptz, $6::uuid))
 ORDER BY x.created_at, x.id
-LIMIT $6::int
+LIMIT $7::int
 `
 
 type ListOpenAnomaliesParams struct {
 	SellerID      uuid.UUID
 	AllWarehouses bool
 	WarehouseIds  []uuid.UUID
+	Kinds         []string
 	AfterAt       pgtype.Timestamptz
 	AfterID       pgtype.UUID
 	Lim           int32
@@ -198,16 +200,21 @@ type ListOpenAnomaliesRow struct {
 	CreatedAt          time.Time
 	LastCarrierError   pgtype.Text
 	LastCarrierErrorAt pgtype.Timestamptz
+	CustomerID         uuid.UUID
+	ShipmentStatus     string
+	CarrierKey         string
+	TrackingCode       pgtype.Text
 }
 
 // Một trang việc "Cần xem" (anomaly mở) của người bán seller_id trong phạm vi kho, cũ nhất trước (created_at, id); con trỏ như
 // ListStuckShipments. detail chỉ mang mã, trạng thái, số tiền; last_carrier_error: lỗi hãng gần nhất (mã + thông điệp đã che,
-// Task 628).
+// Task 628). kinds: chỉ các loại đó (NULL: mọi loại). Tên khách do bên gọi đọc qua public API của customer.
 func (q *Queries) ListOpenAnomalies(ctx context.Context, arg ListOpenAnomaliesParams) ([]ListOpenAnomaliesRow, error) {
 	rows, err := q.db.Query(ctx, listOpenAnomalies,
 		arg.SellerID,
 		arg.AllWarehouses,
 		arg.WarehouseIds,
+		arg.Kinds,
 		arg.AfterAt,
 		arg.AfterID,
 		arg.Lim,
@@ -229,6 +236,10 @@ func (q *Queries) ListOpenAnomalies(ctx context.Context, arg ListOpenAnomaliesPa
 			&i.CreatedAt,
 			&i.LastCarrierError,
 			&i.LastCarrierErrorAt,
+			&i.CustomerID,
+			&i.ShipmentStatus,
+			&i.CarrierKey,
+			&i.TrackingCode,
 		); err != nil {
 			return nil, err
 		}
@@ -468,6 +479,49 @@ func (q *Queries) ReviewCounts(ctx context.Context, arg ReviewCountsParams) (Rev
 		&i.CarrierCancelled,
 	)
 	return i, err
+}
+
+const reviewKindCounts = `-- name: ReviewKindCounts :many
+SELECT x.kind, count(*) AS n
+FROM fulfillment.shipment_anomalies x
+JOIN fulfillment.shipments s ON s.tenant_id = x.tenant_id AND s.id = x.shipment_id
+JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.carrier_account_id
+WHERE x.status = 'open' AND s.seller_id = $1 AND ord.order_visible(s.order_id)
+  AND ($2::bool OR a.warehouse_id = ANY ($3::uuid[]))
+GROUP BY x.kind
+ORDER BY x.kind
+`
+
+type ReviewKindCountsParams struct {
+	SellerID      uuid.UUID
+	AllWarehouses bool
+	WarehouseIds  []uuid.UUID
+}
+
+type ReviewKindCountsRow struct {
+	Kind string
+	N    int64
+}
+
+// Số việc Cần xem đang mở theo loại, cùng phạm vi với ListOpenAnomalies (không theo kinds: màn hiện số của mọi nhóm).
+func (q *Queries) ReviewKindCounts(ctx context.Context, arg ReviewKindCountsParams) ([]ReviewKindCountsRow, error) {
+	rows, err := q.db.Query(ctx, reviewKindCounts, arg.SellerID, arg.AllWarehouses, arg.WarehouseIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReviewKindCountsRow{}
+	for rows.Next() {
+		var i ReviewKindCountsRow
+		if err := rows.Scan(&i.Kind, &i.N); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const stuckCreatingJobs = `-- name: StuckCreatingJobs :many

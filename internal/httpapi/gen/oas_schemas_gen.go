@@ -27813,6 +27813,7 @@ func (*ErrorStatusCode) recordCallbackOutcomeRes()          {}
 func (*ErrorStatusCode) recordCareResultRes()               {}
 func (*ErrorStatusCode) recordPartialDeliveryRes()          {}
 func (*ErrorStatusCode) recordPaymentRes()                  {}
+func (*ErrorStatusCode) recordShipmentLossRes()             {}
 func (*ErrorStatusCode) recordStocktakeCountRes()           {}
 func (*ErrorStatusCode) refreshAffiliatePayoutRunRes()      {}
 func (*ErrorStatusCode) regenerateImagesRes()               {}
@@ -48814,6 +48815,52 @@ func (o OptShipmentCreateState) Or(d ShipmentCreateState) ShipmentCreateState {
 	return d
 }
 
+// NewOptShipmentLossReport returns new OptShipmentLossReport with value set to v.
+func NewOptShipmentLossReport(v ShipmentLossReport) OptShipmentLossReport {
+	return OptShipmentLossReport{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptShipmentLossReport is optional ShipmentLossReport.
+type OptShipmentLossReport struct {
+	Value ShipmentLossReport
+	Set   bool
+}
+
+// IsSet returns true if OptShipmentLossReport was set.
+func (o OptShipmentLossReport) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptShipmentLossReport) Reset() {
+	var v ShipmentLossReport
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptShipmentLossReport) SetTo(v ShipmentLossReport) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptShipmentLossReport) Get() (v ShipmentLossReport, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptShipmentLossReport) Or(d ShipmentLossReport) ShipmentLossReport {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptShipmentReturnMessage returns new OptShipmentReturnMessage with value set to v.
 func NewOptShipmentReturnMessage(v ShipmentReturnMessage) OptShipmentReturnMessage {
 	return OptShipmentReturnMessage{
@@ -48992,6 +49039,52 @@ func (o OptShipmentReviewItemDetail) Get() (v ShipmentReviewItemDetail, ok bool)
 
 // Or returns value if set, or given parameter if does not.
 func (o OptShipmentReviewItemDetail) Or(d ShipmentReviewItemDetail) ShipmentReviewItemDetail {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptShipmentReviewPageKindCounts returns new OptShipmentReviewPageKindCounts with value set to v.
+func NewOptShipmentReviewPageKindCounts(v ShipmentReviewPageKindCounts) OptShipmentReviewPageKindCounts {
+	return OptShipmentReviewPageKindCounts{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptShipmentReviewPageKindCounts is optional ShipmentReviewPageKindCounts.
+type OptShipmentReviewPageKindCounts struct {
+	Value ShipmentReviewPageKindCounts
+	Set   bool
+}
+
+// IsSet returns true if OptShipmentReviewPageKindCounts was set.
+func (o OptShipmentReviewPageKindCounts) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptShipmentReviewPageKindCounts) Reset() {
+	var v ShipmentReviewPageKindCounts
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptShipmentReviewPageKindCounts) SetTo(v ShipmentReviewPageKindCounts) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptShipmentReviewPageKindCounts) Get() (v ShipmentReviewPageKindCounts, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptShipmentReviewPageKindCounts) Or(d ShipmentReviewPageKindCounts) ShipmentReviewPageKindCounts {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -61200,6 +61293,76 @@ func (s *RecordPaymentRequestMethod) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/RecordShipmentLossRequest
+type RecordShipmentLossRequest struct {
+	// Lost là hàng không về kho; returning là hàng có về, chờ kho nhận.
+	Outcome RecordShipmentLossRequestOutcome `json:"outcome"`
+	// Ghi chú của nhân viên (chỉ vào nhật ký, đã che SĐT).
+	Note OptString `json:"note"`
+}
+
+// GetOutcome returns the value of Outcome.
+func (s *RecordShipmentLossRequest) GetOutcome() RecordShipmentLossRequestOutcome {
+	return s.Outcome
+}
+
+// GetNote returns the value of Note.
+func (s *RecordShipmentLossRequest) GetNote() OptString {
+	return s.Note
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *RecordShipmentLossRequest) SetOutcome(val RecordShipmentLossRequestOutcome) {
+	s.Outcome = val
+}
+
+// SetNote sets the value of Note.
+func (s *RecordShipmentLossRequest) SetNote(val OptString) {
+	s.Note = val
+}
+
+// Lost là hàng không về kho; returning là hàng có về, chờ kho nhận.
+type RecordShipmentLossRequestOutcome string
+
+const (
+	RecordShipmentLossRequestOutcomeLost      RecordShipmentLossRequestOutcome = "lost"
+	RecordShipmentLossRequestOutcomeReturning RecordShipmentLossRequestOutcome = "returning"
+)
+
+// AllValues returns all RecordShipmentLossRequestOutcome values.
+func (RecordShipmentLossRequestOutcome) AllValues() []RecordShipmentLossRequestOutcome {
+	return []RecordShipmentLossRequestOutcome{
+		RecordShipmentLossRequestOutcomeLost,
+		RecordShipmentLossRequestOutcomeReturning,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RecordShipmentLossRequestOutcome) MarshalText() ([]byte, error) {
+	switch s {
+	case RecordShipmentLossRequestOutcomeLost:
+		return []byte(s), nil
+	case RecordShipmentLossRequestOutcomeReturning:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RecordShipmentLossRequestOutcome) UnmarshalText(data []byte) error {
+	switch RecordShipmentLossRequestOutcome(data) {
+	case RecordShipmentLossRequestOutcomeLost:
+		*s = RecordShipmentLossRequestOutcomeLost
+		return nil
+	case RecordShipmentLossRequestOutcomeReturning:
+		*s = RecordShipmentLossRequestOutcomeReturning
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/RecordStocktakeCountRequest
 type RecordStocktakeCountRequest struct {
 	Counted int32 `json:"counted"`
@@ -70033,10 +70196,11 @@ type Shipment struct {
 	LastCarrierEventAt OptDateTime       `json:"lastCarrierEventAt"`
 	LastSyncedAt       OptDateTime       `json:"lastSyncedAt"`
 	// Mã lỗi lần tra gần nhất (không thông điệp thô của hãng).
-	LastSyncError OptString   `json:"lastSyncError"`
-	StuckSince    OptDateTime `json:"stuckSince"`
-	NeedsReview   OptBool     `json:"needsReview"`
-	LabelReady    OptBool     `json:"labelReady"`
+	LastSyncError OptString             `json:"lastSyncError"`
+	StuckSince    OptDateTime           `json:"stuckSince"`
+	NeedsReview   OptBool               `json:"needsReview"`
+	LossReport    OptShipmentLossReport `json:"lossReport"`
+	LabelReady    OptBool               `json:"labelReady"`
 	// Giao một phần (Task M3-26).
 	Partial OptBool  `json:"partial"`
 	Version OptInt64 `json:"version"`
@@ -70231,6 +70395,11 @@ func (s *Shipment) GetStuckSince() OptDateTime {
 // GetNeedsReview returns the value of NeedsReview.
 func (s *Shipment) GetNeedsReview() OptBool {
 	return s.NeedsReview
+}
+
+// GetLossReport returns the value of LossReport.
+func (s *Shipment) GetLossReport() OptShipmentLossReport {
+	return s.LossReport
 }
 
 // GetLabelReady returns the value of LabelReady.
@@ -70463,6 +70632,11 @@ func (s *Shipment) SetNeedsReview(val OptBool) {
 	s.NeedsReview = val
 }
 
+// SetLossReport sets the value of LossReport.
+func (s *Shipment) SetLossReport(val OptShipmentLossReport) {
+	s.LossReport = val
+}
+
 // SetLabelReady sets the value of LabelReady.
 func (s *Shipment) SetLabelReady(val OptBool) {
 	s.LabelReady = val
@@ -70534,6 +70708,7 @@ func (*Shipment) createShipmentRes()             {}
 func (*Shipment) getShipmentRes()                {}
 func (*Shipment) markShipmentReturnMessagedRes() {}
 func (*Shipment) recordPartialDeliveryRes()      {}
+func (*Shipment) recordShipmentLossRes()         {}
 func (*Shipment) requestShipmentReturnRes()      {}
 func (*Shipment) resendShipmentRes()             {}
 func (*Shipment) resolveShipmentCreateRes()      {}
@@ -71083,6 +71258,73 @@ func (s *ShipmentEventSource) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/ShipmentLossReport
+type ShipmentLossReport struct {
+	Kind       ShipmentLossReportKind `json:"kind"`
+	ReportedAt time.Time              `json:"reportedAt"`
+}
+
+// GetKind returns the value of Kind.
+func (s *ShipmentLossReport) GetKind() ShipmentLossReportKind {
+	return s.Kind
+}
+
+// GetReportedAt returns the value of ReportedAt.
+func (s *ShipmentLossReport) GetReportedAt() time.Time {
+	return s.ReportedAt
+}
+
+// SetKind sets the value of Kind.
+func (s *ShipmentLossReport) SetKind(val ShipmentLossReportKind) {
+	s.Kind = val
+}
+
+// SetReportedAt sets the value of ReportedAt.
+func (s *ShipmentLossReport) SetReportedAt(val time.Time) {
+	s.ReportedAt = val
+}
+
+type ShipmentLossReportKind string
+
+const (
+	ShipmentLossReportKindLost    ShipmentLossReportKind = "lost"
+	ShipmentLossReportKindDamaged ShipmentLossReportKind = "damaged"
+)
+
+// AllValues returns all ShipmentLossReportKind values.
+func (ShipmentLossReportKind) AllValues() []ShipmentLossReportKind {
+	return []ShipmentLossReportKind{
+		ShipmentLossReportKindLost,
+		ShipmentLossReportKindDamaged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ShipmentLossReportKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ShipmentLossReportKindLost:
+		return []byte(s), nil
+	case ShipmentLossReportKindDamaged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ShipmentLossReportKind) UnmarshalText(data []byte) error {
+	switch ShipmentLossReportKind(data) {
+	case ShipmentLossReportKindLost:
+		*s = ShipmentLossReportKindLost
+		return nil
+	case ShipmentLossReportKindDamaged:
+		*s = ShipmentLossReportKindDamaged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/ShipmentPage
 type ShipmentPage struct {
 	Items      []Shipment `json:"items"`
@@ -71305,8 +71547,12 @@ type ShipmentReviewItem struct {
 	// Câu tiếng Việt kèm hướng xử lý.
 	Label string `json:"label"`
 	// Mã, trạng thái, số tiền (dạng chuỗi); không dữ liệu cá nhân.
-	Detail    OptShipmentReviewItemDetail `json:"detail"`
-	CreatedAt time.Time                   `json:"createdAt"`
+	Detail         OptShipmentReviewItemDetail `json:"detail"`
+	CustomerName   OptString                   `json:"customerName"`
+	CarrierKey     OptString                   `json:"carrierKey"`
+	TrackingCode   OptString                   `json:"trackingCode"`
+	ShipmentStatus OptShipmentStatus           `json:"shipmentStatus"`
+	CreatedAt      time.Time                   `json:"createdAt"`
 }
 
 // GetAnomalyId returns the value of AnomalyId.
@@ -71342,6 +71588,26 @@ func (s *ShipmentReviewItem) GetLabel() string {
 // GetDetail returns the value of Detail.
 func (s *ShipmentReviewItem) GetDetail() OptShipmentReviewItemDetail {
 	return s.Detail
+}
+
+// GetCustomerName returns the value of CustomerName.
+func (s *ShipmentReviewItem) GetCustomerName() OptString {
+	return s.CustomerName
+}
+
+// GetCarrierKey returns the value of CarrierKey.
+func (s *ShipmentReviewItem) GetCarrierKey() OptString {
+	return s.CarrierKey
+}
+
+// GetTrackingCode returns the value of TrackingCode.
+func (s *ShipmentReviewItem) GetTrackingCode() OptString {
+	return s.TrackingCode
+}
+
+// GetShipmentStatus returns the value of ShipmentStatus.
+func (s *ShipmentReviewItem) GetShipmentStatus() OptShipmentStatus {
+	return s.ShipmentStatus
 }
 
 // GetCreatedAt returns the value of CreatedAt.
@@ -71384,6 +71650,26 @@ func (s *ShipmentReviewItem) SetDetail(val OptShipmentReviewItemDetail) {
 	s.Detail = val
 }
 
+// SetCustomerName sets the value of CustomerName.
+func (s *ShipmentReviewItem) SetCustomerName(val OptString) {
+	s.CustomerName = val
+}
+
+// SetCarrierKey sets the value of CarrierKey.
+func (s *ShipmentReviewItem) SetCarrierKey(val OptString) {
+	s.CarrierKey = val
+}
+
+// SetTrackingCode sets the value of TrackingCode.
+func (s *ShipmentReviewItem) SetTrackingCode(val OptString) {
+	s.TrackingCode = val
+}
+
+// SetShipmentStatus sets the value of ShipmentStatus.
+func (s *ShipmentReviewItem) SetShipmentStatus(val OptShipmentStatus) {
+	s.ShipmentStatus = val
+}
+
 // SetCreatedAt sets the value of CreatedAt.
 func (s *ShipmentReviewItem) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
@@ -71403,9 +71689,11 @@ func (s *ShipmentReviewItemDetail) init() ShipmentReviewItemDetail {
 
 // Ref: #/components/schemas/ShipmentReviewPage
 type ShipmentReviewPage struct {
-	Items      []ShipmentReviewItem `json:"items"`
-	Counts     ShipmentReviewCounts `json:"counts"`
-	NextCursor OptString            `json:"nextCursor"`
+	Items  []ShipmentReviewItem `json:"items"`
+	Counts ShipmentReviewCounts `json:"counts"`
+	// Số việc đang mở theo loại, không theo tham số kinds.
+	KindCounts OptShipmentReviewPageKindCounts `json:"kindCounts"`
+	NextCursor OptString                       `json:"nextCursor"`
 }
 
 // GetItems returns the value of Items.
@@ -71416,6 +71704,11 @@ func (s *ShipmentReviewPage) GetItems() []ShipmentReviewItem {
 // GetCounts returns the value of Counts.
 func (s *ShipmentReviewPage) GetCounts() ShipmentReviewCounts {
 	return s.Counts
+}
+
+// GetKindCounts returns the value of KindCounts.
+func (s *ShipmentReviewPage) GetKindCounts() OptShipmentReviewPageKindCounts {
+	return s.KindCounts
 }
 
 // GetNextCursor returns the value of NextCursor.
@@ -71433,12 +71726,29 @@ func (s *ShipmentReviewPage) SetCounts(val ShipmentReviewCounts) {
 	s.Counts = val
 }
 
+// SetKindCounts sets the value of KindCounts.
+func (s *ShipmentReviewPage) SetKindCounts(val OptShipmentReviewPageKindCounts) {
+	s.KindCounts = val
+}
+
 // SetNextCursor sets the value of NextCursor.
 func (s *ShipmentReviewPage) SetNextCursor(val OptString) {
 	s.NextCursor = val
 }
 
 func (*ShipmentReviewPage) listShipmentsForReviewRes() {}
+
+// Số việc đang mở theo loại, không theo tham số kinds.
+type ShipmentReviewPageKindCounts map[string]int32
+
+func (s *ShipmentReviewPageKindCounts) init() ShipmentReviewPageKindCounts {
+	m := *s
+	if m == nil {
+		m = map[string]int32{}
+		*s = m
+	}
+	return m
+}
 
 // Trạng thái vận đơn (M1 năm giá trị; M3 Task M3-07 thêm delivery_failed, returning,
 // returned, cancel_requested). creating là "đang gửi hãng".

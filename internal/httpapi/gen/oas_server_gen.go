@@ -2902,6 +2902,15 @@ type Handler interface {
 	//
 	// POST /api/v1/orders/{id}/payments
 	RecordPayment(ctx context.Context, req *RecordPaymentRequest, params RecordPaymentParams) (RecordPaymentRes, error)
+	// RecordShipmentLoss implements recordShipmentLoss operation.
+	//
+	// Ghi kết quả khi hãng báo mất hay hỏng hàng: không về kho (mọi món thất lạc,
+	// đơn sang Đã hoàn) hay có về kho (đơn sang Đang hoàn, chờ kho nhận). Cần thêm
+	// order.return.receive; hãng chưa báo mất, hỏng hay vận đơn đã khép → 409
+	// invalid_transition.
+	//
+	// POST /api/v1/shipments/{id}/loss
+	RecordShipmentLoss(ctx context.Context, req *RecordShipmentLossRequest, params RecordShipmentLossParams) (RecordShipmentLossRes, error)
 	// RecordStocktakeCount implements recordStocktakeCount operation.
 	//
 	// Ghi số đếm của một biến thể (chụp tồn trên kệ = on_hand − in_transit lúc

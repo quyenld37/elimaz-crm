@@ -24,7 +24,7 @@ Chụp từ Nhanh ngày 23/12/2026 (chỉ xem). Trên Nhanh, Đối soát nằm 
 
 ## Nội dung module của CRM (bước 1)
 
-Soạn 30/12/2026. Trạng thái: **chờ chủ shop duyệt.** Chủ shop 30/12 hỏi "làm giống Nhanh được không": được. Plan đã
+Soạn 30/12/2026. Trạng thái: **chủ shop đã chốt 30/12/2026** ("Chốt, viết plan"). Chủ shop 30/12 hỏi "làm giống Nhanh được không": được. Plan đã
 duyệt 24/12 ở `docs/plan/tien-cod.md`, đang khóa; bản này ghi lại có gì, làm ngay gì, khóa gì để mở khóa.
 
 ### Sửa một điều đã báo sai
@@ -80,7 +80,9 @@ Vậy cách làm giống hệt Nhanh: kế toán chép số từ trang SPX vào 
 4. Bấm Chốt → hỏi lại kèm tổng tiền → tiền được ghi vào từng đơn. Chốt rồi không sửa; sai thì ghi điều chỉnh.
 5. Dòng lệch nằm ở Lệch đối soát cho tới khi xử lý. Đơn giao xong quá hạn chưa có tiền nằm ở Chưa chuyển tiền.
 
-### Chờ chủ shop chốt
+### Câu đã chốt
+
+**Chủ shop chốt 30/12: câu 1, 2, 3 theo đề xuất.** Câu 4 là câu hỏi, chưa có trả lời; plan dùng tệp mẫu.
 
 1. **Đặt ở đâu trên menu.** Đề xuất: Đơn hàng → Đối soát COD, đúng chỗ của Nhanh; gỡ mục "Tiền COD" đang khóa.
    Cách khác: giữ mục riêng "Tiền COD".
@@ -96,6 +98,6 @@ Vậy cách làm giống hệt Nhanh: kế toán chép số từ trang SPX vào 
 
 ### Phụ thuộc và thứ tự
 
-- Làm được ngay. Viết lại `docs/plan/tien-cod.md` theo các câu chốt trên rồi dựng màn bằng dữ liệu giả.
+- Làm được ngay. Plan bản 2: `docs/plan/tien-cod.md`.
 - Máy chủ chỉ thêm ba việc nhỏ: lưu Ngày đối soát và Ghi chú, tải tệp mẫu, (khóa) xuất dữ liệu. Vùng tiền: có test, qua
   `reviewer`.

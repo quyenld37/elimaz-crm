@@ -87,6 +87,7 @@ import { NewOrder } from "./OrderForm";
 import { fromNewOrderLink, fromOrderLink, rememberSeed, seedOfOrder } from "../../shared/newOrder";
 import { DesktopTable, PhoneRow, type RowProps } from "./OrderTable";
 import { PrintDialog } from "./PrintDialog";
+import { IncidentList, useIncidentCount } from "./IncidentList";
 import { StuckList, useStuckCount } from "./StuckList";
 import { STATUS_FILTERS, TABS, sliceCount, sliceQuery, type SubTab } from "./tabs";
 import { DETAIL_TABS, useOrderJobs } from "./useOrderJobs";
@@ -101,7 +102,7 @@ const onNarrow = subscribeMedia(NARROW);
 const isNarrow = () => window.matchMedia(NARROW).matches;
 
 /** Tab con là danh sách riêng: khóa quyền để thấy nó. */
-const VIEW_PERM = { callbacks: PERM.callbackWork, stuck: PERM.shipmentRead } as const;
+const VIEW_PERM = { callbacks: PERM.callbackWork, stuck: PERM.shipmentRead, incidents: PERM.shipmentRead } as const;
 const unlocked = (s: SubTab) => s.slice !== undefined || s.view !== undefined;
 
 /** Bộ lọc trong đường link; đổi bộ lọc không thêm một bước "quay lại". */
@@ -365,6 +366,7 @@ export function OrderList() {
         <SubTabs f={f} counts={counts.data} />
         {view === "callbacks" && <CallbackList onOpenOrder={row.open} />}
         {view === "stuck" && <StuckList onOpenOrder={row.open} />}
+        {view === "incidents" && <IncidentList onOpenOrder={row.open} />}
         {view === undefined && (
           <Toolbar
             f={f}
@@ -652,9 +654,11 @@ function SubTabs({ f, counts }: { f: Filters; counts: OrderCounts | undefined })
   const shown = f.tab?.key === "todo" && f.status === undefined;
   const callbacks = useCallbackCount(shown && can(VIEW_PERM.callbacks));
   const stuck = useStuckCount(shown && can(VIEW_PERM.stuck));
+  const incidents = useIncidentCount(shown && can(VIEW_PERM.incidents));
   const countOf = (s: SubTab) => {
     if (s.view === "callbacks") return callbacks === undefined ? undefined : formatCount(callbacks);
     if (s.view === "stuck") return stuck;
+    if (s.view === "incidents") return incidents === undefined ? undefined : formatCount(incidents);
     return s.slice === undefined || counts === undefined ? undefined : formatCount(sliceCount(counts, s.slice));
   };
   if (f.tab?.subs === undefined || f.status !== undefined) return null;

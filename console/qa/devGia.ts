@@ -19,6 +19,7 @@ import { khachGia } from "./fakeKhach.ts";
 import { phanQuyenGia } from "./fakeMatrix.ts";
 import { goiLaiGia } from "./fakeGoiLai.ts";
 import { quayGia } from "./fakeQuay.ts";
+import { suCoGia } from "./fakeSuCo.ts";
 import { nhanVienGia, viewerOf } from "./fakeNhanVien.ts";
 import { fileBytes, putFile, sanPhamFormGia } from "./fakeSanPhamForm.ts";
 import { sanPhamGia, sanPhamGrants } from "./fakeSanPhamList.ts";
@@ -241,6 +242,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
             sinhNhatGia(method, url, body) ??
             flashGia(method, url, body) ??
             khachGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
+            suCoGia(method, url, body) ??
             goiLaiGia(method, url, body) ??
             yeuCauGia(method, url, body) ??
             donGia(method, url, body, viewerOf(accountFromCookie(req.headers.cookie))) ??

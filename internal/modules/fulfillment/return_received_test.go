@@ -9,7 +9,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
 	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/platform/events"
@@ -167,14 +166,8 @@ func TestReturnReceived_TD02(t *testing.T) {
 		t.Errorf("chạy lại consumer đổi vận đơn: version %d → %d", v, v2)
 	}
 
-	stats := customer.StatsConsumer{W: customer.Writer{Events: events.NewRegistry(), Queue: queue.NewQueue()}}
-	e.mustHandle(stats, ev)
-	var st customer.Stats
-	if err := e.app(func(tx pgx.Tx) (err error) {
-		st, err = customer.StatsFor(e.t.Context(), tx, o.CustomerID)
-		return err //nolint:wrapcheck // test
-	}); err != nil || st.ReturnedCount != 1 {
-		t.Errorf("returned_count = %d (%v)", st.ReturnedCount, err)
+	if n := e.returnedCount(o); n != 1 {
+		t.Errorf("returned_count = %d", n)
 	}
 }
 

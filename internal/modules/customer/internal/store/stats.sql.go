@@ -50,7 +50,9 @@ bought AS (
 SELECT
     (count(*) FILTER (WHERE o.status NOT IN ('draft', 'cancelled')))::int AS order_count,
     (count(*) FILTER (WHERE o.status = 'delivered'))::int                 AS delivered_count,
-    (count(*) FILTER (WHERE o.status = 'returned'))::int                  AS returned_count,
+    (count(*) FILTER (WHERE o.status = 'returned' AND NOT EXISTS (
+        SELECT 1 FROM ord.returns_v AS r
+        WHERE r.order_id = o.id AND r.carrier_fault AND r.status <> 'cancelled')))::int AS returned_count,
     greatest(coalesce(sum(o.grand_total) FILTER (WHERE o.status = 'delivered'), 0)::bigint
         - (SELECT total FROM refunds) - (SELECT total FROM undelivered), 0)::bigint AS total_spent,
     -- Không đơn được đếm → 'epoch' (bên gọi dùng order_count = 0 để ghi NULL; sqlc không sinh kiểu rỗng cho max()).
@@ -76,7 +78,8 @@ type ComputeGroupStatsRow struct {
 // ord.orders_v, phiếu trả qua ord.returns_v (ngoại lệ đọc view của customer, không nhập Go order) — của mọi hồ sơ trong
 // nhóm; ghi vào hồ sơ gốc, hồ sơ con về 0. Chạy trong tenancy.WithTenant, sau khi đã khóa cả nhóm (ADR-46 nhóm 5).
 // order_count: đơn không draft, không cancelled; delivered_count: delivered; returned_count: returned (hoàn qua hãng —
-// khách trả đủ đơn đã giao vẫn để đơn delivered). Đơn trả hàng (ADR-52) không tính.
+// khách trả đủ đơn đã giao vẫn để đơn delivered), trừ đơn hoàn do hãng làm mất hay hỏng hàng (carrier_fault). Đơn trả
+// hàng (ADR-52) không tính.
 // total_spent: Σ grand_total đơn delivered − Σ tiền hàng các dòng của phiếu customer_return/exchange đã restocked hoặc
 // closed của các đơn đó − tiền hàng khách không nhận khi hãng giao một phần, không âm. Tính theo tiền hàng như báo cáo
 // doanh thu: phí trả hàng không làm tăng total_spent. Phiếu partial_delivery có tiền hoàn 0 nên phần không nhận tính từ

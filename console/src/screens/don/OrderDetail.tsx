@@ -282,7 +282,12 @@ function View({
       <TopBar {...p}>
         <h2 className="text-2xl font-bold tracking-tight tabular-nums">{o.code}</h2>
         <OrderStatusBadge
-          o={{ ...o, backAtShop: shipment?.status === "returned", createState: shipment?.createState }}
+          o={{
+            ...o,
+            backAtShop: shipment?.status === "returned",
+            createState: shipment?.createState,
+            needsReview: shipment?.needsReview,
+          }}
         />
         {!link.isReturn && <PayBadge grandTotal={o.grandTotal} codAmount={o.codAmount} />}
         {o.duplicateSuspect === true && <StatusBadge hue="orange">Nghi trùng</StatusBadge>}
