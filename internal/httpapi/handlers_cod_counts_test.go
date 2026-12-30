@@ -43,10 +43,7 @@ func TestCodStatementsAPI_CountsAndSearch(t *testing.T) {
 	if got := counts(""); got["total"] != float64(1) || got["imported"] != float64(1) || got["parsed"] != float64(0) {
 		t.Errorf("sau khi nhập: %v", got)
 	}
-	e.staff.DrainJobs(t, queue.NewWorker(e.staff.App, nil, queue.WorkerOptions{
-		WorkerID: "w-" + uuid.NewString(), Poll: 50 * time.Millisecond,
-		Commands: commands.NewRunner(e.staff.App, e.cash.CommandHandlers()),
-	}))
+	e.drainCashCommands()
 	got := counts("")
 	if got["total"] != float64(1) || got["imported"] != float64(0) || got["parsed"] != float64(1) ||
 		got["parsing"] != float64(0) || got["parseFailed"] != float64(0) || got["matched"] != float64(0) || got["confirmed"] != float64(0) {
@@ -112,6 +109,15 @@ func checkStatementTrackingSearch(t *testing.T, e *m3Env, id string) {
 	}
 }
 
+// drainCashCommands chạy hết lệnh nền của module tiền (đọc tệp bảng kê).
+func (e *m3Env) drainCashCommands() {
+	e.t.Helper()
+	e.staff.DrainJobs(e.t, queue.NewWorker(e.staff.App, nil, queue.WorkerOptions{
+		WorkerID: "w-" + uuid.NewString(), Poll: 50 * time.Millisecond,
+		Commands: commands.NewRunner(e.staff.App, e.cash.CommandHandlers()),
+	}))
+}
+
 // Ngày đối soát, ghi chú và bộ lọc mới của danh sách bảng kê qua HTTP (DS-1), kế toán: nhập kèm statementDate, note →
 // 202 trả đúng hai trường, ba tổng bằng 0; audit ghi "có ghi chú" mà không có nội dung ghi chú; ngày ở tương lai → 422
 // invalid_input; ghi chú 501 ký tự → 400. Danh sách và số đếm nhận cùng bộ lọc: code là đuôi id (dưới 6 ký tự hay có
@@ -148,10 +154,7 @@ func TestCodStatementsAPI_DateNoteAndFilters(t *testing.T) {
 	if !strings.Contains(audit, `"has_memo": true`) || strings.Contains(audit, "GHI-CHU-RIENG") {
 		t.Errorf("audit phải ghi có ghi chú mà không ghi nội dung: %s", audit)
 	}
-	e.staff.DrainJobs(t, queue.NewWorker(e.staff.App, nil, queue.WorkerOptions{
-		WorkerID: "w-" + uuid.NewString(), Poll: 50 * time.Millisecond,
-		Commands: commands.NewRunner(e.staff.App, e.cash.CommandHandlers()),
-	}))
+	e.drainCashCommands()
 	for _, c := range []struct {
 		name, query string
 		status, n   int
@@ -169,29 +172,7 @@ func TestCodStatementsAPI_DateNoteAndFilters(t *testing.T) {
 		{"mã đơn lạ", "?orderCode=DH-KHONG-CO", http.StatusOK, 0},
 		{"trạng thái khác", "?status=confirmed", http.StatusOK, 0},
 	} {
-		code, list := e.send(http.MethodGet, "/api/v1/cod-statements"+c.query, m3Accounter, "")
-		items, _ := list["items"].([]any)
-		if code != c.status || len(items) != c.n {
-			t.Errorf("danh sách, %s: %d, %d bảng kê; mong %d, %d", c.name, code, len(items), c.status, c.n)
-		}
-		ccode, counts := e.send(http.MethodGet, "/api/v1/cod-statements/counts"+c.query, m3Accounter, "")
-		if ccode != c.status {
-			t.Errorf("số đếm, %s: %d %v", c.name, ccode, counts)
-			continue
-		}
-		if c.status != http.StatusOK {
-			continue
-		}
-		var fee, net float64
-		for _, it := range items {
-			m, _ := it.(map[string]any)
-			f, _ := m["feeTotal"].(float64)
-			n, _ := m["netTotal"].(float64)
-			fee, net = fee+f, net+n
-		}
-		if counts["total"] != float64(c.n) || counts["feeTotal"] != fee || counts["netTotal"] != net {
-			t.Errorf("số đếm, %s: %v; mong %d bảng kê, phí %v, thực nhận %v", c.name, counts, c.n, fee, net)
-		}
+		checkStatementFilter(t, e, c.name, c.query, c.status, c.n)
 	}
 	// Bảng kê 3 dòng của statementCSV: phí 32.000 + 25.000 + 30.000, thực nhận 598.000 - 25.000 + 420.000.
 	_, counts := e.send(http.MethodGet, "/api/v1/cod-statements/counts", m3Accounter, "")
@@ -202,5 +183,34 @@ func TestCodStatementsAPI_DateNoteAndFilters(t *testing.T) {
 	if head, _ := got["statement"].(map[string]any); head["statementDate"] != day(0) || head["note"] != note ||
 		head["feeTotal"] != float64(87000) || head["netTotal"] != float64(993000) || head["orderCount"] != float64(0) {
 		t.Errorf("đọc một bảng kê: %v", got["statement"])
+	}
+}
+
+// checkStatementFilter: danh sách và số đếm nhận cùng bộ lọc query → cùng mã status; khi 200, danh sách có n bảng kê
+// và số đếm bằng n, feeTotal, netTotal bằng tổng các dòng của danh sách.
+func checkStatementFilter(t *testing.T, e *m3Env, name, query string, status, n int) {
+	t.Helper()
+	code, list := e.send(http.MethodGet, "/api/v1/cod-statements"+query, m3Accounter, "")
+	items, _ := list["items"].([]any)
+	if code != status || len(items) != n {
+		t.Errorf("danh sách, %s: %d, %d bảng kê; mong %d, %d", name, code, len(items), status, n)
+	}
+	ccode, counts := e.send(http.MethodGet, "/api/v1/cod-statements/counts"+query, m3Accounter, "")
+	if ccode != status {
+		t.Errorf("số đếm, %s: %d %v", name, ccode, counts)
+		return
+	}
+	if status != http.StatusOK {
+		return
+	}
+	var fee, net float64
+	for _, it := range items {
+		m, _ := it.(map[string]any)
+		f, _ := m["feeTotal"].(float64)
+		v, _ := m["netTotal"].(float64)
+		fee, net = fee+f, net+v
+	}
+	if counts["total"] != float64(n) || counts["feeTotal"] != fee || counts["netTotal"] != net {
+		t.Errorf("số đếm, %s: %v; mong %d bảng kê, phí %v, thực nhận %v", name, counts, n, fee, net)
 	}
 }

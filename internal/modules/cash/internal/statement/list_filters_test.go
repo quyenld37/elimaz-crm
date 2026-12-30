@@ -20,19 +20,9 @@ var vn = time.FixedZone("ICT", 7*3600) //nolint:gochecknoglobals // múi giờ c
 
 // importWith nhập tệp fileID cho tài khoản của ELIMAZ kèm ngày đối soát, ghi chú như lớp HTTP.
 func (e *importEnv) importWith(fileID uuid.UUID, date *time.Time, note string) (cash.Statement, error) {
-	f, err := e.mod.Service.PrepareStatementImport(e.t.Context(), e.tenant, fileID)
-	if err != nil {
-		return cash.Statement{}, err //nolint:wrapcheck // test
-	}
-	var st cash.Statement
-	err = e.tx(func(tx pgx.Tx) error {
-		var err error
-		st, err = e.mod.Service.ImportStatement(e.t.Context(), tx, e.tenant, f, cash.ImportStatementInput{
-			CarrierAccountID: e.shop.Account, ImportedBy: e.user, StatementDate: date, Note: note,
-		})
-		return err //nolint:wrapcheck // test
+	return e.importInput(fileID, cash.ImportStatementInput{
+		CarrierAccountID: e.shop.Account, ImportedBy: e.user, StatementDate: date, Note: note,
 	})
-	return st, err
 }
 
 // Nhập kèm ngày đối soát (hôm nay theo giờ Việt Nam) và ghi chú có khoảng trắng đầu cuối: bảng kê trả về và đọc lại
@@ -122,14 +112,7 @@ func (e *flowEnv) rawStatement(status string, createdAt time.Time, ls ...line) u
 			nullTime(createdAt)); err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		for i, l := range ls {
-			if _, err := tx.Exec(e.t.Context(), `INSERT INTO cash.cod_statement_lines (tenant_id, statement_id, line_no,
-				tracking_code, cod_amount, fee_amount, other_fee, net_amount) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-				e.tenant, id, i+1, l.tracking, l.cod, l.fee, l.othr, l.cod-l.fee-l.othr); err != nil {
-				return err //nolint:wrapcheck // test
-			}
-		}
-		return nil
+		return e.insertLines(tx, id, ls)
 	})
 	return id
 }

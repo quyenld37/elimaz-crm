@@ -149,10 +149,10 @@ func (h *handler) CountCodStatements(ctx context.Context, params gen.CountCodSta
 	if h.d.Cash == nil {
 		return nil, errNoCash
 	}
-	f := statementFilter(params.Status, params.CarrierAccountId, params.CreatedFrom, params.CreatedTo,
-		params.TrackingCode, params.OrderCode, params.Code)
 	var c cash.StatementCounts
 	err := h.sellerRead(ctx, func(tx pgx.Tx, seller uuid.UUID) (err error) {
+		f := statementFilter(params.Status, params.CarrierAccountId, params.CreatedFrom, params.CreatedTo,
+			params.TrackingCode, params.OrderCode, params.Code)
 		f.SellerID = seller
 		c, err = h.d.Cash.CountStatements(ctx, tx, f)
 		return err //nolint:wrapcheck // cash đã bọc

@@ -248,12 +248,12 @@ type ListFilter struct {
 	Limit                  int
 }
 
-func optDate(t *time.Time) pgtype.Date {
-	if t == nil {
-		return pgtype.Date{}
+// optDate: ngày (bỏ giờ) của t cho cột date; nil → NULL.
+func optDate(t *time.Time) (out pgtype.Date) {
+	if t != nil {
+		out = pgtype.Date{Time: time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC), Valid: true}
 	}
-	y, m, d := t.Date()
-	return pgtype.Date{Time: time.Date(y, m, d, 0, 0, 0, 0, time.UTC), Valid: true}
+	return out
 }
 
 // List đọc bảng kê mới nhất trước theo f.
