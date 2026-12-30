@@ -96,6 +96,17 @@ func TestOrderAPI_Points(t *testing.T) {
 	expect(t, "khách không có", serveAs(e.srv, e.keys, http.MethodPost, "/api/v1/orders/points-preview", orderClerk, "",
 		`{"customerId":"0197b0a0-0000-7000-8000-000000000001","goodsAfterDiscounts":1}`), http.StatusNotFound, "not_found")
 
+	if o["pointsEarned"] != float64(0) || edited["pointsEarned"] != float64(0) {
+		t.Errorf("chưa giao mà có điểm cộng: %v, %v", o["pointsEarned"], edited["pointsEarned"])
+	}
+	e.staff.ExecSQL(t, e.shop.Tenant, `INSERT INTO promotion.point_entries (tenant_id, customer_id, order_id, kind, points)
+		SELECT tenant_id, customer_id, id, k.kind, k.points FROM ord.orders,
+			(VALUES ('earn', 25), ('earn_reversal', -10), ('redeem', -100)) AS k (kind, points) WHERE id = $1`, o["id"])
+	got := mustOK(t, "đọc", serveAs(e.srv, e.keys, http.MethodGet, path, orderViewer, "", ""), http.StatusOK)
+	if got["pointsEarned"] != float64(15) {
+		t.Errorf("điểm cộng %v, mong 15 (25 cộng, 10 trừ lại)", got["pointsEarned"])
+	}
+
 	e.staff.ExecSQL(t, e.shop.Tenant, `UPDATE platform.settings SET value = value || '{"enabled":false}' WHERE key = 'loyalty'`)
 	rec := e.post("tat", body(100))
 	if b := decodeJSON(t, rec); rec.Code != http.StatusUnprocessableEntity || b["error"] != "points_disabled" {

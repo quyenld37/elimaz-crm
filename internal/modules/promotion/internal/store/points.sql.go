@@ -165,6 +165,20 @@ func (q *Queries) LockPointAccounts(ctx context.Context, members []uuid.UUID) ([
 	return items, nil
 }
 
+const orderEarnedPoints = `-- name: OrderEarnedPoints :one
+SELECT coalesce(sum(points), 0)::bigint AS points
+FROM promotion.point_entries
+WHERE order_id = $1::uuid AND kind IN ('earn', 'earn_reversal')
+`
+
+// Điểm khách được cộng nhờ đơn, đã trừ phần trừ lại (trả hàng, hoàn, giao lại); 0 khi chưa cộng.
+func (q *Queries) OrderEarnedPoints(ctx context.Context, orderID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, orderEarnedPoints, orderID)
+	var points int64
+	err := row.Scan(&points)
+	return points, err
+}
+
 const orderRedeemEntries = `-- name: OrderRedeemEntries :many
 SELECT customer_id, order_id::uuid AS order_id, kind, points
 FROM promotion.point_entries

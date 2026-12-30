@@ -17269,6 +17269,10 @@ components:
         pointsDiscount:
           $ref: "#/components/schemas/Money"
           description: Tiền giảm do tiêu điểm, nằm trong discountTotal
+        # Chỉ createOrder, updateOrder, getOrder trả
+        pointsEarned:
+          type: integer
+          description: 'Điểm khách được cộng nhờ đơn này, đã trừ phần trừ lại khi trả hàng, hoàn; 0 khi chưa giao'
         discountTotal:
           $ref: "#/components/schemas/Money"
         prepaidTotal:

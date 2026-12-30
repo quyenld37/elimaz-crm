@@ -51411,7 +51411,10 @@ type Order struct {
 	CouponDiscount    OptMoney              `json:"couponDiscount"`
 	PointsRedeemed    OptPointsRedeemed     `json:"pointsRedeemed"`
 	// Tiền giảm do tiêu điểm, nằm trong discountTotal.
-	PointsDiscount    OptMoney        `json:"pointsDiscount"`
+	PointsDiscount OptMoney `json:"pointsDiscount"`
+	// Điểm khách được cộng nhờ đơn này, đã trừ phần trừ lại khi trả hàng,
+	// hoàn; 0 khi chưa giao.
+	PointsEarned      OptInt          `json:"pointsEarned"`
 	DiscountTotal     OptMoney        `json:"discountTotal"`
 	PrepaidTotal      OptMoney        `json:"prepaidTotal"`
 	Prepaid           OptOrderPrepaid `json:"prepaid"`
@@ -51640,6 +51643,11 @@ func (s *Order) GetPointsRedeemed() OptPointsRedeemed {
 // GetPointsDiscount returns the value of PointsDiscount.
 func (s *Order) GetPointsDiscount() OptMoney {
 	return s.PointsDiscount
+}
+
+// GetPointsEarned returns the value of PointsEarned.
+func (s *Order) GetPointsEarned() OptInt {
+	return s.PointsEarned
 }
 
 // GetDiscountTotal returns the value of DiscountTotal.
@@ -51930,6 +51938,11 @@ func (s *Order) SetPointsRedeemed(val OptPointsRedeemed) {
 // SetPointsDiscount sets the value of PointsDiscount.
 func (s *Order) SetPointsDiscount(val OptMoney) {
 	s.PointsDiscount = val
+}
+
+// SetPointsEarned sets the value of PointsEarned.
+func (s *Order) SetPointsEarned(val OptInt) {
+	s.PointsEarned = val
 }
 
 // SetDiscountTotal sets the value of DiscountTotal.

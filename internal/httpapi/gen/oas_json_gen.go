@@ -93435,6 +93435,12 @@ func (s *Order) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.PointsEarned.Set {
+			e.FieldStart("pointsEarned")
+			s.PointsEarned.Encode(e)
+		}
+	}
+	{
 		if s.DiscountTotal.Set {
 			e.FieldStart("discountTotal")
 			s.DiscountTotal.Encode(e)
@@ -93536,7 +93542,7 @@ func (s *Order) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfOrder = [58]string{
+var jsonFieldsNameOfOrder = [59]string{
 	0:  "readOnly",
 	1:  "kind",
 	2:  "sourceOrderId",
@@ -93579,22 +93585,23 @@ var jsonFieldsNameOfOrder = [58]string{
 	39: "couponDiscount",
 	40: "pointsRedeemed",
 	41: "pointsDiscount",
-	42: "discountTotal",
-	43: "prepaidTotal",
-	44: "prepaid",
-	45: "couponCode",
-	46: "currentShipmentId",
-	47: "draftExpiresAt",
-	48: "confirmedAt",
-	49: "cancelledAt",
-	50: "cancelReason",
-	51: "cancelNote",
-	52: "cancelledViaCarrier",
-	53: "cancelKind",
-	54: "duplicateSuspect",
-	55: "editScope",
-	56: "replacedReturnId",
-	57: "returns",
+	42: "pointsEarned",
+	43: "discountTotal",
+	44: "prepaidTotal",
+	45: "prepaid",
+	46: "couponCode",
+	47: "currentShipmentId",
+	48: "draftExpiresAt",
+	49: "confirmedAt",
+	50: "cancelledAt",
+	51: "cancelReason",
+	52: "cancelNote",
+	53: "cancelledViaCarrier",
+	54: "cancelKind",
+	55: "duplicateSuspect",
+	56: "editScope",
+	57: "replacedReturnId",
+	58: "returns",
 }
 
 // Decode decodes Order from json.
@@ -94055,6 +94062,16 @@ func (s *Order) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"pointsDiscount\"")
+			}
+		case "pointsEarned":
+			if err := func() error {
+				s.PointsEarned.Reset()
+				if err := s.PointsEarned.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"pointsEarned\"")
 			}
 		case "discountTotal":
 			if err := func() error {

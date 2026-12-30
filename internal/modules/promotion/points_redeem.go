@@ -14,6 +14,8 @@ import (
 
 // Tiêu điểm trong đơn (plan tich-diem-may-chu, TD-5). Module order gọi các hàm ở đây trong transaction ghi đơn, sau khi đã
 // khóa (hay vừa chèn) đơn: ADR-46 đơn nhóm 7 → mã giảm giá, đợt flash sale rồi số dư điểm nhóm 10 → tồn nhóm 11.
+// Dòng sổ có order_id lấy FOR KEY SHARE dòng đơn qua khóa ngoại, nên đường nào ghi điểm theo đơn cũng phải giữ đơn trước
+// point_accounts; giữ số dư rồi mới chạm đơn là deadlock với các hàm ở đây.
 
 // MaxRedeemPoints là số điểm nhiều nhất một đơn được gửi lên (PointsRedeemed của hợp đồng API).
 const MaxRedeemPoints = 10_000_000
@@ -182,6 +184,15 @@ func giveBack(ctx context.Context, tx pgx.Tx, holds []redeemHold) error {
 		}
 	}
 	return nil
+}
+
+// OrderEarned là điểm khách được cộng nhờ đơn orderID, đã trừ phần trừ lại; 0 khi chưa cộng.
+func OrderEarned(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) (int, error) {
+	n, err := store.New(tx).OrderEarnedPoints(ctx, orderID)
+	if err != nil {
+		return 0, fmt.Errorf("đọc điểm được cộng của đơn: %w", err)
+	}
+	return int(n), nil
 }
 
 // PointsPreview là số để form lên đơn vẽ ô Tiêu điểm: Balance là điểm khách đang có, MaxPoints là số tối đa tiêu được cho đơn

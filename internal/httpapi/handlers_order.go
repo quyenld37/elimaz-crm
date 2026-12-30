@@ -95,7 +95,7 @@ func (h *handler) CreateOrder(ctx context.Context, req *gen.CreateOrderRequest, 
 		for _, wn := range res.Warnings {
 			out.Warnings = append(out.Warnings, gen.OrderWarning{Code: wn.Code, RefId: gen.NewOptUUID(wn.RefID)})
 		}
-		if err := h.fillPrepaid(ctx, tx, out); err != nil {
+		if err := h.fillPaidAndPoints(ctx, tx, out); err != nil {
 			return 0, nil, false, err
 		}
 		if replayed {
@@ -365,7 +365,7 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 	var thumbs map[uuid.UUID]catalog.Image
 	var weights map[uuid.UUID]int64
 	var draft *fulfillment.ShippingDraft
-	var money gen.Order // chỉ dùng ID, Prepaid
+	var money gen.Order // chỉ dùng ID, Prepaid, PointsEarned
 	err := h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) error {
 		var err error
 		if d, err = labeledDetail(ctx, tx, seller, params.ID); err != nil {
@@ -392,7 +392,7 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 			return err //nolint:wrapcheck // fulfillment đã bọc
 		}
 		money = gen.Order{ID: d.ID}
-		if err = h.fillPrepaid(ctx, tx, &money); err != nil {
+		if err = h.fillPaidAndPoints(ctx, tx, &money); err != nil {
 			return err
 		}
 		weights, err = queries.OrderItemWeights(ctx, tx, seller, d.ID)
@@ -405,7 +405,7 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 	if orderReadOnly(ctx) {
 		out.ReadOnly = gen.NewOptBool(true)
 	}
-	out.ShippingDraft, out.Prepaid = shippingDraftOut(draft), money.Prepaid
+	out.ShippingDraft, out.Prepaid, out.PointsEarned = shippingDraftOut(draft), money.Prepaid, money.PointsEarned
 	out.ShipAddress = named(d.ShipAddress)
 	if suggested != nil {
 		out.SuggestedAddress = named(*suggested)

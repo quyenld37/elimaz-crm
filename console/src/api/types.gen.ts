@@ -1051,6 +1051,10 @@ export type Order = {
     couponDiscount?: Money;
     pointsRedeemed?: PointsRedeemed;
     pointsDiscount?: Money;
+    /**
+     * Điểm khách được cộng nhờ đơn này, đã trừ phần trừ lại khi trả hàng, hoàn; 0 khi chưa giao
+     */
+    pointsEarned?: number;
     discountTotal?: Money;
     prepaidTotal?: Money;
     prepaid?: OrderPrepaid;

@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"pgregory.net/rapid"
 
+	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/modules/order/internal/pricing"
 	"elimaz.com.vn/crm/internal/modules/promotion"
@@ -549,6 +550,22 @@ func TestRedeem_RetryTx(t *testing.T) {
 	e.wantPoints("đặt lại cùng số", 100)
 }
 
+// together chạy các việc do cùng lúc, đòi mọi việc xong không lỗi (40P01 là deadlock).
+func together(t *testing.T, what string, do ...func() error) {
+	t.Helper()
+	errs := make([]error, len(do))
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	for i, fn := range do {
+		wg.Go(func() { <-start; errs[i] = fn() })
+	}
+	close(start)
+	wg.Wait()
+	if err := errors.Join(errs...); err != nil {
+		t.Fatalf("%s (40P01 là deadlock): %v", what, err)
+	}
+}
+
 // Không deadlock: tạo đơn tiêu điểm, sửa điểm của đơn khác và tặng, trừ tay của cùng khách chạy song song.
 func TestRedeem_LockOrder(t *testing.T) {
 	t.Parallel()
@@ -556,23 +573,67 @@ func TestRedeem_LockOrder(t *testing.T) {
 	edited := e.order(1, 100)
 	for i := range 100 {
 		in, points := e.input(1, 100), 100+100*(1+i%2)
-		var wg sync.WaitGroup
-		start, errs := make(chan struct{}), make([]error, 4)
 		var created order.CreateResult
 		var res order.EditResult
-		wg.Go(func() { <-start; created, errs[0] = e.createM2(in) })
-		wg.Go(func() { <-start; res, errs[1] = e.setPoints(edited, points) })
-		wg.Go(func() { <-start; errs[2] = e.adjust(e.cust, 50) })
-		wg.Go(func() { <-start; errs[3] = e.adjust(e.cust, -50) })
-		close(start)
-		wg.Wait()
-		if err := errors.Join(errs...); err != nil {
-			t.Fatalf("lần %d (40P01 là deadlock): %v", i, err)
-		}
+		together(t, "tạo, sửa, tặng, trừ",
+			func() (err error) { created, err = e.createM2(in); return err },
+			func() (err error) { res, err = e.setPoints(edited, points); return err },
+			func() error { return e.adjust(e.cust, 50) },
+			func() error { return e.adjust(e.cust, -50) })
 		edited = res.Order
 		e.mustCancel(created.Order)
 	}
 	e.wantPoints("chỉ đơn sửa còn giữ điểm", 100000-edited.PointsRedeemed)
+}
+
+// earnOne cộng 1 điểm theo đơn id bằng đúng dãy khóa mà đường cộng điểm theo đơn phải giữ (ADR-46): khách (nhóm 5) → đơn FOR
+// KEY SHARE (nhóm 7) → point_accounts → point_entries (nhóm 10). Bỏ bước giữa thì khóa ngoại order_id của dòng sổ chờ đơn
+// trong lúc đã giữ số dư: deadlock với sửa, hủy đơn.
+func (e redeemEnv) earnOne(id uuid.UUID) error {
+	return e.app(func(tx pgx.Tx) error {
+		ctx := e.t.Context()
+		if _, err := customer.LockRoot(ctx, tx, e.cust); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		for _, q := range []string{
+			`SELECT id FROM ord.orders WHERE id = $1 AND $2::uuid IS NOT NULL FOR KEY SHARE`,
+			`UPDATE promotion.point_accounts SET balance = balance + 1 WHERE customer_id = $2 AND $1::uuid IS NOT NULL`,
+			`INSERT INTO promotion.point_entries (tenant_id, customer_id, order_id, kind, points)
+				SELECT tenant_id, $2::uuid, id, 'earn', 1 FROM ord.orders WHERE id = $1`,
+		} {
+			if _, err := tx.Exec(ctx, q, id, e.cust); err != nil {
+				return err //nolint:wrapcheck // test
+			}
+		}
+		return nil
+	})
+}
+
+// Không deadlock trên cùng một đơn: sửa điểm, hủy, mở lại, kho nhận hàng hoàn chạy song song với đường cộng điểm theo đơn.
+func TestRedeem_LockOrderSameOrder(t *testing.T) {
+	t.Parallel()
+	e := newRedeemEnv(t, 1000)
+	const rounds = 50
+	for range rounds {
+		o := e.order(1, 100)
+		id := o.ID // earn chạy song song với việc gán lại o
+		earn := func() error { return e.earnOne(id) }
+		together(t, "sửa điểm", earn, func() error {
+			res, err := e.setPoints(o, 200)
+			o = res.Order
+			return err
+		})
+		together(t, "hủy", earn, func() (err error) { o, err = e.cancel(o); return err })
+		together(t, "mở lại", earn, func() (err error) { o, err = e.reopen(o); return err })
+		shipment := uuid.New()
+		if err := e.attachBy(o.ID, shipment); err != nil {
+			t.Fatal(err)
+		}
+		e.mustOnEvent(o.ID, shipment, order.StepPickedUp, true)
+		back, lines := e.openCarrierReturn(o.ID, shipment), fullBack(o)
+		together(t, "kho nhận hàng hoàn", earn, func() error { _, err := e.receiveQty(back, lines...); return err })
+	}
+	e.wantPoints("trả hết điểm tiêu, cộng bốn điểm mỗi vòng", 1000+4*rounds)
 }
 
 // Dòng chiến dịch cấm mã vẫn nhận phần điểm: áo 160.000 sau chiến dịch, quần 100.000 trừ mã 10.000; 100 điểm (10.000 đồng)
