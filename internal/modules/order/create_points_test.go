@@ -194,8 +194,10 @@ func TestOrderTotals_WithPoints(t *testing.T) {
 		"chia thiếu 1 đồng": {`UPDATE ord.order_items SET allocated_order_discount = allocated_order_discount - 1,
 			net_amount = net_amount + 1 WHERE order_id = $1`, "check_order_totals"},
 		"tiền điểm lệch 1 đồng": {`UPDATE ord.orders SET points_discount = points_discount + 1 WHERE id = $1`, "orders_discount_sum_check"},
-		"điểm không có tiền giảm": {`UPDATE ord.orders SET points_discount = 0, coupon_discount = 10000 WHERE id = $1`,
-			"orders_points_pair_check"},
+		"điểm không có tiền giảm": {
+			`UPDATE ord.orders SET points_discount = 0, coupon_discount = 10000 WHERE id = $1`,
+			"orders_points_pair_check",
+		},
 	} {
 		err := e.app(func(tx pgx.Tx) error {
 			_, err := tx.Exec(t.Context(), c.sql, o.ID)
