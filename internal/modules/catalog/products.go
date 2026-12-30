@@ -68,18 +68,8 @@ func (w Writer) CreateProduct(ctx context.Context, tx pgx.Tx, in ProductInput, a
 		return Product{}, fmt.Errorf("ghi mẫu: %w", mapWriteError(err))
 	}
 	p.ID, p.Version = row.ID, row.Version
-	if p.Measure != (MeasureMm{}) {
-		if err := q.SetProductMeasure(ctx, store.SetProductMeasureParams{
-			SellerID: p.SellerID, ID: p.ID, LengthMm: optInt4(p.Measure.Length), WidthMm: optInt4(p.Measure.Width),
-			HeightMm: optInt4(p.Measure.Height),
-		}); err != nil {
-			return Product{}, fmt.Errorf("ghi số đo của mẫu: %w", err)
-		}
-	}
-	if p.Unit != DefaultUnit {
-		if err := q.SetProductUnit(ctx, store.SetProductUnitParams{SellerID: p.SellerID, ID: p.ID, Unit: p.Unit}); err != nil {
-			return Product{}, fmt.Errorf("ghi đơn vị tính của mẫu: %w", err)
-		}
+	if err := setMeasureAndUnit(ctx, q, p); err != nil {
+		return Product{}, err
 	}
 	p.Variants = make([]Variant, 0, len(vs))
 	for _, v := range vs {
@@ -101,6 +91,24 @@ func (w Writer) CreateProduct(ctx context.Context, tx pgx.Tx, in ProductInput, a
 		return Product{}, err
 	}
 	return p, nil
+}
+
+// setMeasureAndUnit ghi số đo và đơn vị tính của mẫu vừa tạo khi khác mặc định của cột (số đo rỗng, đơn vị "Chiếc").
+func setMeasureAndUnit(ctx context.Context, q *store.Queries, p Product) error {
+	if p.Measure != (MeasureMm{}) {
+		if err := q.SetProductMeasure(ctx, store.SetProductMeasureParams{
+			SellerID: p.SellerID, ID: p.ID, LengthMm: optInt4(p.Measure.Length), WidthMm: optInt4(p.Measure.Width),
+			HeightMm: optInt4(p.Measure.Height),
+		}); err != nil {
+			return fmt.Errorf("ghi số đo của mẫu: %w", err)
+		}
+	}
+	if p.Unit != DefaultUnit {
+		if err := q.SetProductUnit(ctx, store.SetProductUnitParams{SellerID: p.SellerID, ID: p.ID, Unit: p.Unit}); err != nil {
+			return fmt.Errorf("ghi đơn vị tính của mẫu: %w", err)
+		}
+	}
+	return nil
 }
 
 // UpdateProduct sửa tên, mô tả, bài viết, trạng thái, số đo, đơn vị tính của mẫu id của người bán sellerID khi version còn khớp; version tăng 1. Khóa dòng mẫu

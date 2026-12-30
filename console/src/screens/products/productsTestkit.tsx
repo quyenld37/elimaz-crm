@@ -66,6 +66,7 @@ const PRODUCT = {
   article: [],
   articleHtml: "",
   version: 1,
+  unit: "Chiếc",
   images: [{ id: "i1", fileId: "f1", position: 0 }],
   variants: [
     {

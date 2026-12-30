@@ -97,7 +97,7 @@ function productOf(p: Product): ApiProduct {
     articleHtml: "",
     status: p.status,
     version: p.version ?? 1,
-    unit: "Chiếc",
+    unit: p.unit ?? "Chiếc",
     ...(p.measureCm === undefined ? {} : { measureCm: p.measureCm }),
     variants: p.variants.map((v) => variantOf(p, v)),
     images: imagesOfProduct(p).map((i, position) => ({
@@ -221,6 +221,7 @@ function write(method: string, path: string, b: Obj, query: URLSearchParams): Fo
       updatedAt: new Date().toISOString(),
       version: 1,
       ...(isObj(b.measureCm) ? { measureCm: b.measureCm } : {}),
+      ...(typeof b.unit === "string" ? { unit: b.unit } : {}),
       images: [],
       description: str(b.description),
       article: isBlocks(b.article) ? b.article : [],
@@ -275,6 +276,7 @@ function write(method: string, path: string, b: Obj, query: URLSearchParams): Fo
       if (isBlocks(b.article)) p.article = b.article;
       if (isObj(b.measureCm)) p.measureCm = b.measureCm;
       if (b.measureCm === null) delete p.measureCm;
+      if (typeof b.unit === "string") p.unit = b.unit;
       return ok(productOf(p));
     }
     if (rest === "/classification" && method === "PUT") {

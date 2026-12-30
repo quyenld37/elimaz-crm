@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"elimaz.com.vn/crm/internal/modules/invoice/internal/store"
@@ -100,7 +101,7 @@ func CreateName(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, name string,
 	r, err := store.New(tx).InsertName(ctx, store.InsertNameParams{
 		TenantID: tenantID, Name: name, NameFold: foldName(name), Active: active,
 	})
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, pgx.ErrNoRows) || nameFoldTaken(err) {
 		return Name{}, ErrNameTaken
 	}
 	if err != nil {
@@ -133,6 +134,9 @@ func UpdateName(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, pat
 	u, err := q.UpdateName(ctx, store.UpdateNameParams{
 		ID: id, Name: next.Name, NameFold: foldName(next.Name), Active: next.Active,
 	})
+	if nameFoldTaken(err) { // hai lần ghi cùng tên chạy song song: lần sau vướng unique sau khi NameFoldTaken đã qua
+		return Name{}, Name{}, 0, ErrNameTaken
+	}
 	if err != nil {
 		return Name{}, Name{}, 0, fmt.Errorf("sửa tên xuất hóa đơn: %w", err)
 	}
@@ -142,6 +146,12 @@ func UpdateName(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, pat
 		}
 	}
 	return before, Name{ID: u.ID, Name: u.Name, Active: u.Active, Version: u.Version}, unmatched, nil
+}
+
+// nameFoldTaken: err là vi phạm unique (23505) của (tenant_id, name_fold) trên invoice.names.
+func nameFoldTaken(err error) bool {
+	pe, ok := errors.AsType[*pgconn.PgError](err)
+	return ok && pe.Code == "23505" && pe.ConstraintName == "names_tenant_id_name_fold_key"
 }
 
 // patchedName áp patch lên cur và kiểm tên mới: sai luật → ErrSettingOutOfRange, trùng tên khác → ErrNameTaken.

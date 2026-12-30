@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/google/uuid"
@@ -200,6 +201,46 @@ func TestNames_DuplicateFolded(t *testing.T) {
 	}
 	if got := e.names(e.a, invoice.NameFilter{Q: "váy bó"}); len(got) != 1 || got[0].Name != "Váy bó" {
 		t.Errorf("tìm \"váy bó\" phân biệt dấu: %+v", got)
+	}
+}
+
+// Hai lần ghi cùng một tên chạy song song (thêm, rồi đổi tên): đúng một lần được, lần kia ErrNameTaken, không lỗi lạ.
+func TestNames_RaceSameName(t *testing.T) {
+	t.Parallel()
+	e := newNameEnv(t)
+	oneWins := func(what string, errs []error) {
+		t.Helper()
+		won := 0
+		for _, err := range errs {
+			switch {
+			case err == nil:
+				won++
+			case !errors.Is(err, invoice.ErrNameTaken):
+				t.Fatalf("%s: %v, mong ErrNameTaken", what, err)
+			}
+		}
+		if won != 1 {
+			t.Fatalf("%s: %d lần được, mong 1", what, won)
+		}
+	}
+	for round := range 5 {
+		tag := skuOf(round)
+		var wg sync.WaitGroup
+		errs := make([]error, 4)
+		for i, name := range []string{"Áo đua " + tag, "ÁO ĐUA " + tag, "áo  đua " + tag, "Áo đua " + tag} {
+			wg.Go(func() { _, errs[i] = e.create(e.a, name, true) })
+		}
+		wg.Wait()
+		oneWins("thêm song song", errs)
+
+		a, b := e.mustCreate("Quần A "+tag), e.mustCreate("Quần B "+tag)
+		same := "Quần chung " + tag
+		errs = make([]error, 2)
+		for i, n := range []invoice.Name{a, b} {
+			wg.Go(func() { _, _, errs[i] = e.update(e.a, n.ID, n.Version, invoice.NamePatch{Name: &same}) })
+		}
+		wg.Wait()
+		oneWins("đổi tên song song", errs)
 	}
 }
 
