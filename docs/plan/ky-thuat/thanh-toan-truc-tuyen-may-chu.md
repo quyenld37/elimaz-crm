@@ -1,0 +1,297 @@
+# Thanh toán trực tuyến, phần máy chủ (việc 7, 8): plan kỹ thuật
+
+> **Cho phiên code:** mỗi mục "PR" là một nhánh và một pull request. Làm lần lượt, bước nào xong đánh dấu `- [x]`.
+> Đọc trước: `luat-chung-3-module.md`. Tiến độ ghi ở `tien-do-cac-module-con-lai.md`. Tên hàm, số dòng lấy từ `main` ngày 30/12 (`3606befff`): trước khi code đọc lại, khác thì theo mã.
+
+**Mục tiêu:** khách chuyển khoản theo mã QR thì CRM tự ghi tiền vào đúng đơn, đúng một lần; đơn chờ tiền không đi tiếp được; tiền về lệch luôn được ghi và có người xử lý.
+
+**Cách làm:** không lập module mới, mọi thứ nằm trong `internal/modules/cash` (đã thuộc `HIGH_RISK_DIRS`, đã có chỗ `paymentsInbound()`). Ba bảng mới: tài khoản nhà cung cấp, lượt thanh toán, giao dịch ngân hàng. Giao dịch ngân hàng **ghi trước, quyết sau**: webhook và job tự hỏi lại cùng đổ về một hàm `Ingest`, hàm thuần `Decide` chọn việc phải làm. Tiền gắn được vào đơn thì luôn thành một dòng `cash.payments`; phần thừa, phần của đơn đã hủy do bộ tính khoản phải hoàn đang có (`cash/internal/refunds`) lo. Đơn chờ tiền là đơn `new` có `pending_reason = 'awaiting_payment'`. Nhà cung cấp đứng sau một giao diện, SePay là lớp nối đầu tiên.
+
+**Công nghệ:** Go, pgx, sqlc, ogen, goose. Không thêm thư viện: chuỗi VietQR tự dựng bằng hàm thuần, ảnh QR do màn và web vẽ (`uqr` đã có). **Spec:** `docs/plan/thanh-toan-truc-tuyen.md`, `docs/luong-nhanh/thanh-toan-truc-tuyen.md`. **Làn:** B.
+
+## Khác plan module, chủ shop cần biết
+
+| # | Plan module ghi | Mã đang chạy | Đề xuất |
+|---|---|---|---|
+| 1 | Khôi phục đơn: đơn về **Mới** | `Writer.Reopen` (`order/reopen.go:43`) đưa đơn về **Đã xác nhận** | Theo mã đang chạy. Đơn đã trả đủ thì Đã xác nhận là đúng bước kế |
+| 2 | Tiền không khớp đơn nào → "Hoàn tiền khách" mở khoản phải hoàn | `cash.refund_obligations` bắt buộc có đơn | Giao dịch không có đơn: đánh dấu "Đã hoàn tay" ngay trên giao dịch, bắt nhập ghi chú. Có đơn thì khoản phải hoàn tự mở như plan |
+| 3 | Khóa webhook hiện 4 ký tự cuối | Tài khoản SPX chỉ trả `hasCredentials` | Làm như SPX: ghi "Đã có khóa". Không trả lại ký tự nào của khóa |
+| 4 | Quyền "Cổng thanh toán và Bank QR Code" | Dòng 480 `functions.tsv` đang `locked`, chưa có khóa quyền | Thêm khóa `payment.settings.manage`, mặc định chỉ chủ shop |
+
+## Chỗ dễ sai, người soát xem kỹ
+
+1. Một giao dịch ghi tiền hai lần (webhook gửi lại, webhook và job cùng lúc). `TestIngest_Duplicate`, `TestIngest_Concurrent` (TT-5).
+2. Tiền về mà không ghi vào đâu: đơn đã hủy, đã gửi hãng, trả thừa, không khớp mã. `TestDecide` đủ bảng ca, `TestIngest_NeverDrops` (TT-5).
+3. Đơn chưa trả tiền vẫn được xác nhận, gửi hãng. `TestConfirm_AwaitingPayment`, `TestLockShippable_AwaitingPayment`, `TestAutoDispatch_SkipsAwaitingPayment` (TT-2).
+4. Hủy đơn quá hạn đúng lúc tiền về. `TestExpire_RaceWithIngest`, `TestExpire_ChecksProviderFirst` (TT-4, TT-6).
+5. Form đơn cũ lưu lại làm mất tiền hệ thống đã ghi (`SetPrepaid` ghi số đích). `TestSetPrepaid_KeepsBankReceipts` (TT-5).
+6. Webhook giả mạo, hoặc khóa của shop này dùng cho shop khác. `TestSePay_VerifyRouted`, `TestSePay_OtherTenant` (TT-5).
+7. Khóa API, SĐT, số tài khoản, nội dung chuyển khoản lọt vào log, audit, lỗi trả về. `TestBankTxn_LogValue`, `TestProviderAccount_NeverReturnsSecret` (TT-3, TT-5).
+8. Mã QR sai số tiền hoặc sai CRC: khách quét ra số khác. `TestVietQR_KnownSamples` (TT-4).
+9. Số tiền QR lấy từ số web gửi thay vì `grandTotal` của CRM. `TestWebOrder_QRUsesServerTotal` (TT-4).
+
+## Thứ tự và cổng chặn
+
+| PR | Việc | Màn nào chờ | Cổng |
+|---|---|---|---|
+| TT-0 | Gọi SePay thật một lần | | **Chủ shop:** tài khoản ngân hàng, OK tạo tài khoản SePay |
+| TT-1 | Người ghi tiền là "Hệ thống" | Việc 2 | Không |
+| TT-2 | Đơn chờ thanh toán, lý do hủy quá hạn | Việc 2 | Không |
+| TT-3 | Cài đặt và tài khoản nhà cung cấp | Việc 1 | Không |
+| TT-4 | Lượt thanh toán, chuỗi VietQR, API cho web, hết hạn | Việc 2, 3; web | TT-1, TT-2, TT-3 |
+| TT-5 | Giao dịch ngân hàng, webhook SePay | Việc 4, 5 | TT-4, **TT-0** |
+| TT-6 | Gọi SePay: tra giao dịch, tự hỏi lại, kiểm tra kết nối | Việc 1, 2, 4 | TT-5, **TT-0** |
+| TT-7 | Màn Xác nhận thanh toán và xử lý tiền lệch | Việc 4, 5 | TT-5 |
+| TT-8 | Link thanh toán, Chuyển sang COD | Việc 2, 3 | TT-4 |
+
+TT-1, TT-2, TT-3 không chờ nhau, không chờ TT-0. TT-5 và TT-6 chỉ viết sau TT-0: webhook thật khác tài liệu thì theo webhook thật.
+
+---
+
+## PR TT-0. Gọi SePay thật một lần
+
+**Model:** Opus. Không đổi mã CRM. **Tệp:** tạo `docs/carriers/sepay.md`, `internal/adapters/sepay/testdata/*.json` (đã thay hết dữ liệu thật).
+
+- [ ] Chủ shop cho: ngân hàng, loại đăng ký kinh doanh, OK tạo tài khoản SePay. Mật khẩu và mã xác nhận do chủ shop tự nhập.
+- [ ] Trỏ webhook về một địa chỉ thu tạm; chuyển thật 10.000đ theo QR tự dựng (tài khoản chính, mã trong nội dung). Chép nguyên văn header và thân.
+- [ ] Trả lời bằng kết quả thật, ghi vào `sepay.md`:
+  - QR tự dựng theo chuẩn VietQR có sinh webhook không (tài liệu ghi QR tĩnh NAPAS của cổng thanh toán thì không).
+  - Kiểu xác thực webhook (header nào), thân có những trường nào, `id` giao dịch có ổn định giữa các lần gửi lại.
+  - Câu trả lời SePay đòi (`{"success": true}`?), hạn trả lời, lịch gửi lại.
+  - Nội dung chuyển khoản bị ngân hàng đổi thế nào (thêm chữ, bỏ dấu cách, viết hoa).
+  - Webhook có tài khoản và tên người chuyển không.
+  - API tra giao dịch: địa chỉ, tham số ngày, giới hạn gọi.
+  - Ngân hàng của shop có tài khoản ảo theo đơn không; SePay đếm giao dịch thế nào; có sandbox không.
+  - Chuyển thiếu, chuyển sai nội dung: webhook ra sao.
+  - Độ trễ từ lúc chuyển tới lúc webhook về (3 lần).
+- [ ] SePay không nhận tài khoản của shop, hoặc QR tự dựng không sinh webhook: **dừng**, báo chủ shop kèm phương án (tài khoản ảo, payOS).
+
+## PR TT-1. Người ghi tiền là "Hệ thống"
+
+**Model:** Opus. **Tệp:** tạo `migrations/08xx_cash_payment_actor_type.sql`; sửa `queries/cash/payments.sql`, `internal/modules/cash/payments.go`, `internal/queries/order_timeline_dynsql.go`, `internal/httpapi/handlers_payments.go` và test.
+
+```sql
+ALTER TABLE cash.payments ADD COLUMN actor_type text NOT NULL DEFAULT 'staff'
+  CHECK (actor_type IN ('staff','system'));
+ALTER TABLE cash.payments ALTER COLUMN actor_id DROP NOT NULL;
+ALTER TABLE cash.payments ADD CONSTRAINT payments_actor_check
+  CHECK ((actor_type = 'staff') = (actor_id IS NOT NULL)) NOT VALID;  -- rồi VALIDATE
+```
+
+- `cash.Actor{Type, ID}` đã có `Type`; `InsertPayment` ghi thêm `actor_type`, `actor_id` NULL khi là hệ thống.
+- `PaymentView.ActorID` thành con trỏ. `paymentOut`: hệ thống thì bỏ `actor` (hợp đồng `Payment.actor` đã là tùy chọn).
+- `order_timeline_dynsql.go:74,80`: đọc `actor_id` có thể NULL, `actorType` lấy từ cột thay cho hằng `actorStaff`. Màn đã hiện "Hệ thống" khi không có `actor` (`timelineRules.ts:114`).
+- `cash.payments_v`: nối `actor_type` vào cuối, cập nhật `docs/views.md`.
+
+- [ ] **Bước 1: test thất bại.** `TestRecordPayment_SystemActor`, `TestPayments_ActorCheck` (staff thiếu id, system có id → lỗi), `TestOrderTimeline_SystemPayment` (không vỡ, `actorType = system`), `TestListOrderPayments_SystemHasNoActor`.
+- [ ] **Bước 2:** sửa → `make gen` → `go build ./...`, `go vet` → `reviewer` (`model: opus`) ĐẠT → pull request → CI xanh → đánh ✅.
+
+## PR TT-2. Đơn chờ thanh toán, lý do hủy quá hạn
+
+**Model:** Opus. **Tệp:** tạo `migrations/08xx_ord_awaiting_payment.sql`; sửa `internal/modules/order/{confirm.go,cancel.go}`, `internal/state/` (hằng lý do chờ), `internal/modules/order/orderview/label.go`, `internal/queries/orders_dynsql.go` (~293), `internal/modules/fulfillment/area_create.go` (`lockShippable`), `internal/httpapi/errors_order.go`, `openapi/openapi.yaml`, `errors_snapshot_test.go` và test.
+
+- Migration: nới CHECK `pending_reason` thêm `awaiting_payment`; nới `orders_cancel_reason_q18_check` thêm `payment_timeout` (bỏ, thêm `NOT VALID`, `VALIDATE`, như 0801).
+- `SetPending` (`confirm.go:79`): nhận thêm `awaiting_payment`. Thêm `ClearPending` cho lý do này nếu chưa có hàm gỡ.
+- `Confirm` (`confirm.go:33`): `awaiting_payment` → `ErrAwaitingPayment` (409 `awaiting_payment`).
+- `lockShippable`: đơn có `pending_reason = 'awaiting_payment'` → cùng lỗi. `excludeReason` (`auto_dispatch_eval.go:233`) đã bỏ qua mọi lý do chờ ngoài `discount_approval`: chỉ thêm test.
+- Nhãn danh sách: `awaiting_payment` (`orderview/label.go`), đếm ở `countOrders`. Thêm vào enum nhãn của OpenAPI; hợp đồng chỉ mở rộng.
+- `validCancelReason` (`cancel.go:374`) nhận `payment_timeout` cho người hủy là hệ thống; `orderview.CancelKindOf` xếp vào `system` ("Hệ thống hủy").
+- Hủy đơn đang chờ (khách, nhân viên): như cũ, không cần gỡ lý do chờ trước.
+
+- [ ] **Bước 1: test thất bại.** `TestConfirm_AwaitingPayment`, `TestLockShippable_AwaitingPayment`, `TestAutoDispatch_SkipsAwaitingPayment`, `TestSetPending_AwaitingPayment_OnlyNew`, `TestCancel_PaymentTimeout_SystemOnly`, `TestCancelKindOf_PaymentTimeout`, `TestOrderLabel_AwaitingPayment`, `TestCountOrders_AwaitingPayment`.
+- [ ] **Bước 2:** như TT-1.
+
+## PR TT-3. Cài đặt và tài khoản nhà cung cấp
+
+**Model:** Opus. **Tệp:** tạo `migrations/08xx_cash_payment_provider.sql`, `internal/modules/cash/{provider_accounts.go,pay_settings.go}` và test, `queries/cash/provider_accounts.sql`, `internal/httpapi/handlers_payment_settings.go` và test; sửa `internal/modules/cash/wire.go`, `cmd/crm/wire_m3.go` (thêm `Keys` vào `cash.Deps`), `internal/modules/identity/{permissions.go,roles.go,functions.tsv,permissions_test.go}`, `docs/quyen.md`, `openapi/openapi.yaml`, ADR-46, `console/src/shared/khung/perms.ts`.
+
+```sql
+CREATE TABLE cash.payment_provider_accounts (
+  id uuid PRIMARY KEY DEFAULT uuidv7(), tenant_id uuid NOT NULL REFERENCES platform.tenants (id),
+  provider text NOT NULL CHECK (provider IN ('sepay')),
+  bank_bin text NOT NULL, bank_name text NOT NULL, account_number text NOT NULL, account_name text NOT NULL,
+  api_key_enc bytea, api_key_kid text, webhook_key_enc bytea, webhook_key_kid text,
+  route_key text NOT NULL,                      -- 32 chữ số và chữ, như carrier_accounts (0291)
+  status text NOT NULL CHECK (status IN ('active','paused')),
+  last_check_at timestamptz, last_check_result text, last_webhook_at timestamptz,
+  version bigint NOT NULL DEFAULT 1, created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL,
+  UNIQUE (tenant_id, id), UNIQUE (tenant_id, provider), UNIQUE (route_key));
+SELECT platform.enable_tenant_rls('cash.payment_provider_accounts');
+```
+
+- Chép cách làm của `fulfillment/accounts.go`: `PutCredentials` (:340) dùng `Keyring.Seal` với AAD `{TenantID, Table, Column, RowID}`; view chỉ trả `hasApiKey`, `hasWebhookKey`, kết quả kiểm; `webhookUrl` (`/hooks/sepay/{routeKey}`) chỉ trả cho người có quyền quản lý. Đăng ký `platform.tenant_routes` cho `route_key`.
+- Công tắc và hạn: `platform.settings`, khóa `payment.online`: `{webCheckoutEnabled bool, orderLinkEnabled bool, expiresMinutes int}`; mặc định tắt, tắt, 30; hạn từ 10 đến 120. Không bật được công tắc khi chưa có tài khoản `active` đủ hai khóa → 409 `payment_account_not_ready`.
+- Một tenant một tài khoản mỗi nhà cung cấp (đợt này).
+- Quyền mới `payment.settings.manage`: đủ 7 bước (`permissions.go`, mô tả ở `roles.go`, `docs/quyen.md`, `functions.tsv` dòng 480 đổi `locked` → `ready` kèm khóa, `permissions_test.go`, migration bù vai trò kiểu 0870, `perms.ts`). Mặc định không vai trò nào ngoài chủ shop.
+- API (quyền `payment.settings.manage`): `getPaymentSettings`, `putPaymentSettings` (`/api/v1/settings/payment`); `listPaymentAccounts`, `createPaymentAccount`, `updatePaymentAccount`, `putPaymentAccountCredentials` (`/api/v1/payment-accounts`). Kiểm tra kết nối để TT-6.
+- `GET /api/v1/web/site` (`WebSiteInfo`): nối thêm `payment {bankQrEnabled, expiresMinutes}`.
+- Audit: chỉ ghi tên ô đổi; không ghi khóa, số tài khoản.
+
+- [ ] **Bước 1: test thất bại.** `TestProviderAccount_NeverReturnsSecret`, `TestProviderAccount_SealRoundTrip`, `TestProviderAccount_OneProviderPerTenant`, `TestProviderAccount_OtherTenant`, `TestPaySettings_Defaults`, `TestPaySettings_EnableNeedsAccount`, `TestPaySettings_ExpiryRange`, `TestPaySettings_Conflict`, `TestWebSite_PaymentBlock`, `TestPermissionsDoc_MatchesCode` (đang có, phải xanh), `TestPaymentSettings_Forbidden`.
+- [ ] **Bước 2:** như TT-1.
+
+## PR TT-4. Lượt thanh toán, chuỗi VietQR, API cho web, hết hạn
+
+**Model:** Opus. **Tệp:** tạo `migrations/08xx_cash_payment_attempts.sql`, `internal/modules/cash/{attempts.go,attempt_expire.go,vietqr.go,transfer_code.go}` và test, `queries/cash/attempts.sql`, `internal/httpapi/handlers_web_payments.go` và test; sửa `internal/modules/order/web.go` (`CreateFromWeb`), `internal/httpapi/handlers_web_orders.go`, `internal/modules/cash/wire.go` (lịch), `openapi/openapi.yaml`, ADR-46.
+
+```sql
+CREATE TABLE cash.payment_attempts (
+  id uuid PRIMARY KEY DEFAULT uuidv7(), tenant_id uuid NOT NULL, order_id uuid NOT NULL,
+  account_id uuid NOT NULL, origin text NOT NULL CHECK (origin IN ('web_checkout','order_link')),
+  amount bigint NOT NULL CHECK (amount > 0),
+  transfer_code text NOT NULL,                  -- ELZ + 8 ký tự, không có 0 O 1 I
+  link_token_sha256 bytea,                      -- chỉ origin = order_link (TT-8)
+  status text NOT NULL CHECK (status IN ('pending','paid','expired','cancelled')),
+  expires_at timestamptz NOT NULL, paid_at timestamptz, closed_at timestamptz,
+  created_by uuid, created_at timestamptz NOT NULL, version bigint NOT NULL DEFAULT 1,
+  UNIQUE (tenant_id, id), UNIQUE (tenant_id, transfer_code),
+  FOREIGN KEY (tenant_id, order_id) REFERENCES ord.orders (tenant_id, id));
+CREATE UNIQUE INDEX payment_attempts_one_pending ON cash.payment_attempts (tenant_id, order_id) WHERE status = 'pending';
+```
+
+```go
+func BuildVietQR(bin, account string, amount int64, memo string) (string, error) // hàm thuần: EMVCo, CRC16-CCITT
+func NewTransferCode(r io.Reader) string
+func ExtractTransferCode(content string) (string, bool) // bỏ dấu cách, không phân biệt hoa thường
+func (s *Service) OpenAttempt(ctx, tx, tenantID uuid.UUID, in OpenAttemptInput, a Actor) (AttemptView, error)
+```
+
+- `OpenAttempt`: số tiền = `grand_total − prepaid_total` đọc từ đơn đã khóa, không nhận số từ ngoài. Đơn đã có lượt `pending` còn hạn → trả lại lượt đó.
+- `WebOrderRequest`: thêm tùy chọn `paymentMethod: cod | bank_qr`, mặc định `cod`. `bank_qr` mà công tắc tắt → 409 `payment_method_unavailable`. Trong **cùng giao dịch** tạo đơn: `SetPending(awaiting_payment)` và `OpenAttempt`. Web gửi trường mới chỉ sau khi PR này đã lên máy chủ (hợp đồng từ chối trường lạ).
+- `WebOrderCreated`: thêm tùy chọn `payment {status, amount, transferCode, qrPayload, bankBin, bankName, accountNumber, accountName, expiresAt}`.
+- API web mới, quyền `web.orders.read` (không thêm khóa quyền cho service key): `getWebOrderPayment` `GET /api/v1/web/orders/{externalRef}/payment` → cùng khối `payment`, thêm `paidAt`. `WebOrderView`, `WebOrderChange`: nối `paymentStatus`, `prepaidTotal`.
+- Chi tiết đơn cho màn (`getOrder`): nối `paymentAttempt` (lượt mới nhất). Dòng danh sách (`OrderListItem`): nối `paymentExpiresAt` khi đang chờ.
+- Hết hạn: lịch `cash.expire_attempts`, 30 giây, theo tenant, lô 200 (mẫu `order/drafts.go`). Mỗi lượt `pending` quá hạn, trong một giao dịch, khóa theo ADR-46 (đơn trước, cash sau):
+  - `origin = web_checkout`: lượt → `expired`; đơn còn `new` + `awaiting_payment` và chưa có tiền → `Cancel(kind NULL, reason payment_timeout, Actor system)`. Đơn đã `partial` (chuyển thiếu) → hủy như trên; tiền đã trả vào khoản phải hoàn do bộ tính đang có lo.
+  - `origin = order_link`: chỉ lượt → `expired`, không đụng đơn.
+  - TT-6 chèn bước hỏi nhà cung cấp trước khi hủy; ở PR này để một điểm gọi `beforeExpire` trả "chưa có tiền".
+- Realtime: mọi thay đổi lượt phát `order.changed` của đơn đó.
+
+- [ ] **Bước 1: test thất bại.** `TestVietQR_KnownSamples` (3 chuỗi mẫu từ TT-0, đúng CRC), `TestVietQR_RejectsBadInput`, `TestTransferCode_Alphabet`, `TestExtractTransferCode` (bảng ca: thêm chữ trước sau, mất dấu cách, viết thường, hai mã → lấy mã đầu, không có mã), `TestOpenAttempt_AmountFromOrder`, `TestOpenAttempt_ReusesPending`, `TestWebOrder_BankQR_HoldsOrder`, `TestWebOrder_BankQR_Disabled`, `TestWebOrder_QRUsesServerTotal`, `TestWebOrder_Idempotent_SameAttempt`, `TestGetWebOrderPayment_OtherKey`, `TestExpire_WebOrderCancelled_StockReleased`, `TestExpire_OrderLinkKeepsOrder`, `TestExpire_Rerun`, `TestAttempts_OtherTenant`.
+- [ ] **Bước 2:** như TT-1.
+
+## PR TT-5. Giao dịch ngân hàng, webhook SePay
+
+**Model:** Opus. Chờ TT-0. **Tệp:** tạo `migrations/08xx_cash_bank_transactions.sql`, `internal/modules/cash/{bank_txn.go,bank_decide.go,bank_ingest.go}` và test, `queries/cash/bank_transactions.sql`, `internal/adapters/sepay/{webhook.go,parse.go}` và test; sửa `internal/platform/webhooks/{source.go,ingest.go}` và test, `internal/modules/cash/{payments.go,prepaid.go,wire.go}`, `internal/modules/cash/internal/refunds/consumer.go`, `cmd/crm/main.go` (~620, 653), ADR-46.
+
+```sql
+CREATE TABLE cash.bank_transactions (
+  id uuid PRIMARY KEY DEFAULT uuidv7(), tenant_id uuid NOT NULL, account_id uuid NOT NULL,
+  provider text NOT NULL, provider_txn_id text NOT NULL,
+  amount bigint NOT NULL CHECK (amount > 0), occurred_at timestamptz NOT NULL,
+  content text NOT NULL, payer_account text NOT NULL DEFAULT '', payer_name text NOT NULL DEFAULT '', bank_ref text NOT NULL DEFAULT '',
+  transfer_code text, attempt_id uuid, order_id uuid, payment_id uuid,
+  state text NOT NULL CHECK (state IN ('matched','review','resolved')),
+  review_reason text CHECK (review_reason IN ('order_cancelled','order_shipped','underpaid','overpaid','unmatched')),
+  resolution text CHECK (resolution IN ('attached','order_restored','refund_opened','refunded_manually','not_order_money','waiting_more','to_cod')),
+  resolved_by uuid, resolved_at timestamptz, resolve_note text NOT NULL DEFAULT '',
+  source text NOT NULL CHECK (source IN ('webhook','poll','pull')),
+  created_at timestamptz NOT NULL, version bigint NOT NULL DEFAULT 1,
+  UNIQUE (tenant_id, id), UNIQUE (tenant_id, provider, provider_txn_id));
+```
+
+Chỉ ghi tiền **vào**; tiền ra bỏ qua, có đếm. `content`, `payer_account`, `payer_name` là dữ liệu cá nhân: kiểu có `LogValue()`, không vào audit.
+
+```go
+type Incoming struct { ProviderTxnID string; Amount int64; OccurredAt time.Time; Content logging.Text; PayerAccount, PayerName logging.Text; BankRef string }
+type Verdict struct { Apply int64; State, Reason string; MarkAttemptPaid, ClearHold bool }
+func Decide(o *OrderSnap, at *Attempt, amount int64) Verdict        // hàm thuần
+func (s *Service) Ingest(ctx, tx, tenantID, accountID uuid.UUID, in Incoming, source string) (BankTxnView, error)
+```
+
+`Ingest`, một giao dịch database:
+1. `INSERT … ON CONFLICT (tenant_id, provider, provider_txn_id) DO NOTHING`. Đã có → trả dòng cũ, không làm gì thêm.
+2. `ExtractTransferCode(content)` → tìm lượt theo mã (mọi trạng thái). Không thấy → `review/unmatched`, xong.
+3. Khóa đơn rồi lượt (ADR-46), gọi `Decide`:
+
+| Tình huống | Ghi `cash.payments` | Đơn | Giao dịch |
+|---|---|---|---|
+| Lượt `pending`, đủ tiền | Có, đủ số | `ApplyPaymentTotals`; gỡ `awaiting_payment`; lượt → `paid` | `matched` |
+| Lượt `pending`, thiếu | Có, số nhận | `ApplyPaymentTotals` (đơn `partial`), vẫn giữ lý do chờ | `review/underpaid` |
+| Thừa, hoặc lượt đã `paid` (chuyển hai lần) | Có, đủ số nhận | Tổng đã trả vượt tổng đơn: bộ tính `order_excess` mở khoản phải hoàn | `review/overpaid` |
+| Đơn đã hủy (kể cả quá hạn) | Có, không gọi `ApplyPaymentTotals` | Bộ tính `order_cancel` mở khoản phải hoàn | `review/order_cancelled` |
+| Đơn đã gửi hãng hoặc xa hơn | Có, không đổi thu hộ | Khoản phải hoàn theo bộ tính | `review/order_shipped` |
+
+4. Ghi tiền bằng hàm mới `recordBankReceipt` (không qua ba chặn của `RecordPayment`: vượt tổng, đơn hủy, đã có vận đơn): `method = bank_transfer`, `reference = provider:provider_txn_id`, `Actor{Type: system}`, phát `payment.received`. `RecordPayment` cho nhân viên giữ nguyên.
+5. Phát realtime `bank_transaction.changed` (quyền `cash.payments.record`) và `order.changed`.
+
+- **Bộ tính khoản phải hoàn** (`refunds/consumer.go`, `excess.go`): thêm nghe `payment.received` để tính lại; đơn đã hủy có tiền về sau thì khoản `order_cancel` tăng đúng số. Đọc mã trước: đang có đường nào tính lại thì dùng đường đó, không viết bộ tính thứ hai.
+- **`SetPrepaid`** (`prepaid.go:68`): số chuyển khoản đích nhỏ hơn tổng tiền hệ thống đã ghi → `ErrPrepaidBelowBankReceipts` (422 `prepaid_below_bank_receipts`). Dòng hệ thống ghi không bị dòng sửa âm đụng tới.
+- **Webhook:** nguồn `sepay` cài `RoutedSource`, đường `POST /hooks/sepay/{routeKey}`. `internal/platform/webhooks` (vùng rủi ro) thêm hai giao diện tùy chọn, nguồn cũ không đổi:
+
+```go
+type RoutedVerifier interface { VerifyRouted(ctx context.Context, raw []byte, h http.Header, routeKey string) bool }
+type Acker interface { AckBody() []byte } // SePay đòi {"success": true}
+```
+
+  `VerifyRouted` tra khóa webhook của tài khoản theo `routeKey`, so bằng `subtle.ConstantTimeCompare`. Sai → 401, tính vào khóa tạm như nguồn khác. Kiểu xác thực và câu trả lời lấy từ TT-0.
+- `SplitRouted`: mỗi giao dịch một sự kiện, `DedupeKey = sepay:<id>`. `InboundHandler` của cash gọi `Ingest`; chạy lại được, không gọi mạng.
+- Cập nhật `last_webhook_at` của tài khoản.
+
+- [ ] **Bước 1: test thất bại.** `TestDecide` (bảng ca: đủ; thiếu 1đ; thừa 1đ; lượt đã trả; lượt hết hạn nhưng đơn còn `new`; đơn hủy; đơn `confirmed` có vận đơn; đơn `delivered`; không có lượt). `TestIngest_Duplicate`, `TestIngest_Concurrent` (hai giao dịch database cùng mã giao dịch → một dòng tiền), `TestIngest_NeverDrops` (mọi ca của `Decide` đều có dòng `bank_transactions`; ca có đơn đều có dòng `cash.payments`), `TestIngest_PaidClearsHoldAndCOD`, `TestIngest_Cancelled_OpensRefund`, `TestIngest_Overpaid_OpensExcess`, `TestIngest_Shipped_KeepsCOD`, `TestIngest_OutgoingIgnored`, `TestSetPrepaid_KeepsBankReceipts`, `TestBankTxn_LogValue`, `TestBankTxn_OtherTenant`, `TestSePay_Parse` (thân thật từ TT-0), `TestSePay_VerifyRouted`, `TestSePay_OtherTenant`, `TestSePay_Ack`, `TestWebhooks_OldSourcesUnchanged`.
+- [ ] **Bước 2:** như TT-1.
+
+## PR TT-6. Gọi SePay: tra giao dịch, tự hỏi lại, kiểm tra kết nối
+
+**Model:** Opus. Chờ TT-0. **Tệp:** tạo `internal/adapters/sepay/{client.go,errors.go}`, `internal/adapters/sepay/sepaytest/server.go` và test, `internal/modules/cash/{provider.go,bank_poll.go}` và test, `internal/httpapi/handlers_payment_ops.go` và test; sửa `internal/modules/cash/{attempt_expire.go,wire.go}`, `cmd/crm/wire_m3.go`, `openapi/openapi.yaml`.
+
+```go
+type Provider interface { // module không nhập net/http; lớp nối nằm ở internal/adapters/sepay
+    ListIncoming(ctx context.Context, cred Credentials, from, to time.Time) ([]Incoming, error)
+    Ping(ctx context.Context, cred Credentials) error
+}
+```
+
+- `sepay/client.go`: dùng `outcall.Exchange`, `JSONRequest` (`internal/platform/outcall`); hạn mỗi lần gọi, giới hạn thân trả về; lỗi chia `not_sent`, `rejected`, `unknown` như `commands.Handler`. Máy chủ giả `sepaytest` theo mẫu `spx/spxtest`.
+- **Tự hỏi lại:** lịch `cash.poll_bank`, 60 giây, theo tenant: có lượt `pending` (hoặc vừa hết hạn trong 60 phút) thì gọi `ListIncoming` từ lượt cũ nhất trừ 5 phút, đưa từng dòng qua `Ingest(source = poll)`. Gọi mạng nằm **ngoài** giao dịch database.
+- **Trước khi hủy đơn quá hạn** (`beforeExpire` của TT-4): hỏi nhà cung cấp một lần cho khoảng thời gian của lượt đó. Hỏi lỗi → **không hủy**, để vòng sau; quá hạn 15 phút mà vẫn hỏi lỗi → hủy, ghi cảnh báo (tiền về sau vẫn vào Cần xử lý).
+- API:
+  - `checkPaymentAccount` `POST /api/v1/payment-accounts/{id}/check` → 202 + jobId, kết quả ghi `last_check_result` (như `CheckAccount`, `accounts.go:369`). Quyền `payment.settings.manage`.
+  - `recheckOrderPayment` `POST /api/v1/orders/{id}/payment-recheck` → hỏi ngay cho đơn đó. Quyền `order.update`. Nhà cung cấp lỗi → 503 `payment_provider_unavailable`.
+  - `pullBankTransactions` `POST /api/v1/bank-transactions/pull` `{from, to}` (tối đa 31 ngày) → `{added, skipped}`. Quyền `cash.payments.record`.
+
+- [ ] **Bước 1: test thất bại.** `TestSePayClient_ListIncoming` (thân thật), `TestSePayClient_Errors` (401, 429, 500, quá hạn, thân quá lớn), `TestPoll_FindsMissedWebhook`, `TestPoll_NoPendingNoCall`, `TestPoll_SameTxnAsWebhook`, `TestExpire_ChecksProviderFirst`, `TestExpire_ProviderDown_Waits`, `TestExpire_RaceWithIngest`, `TestRecheck_ProviderDown`, `TestPull_RangeLimit`, `TestPull_Twice_NoDup`, `TestCheckAccount_BadKey`.
+- [ ] **Bước 2:** như TT-1.
+
+## PR TT-7. Màn Xác nhận thanh toán và xử lý tiền lệch
+
+**Model:** Opus. **Tệp:** tạo `internal/modules/cash/bank_resolve.go` và test, `internal/queries/bank_transactions_dynsql.go` và test, `internal/httpapi/handlers_bank_transactions.go` và test; sửa `queries/cash/bank_transactions.sql`, `openapi/openapi.yaml`, `internal/httpapi/errors_cash.go`, `errors_snapshot_test.go`.
+
+- Đọc (quyền `cash.payments.record`): `listBankTransactions` (lọc `tab` = `all | waiting | paid | review`, ngày, khoảng tiền, mã hoặc nội dung, ID đơn, số tài khoản; phân trang con trỏ), `countBankTransactions` (bốn số). Tab `waiting` là các **lượt** `pending` (chưa có giao dịch): cùng hình dòng, các ô giao dịch rỗng. `exportBankTransactions` → tệp CSV theo bộ lọc, `x-idempotency: exempt`.
+- Ghi (quyền `cash.payments.record`, đều kèm `version`, lệch → 409):
+
+| API | Dùng cho | Làm gì |
+|---|---|---|
+| `attachBankTransaction` `{orderId}` | `unmatched` | Gắn đơn, rồi đi lại bảng `Decide` của TT-5 với đơn đó. Đơn đã trả đủ → 409 `order_already_paid` |
+| `restoreOrderFromTransaction` | `order_cancelled` | Gọi `cash.Service.ReopenOrder` (`cash/reopen.go:18`); hết hàng → 409 kèm món thiếu (`*OutOfStockError`); xong → `resolved/order_restored` |
+| `resolveBankTransaction` `{resolution, note}` | mọi `review` | `refund_opened` (chỉ khi đơn có khoản phải hoàn đang mở), `refunded_manually` và `not_order_money` (chỉ `unmatched`, bắt buộc `note` 5 đến 300 ký tự), `waiting_more` (chỉ `underpaid`) |
+| `convertRemainderToCOD` | `underpaid` | Gỡ `awaiting_payment`, đóng lượt; thu hộ = phần còn lại; `resolved/to_cod` |
+
+- Hoàn tiền và hủy đơn của ca `underpaid`: dùng lệnh hủy đơn đang có; khoản phải hoàn tự mở; màn gọi `resolveBankTransaction(refund_opened)` sau đó.
+- Audit mỗi lệnh: hành động, id giao dịch, id đơn; không ghi nội dung chuyển khoản, số tài khoản.
+
+- [ ] **Bước 1: test thất bại.** `TestListBankTxn_Tabs`, `TestListBankTxn_Filters`, `TestCountBankTxn`, `TestExport_MatchesFilter`, `TestAttach_AppliesDecide`, `TestAttach_AlreadyPaid`, `TestAttach_WrongState`, `TestRestore_OutOfStock`, `TestRestore_ClosesRefund`, `TestResolve_NoteRequired`, `TestResolve_RefundNeedsOpenObligation`, `TestConvertRemainderToCOD`, `TestResolve_Conflict`, `TestBankTxn_Forbidden`, `TestBankTxn_AuditNoContent`.
+- [ ] **Bước 2:** như TT-1.
+
+## PR TT-8. Link thanh toán, Chuyển sang COD
+
+**Model:** Opus. **Tệp:** tạo `internal/modules/cash/attempt_link.go` và test, `internal/httpapi/handlers_order_payment_link.go` và test; sửa `internal/httpapi/handlers_web_payments.go`, `internal/modules/order/update.go` (chỗ đổi tổng đơn), `openapi/openapi.yaml`.
+
+- `createOrderPaymentLink` `POST /api/v1/orders/{id}/payment-link` (quyền `order.update`): đơn `new` hoặc `confirmed`, chưa có vận đơn, còn tiền phải thu, công tắc `orderLinkEnabled` bật. `OpenAttempt(origin = order_link)`. Trả `{attempt, linkUrl}`; `linkUrl` = địa chỉ web trong `platform.website_settings` + `/thanh-toan/{token}`. Token 32 ký tự ngẫu nhiên, database chỉ giữ SHA-256; gọi lại khi lượt còn hạn → trả đúng link cũ (token dựng lại từ khóa bí mật + id lượt, không lưu nguyên văn). **Không** đặt `awaiting_payment` cho đơn nhân viên lên.
+- `cancelOrderPaymentLink` `POST …/payment-link/cancel`: lượt → `cancelled`.
+- `switchOrderToCOD` `POST /api/v1/orders/{id}/payment-to-cod` (quyền `order.update`): chỉ đơn web đang chờ; đóng lượt, gỡ `awaiting_payment`. Tiền vừa về trong lúc đó → 409 `payment_just_received`.
+- Đơn đổi `grand_total` khi còn lượt `pending` → lượt tự `cancelled` trong cùng giao dịch sửa đơn.
+- API web, quyền `web.orders.read`: `getWebPaymentLink` `GET /api/v1/web/payment-links/{token}` → khối `payment` + mã đơn; **không** trả tên, SĐT, địa chỉ, món hàng. Token sai, lượt đã hủy → 404.
+
+- [ ] **Bước 1: test thất bại.** `TestPaymentLink_Create`, `TestPaymentLink_ReusesPending`, `TestPaymentLink_OnlyRemainder` (đơn đã cọc), `TestPaymentLink_Disabled`, `TestPaymentLink_ShippedOrder`, `TestPaymentLink_Expire_KeepsOrder`, `TestPaymentLink_TotalChanged_Cancels`, `TestPaymentLink_PaidAfterCancel_GoesReview`, `TestSwitchToCOD`, `TestSwitchToCOD_RaceWithIngest`, `TestWebPaymentLink_NoPersonalData`, `TestWebPaymentLink_BadToken`.
+- [ ] **Bước 2:** như TT-1.
+
+---
+
+## Giao phiên web (việc 10)
+
+Không làm từ phiên CRM. Sau khi TT-4 và TT-8 đã lên máy chủ thử, giao phiên dự án web kèm: `docs/plan/thanh-toan-truc-tuyen.md` việc 10, và bốn điểm hợp đồng: `WebSiteInfo.payment`, `WebOrderRequest.paymentMethod`, `getWebOrderPayment` (web hỏi mỗi 3 giây khi màn QR đang mở, dừng khi `paid`, `expired`, `cancelled`), `getWebPaymentLink`. Web vẽ QR từ `qrPayload`, không tự dựng chuỗi.
+
+## Lệnh ghi vào RUNBOOK (làm ở TT-5, TT-6)
+
+Bật, tắt nhận QR; đổi khóa SePay; xem giao dịch chưa gắn đơn; chạy tay job hỏi lại; **đường lui:** tắt công tắc `webCheckoutEnabled` (web về chỉ COD, đơn đang chờ vẫn nhận tiền tới hết hạn). Mỗi lệnh chạy thật một lần, trích kết quả.
