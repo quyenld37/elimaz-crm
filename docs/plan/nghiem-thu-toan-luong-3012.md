@@ -42,3 +42,21 @@ lệch số lượt, 0 hoa hồng tính sai.
 
 - SPX báo mất hoặc hỏng hàng: đơn vào Cần xử lý nhưng chưa có cách khép; hàng treo ở "đang giao".
 - Màn đơn chưa có nút ghi giao một phần, và chưa có nút ghi kết quả đơn tự giao. Máy chủ đã có API.
+
+## Cập nhật sau khi lên bản mới (30/12/2026, 11h45)
+
+CRM `b627b20b5`, web `5aab37e`. Thử trên trang thật:
+
+| Ca | Kết quả |
+|---|---|
+| Đơn web thường, nhân viên sửa 1 thành 2 món, gửi SPX thử (DH11756226) | ✅ COD 658.000; web hiện đúng 2 món, 658.000, mã SPX |
+| Đơn web có mã, giao xong (DH13894938) | ✅ 358.671; web hiện "Giảm giá", "Đã thanh toán khi nhận hàng" |
+| Mã bị tắt đúng lúc khách bấm đặt (DH84256268) | ✅ web bỏ mã, báo lý do, bấm lại đặt được 359.000 |
+| Flash sale (DH32291665) | ✅ 229.000; khách mua lần hai bị chặn; tra cứu được; hủy thì trả lại suất |
+| Hủy ba đơn đã ở SPX thử | ✅ vận đơn hủy, tồn nhả đúng |
+| Khách trả trước, giao một phần (DH42813235) | ✅ một khoản hoàn 329.000, kho nhận hàng không mở trùng |
+| Hủy đơn SPX có cọc (DH88290941) | ✅ một khoản hoàn cọc 100.000 |
+
+Chỉ có test tự động, chưa dựng được trên trang thật: SPX từ chối hủy vì đã lấy hàng; trang "Đơn chưa được đặt".
+
+Còn hở: đơn SPX báo mất hoặc hỏng chưa có cách khép; tin báo CRM từ chối đơn chưa cho biết khách nào.
