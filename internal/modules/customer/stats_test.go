@@ -383,19 +383,7 @@ func TestStats_PartialDelivery(t *testing.T) {
 	e := newStatsEnv(t)
 	a := e.newCustomer("Khách A")
 	o := e.confirmed(a, 250000, 410000)
-	s := e.attach(o)
-	carrier := order.Actor{TenantID: e.tenant, Type: inventory.ActorCarrier}
-	var rest order.Return
-	e.app(func(tx pgx.Tx) error {
-		if _, err := e.ow().MarkDeliveredPartial(t.Context(), tx, e.shop.Seller, o.ID, s,
-			[]order.DeliveredLine{{OrderItemID: o.Items[0].ID, Qty: 1}}, carrier, e.now); err != nil {
-			return err //nolint:wrapcheck // test
-		}
-		var err error
-		rest, err = e.ow().CreatePartialReturn(t.Context(), tx, e.shop.Seller, o.ID, s,
-			[]order.ReturnLineInput{{OrderItemID: o.Items[1].ID, Quantity: 1}}, e.oa, e.now)
-		return err //nolint:wrapcheck // test
-	})
+	rest := e.deliverFirst(o)
 	e.feed(false)
 	e.expect("sau khi giao 1 trong 2 món", a, wantStats{orders: 1, delivered: 1, spent: 280000})
 

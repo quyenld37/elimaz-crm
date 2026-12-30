@@ -7830,6 +7830,71 @@ func decodeCountCodStatementsParams(args [0]string, argsEscaped bool, r *http.Re
 	return params, nil
 }
 
+// CountCustomersParams is parameters of countCustomers operation.
+type CountCustomersParams struct {
+	// Mọi số đếm chỉ tính khách đang ở hạng này (TD-2).
+	LevelId OptUUID `json:",omitempty,omitzero"`
+}
+
+func unpackCountCustomersParams(packed middleware.Parameters) (params CountCustomersParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "levelId",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.LevelId = v.(OptUUID)
+		}
+	}
+	return params
+}
+
+func decodeCountCustomersParams(args [0]string, argsEscaped bool, r *http.Request) (params CountCustomersParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: levelId.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "levelId",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotLevelIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotLevelIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.LevelId.SetTo(paramsDotLevelIdVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "levelId",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // CountLivePendingParams is parameters of countLivePending operation.
 type CountLivePendingParams struct {
 	// Mốc bắt đầu phiên (đầu ngày hôm nay giờ Việt Nam do màn hình tính).
@@ -38149,6 +38214,8 @@ type ListCustomersParams struct {
 	IdleTo OptInt32 `json:",omitempty,omitzero"`
 	// Khớp đúng mã khách (ô ID), không phân biệt hoa thường; không đi cùng segment.
 	Code OptString `json:",omitempty,omitzero"`
+	// Chỉ khách đang ở hạng này (listCustomerLevels); không đi cùng segment (TD-2).
+	LevelId OptUUID `json:",omitempty,omitzero"`
 	// Chuỗi mờ nextCursor của trang trước; gửi lại nguyên.
 	Cursor OptString `json:",omitempty,omitzero"`
 	Limit  OptInt32  `json:",omitempty,omitzero"`
@@ -38252,6 +38319,15 @@ func unpackListCustomersParams(packed middleware.Parameters) (params ListCustome
 		}
 		if v, ok := packed[key]; ok {
 			params.Code = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "levelId",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.LevelId = v.(OptUUID)
 		}
 	}
 	{
@@ -38958,6 +39034,47 @@ func decodeListCustomersParams(args [0]string, argsEscaped bool, r *http.Request
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "code",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: levelId.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "levelId",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotLevelIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotLevelIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.LevelId.SetTo(paramsDotLevelIdVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "levelId",
 			In:   "query",
 			Err:  err,
 		}
@@ -58125,6 +58242,82 @@ func decodePutViewLimitsParams(args [0]string, argsEscaped bool, r *http.Request
 	return params, nil
 }
 
+// RecalcCustomerLevelsParams is parameters of recalcCustomerLevels operation.
+type RecalcCustomerLevelsParams struct {
+	// Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+	IdempotencyKey string
+}
+
+func unpackRecalcCustomerLevelsParams(packed middleware.Parameters) (params RecalcCustomerLevelsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "Idempotency-Key",
+			In:   "header",
+		}
+		params.IdempotencyKey = packed[key].(string)
+	}
+	return params
+}
+
+func decodeRecalcCustomerLevelsParams(args [0]string, argsEscaped bool, r *http.Request) (params RecalcCustomerLevelsParams, _ error) {
+	h := uri.NewHeaderDecoder(r.Header)
+	// Decode header: Idempotency-Key.
+	if err := func() error {
+		cfg := uri.HeaderParameterDecodingConfig{
+			Name:    "Idempotency-Key",
+			Explode: false,
+		}
+		if err := h.HasParam(cfg); err == nil {
+			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.IdempotencyKey = c
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     0,
+					MaxLengthSet:  false,
+					Email:         false,
+					Hostname:      false,
+					Regex:         regexMap["^[A-Za-z0-9_-]{1,128}$"],
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(params.IdempotencyKey)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "Idempotency-Key",
+			In:   "header",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // ReceiveReturnParams is parameters of receiveReturn operation.
 type ReceiveReturnParams struct {
 	ReturnId uuid.UUID
@@ -72703,6 +72896,135 @@ func decodeUpdateCustomerAddressParams(args [2]string, argsEscaped bool, r *http
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "addressId",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode header: Idempotency-Key.
+	if err := func() error {
+		cfg := uri.HeaderParameterDecodingConfig{
+			Name:    "Idempotency-Key",
+			Explode: false,
+		}
+		if err := h.HasParam(cfg); err == nil {
+			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.IdempotencyKey = c
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     0,
+					MaxLengthSet:  false,
+					Email:         false,
+					Hostname:      false,
+					Regex:         regexMap["^[A-Za-z0-9_-]{1,128}$"],
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(params.IdempotencyKey)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "Idempotency-Key",
+			In:   "header",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// UpdateCustomerLevelParams is parameters of updateCustomerLevel operation.
+type UpdateCustomerLevelParams struct {
+	ID uuid.UUID
+	// Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+	IdempotencyKey string
+}
+
+func unpackUpdateCustomerLevelParams(packed middleware.Parameters) (params UpdateCustomerLevelParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "id",
+			In:   "path",
+		}
+		params.ID = packed[key].(uuid.UUID)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "Idempotency-Key",
+			In:   "header",
+		}
+		params.IdempotencyKey = packed[key].(string)
+	}
+	return params
+}
+
+func decodeUpdateCustomerLevelParams(args [1]string, argsEscaped bool, r *http.Request) (params UpdateCustomerLevelParams, _ error) {
+	h := uri.NewHeaderDecoder(r.Header)
+	// Decode path: id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.ID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "id",
 			In:   "path",
 			Err:  err,
 		}

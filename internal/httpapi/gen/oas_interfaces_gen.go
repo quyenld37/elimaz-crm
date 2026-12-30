@@ -1233,6 +1233,10 @@ type ListCustomerExportsRes interface {
 	listCustomerExportsRes()
 }
 
+type ListCustomerLevelsRes interface {
+	listCustomerLevelsRes()
+}
+
 type ListCustomerMergeCandidatesRes interface {
 	listCustomerMergeCandidatesRes()
 }
@@ -1627,6 +1631,10 @@ type PutViewLimitsRes interface {
 
 type QuoteStaffCampaignsRes interface {
 	quoteStaffCampaignsRes()
+}
+
+type RecalcCustomerLevelsRes interface {
+	recalcCustomerLevelsRes()
 }
 
 type ReceiveReturnRes interface {
@@ -2083,6 +2091,10 @@ type UpdateCouponRes interface {
 
 type UpdateCustomerAddressRes interface {
 	updateCustomerAddressRes()
+}
+
+type UpdateCustomerLevelRes interface {
+	updateCustomerLevelRes()
 }
 
 type UpdateCustomerRes interface {

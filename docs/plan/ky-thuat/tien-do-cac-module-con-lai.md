@@ -250,7 +250,7 @@ Plan: `../tich-diem.md`, `tich-diem-may-chu.md`. Plan module và plan kỹ thu�
 | Màn 6 | Cột Tiêu điểm ở Báo cáo doanh thu | Haiku | ⬜ Chưa |  |  |
 | Màn 7 | Menu, quyền, tự kiểm | Opus | ⬜ Chưa |  |  |
 | TD-1 | Cài đặt và hai quyền | Sonnet | ⬜ Chưa |  |  |
-| TD-2 | Hạng khách | Opus | ⬜ Chưa |  |  |
+| TD-2 | Hạng khách | Opus | 🔄 Đang làm | `feat/td-2-hang-khach-3012` |  |
 | TD-3 | Sổ điểm, số dư, tặng/trừ tay | Opus | ⬜ Chưa |  |  |
 | TD-4 | Cộng, trừ điểm theo đơn | Opus | ⬜ Chưa |  |  |
 | TD-5 | Tiêu điểm trong đơn | Opus | ⬜ Chưa |  |  |

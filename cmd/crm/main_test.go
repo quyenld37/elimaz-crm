@@ -33,10 +33,10 @@ func TestNewModulesRegistersCash(t *testing.T) {
 		t.Fatalf("handler của sổ sự kiện = %v, mong %v", kinds, want)
 	}
 	// Lịch theo tenant, mỗi lịch một handler cùng Kind (worker chạy được việc của lịch): customer.tag_rules_nightly
-	// (Task M2-25), order.expire_drafts (Task M2-21), promotion.birthday_run (Task 468), promotion.flash_tick (Task 200),
+	// (Task M2-25), customer.levels_nightly (TD-2), order.expire_drafts (Task M2-21), promotion.birthday_run (Task 468), promotion.flash_tick (Task 200),
 	// duyệt hoa hồng tới hạn và đối soát sổ CTV (Task 282).
 	names := []string{
-		"customer.tag_rules_nightly", "order.expire_drafts", "promotion.birthday_run", "promotion.flash_tick",
+		"customer.tag_rules_nightly", "customer.levels_nightly", "order.expire_drafts", "promotion.birthday_run", "promotion.flash_tick",
 		affiliate.ApproveSchedule, affiliate.ReconcileSchedule,
 	}
 	if len(m.Schedules) != len(names) || len(m.Handlers) != len(names) {

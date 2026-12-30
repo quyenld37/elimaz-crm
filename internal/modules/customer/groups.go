@@ -15,7 +15,6 @@ import (
 	"elimaz.com.vn/crm/internal/modules/customer/internal/store"
 	"elimaz.com.vn/crm/internal/platform/db"
 	"elimaz.com.vn/crm/internal/platform/logging"
-	"elimaz.com.vn/crm/internal/platform/queue"
 )
 
 // Nhóm khách (docs/plan/cham-soc-khach.md, việc 6, 7): nhãn có quy tắc, kèm mức giảm mặc định khi tặng mã. Khách của nhóm
@@ -242,7 +241,7 @@ func (w Writer) SaveCareGroup(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID
 			return CareGroup{}, fmt.Errorf("gắn nhóm cho kịch bản: %w", err)
 		}
 	}
-	if err := w.applyRulesSoon(ctx, tx, tenantID, now); err != nil {
+	if _, err := w.runNightlySoon(ctx, tx, TagRulesNightlySchedule, tenantID, now); err != nil {
 		return CareGroup{}, err
 	}
 	return GetCareGroup(ctx, tx, id, now)
@@ -266,20 +265,6 @@ func (w Writer) renameGroup(ctx context.Context, tx pgx.Tx, id uuid.UUID, name s
 	}
 	_, err = w.UpdateTag(ctx, tx, id, cur.Version, &name, nil, a, now)
 	return err
-}
-
-// applyRulesSoon xếp ngay việc áp quy tắc cho mọi khách, như một kỳ của lịch đêm.
-func (w Writer) applyRulesSoon(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, now time.Time) error {
-	if err := w.check(); err != nil {
-		return err
-	}
-	if _, _, err := w.Queue.Enqueue(ctx, tx, tagRulesKind(), queue.NewJob{
-		TenantID: &tenantID, Payload: nightlyPayload{Slot: now.UTC()},
-		DedupeKey: TagRulesNightlySchedule + ":save:" + uuid.NewString(),
-	}); err != nil {
-		return fmt.Errorf("xếp việc áp quy tắc nhóm khách: %w", err)
-	}
-	return nil
 }
 
 // CareGroupMembers trả khách đang thuộc nhóm g theo điều kiện lúc now, theo mã tăng dần. SĐT không chuẩn hóa được thì bỏ.

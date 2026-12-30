@@ -53,6 +53,7 @@ type SearchHit struct {
 	// Birthday, DefaultAddress: DefaultAddress chỉ có ở ListHits.
 	Birthday       *Birthday
 	DefaultAddress *Address
+	Standing       Standing
 }
 
 // Search tìm khách trong tenant của tx theo q, gom theo gốc, tối đa limit nhóm (≤ 0: DefaultSearchLimit; tối đa
@@ -93,7 +94,7 @@ func readRoots(ctx context.Context, tx pgx.Tx, roots []uuid.UUID, matched string
 		h.Birthday = birthdayOf(r.Birthday)
 		hits = append(hits, h)
 	}
-	return hits, fillPhones(ctx, tx, hits)
+	return hits, fillGroups(ctx, tx, hits)
 }
 
 // ListSearch là phần tìm của listCustomers đã giải. Tìm theo tên: NamePatterns (mẫu LIKE, tên phải khớp đủ), câu danh
@@ -339,8 +340,8 @@ func (h SearchHit) withPurchases(first, last pgtype.Timestamptz) SearchHit {
 	return h
 }
 
-// fillPhones đọc SĐT của mọi hồ sơ trong các nhóm của hits bằng một câu.
-func fillPhones(ctx context.Context, tx pgx.Tx, hits []SearchHit) error {
+// fillGroups đọc SĐT của mọi hồ sơ và hạng của các nhóm trong hits, mỗi thứ một câu.
+func fillGroups(ctx context.Context, tx pgx.Tx, hits []SearchHit) error {
 	if len(hits) == 0 {
 		return nil
 	}
@@ -356,6 +357,13 @@ func fillPhones(ctx context.Context, tx pgx.Tx, hits []SearchHit) error {
 	for _, r := range rows {
 		i := at[r.RootID]
 		hits[i].Phones = append(hits[i].Phones, logging.Phone(r.Value))
+	}
+	levels, err := standings(ctx, tx, roots)
+	if err != nil {
+		return err
+	}
+	for i := range hits {
+		hits[i].Standing = levels[hits[i].RootID]
 	}
 	return nil
 }
@@ -500,7 +508,7 @@ func List(ctx context.Context, tx pgx.Tx, f ListFilter) ([]SearchHit, *ListCurso
 	if err != nil {
 		return nil, nil, err
 	}
-	return hits, next, fillPhones(ctx, tx, hits)
+	return hits, next, fillGroups(ctx, tx, hits)
 }
 
 // hitsOf đổi các dòng đọc được của một trang danh sách thành SearchHit bằng hit.

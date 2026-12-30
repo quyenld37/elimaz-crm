@@ -166,7 +166,7 @@ func TestCustomerTabs_CountMatchesList(t *testing.T) {
 
 	var counts queries.CustomerTabCounts
 	e.in(func(tx pgx.Tx) (err error) {
-		counts, err = queries.CountCustomerTabs(t.Context(), tx, tabNow())
+		counts, err = queries.CountCustomerTabs(t.Context(), tx, tabNow(), nil)
 		return err //nolint:wrapcheck // test
 	})
 	want := map[string]int{"buyMany": counts.BuyMany, "buyOften": counts.BuyOften, "buyLapsed": counts.BuyLapsed}

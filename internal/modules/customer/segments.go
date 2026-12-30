@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"elimaz.com.vn/crm/internal/modules/customer/internal/store"
+	"elimaz.com.vn/crm/internal/platform/db"
 )
 
 // Nhóm khách dựng sẵn của màn Khách hàng (Task 576, HV19 rà UI 29/11; bốn nhóm của Nhanh từ Task 573, QĐ-573-1): mỗi khách
@@ -48,18 +49,20 @@ type SegmentCounts struct {
 	Tags                                                  []TagCount
 }
 
-// CountSegments đếm khách gốc theo nhóm dựng sẵn với ngưỡng th, mốc now (tx của tenancy.WithTenant).
-func CountSegments(ctx context.Context, tx pgx.Tx, now time.Time, th SegmentThresholds) (SegmentCounts, error) {
+// CountSegments đếm khách gốc theo nhóm dựng sẵn với ngưỡng th, mốc now (tx của tenancy.WithTenant); level khác nil thì chỉ
+// khách đang ở hạng đó.
+func CountSegments(ctx context.Context, tx pgx.Tx, now time.Time, th SegmentThresholds, level *uuid.UUID) (SegmentCounts, error) {
 	q := store.New(tx)
 	r, err := q.CountSegments(ctx, store.CountSegmentsParams{
 		FrequentMin:  int32(th.FrequentMinDelivered), //nolint:gosec // ngưỡng đã qua Validate
 		LapsedBefore: now.AddDate(0, 0, -th.LapsedDays),
 		BigSpendMin:  th.BigSpendMin,
+		LevelID:      db.NullUUID(level),
 	})
 	if err != nil {
 		return SegmentCounts{}, fmt.Errorf("đếm nhóm khách: %w", err)
 	}
-	tags, err := q.CountTaggedRoots(ctx)
+	tags, err := q.CountTaggedRoots(ctx, db.NullUUID(level))
 	if err != nil {
 		return SegmentCounts{}, fmt.Errorf("đếm khách theo nhãn: %w", err)
 	}

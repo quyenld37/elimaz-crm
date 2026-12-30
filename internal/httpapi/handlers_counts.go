@@ -161,10 +161,11 @@ func (h *handler) CountBalances(ctx context.Context, params gen.CountBalancesPar
 }
 
 // CountCustomers (GET /api/v1/customers/counts, customer.read): số khách gốc theo tab (plan KH-2), theo nhãn, và theo
-// nhóm dựng sẵn cũ (ngưỡng của shop, chưa sửa thì mặc định).
+// nhóm dựng sẵn cũ (ngưỡng của shop, chưa sửa thì mặc định). levelId: mọi số chỉ tính khách đang ở hạng đó.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
-func (h *handler) CountCustomers(ctx context.Context) (gen.CountCustomersRes, error) {
+func (h *handler) CountCustomers(ctx context.Context, params gen.CountCustomersParams) (gen.CountCustomersRes, error) {
+	level := optUUID(params.LevelId)
 	var th customer.SegmentThresholds
 	var c customer.SegmentCounts
 	var tabs queries.CustomerTabCounts
@@ -172,10 +173,10 @@ func (h *handler) CountCustomers(ctx context.Context) (gen.CountCustomersRes, er
 		if th, _, err = customer.LoadSegmentSettings(ctx, tx); err != nil {
 			return err //nolint:wrapcheck // customer đã bọc
 		}
-		if c, err = customer.CountSegments(ctx, tx, h.now(), th); err != nil {
+		if c, err = customer.CountSegments(ctx, tx, h.now(), th, level); err != nil {
 			return err //nolint:wrapcheck // customer đã bọc
 		}
-		tabs, err = queries.CountCustomerTabs(ctx, tx, h.now())
+		tabs, err = queries.CountCustomerTabs(ctx, tx, h.now(), level)
 		return err //nolint:wrapcheck // queries đã bọc
 	}); err != nil {
 		return nil, fmt.Errorf("đếm nhóm khách: %w", err)

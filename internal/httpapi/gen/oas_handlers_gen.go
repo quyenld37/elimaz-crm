@@ -6061,8 +6061,22 @@ func (s *Server) handleCountCustomersRequest(args [0]string, argsEscaped bool, w
 	ctx := r.Context()
 
 	var (
-		err error
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CountCustomersOperation,
+			ID:   "countCustomers",
+		}
 	)
+	params, err := decodeCountCustomersParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
 
 	var rawBody []byte
 
@@ -6075,13 +6089,18 @@ func (s *Server) handleCountCustomersRequest(args [0]string, argsEscaped bool, w
 			OperationID:      "countCustomers",
 			Body:             nil,
 			RawBody:          rawBody,
-			Params:           middleware.Parameters{},
-			Raw:              r,
+			Params: middleware.Parameters{
+				{
+					Name: "levelId",
+					In:   "query",
+				}: params.LevelId,
+			},
+			Raw: r,
 		}
 
 		type (
 			Request  = struct{}
-			Params   = struct{}
+			Params   = CountCustomersParams
 			Response = CountCustomersRes
 		)
 		response, err = middleware.HookMiddleware[
@@ -6091,14 +6110,14 @@ func (s *Server) handleCountCustomersRequest(args [0]string, argsEscaped bool, w
 		](
 			m,
 			mreq,
-			nil,
+			unpackCountCustomersParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.CountCustomers(ctx)
+				response, err = s.h.CountCustomers(ctx, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.CountCustomers(ctx)
+		response, err = s.h.CountCustomers(ctx, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -28117,6 +28136,72 @@ func (s *Server) handleListCustomerExportsRequest(args [0]string, argsEscaped bo
 	}
 }
 
+// handleListCustomerLevelsRequest handles listCustomerLevels operation.
+//
+// Năm hạng khách theo thứ tự từ thấp tới cao, kèm số khách đang ở mỗi hạng
+// (TD-2).
+//
+// GET /api/v1/customer-levels
+func (s *Server) handleListCustomerLevelsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err error
+	)
+
+	var rawBody []byte
+
+	var response ListCustomerLevelsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListCustomerLevelsOperation,
+			OperationSummary: "Năm hạng khách theo thứ tự từ thấp tới cao, kèm số khách đang ở mỗi hạng (TD-2)",
+			OperationID:      "listCustomerLevels",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = ListCustomerLevelsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListCustomerLevels(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListCustomerLevels(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListCustomerLevelsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleListCustomerMergeCandidatesRequest handles listCustomerMergeCandidates operation.
 //
 // Gợi ý "có thể là cùng một khách" theo SĐT trùng; không bao giờ tự gộp (Task
@@ -28459,6 +28544,10 @@ func (s *Server) handleListCustomersRequest(args [0]string, argsEscaped bool, w 
 					Name: "code",
 					In:   "query",
 				}: params.Code,
+				{
+					Name: "levelId",
+					In:   "query",
+				}: params.LevelId,
 				{
 					Name: "cursor",
 					In:   "query",
@@ -37352,6 +37441,91 @@ func (s *Server) handleQuoteStaffCampaignsRequest(args [0]string, argsEscaped bo
 	}
 
 	if err := encodeQuoteStaffCampaignsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleRecalcCustomerLevelsRequest handles recalcCustomerLevels operation.
+//
+// Tính lại hạng của mọi khách ở nền; đang có lượt chờ hay chạy thì trả lại
+// lượt đó (TD-2).
+//
+// POST /api/v1/customer-levels/recalc
+func (s *Server) handleRecalcCustomerLevelsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: RecalcCustomerLevelsOperation,
+			ID:   "recalcCustomerLevels",
+		}
+	)
+	params, err := decodeRecalcCustomerLevelsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response RecalcCustomerLevelsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    RecalcCustomerLevelsOperation,
+			OperationSummary: "Tính lại hạng của mọi khách ở nền; đang có lượt chờ hay chạy thì trả lại lượt đó (TD-2)",
+			OperationID:      "recalcCustomerLevels",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = RecalcCustomerLevelsParams
+			Response = RecalcCustomerLevelsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackRecalcCustomerLevelsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.RecalcCustomerLevels(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.RecalcCustomerLevels(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeRecalcCustomerLevelsResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -48890,6 +49064,111 @@ func (s *Server) handleUpdateCustomerAddressRequest(args [2]string, argsEscaped 
 	}
 
 	if err := encodeUpdateCustomerAddressResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleUpdateCustomerLevelRequest handles updateCustomerLevel operation.
+//
+// Mức tiền phải tăng dần theo hạng và hạng thấp nhất luôn bắt đầu từ 0, sai
+// → 422 level_order. Đổi mức tiền thì hạng của mọi khách được tính lại ngay
+// ở nền.
+//
+// PATCH /api/v1/customer-levels/{id}
+func (s *Server) handleUpdateCustomerLevelRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: UpdateCustomerLevelOperation,
+			ID:   "updateCustomerLevel",
+		}
+	)
+	params, err := decodeUpdateCustomerLevelParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeUpdateCustomerLevelRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response UpdateCustomerLevelRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    UpdateCustomerLevelOperation,
+			OperationSummary: "Sửa một hạng khi version còn khớp (sai → 409 version_conflict); trường không gửi giữ nguyên (TD-2)",
+			OperationID:      "updateCustomerLevel",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *UpdateCustomerLevelRequest
+			Params   = UpdateCustomerLevelParams
+			Response = UpdateCustomerLevelRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackUpdateCustomerLevelParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.UpdateCustomerLevel(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.UpdateCustomerLevel(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeUpdateCustomerLevelResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

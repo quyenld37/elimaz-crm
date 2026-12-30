@@ -38,6 +38,8 @@ var (
 	ErrTagInUse = errors.New("customer: nhãn đang dùng cho kịch bản chăm sóc")
 	// ErrInvalidTagRule: quy tắc nhãn có trường hay phép so sánh không hỗ trợ.
 	ErrInvalidTagRule = errors.New("customer: quy tắc nhãn không hợp lệ")
+	// ErrLevelOrder: mức tiền của các hạng không tăng dần, hoặc hạng thấp nhất không bắt đầu từ 0.
+	ErrLevelOrder = errors.New("customer: mức tiền của hạng phải tăng dần")
 	// ErrSettingOutOfRange: ngưỡng nhóm khách ngoài khoảng cho phép (Task 573); lỗi cụ thể là *SettingOutOfRangeError.
 	ErrSettingOutOfRange = errors.New("customer: ngưỡng nhóm khách ngoài khoảng cho phép")
 	// ErrTagNameTaken: đã có nhãn khách cùng tên trong shop (Task M2-12).
