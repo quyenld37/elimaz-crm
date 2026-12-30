@@ -15,6 +15,14 @@ func (s *ClaimLiveCommentRequest) setDefaults() {
 }
 
 // setDefaults set default value of fields.
+func (s *CreateInvoiceNameRequest) setDefaults() {
+	{
+		val := bool(true)
+		s.Active.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *FlashItemInput) setDefaults() {
 	{
 		val := int32(1)

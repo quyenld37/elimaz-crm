@@ -115,6 +115,7 @@ export interface Product {
   photo?: string;
   version?: number;
   measureCm?: Obj;
+  unit?: string;
   description?: string;
   article?: ArticleBlock[];
   tagIds?: string[];

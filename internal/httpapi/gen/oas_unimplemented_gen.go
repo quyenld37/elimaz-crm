@@ -579,7 +579,8 @@ func (UnimplementedHandler) ConfirmCodStatement(ctx context.Context, req *Versio
 // ConfirmOrder implements confirmOrder operation.
 //
 // Xác nhận đơn mới hoặc chốt đơn nháp (cần địa chỉ đủ); chờ duyệt giảm
-// giá → 422 needs_approval (Task M2-19).
+// giá → 422 needs_approval; chờ khách chuyển khoản → 409 awaiting_payment (Task M2-19,
+// TT-2).
 //
 // POST /api/v1/orders/{id}/confirm
 func (UnimplementedHandler) ConfirmOrder(ctx context.Context, req *VersionRequest, params ConfirmOrderParams) (r ConfirmOrderRes, _ error) {
@@ -697,6 +698,15 @@ func (UnimplementedHandler) CountFeedback(ctx context.Context) (r CountFeedbackR
 //
 // GET /api/v1/flash-sales/counts
 func (UnimplementedHandler) CountFlashSales(ctx context.Context) (r CountFlashSalesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CountInvoiceVariants implements countInvoiceVariants operation.
+//
+// Số trên hai tab Ghép sản phẩm và Sản phẩm chưa ghép (HD-2).
+//
+// GET /api/v1/invoice/variants/counts
+func (UnimplementedHandler) CountInvoiceVariants(ctx context.Context) (r CountInvoiceVariantsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1035,6 +1045,16 @@ func (UnimplementedHandler) CreateInventoryReportRun(ctx context.Context, req *C
 	return r, ht.ErrNotImplemented
 }
 
+// CreateInvoiceName implements createInvoiceName operation.
+//
+// Tên rỗng, quá 200 ký tự hay có ký tự điều khiển → 422 setting_out_of_range kèm
+// field name.
+//
+// POST /api/v1/invoice/names
+func (UnimplementedHandler) CreateInvoiceName(ctx context.Context, req *CreateInvoiceNameRequest, params CreateInvoiceNameParams) (r CreateInvoiceNameRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CreateLabelBatch implements createLabelBatch operation.
 //
 // In nhãn theo lô: nhóm vận đơn theo tài khoản hãng, mỗi nhóm một việc tải nhãn;
@@ -1220,10 +1240,11 @@ func (UnimplementedHandler) CreateServiceKey(ctx context.Context, req *CreateSer
 // CreateShipment implements createShipment operation.
 //
 // Quyền fulfillment.ship theo đích kho của tài khoản hãng. Đơn đã có vận đơn chưa
-// hủy → shipment_exists. Đơn đổi chưa có phiếu cấn trừ tiền món trả → 409
-// exchange_credit_pending (bỏ qua bằng skipExchangeCredit, Task 524). Bỏ qua mà đơn gốc
-// đã chi hoa hồng cho CTV thì chỉ Chủ shop làm được; người khác → 409
-// affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
+// hủy → shipment_exists. Đơn chờ khách chuyển khoản → 409 awaiting_payment (TT-2).
+// Đơn đổi chưa có phiếu cấn trừ tiền món trả → 409 exchange_credit_pending (bỏ
+// qua bằng skipExchangeCredit, Task 524). Bỏ qua mà đơn gốc đã chi hoa hồng cho CTV thì
+// chỉ Chủ shop làm được; người khác → 409 affiliate_commission_paid kèm
+// paidCommissionAmount (CTV-9).
 //
 // POST /api/v1/orders/{id}/shipments
 func (UnimplementedHandler) CreateShipment(ctx context.Context, req *CreateShipmentRequest, params CreateShipmentParams) (r CreateShipmentRes, _ error) {
@@ -3455,6 +3476,15 @@ func (UnimplementedHandler) ListInventoryReportRuns(ctx context.Context, params 
 	return r, ht.ErrNotImplemented
 }
 
+// ListInvoiceNames implements listInvoiceNames operation.
+//
+// Tên xuất hóa đơn, tên mới trước, kèm số sản phẩm đang ghép (HD-2).
+//
+// GET /api/v1/invoice/names
+func (UnimplementedHandler) ListInvoiceNames(ctx context.Context, params ListInvoiceNamesParams) (r ListInvoiceNamesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListInvoiceProviders implements listInvoiceProviders operation.
 //
 // Các hãng hóa đơn điện tử bật ở máy chủ này (bản thử: "Hãng thử"; rỗng khi
@@ -3462,6 +3492,15 @@ func (UnimplementedHandler) ListInventoryReportRuns(ctx context.Context, params 
 //
 // GET /api/v1/invoice/providers
 func (UnimplementedHandler) ListInvoiceProviders(ctx context.Context) (r ListInvoiceProvidersRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListInvoiceVariants implements listInvoiceVariants operation.
+//
+// Sản phẩm của mẫu chưa xóa, mẫu mới trước. nextCursor vắng mặt là hết.
+//
+// GET /api/v1/invoice/variants
+func (UnimplementedHandler) ListInvoiceVariants(ctx context.Context, params ListInvoiceVariantsParams) (r ListInvoiceVariantsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -4376,6 +4415,15 @@ func (UnimplementedHandler) PutInvoiceSettings(ctx context.Context, req *PutInvo
 	return r, ht.ErrNotImplemented
 }
 
+// PutInvoiceVariantName implements putInvoiceVariantName operation.
+//
+// Tên đã tắt → 409 invoice_name_inactive; sản phẩm hay tên không có → 404 not_found.
+//
+// PUT /api/v1/invoice/variants/{variantId}/name
+func (UnimplementedHandler) PutInvoiceVariantName(ctx context.Context, req *PutInvoiceVariantNameRequest, params PutInvoiceVariantNameParams) (r PutInvoiceVariantNameRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // PutLoyaltySettings implements putLoyaltySettings operation.
 //
 // Ô ngoài khoảng → 422 setting_out_of_range kèm field. earnUnit 1.000 đến 10.000.000;
@@ -5223,7 +5271,8 @@ func (UnimplementedHandler) SetCustomerDoNotContact(ctx context.Context, req *Se
 
 // SetOrderPending implements setOrderPending operation.
 //
-// Đặt hoặc bỏ lý do chờ của đơn mới (chờ khách, hết hàng) (Task M2-19).
+// Đặt hoặc bỏ lý do chờ của đơn mới (chờ khách, hết hàng); đơn chờ khách
+// chuyển khoản → 409 awaiting_payment (Task M2-19, TT-2).
 //
 // POST /api/v1/orders/{id}/pending
 func (UnimplementedHandler) SetOrderPending(ctx context.Context, req *SetOrderPendingRequest, params SetOrderPendingParams) (r SetOrderPendingRes, _ error) {
@@ -5491,6 +5540,16 @@ func (UnimplementedHandler) UnlockStaff(ctx context.Context, params UnlockStaffP
 	return r, ht.ErrNotImplemented
 }
 
+// UnmatchInvoiceVariants implements unmatchInvoiceVariants operation.
+//
+// Hủy ghép các sản phẩm được chọn (tối đa 200); dòng chưa ghép thì bỏ qua
+// (HD-2).
+//
+// POST /api/v1/invoice/variants/unmatch
+func (UnimplementedHandler) UnmatchInvoiceVariants(ctx context.Context, req *UnmatchInvoiceVariantsRequest, params UnmatchInvoiceVariantsParams) (r UnmatchInvoiceVariantsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // UnpublishProducts implements unpublishProducts operation.
 //
 // Ẩn lại sản phẩm đang bán (về nháp); đơn cũ giữ giá, tên lúc đặt (Task 261).
@@ -5732,6 +5791,17 @@ func (UnimplementedHandler) UpdateFlashSale(ctx context.Context, req *UpdateFlas
 //
 // PUT /api/v1/fulfillment-settings
 func (UnimplementedHandler) UpdateFulfillmentSettings(ctx context.Context, req *UpdateFulfillmentSettingsRequest, params UpdateFulfillmentSettingsParams) (r UpdateFulfillmentSettingsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UpdateInvoiceName implements updateInvoiceName operation.
+//
+// Tắt tên (active false) thì gỡ mọi sản phẩm đang ghép tên đó trong cùng
+// transaction; unmatched là số đã gỡ. Tên mới trùng tên khác → 409 invoice_name_taken;
+// tên sai luật → 422 setting_out_of_range kèm field name; mã lạ → 404 not_found.
+//
+// PATCH /api/v1/invoice/names/{id}
+func (UnimplementedHandler) UpdateInvoiceName(ctx context.Context, req *UpdateInvoiceNameRequest, params UpdateInvoiceNameParams) (r UpdateInvoiceNameRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

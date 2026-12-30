@@ -43,6 +43,9 @@ func (h *handler) CreateProduct(ctx context.Context, req *gen.CreateProductReque
 		Code: string(req.Code), Name: req.Name, Description: req.Description.Value, Article: rawArticle(req.Article),
 		Status: catalog.ProductStatus(req.Status.Value), CheckShelf: true,
 	}
+	if req.Unit.Set {
+		in.Unit = &req.Unit.Value
+	}
 	if req.MeasureCm.Set {
 		v := req.MeasureCm.Value
 		m, err := measureIn(v.Length, v.Width, v.Height)
@@ -122,6 +125,9 @@ func (h *handler) UpdateProduct(ctx context.Context, req *gen.UpdateProductReque
 	if req.Status.Set {
 		s := catalog.ProductStatus(req.Status.Value)
 		patch.Status = &s
+	}
+	if req.Unit.Set {
+		patch.Unit = &req.Unit.Value
 	}
 	if req.MeasureCm.Set {
 		var m catalog.MeasureMm // null: bỏ cả ba số
@@ -311,7 +317,7 @@ func productOut(p catalog.Product, imgs []catalog.Image, costs costView) (*gen.P
 	return &gen.Product{
 		ID: p.ID, Code: p.Code, Name: p.Name, Description: p.Description, Article: blocks, ArticleHtml: html,
 		Status: gen.ProductStatus(p.Status), Version: p.Version, Variants: variants, Images: productImagesOut(imgs),
-		MeasureCm: web.MeasureOut(p.Measure.Length, p.Measure.Width, p.Measure.Height),
+		MeasureCm: web.MeasureOut(p.Measure.Length, p.Measure.Width, p.Measure.Height), Unit: p.Unit,
 	}, nil
 }
 

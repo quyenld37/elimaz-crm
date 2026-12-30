@@ -3,7 +3,7 @@ package orderview
 import "slices"
 
 // Cách gom của Nhanh (chủ shop chốt 29/11, đối chiếu Nhanh; spec 10-thuat-ngu mục "Nhãn trạng thái đơn theo Nhanh",
-// Task 635): thanh danh sách đơn gom 17 nhãn thành 6 nhóm; đơn hủy hiện theo loại (Khách hủy / Hết hàng / Hệ thống hủy /
+// Task 635): thanh danh sách đơn gom 18 nhãn thành 6 nhóm; đơn hủy hiện theo loại (Khách hủy / Hết hàng / Hệ thống hủy /
 // HVC hủy). Chữ tiếng Việt ở màn hình; chú thích là chữ hiển thị.
 
 // CancelKind là loại hủy của đơn cancelled theo cách gọi của Nhanh.
@@ -27,7 +27,7 @@ func CancelKinds() []CancelKind {
 // (cancelled_via_carrier, Task 593), theo thứ tự:
 //
 //   - hủy qua hãng → CancelByCarrier dù kiểu, lý do là gì;
-//   - lý do draft_expired, deleted (hệ thống đặt), hoặc duplicate không kèm kiểu (xử lý đơn trùng) → CancelBySystem;
+//   - lý do draft_expired, payment_timeout, deleted (hệ thống đặt), hoặc duplicate không kèm kiểu (xử lý đơn trùng) → CancelBySystem;
 //   - có kiểu → chính kiểu đó. "Lý do khác", "Đơn trùng", "Hết hàng" có ở nhiều kiểu nên không suy từ lý do;
 //   - không kiểu (luật cũ): out_of_stock → CancelOutOfStock; còn lại, kể cả lý do rỗng hay lạ (dữ liệu cũ) →
 //     CancelByCustomer, để mỗi đơn hủy thuộc đúng một loại.
@@ -38,7 +38,7 @@ func CancelKindOf(kind, reason string, viaCarrier bool) CancelKind {
 	switch {
 	case viaCarrier:
 		return CancelByCarrier
-	case reason == "draft_expired", reason == "deleted", reason == "duplicate" && kind == "":
+	case reason == "draft_expired", reason == "payment_timeout", reason == "deleted", reason == "duplicate" && kind == "":
 		return CancelBySystem
 	case kind == string(CancelByCustomer):
 		return CancelByCustomer
@@ -67,13 +67,15 @@ func Groups() []GroupKey {
 }
 
 // GroupLabels trả các nhãn của nhóm g theo thứ tự Labels() (nhóm lạ → nil); mỗi lần gọi một slice mới. Nhãn CRM thêm
-// (Nháp, Chờ duyệt giảm giá, Đang gửi hãng, Đang yêu cầu hủy) nằm trong nhóm gần nhất của Nhanh, không tách nhóm.
+// (Nháp, Chờ chuyển khoản, Chờ duyệt giảm giá, Đang gửi hãng, Đang yêu cầu hủy) nằm trong nhóm gần nhất của Nhanh, không tách nhóm.
 // Chờ thu gom thuộc Đóng gói (chủ shop 14/12, Task 693, như "Chờ lấy hàng" của Shopee): đơn chỉ sang Đang chuyển khi
 // hãng đã lấy hàng, nên in nhãn, đóng gói đều làm ở tab Đóng gói.
 func GroupLabels(g GroupKey) []LabelKey {
 	switch g {
 	case GroupConfirm:
-		return []LabelKey{LabelDraft, LabelNew, LabelAwaitingDiscountApproval, LabelAwaitingCustomer, LabelOutOfStock}
+		return []LabelKey{
+			LabelDraft, LabelNew, LabelAwaitingPayment, LabelAwaitingDiscountApproval, LabelAwaitingCustomer, LabelOutOfStock,
+		}
 	case GroupPack:
 		return []LabelKey{LabelConfirmed, LabelPacking, LabelPacked, LabelSending, LabelAwaitingPickup}
 	case GroupShip:
@@ -126,7 +128,7 @@ func StatusGroups() []StatusGroup {
 func StatusGroupLabels(g StatusGroup) []LabelKey {
 	switch g {
 	case StatusGroupNew:
-		return []LabelKey{LabelNew, LabelAwaitingDiscountApproval}
+		return []LabelKey{LabelNew, LabelAwaitingPayment, LabelAwaitingDiscountApproval}
 	case StatusGroupPacking:
 		return []LabelKey{LabelConfirmed, LabelPacking, LabelPacked, LabelSending}
 	case StatusGroupShipping:

@@ -28,22 +28,14 @@ export const DIRECTIONS = [
   { id: "xuat", label: "Xuất", value: "out" },
 ] as const;
 
-const SOURCES: readonly MoveSource[] = ["delivery", "supplier", "stocktake", "other"];
+const SOURCES: readonly MoveSource[] = ["delivery", "supplier", "stocktake", "other", "retail", "retail_return"];
 export const KIND_OPTIONS: readonly Choice[] = [
   ...SOURCES.map((s) => ({ id: s, label: MOVE_SOURCE_TEXT[s] })),
-  // "Bán lẻ", "Trả hàng": kiểu phiếu của hóa đơn quầy (kenh-ban.md, việc A8). StockMoveSource của API chưa có hai kiểu
-  // này nên còn khóa; máy chủ thêm ở việc A9 thì chuyển lên SOURCES.
-  ...[
-    "Bán lẻ",
-    "Trả hàng",
-    "Chuyển kho",
-    "Tặng kèm (Bán lẻ)",
-    "Bán sỉ",
-    "Bảo hành",
-    "Sửa chữa",
-    "Linh kiện",
-    "Combo",
-  ].map((label) => ({ id: label, label, locked: true })),
+  ...["Chuyển kho", "Tặng kèm (Bán lẻ)", "Bán sỉ", "Bảo hành", "Sửa chữa", "Linh kiện", "Combo"].map((label) => ({
+    id: label,
+    label,
+    locked: true,
+  })),
 ];
 
 /** Bộ lọc trong đường link; đổi bộ lọc không thêm một bước "quay lại". */

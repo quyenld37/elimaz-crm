@@ -21,12 +21,13 @@ var unknownLabels = map[Dimension]string{DimCareBy: "Chưa phân công", DimCarr
 
 const unknownLabel = "Không xác định"
 
-// statusLabels: chữ của 17 nhãn gộp (chú thích của orderview).
+// statusLabels: chữ của 18 nhãn gộp (chú thích của orderview).
 //
 //nolint:gochecknoglobals // bảng hằng chỉ đọc
 var statusLabels = map[orderview.LabelKey]string{
-	orderview.LabelDraft: "Nháp", orderview.LabelNew: "Mới", orderview.LabelAwaitingDiscountApproval: "Chờ duyệt giảm giá",
-	orderview.LabelAwaitingCustomer: "Chờ khách xác nhận", orderview.LabelOutOfStock: "Chờ hàng",
+	orderview.LabelDraft: "Nháp", orderview.LabelNew: "Mới", orderview.LabelAwaitingPayment: "Chờ chuyển khoản",
+	orderview.LabelAwaitingDiscountApproval: "Chờ duyệt giảm giá",
+	orderview.LabelAwaitingCustomer:         "Chờ khách xác nhận", orderview.LabelOutOfStock: "Chờ hàng",
 	orderview.LabelConfirmed: "Đã xác nhận", orderview.LabelPacking: "Đang đóng gói", orderview.LabelPacked: "Đã đóng gói",
 	orderview.LabelSending: "Đang gửi hãng", orderview.LabelAwaitingPickup: "Chờ thu gom", orderview.LabelShipping: "Đang chuyển",
 	orderview.LabelDeliveryFailed: "Thất bại", orderview.LabelReturning: "Đang hoàn",

@@ -31,9 +31,7 @@ export function fill(template: string, values: Values): string {
 }
 
 /** Loại phiếu máy chủ đang lưu mẫu của shop (PrintKind của API). */
-export type SavedPrintKey = "a4" | "a5" | "a4x4" | "k80" | "nhan" | "tra";
-/** "hoadon": Hóa đơn bán lẻ của quầy. Hợp đồng API chưa có loại này, nên mới in bằng mẫu gốc (kenh-ban.md, việc A9). */
-export type PrintKey = SavedPrintKey | "hoadon";
+export type PrintKey = "a4" | "a5" | "a4x4" | "k80" | "nhan" | "tra" | "hoadon";
 
 export interface PrintKind {
   key: PrintKey;

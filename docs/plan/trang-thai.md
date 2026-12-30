@@ -58,7 +58,7 @@ sửa ở module N thì sửa trước, rồi mới làm tiếp N+1.
 | 10 | CTV | 8/8 | ✅ 28/12 | 11/11 | ✅ 28/12 | ✅ 28/12, trên CI | Chưa bật chương trình: chờ chủ shop |
 | 11 | Website | 8/8 | ⬜ Chưa ghi nhận | 3/4 | ✅ 28/12 | ✅ 28/12, một phần | Đơn ghi website (WS-3). Trang thật chưa thử tạo, thu hồi khóa |
 | | **Cả 12 module** | **81/90** | | **69/76** | | | |
-| 12 | Kênh bán: bán tại quầy | 8/8 | ✅ A1 đến A8 chốt 30/12 | 0/6 | ⬜ | ⬜ | Màn giả A3 đến A8; máy chủ A9. Sàn chờ shop có gian hàng |
+| 12 | Kênh bán: bán tại quầy | 8/8 | ✅ A1 đến A8 chốt 30/12 | 5/6 | ⬜ | ⬜ | Máy chủ Q-1 đến Q-5 đã gộp; nối màn Q-6 xong trên nhánh, chờ gộp; còn Q-7 chạy thử trang thật. Sàn chờ shop có gian hàng |
 | 13 | Thanh toán trực tuyến | 6/6 | ✅ | 0/9 | ⬜ | ⬜ | Plan module và plan kỹ thuật duyệt 30/12; màn giả dựng xong, chủ shop chốt giao diện 30/12; đang làm máy chủ từ TT-1. TT-0 chờ tài khoản ngân hàng và OK tạo tài khoản SePay. Web làm ở phiên web |
 | | Live, Sổ kế toán, Tiền COD | 🔒 Khóa | | 🔒 Khóa | | | Chưa có plan kỹ thuật |
 
@@ -141,3 +141,4 @@ Mỗi dòng: ngày · làn · module, việc · làm gì · bằng chứng. Dòn
 - 30/12/2026 · điều phối · Thanh toán trực tuyến · chủ shop chốt VietQR tự xác nhận, duyệt nội dung và plan module (pull request 383, 384) · soát mã, viết `ky-thuat/thanh-toan-truc-tuyen-may-chu.md` (TT-0 đến TT-8) và `thanh-toan-truc-tuyen-man-hinh.md` · chưa code dòng nào; chờ chủ shop duyệt plan kỹ thuật và bốn điểm khác plan module.
 - 30/12/2026 · điều phối · Thanh toán trực tuyến · **chủ shop duyệt plan kỹ thuật và bốn điểm khác plan module** ("Duyệt, dựng màn"), sau khi xem mockup luồng (pull request 386) · bắt đầu Màn 1, nhánh `feat/thanh-toan-truc-tuyen-man`.
 - 30/12/2026 · điều phối · Thanh toán trực tuyến · **chủ shop chốt giao diện sáu màn Phần A** ("Chốt giao diện"), pull request 395 · bắt đầu máy chủ TT-1.
+- 30/12/2026 · làn A · Kênh bán · Q-6: các màn quầy gọi API thật, bỏ `pendingApi.ts` · quyền `pos.sell`, `pos.return`, `pos.shift`; sửa và lưu được mẫu Hóa đơn bán lẻ; Kho lọc được kiểu Bán lẻ, Trả hàng · nhánh `feat/kenh-ban-q6-noi-man`; tự bấm trọn luồng trên bản giả, số Kết ca cộng tay khớp · chưa thử với máy chủ thật, chưa in ra giấy.

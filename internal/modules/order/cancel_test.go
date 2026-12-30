@@ -511,3 +511,43 @@ func TestCancel_ReplayAfterCancel(t *testing.T) {
 		t.Errorf("đơn không mã gửi lại sau hủy: %+v, %v", res, err)
 	}
 }
+
+// payment_timeout (TT-2) chỉ hệ thống đặt, không kèm kiểu hủy: nhân viên, khách → ErrInvalidInput, đơn không đổi; hệ
+// thống → đơn chờ chuyển khoản hủy, bỏ lý do chờ, nhả hàng. Nhân viên hủy đơn đang chờ bằng lý do thường vẫn được.
+func TestCancel_PaymentTimeout_SystemOnly(t *testing.T) {
+	t.Parallel()
+	e := newM2Env(t)
+	o := e.awaitingPayment()
+	system := order.Actor{TenantID: e.tenant, Type: inventory.ActorSystem}
+	cancelAs := func(a order.Actor, kind string) (order.Order, error) {
+		return e.change(func(tx pgx.Tx, w order.Writer) (order.Order, error) {
+			return w.Cancel(t.Context(), tx, e.seller, o.ID, o.Version, kind, order.CancelPaymentTimeout, "", a, e.now())
+		})
+	}
+	for _, c := range []struct {
+		name string
+		a    order.Actor
+		kind string
+	}{
+		{"nhân viên", e.actor, ""},
+		{"nhân viên, kiểu Khách hủy", e.actor, order.CancelKindCustomer},
+		{"khách", order.Actor{TenantID: e.tenant, Type: inventory.ActorCustomer}, ""},
+		{"hệ thống kèm kiểu", system, order.CancelKindCustomer},
+	} {
+		if _, err := cancelAs(c.a, c.kind); !errors.Is(err, order.ErrInvalidInput) {
+			t.Errorf("%s: %v, muốn ErrInvalidInput", c.name, err)
+		}
+	}
+	if got := e.get(o.ID); got.Status != order.StatusNew || got.Version != o.Version {
+		t.Fatalf("đơn bị đổi: %s version %d", got.Status, got.Version)
+	}
+	got, err := cancelAs(system, "")
+	if err != nil || got.Status != order.StatusCancelled || got.PendingReason != "" || got.CancelReason == nil ||
+		*got.CancelReason != order.CancelPaymentTimeout {
+		t.Fatalf("hệ thống hủy: %v, %+v", err, got)
+	}
+	e.wantNoneHeld(o.ID)
+	if by := e.mustCancel(e.awaitingPayment()); by.Status != order.StatusCancelled || by.PendingReason != "" {
+		t.Errorf("nhân viên hủy đơn đang chờ: %s %q", by.Status, by.PendingReason)
+	}
+}

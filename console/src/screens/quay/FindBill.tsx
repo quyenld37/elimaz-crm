@@ -20,9 +20,8 @@ import {
   vnToday,
 } from "../../shared/khung";
 import { BillDetailHost } from "./BillDetail";
-import { BillRows, findCols } from "./BillList";
-import { BILL_PARAM, POS_KEYS, useDocList } from "./billParts";
-import { listPosSales } from "./pendingApi";
+import { BillRows, fetchBills, findCols } from "./BillList";
+import { BILL_PARAM, PHONE, POS_KEYS, useDocList } from "./billParts";
 
 const TEXT_ASK = "Bạn vui lòng điền ID hóa đơn hoặc Số điện thoại khách hàng";
 
@@ -39,7 +38,7 @@ export function FindBill() {
   const [form, setForm] = useState({ code: "", phone: "", day: "" });
   // Chỉ tìm khi bấm Tìm hoặc Enter, theo đúng chữ lúc bấm.
   const [asked, setAsked] = useState<{ code: string; phone: string; day: string } | null>(null);
-  const [missing, setMissing] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const [size, setSize] = useState("50");
   const filter = {
     ...(asked === null || asked.code === "" ? {} : { code: asked.code }),
@@ -47,16 +46,21 @@ export function FindBill() {
     ...dayRange(asked?.day ?? ""),
     limit: Number(size),
   };
-  const { pages, list } = useDocList(POS_KEYS.sales, filter, listPosSales, asked !== null);
+  const { pages, list } = useDocList(POS_KEYS.sales, filter, fetchBills, asked !== null);
   const rows = list.data?.items ?? [];
   const open = (id: string) => {
     change({ [BILL_PARAM]: id });
   };
   const find = () => {
     const next = { code: form.code.trim(), phone: cleanPhone(form.phone), day: form.day };
-    const empty = next.code === "" && next.phone === "";
-    setMissing(empty);
-    if (!empty) setAsked(next);
+    const why =
+      next.code === "" && next.phone === ""
+        ? TEXT_ASK
+        : next.phone !== "" && !PHONE.test(next.phone)
+          ? "SĐT chưa đúng: gõ đủ số, ví dụ 0987 112 233."
+          : null;
+    setProblem(why);
+    if (why === null) setAsked(next);
   };
   const onEnter = (e: React.KeyboardEvent) => {
     if (e.key === "Enter") find();
@@ -71,6 +75,7 @@ export function FindBill() {
             label="ID hóa đơn"
             placeholder="VD: DH260012"
             className="h-9 tabular-nums max-md:h-11"
+            maxLength={50}
             value={form.code}
             onChange={(e) => {
               setForm((f) => ({ ...f, code: e.target.value }));
@@ -106,9 +111,9 @@ export function FindBill() {
           <Button className="h-9 max-md:h-11" onClick={find}>
             <Search /> Tìm
           </Button>
-          {missing && (
+          {problem !== null && (
             <p role="alert" className="text-sm text-destructive sm:col-span-2 lg:col-span-4">
-              {TEXT_ASK}
+              {problem}
             </p>
           )}
         </div>

@@ -403,7 +403,8 @@ type Handler interface {
 	// ConfirmOrder implements confirmOrder operation.
 	//
 	// Xác nhận đơn mới hoặc chốt đơn nháp (cần địa chỉ đủ); chờ duyệt giảm
-	// giá → 422 needs_approval (Task M2-19).
+	// giá → 422 needs_approval; chờ khách chuyển khoản → 409 awaiting_payment (Task M2-19,
+	// TT-2).
 	//
 	// POST /api/v1/orders/{id}/confirm
 	ConfirmOrder(ctx context.Context, req *VersionRequest, params ConfirmOrderParams) (ConfirmOrderRes, error)
@@ -488,6 +489,12 @@ type Handler interface {
 	//
 	// GET /api/v1/flash-sales/counts
 	CountFlashSales(ctx context.Context) (CountFlashSalesRes, error)
+	// CountInvoiceVariants implements countInvoiceVariants operation.
+	//
+	// Số trên hai tab Ghép sản phẩm và Sản phẩm chưa ghép (HD-2).
+	//
+	// GET /api/v1/invoice/variants/counts
+	CountInvoiceVariants(ctx context.Context) (CountInvoiceVariantsRes, error)
 	// CountJobs implements countJobs operation.
 	//
 	// Số việc nền cần người xử lý theo trạng thái (dead, in_doubt, expired = Đã bỏ)
@@ -721,6 +728,13 @@ type Handler interface {
 	//
 	// POST /api/v1/reports/inventory/runs
 	CreateInventoryReportRun(ctx context.Context, req *CreateReportRunRequest, params CreateInventoryReportRunParams) (CreateInventoryReportRunRes, error)
+	// CreateInvoiceName implements createInvoiceName operation.
+	//
+	// Tên rỗng, quá 200 ký tự hay có ký tự điều khiển → 422 setting_out_of_range kèm
+	// field name.
+	//
+	// POST /api/v1/invoice/names
+	CreateInvoiceName(ctx context.Context, req *CreateInvoiceNameRequest, params CreateInvoiceNameParams) (CreateInvoiceNameRes, error)
 	// CreateLabelBatch implements createLabelBatch operation.
 	//
 	// In nhãn theo lô: nhóm vận đơn theo tài khoản hãng, mỗi nhóm một việc tải nhãn;
@@ -861,10 +875,11 @@ type Handler interface {
 	// CreateShipment implements createShipment operation.
 	//
 	// Quyền fulfillment.ship theo đích kho của tài khoản hãng. Đơn đã có vận đơn chưa
-	// hủy → shipment_exists. Đơn đổi chưa có phiếu cấn trừ tiền món trả → 409
-	// exchange_credit_pending (bỏ qua bằng skipExchangeCredit, Task 524). Bỏ qua mà đơn gốc
-	// đã chi hoa hồng cho CTV thì chỉ Chủ shop làm được; người khác → 409
-	// affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
+	// hủy → shipment_exists. Đơn chờ khách chuyển khoản → 409 awaiting_payment (TT-2).
+	// Đơn đổi chưa có phiếu cấn trừ tiền món trả → 409 exchange_credit_pending (bỏ
+	// qua bằng skipExchangeCredit, Task 524). Bỏ qua mà đơn gốc đã chi hoa hồng cho CTV thì
+	// chỉ Chủ shop làm được; người khác → 409 affiliate_commission_paid kèm
+	// paidCommissionAmount (CTV-9).
 	//
 	// POST /api/v1/orders/{id}/shipments
 	CreateShipment(ctx context.Context, req *CreateShipmentRequest, params CreateShipmentParams) (CreateShipmentRes, error)
@@ -2424,6 +2439,12 @@ type Handler interface {
 	//
 	// GET /api/v1/reports/inventory/runs
 	ListInventoryReportRuns(ctx context.Context, params ListInventoryReportRunsParams) (ListInventoryReportRunsRes, error)
+	// ListInvoiceNames implements listInvoiceNames operation.
+	//
+	// Tên xuất hóa đơn, tên mới trước, kèm số sản phẩm đang ghép (HD-2).
+	//
+	// GET /api/v1/invoice/names
+	ListInvoiceNames(ctx context.Context, params ListInvoiceNamesParams) (ListInvoiceNamesRes, error)
 	// ListInvoiceProviders implements listInvoiceProviders operation.
 	//
 	// Các hãng hóa đơn điện tử bật ở máy chủ này (bản thử: "Hãng thử"; rỗng khi
@@ -2431,6 +2452,12 @@ type Handler interface {
 	//
 	// GET /api/v1/invoice/providers
 	ListInvoiceProviders(ctx context.Context) (ListInvoiceProvidersRes, error)
+	// ListInvoiceVariants implements listInvoiceVariants operation.
+	//
+	// Sản phẩm của mẫu chưa xóa, mẫu mới trước. nextCursor vắng mặt là hết.
+	//
+	// GET /api/v1/invoice/variants
+	ListInvoiceVariants(ctx context.Context, params ListInvoiceVariantsParams) (ListInvoiceVariantsRes, error)
 	// ListJobs implements listJobs operation.
 	//
 	// Việc nền cần người xử lý của tenant người gọi (không có payload).
@@ -3069,6 +3096,12 @@ type Handler interface {
 	//
 	// PUT /api/v1/invoice/settings
 	PutInvoiceSettings(ctx context.Context, req *PutInvoiceSettingsRequest, params PutInvoiceSettingsParams) (PutInvoiceSettingsRes, error)
+	// PutInvoiceVariantName implements putInvoiceVariantName operation.
+	//
+	// Tên đã tắt → 409 invoice_name_inactive; sản phẩm hay tên không có → 404 not_found.
+	//
+	// PUT /api/v1/invoice/variants/{variantId}/name
+	PutInvoiceVariantName(ctx context.Context, req *PutInvoiceVariantNameRequest, params PutInvoiceVariantNameParams) (PutInvoiceVariantNameRes, error)
 	// PutLoyaltySettings implements putLoyaltySettings operation.
 	//
 	// Ô ngoài khoảng → 422 setting_out_of_range kèm field. earnUnit 1.000 đến 10.000.000;
@@ -3676,7 +3709,8 @@ type Handler interface {
 	SetCustomerDoNotContact(ctx context.Context, req *SetCustomerDoNotContactRequest, params SetCustomerDoNotContactParams) (SetCustomerDoNotContactRes, error)
 	// SetOrderPending implements setOrderPending operation.
 	//
-	// Đặt hoặc bỏ lý do chờ của đơn mới (chờ khách, hết hàng) (Task M2-19).
+	// Đặt hoặc bỏ lý do chờ của đơn mới (chờ khách, hết hàng); đơn chờ khách
+	// chuyển khoản → 409 awaiting_payment (Task M2-19, TT-2).
 	//
 	// POST /api/v1/orders/{id}/pending
 	SetOrderPending(ctx context.Context, req *SetOrderPendingRequest, params SetOrderPendingParams) (SetOrderPendingRes, error)
@@ -3863,6 +3897,13 @@ type Handler interface {
 	//
 	// POST /api/v1/identity/users/{id}/unlock
 	UnlockStaff(ctx context.Context, params UnlockStaffParams) (UnlockStaffRes, error)
+	// UnmatchInvoiceVariants implements unmatchInvoiceVariants operation.
+	//
+	// Hủy ghép các sản phẩm được chọn (tối đa 200); dòng chưa ghép thì bỏ qua
+	// (HD-2).
+	//
+	// POST /api/v1/invoice/variants/unmatch
+	UnmatchInvoiceVariants(ctx context.Context, req *UnmatchInvoiceVariantsRequest, params UnmatchInvoiceVariantsParams) (UnmatchInvoiceVariantsRes, error)
 	// UnpublishProducts implements unpublishProducts operation.
 	//
 	// Ẩn lại sản phẩm đang bán (về nháp); đơn cũ giữ giá, tên lúc đặt (Task 261).
@@ -4032,6 +4073,14 @@ type Handler interface {
 	//
 	// PUT /api/v1/fulfillment-settings
 	UpdateFulfillmentSettings(ctx context.Context, req *UpdateFulfillmentSettingsRequest, params UpdateFulfillmentSettingsParams) (UpdateFulfillmentSettingsRes, error)
+	// UpdateInvoiceName implements updateInvoiceName operation.
+	//
+	// Tắt tên (active false) thì gỡ mọi sản phẩm đang ghép tên đó trong cùng
+	// transaction; unmatched là số đã gỡ. Tên mới trùng tên khác → 409 invoice_name_taken;
+	// tên sai luật → 422 setting_out_of_range kèm field name; mã lạ → 404 not_found.
+	//
+	// PATCH /api/v1/invoice/names/{id}
+	UpdateInvoiceName(ctx context.Context, req *UpdateInvoiceNameRequest, params UpdateInvoiceNameParams) (UpdateInvoiceNameRes, error)
 	// UpdateMyAccount implements updateMyAccount operation.
 	//
 	// Email, phone rỗng là xóa. Tên rỗng, email sai dạng, tài khoản chủ bỏ email → 422

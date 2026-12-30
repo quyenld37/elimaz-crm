@@ -345,6 +345,8 @@ func otherSearch() map[string]string {
 		"getInventoryStock": product, "getInventoryStockTotals": product, "getInventoryMovements": product,
 		"listCoupons": promo, "listPromotionPrograms": promo, "listWebCampaigns": promo, "listCampaignTargets": promo,
 		"listSuppliers":            "tìm nhà cung cấp",
+		"listInvoiceNames":         "tìm tên xuất hóa đơn",
+		"listInvoiceVariants":      product,
 		"listAdminUnits":           "tìm tỉnh, xã",
 		"listReplyTemplates":       "tìm mẫu trả lời",
 		"listLiveComments":         "tìm trong chữ bình luận, chữ đó hiện nguyên trên màn",

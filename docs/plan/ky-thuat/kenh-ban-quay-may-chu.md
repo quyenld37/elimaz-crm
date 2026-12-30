@@ -307,6 +307,10 @@ bảng "Khác với `pendingApi.ts`"; mở khóa sửa mẫu "Hóa đơn bán l�
 chi tiết đơn; bỏ `qa/fakeQuay.ts` khỏi đường chạy thật (giữ cho `dev:gia`). Kiểm: `tsc`, `eslint`, `vitest`; xem ở
 1512, 768, 375.
 
+Đã làm 30/12. Khác plan: nhãn kênh Cửa hàng ở chi tiết đơn đã có từ Q-1; Báo cáo kết ca (và trang Báo cáo chứa nó) theo
+`pos.shift` như route, không theo quyền Doanh thu; màn Trả hàng cần thêm `pos.sell` vì mở, tìm hóa đơn đọc `/pos/sales`.
+Danh sách chỗ màn khác bản đã chốt: `../kenh-ban.md`, việc A9.
+
 ## Q-7. Chạy thử trọn luồng trên trang thật
 
 Cần chủ shop OK deploy. Trên `crm.elimaz.com.vn` bằng Chrome của chủ shop: mở ca → bán tiền mặt → bán chuyển khoản có

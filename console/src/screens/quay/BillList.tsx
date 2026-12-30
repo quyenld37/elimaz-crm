@@ -5,6 +5,8 @@ import { Link } from "react-router";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { listPosSales, type PosBill, type PosBillLine } from "../../api";
+import { unwrap } from "../../app/errors";
 import { CodeLink, LockedMenu, LockedTabs, Money, formatCount, formatMoney, listTime } from "../../shared/khung";
 import {
   Buyer,
@@ -17,11 +19,14 @@ import {
   payLines,
   priceCols,
   type DocCol,
+  type DocQuery,
 } from "./billParts";
 import { DocScreen } from "./DocScreen";
-import { listPosSales, type PosBill, type PosBillLine } from "./pendingApi";
 
 const TAB = "flex-none px-3 after:bg-primary data-active:text-primary-strong";
+
+/** Một trang hóa đơn bán lẻ, mới nhất trước. */
+export const fetchBills = (query: DocQuery) => unwrap(listPosSales({ query }));
 
 const RIGHT = "text-right";
 type Col = DocCol<PosBill, PosBillLine>;
@@ -186,7 +191,7 @@ export function BillList() {
         title: "Không có hóa đơn nào",
         text: "Thử chọn khoảng thời gian dài hơn, hoặc bấm Thêm mới để lập hóa đơn.",
       }}
-      fetch={listPosSales}
+      fetch={fetchBills}
       actions={
         <>
           <LockedMenu

@@ -479,3 +479,24 @@ func (e *shipEnv) timedOutShipment() fulfillment.Shipment {
 	e.drain()
 	return s
 }
+
+// holdForPayment đưa đơn id về mới, chờ khách chuyển khoản (TT-2).
+func (e *shipEnv) holdForPayment(id uuid.UUID) {
+	e.t.Helper()
+	e.ownerExec(`UPDATE ord.orders SET status = 'new', confirmed_at = NULL, confirmed_by = NULL,
+		pending_reason = 'awaiting_payment' WHERE id = $1`, id)
+}
+
+// Đơn chờ khách chuyển khoản không gửi hãng được: ErrAwaitingPayment (không phải ErrOrderNotShippable), không vận đơn.
+func TestLockShippable_AwaitingPayment(t *testing.T) {
+	t.Parallel()
+	e := newShipEnv(t)
+	o, _ := e.order(1)
+	e.holdForPayment(o.ID)
+	if _, err := e.ship(fulfillment.ShipInput{OrderID: o.ID, CarrierAccountID: e.account}); !errors.Is(err, order.ErrAwaitingPayment) {
+		t.Fatalf("gửi đơn chờ chuyển khoản: %v, muốn ErrAwaitingPayment", err)
+	}
+	if n := e.count("SELECT count(*) FROM fulfillment.shipments WHERE order_id = $1", o.ID); n != 0 {
+		t.Errorf("%d vận đơn, muốn 0", n)
+	}
+}

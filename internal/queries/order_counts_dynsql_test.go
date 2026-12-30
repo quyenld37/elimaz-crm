@@ -101,7 +101,7 @@ func (c *countSeed) listLen(t *testing.T, tx pgx.Tx, f queries.OrderFilter) int6
 	return int64(len(rows))
 }
 
-// Số đếm theo nhãn (Task 576): mỗi nhãn bằng đúng số dòng của OrderList lọc nhãn đó (cùng bộ lọc), đủ 17 nhãn, tổng
+// Số đếm theo nhãn (Task 576): mỗi nhãn bằng đúng số dòng của OrderList lọc nhãn đó (cùng bộ lọc), đủ 18 nhãn, tổng
 // bằng danh sách không lọc; bộ lọc khác (kênh) áp như danh sách; đơn của người bán khác, tenant khác không tính.
 func TestOrderLabelCounts(t *testing.T) {
 	t.Parallel()
@@ -136,6 +136,29 @@ func TestOrderLabelCounts(t *testing.T) {
 		return nil
 	})
 	c.checkOtherTenant(t)
+}
+
+// Đơn chờ khách chuyển khoản (TT-2) đếm ở nhãn riêng, không còn ở Mới; số đếm bằng danh sách lọc nhãn đó, tổng không đổi.
+func TestCountOrders_AwaitingPayment(t *testing.T) {
+	t.Parallel()
+	c := newCountSeed(t)
+	c.staff.ExecSQL(t, c.tenant, "UPDATE ord.orders SET pending_reason = 'awaiting_payment' WHERE id = $1", c.webOrder)
+	c.read(t, c.tenant, func(tx pgx.Tx) error {
+		got := c.labelCounts(t, tx, queries.OrderFilter{})
+		for l, want := range map[orderview.LabelKey]int64{orderview.LabelAwaitingPayment: 1, orderview.LabelNew: 1} {
+			if n := c.listLen(t, tx, queries.OrderFilter{Labels: []orderview.LabelKey{l}}); got[l] != want || n != want {
+				t.Errorf("nhãn %s: đếm %d, danh sách %d, muốn %d", l, got[l], n, want)
+			}
+		}
+		var total int64
+		for _, n := range got {
+			total += n
+		}
+		if total != 10 {
+			t.Errorf("tổng %d, muốn 10", total)
+		}
+		return nil
+	})
 }
 
 // checkOtherTenant: tenant B (không có đơn) đếm theo người bán own của A ra mọi nhãn 0.

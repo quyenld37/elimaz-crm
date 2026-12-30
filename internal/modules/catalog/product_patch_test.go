@@ -29,6 +29,7 @@ func TestProductPatch_Forbidden(t *testing.T) {
 		{"mô tả", func(p *Product) { p.Description = "" }, true, false},
 		{"số đo", func(p *Product) { p.Measure = MeasureMm{Length: mm(730)} }, true, false},
 		{"bỏ số đo", func(p *Product) { p.Measure = MeasureMm{} }, true, false},
+		{"đơn vị tính", func(p *Product) { p.Unit = "Bộ" }, true, false},
 		{"bài viết", func(p *Product) { p.Article = nil }, true, false},
 		{"tên và trạng thái", func(p *Product) { p.Name, p.Status = "Váy xanh", StatusDraft }, true, true},
 	} {

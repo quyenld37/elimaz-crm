@@ -84,7 +84,8 @@ var lockOrderFrame = map[string][]string{
 	},
 	"12a": {"reporting.report_runs", "reporting.stock_snapshot_days", "reporting.stock_daily_snapshots"},
 	"12c": {"platform.settings"},
-	"12e": {"invoice.entities", "invoice.invoices"}, // Hóa đơn điện tử (HD-1 viết trước; invoice.invoices tạo ở HD-3)
+	// Hóa đơn điện tử (HD-1 viết trước; invoice.invoices tạo ở HD-3; tên và ghép sản phẩm ở HD-2).
+	"12e": {"invoice.entities", "invoice.names", "invoice.variant_names", "invoice.invoices"},
 	"13":  {"platform.data_deletion_requests", "platform.idempotency_keys", "platform.jobs"},
 }
 

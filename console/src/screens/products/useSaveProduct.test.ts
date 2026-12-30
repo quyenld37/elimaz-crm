@@ -26,6 +26,7 @@ const PRODUCT = {
   article: [],
   status: "draft",
   version: 1,
+  unit: "Chiếc",
   images: [],
   variants: [
     {

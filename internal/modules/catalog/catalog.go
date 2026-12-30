@@ -92,10 +92,18 @@ type ProductInput struct {
 	Article                 json.RawMessage
 	Status                  ProductStatus
 	Measure                 MeasureMm
-	Variants                []VariantInput
+	// Unit: đơn vị tính in trên hóa đơn điện tử (HD-2); nil → DefaultUnit, "" là chưa có đơn vị tính.
+	Unit     *string
+	Variants []VariantInput
 
 	CheckShelf bool
 }
+
+// DefaultUnit là đơn vị tính của mẫu khi người tạo không nhập (mặc định của cột catalog.products.unit, migration 0897).
+const DefaultUnit = "Chiếc"
+
+// MaxUnit là số ký tự tối đa của đơn vị tính (CHECK ở migration 0897).
+const MaxUnit = 50
 
 // Giới hạn của mỗi số đo (mm = cm một chữ số thập phân: 0,1–1000,0 cm; CHECK ở
 // migrations/0541_catalog_product_measure_mm.sql).
@@ -127,6 +135,8 @@ type ProductPatch struct {
 	Article           *json.RawMessage
 	Status            *ProductStatus
 	Measure           *MeasureMm
+	// Unit: đơn vị tính (HD-2); "" bỏ đơn vị tính.
+	Unit *string
 
 	KeepStatus, KeepFields bool
 	CheckShelf             bool
@@ -139,7 +149,7 @@ func (p ProductPatch) forbidden(before, after Product) bool {
 	}
 	sameArticle := len(before.Article)+len(after.Article) == 0 || reflect.DeepEqual(before.Article, after.Article)
 	return p.KeepFields && (after.Name != before.Name || after.Description != before.Description || !sameArticle ||
-		!reflect.DeepEqual(before.Measure, after.Measure))
+		!reflect.DeepEqual(before.Measure, after.Measure) || after.Unit != before.Unit)
 }
 
 // VariantPatch là phần sửa của biến thể; trường nil giữ nguyên. ColorHex "" bỏ màu hex; ClearCostPrice bỏ giá nhập
@@ -160,8 +170,10 @@ type Product struct {
 	Article                 []ArticleBlock
 	Status                  ProductStatus
 	Measure                 MeasureMm
-	Version                 int64
-	Variants                []Variant
+	// Unit: đơn vị tính in trên hóa đơn điện tử; "" là chưa có.
+	Unit     string
+	Version  int64
+	Variants []Variant
 }
 
 // Variant là một biến thể. ColorHex rỗng là không có.

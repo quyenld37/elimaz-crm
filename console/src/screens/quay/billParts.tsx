@@ -1,10 +1,12 @@
 // Mảnh chung của các danh sách bán tại quầy (Bán lẻ, Tìm hóa đơn, Trả hàng): bảng mỗi sản phẩm một dòng như Nhanh, ô sản
 // phẩm, ô khách, bộ lọc và trang của danh sách.
 import type { ReactNode } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "cn";
+import { getCurrentPosShift, getPosSale, type ListPosSalesData, type PosBill, type ProductCover } from "../../api";
+import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import {
   Money,
@@ -13,15 +15,30 @@ import {
   displayPhone,
   formatCount,
   formatMoney,
+  thumbSrc,
   useCursors,
   useDebounced,
 } from "../../shared/khung";
-import type { Page, PosBill, PosBillQuery } from "./pendingApi";
 
 /** Chủ đề truy vấn: lệnh bán, trả hàng, kết ca xong thì làm mới theo các khóa này. */
 export const POS_KEYS = { sales: "pos.sales", returns: "pos.returns", shifts: "pos.shifts" } as const;
-/** Ca đang mở của người đang đăng nhập. */
+/** Ca đang mở của quầy. */
 export const SHIFT_KEY = queryKey("pos.shift");
+export const shiftQuery = queryOptions({ queryKey: SHIFT_KEY, queryFn: () => unwrap(getCurrentPosShift()) });
+/** Một hóa đơn đã lưu. */
+export const billQuery = (id: string) =>
+  queryOptions({
+    queryKey: queryKey(POS_KEYS.sales, "one", id),
+    queryFn: () => unwrap(getPosSale({ path: { id } })),
+  });
+
+/** Bộ lọc của danh sách hóa đơn; danh sách phiếu trả lọc cùng tham số. SĐT, tên khách không ghi vào log. */
+export type DocQuery = NonNullable<ListPosSalesData["query"]>;
+export interface DocPage<T> {
+  items: T[];
+  /** Còn thì chưa phải hết danh sách. */
+  nextCursor?: string;
+}
 /** Đường các màn của quầy. */
 export const BILLS_PATH = "/kenh-ban/ban-le";
 export const FIND_PATH = "/kenh-ban/tim-hoa-don";
@@ -29,6 +46,9 @@ export const RETURNS_PATH = "/kenh-ban/tra-hang";
 export const SHIFT_REPORT_PATH = "/bao-cao/ket-ca";
 /** Tham số trên đường link mở chi tiết hóa đơn tại chỗ (chỉ là mã, không có tên hay SĐT). */
 export const BILL_PARAM = "hd";
+
+/** SĐT đủ số, đã bỏ khoảng trắng, chấm, gạch (cleanPhone). */
+export const PHONE = /^\+?\d{8,15}$/u;
 
 export interface DocCol<Row, Line> {
   id: string;
@@ -140,11 +160,11 @@ export function DocTable<Row extends { id: string }, Line extends { id: string }
 export function Goods({
   l,
 }: {
-  l: { name: string; color: string; size: string; sku: string; thumbnail?: string | undefined };
+  l: { name: string; color: string; size: string; sku: string; thumbnail?: ProductCover };
 }) {
   return (
     <div className="flex min-w-0 items-center gap-2.5">
-      <Thumb src={l.thumbnail} />
+      <Thumb src={thumbSrc(l.thumbnail)} />
       <div className="min-w-0">
         <div className="line-clamp-2">{l.name}</div>
         <div className="text-xs break-all text-foreground-mid">
@@ -210,8 +230,8 @@ export function useDocFilter(texts: { code: string; customer: string; product: s
 /** Một trang của danh sách chứng từ quầy theo bộ lọc; đổi bộ lọc là về trang đầu, đổi trang thì giữ dòng cũ mờ đi. */
 export function useDocList<T>(
   topic: string,
-  filter: Omit<PosBillQuery, "cursor">,
-  fetch: (q: PosBillQuery) => Promise<Page<T>>,
+  filter: Omit<DocQuery, "cursor">,
+  fetch: (q: DocQuery) => Promise<DocPage<T>>,
   enabled = true,
 ) {
   const pages = useCursors(filter);

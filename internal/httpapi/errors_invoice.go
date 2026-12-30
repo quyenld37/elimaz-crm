@@ -15,6 +15,8 @@ const (
 	codeInvoiceProviderUnknown = "invoice_provider_unknown"
 	codeInvoiceTaxCodeInvalid  = "invoice_tax_code_invalid"
 	codeInvoiceSeriesInvalid   = "invoice_series_invalid"
+	codeInvoiceNameTaken       = "invoice_name_taken"
+	codeInvoiceNameInactive    = "invoice_name_inactive"
 )
 
 func invoiceError(err error) (status int, code string, ok bool) {
@@ -28,6 +30,10 @@ func invoiceError(err error) (status int, code string, ok bool) {
 		{invoice.ErrTaxCodeInvalid, http.StatusUnprocessableEntity, codeInvoiceTaxCodeInvalid},
 		{invoice.ErrSeriesInvalid, http.StatusUnprocessableEntity, codeInvoiceSeriesInvalid},
 		{invoice.ErrKeysMissing, http.StatusServiceUnavailable, codeKeysMissing},
+		{invoice.ErrNameTaken, http.StatusConflict, codeInvoiceNameTaken},
+		{invoice.ErrNameInactive, http.StatusConflict, codeInvoiceNameInactive},
+		{invoice.ErrNameNotFound, http.StatusNotFound, codeNotFound},
+		{invoice.ErrVariantNotFound, http.StatusNotFound, codeNotFound},
 	})
 }
 

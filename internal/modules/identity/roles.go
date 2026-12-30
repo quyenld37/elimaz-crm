@@ -451,7 +451,6 @@ func permissionLabels() map[Permission][3]string {
 		"cash.statements.import":              {groupShipping, "Nhập bảng kê COD", ""},
 		"cash.statements.confirm":             {groupShipping, "Chốt bảng kê COD", ""},
 		"cash.adjust":                         {groupShipping, "Điều chỉnh sổ COD", ""},
-		"cash.payments.record":                {groupShipping, "Ghi phiếu thu, cọc", ""},
 		"cash.refunds.record":                 {groupShipping, "Ghi phiếu chi hoàn tiền", ""},
 		"cash.refunds.waive":                  {groupShipping, "Đóng khoản hoàn không hoàn tiền", ""},
 		"inventory.aged.read":                 {groupInventory, "Xem hàng giữ quá hạn", ScopeWarehouse},
@@ -466,21 +465,24 @@ func permissionLabels() map[Permission][3]string {
 		"identity.service_keys.manage":        {groupAdmin, "Quản lý khóa cho website", ""},
 		"identity.view_limits.manage":         {groupAdmin, "Phân quyền xem dữ liệu", ""},
 	}
-	maps.Copy(labels, settingsPermissionLabels())
 	maps.Copy(labels, chatPermissionLabels())
 	maps.Copy(labels, carePermissionLabels())
 	maps.Copy(labels, reportPermissionLabels())
 	maps.Copy(labels, launchPermissionLabels())
 	maps.Copy(labels, splitPermissionLabels())
 	maps.Copy(labels, splitStockPermissionLabels())
+	maps.Copy(labels, invoicePermissionLabels())
 	return labels
 }
 
-// settingsPermissionLabels là nhãn quyền cài đặt hóa đơn điện tử (HD-1) và thanh toán trực tuyến (TT-3).
-func settingsPermissionLabels() map[Permission][3]string {
+// invoicePermissionLabels là nhãn của quyền Hóa đơn điện tử (HD-1, HD-2) và thu tiền khách (phiếu thu, thanh toán
+// trực tuyến TT-3); quyền mới của hai phần này thêm dòng ở đây.
+func invoicePermissionLabels() map[Permission][3]string {
 	return map[Permission][3]string{
 		"invoice.settings.manage": {groupShipping, "Cài đặt hóa đơn điện tử", ""},
+		"invoice.product.manage":  {groupShipping, "Danh sách sản phẩm xuất hóa đơn điện tử", ""},
 		"payment.settings.manage": {groupShipping, "Cài đặt thanh toán trực tuyến, tài khoản nhận tiền", ""},
+		"cash.payments.record":    {groupShipping, "Ghi phiếu thu, cọc", ""},
 	}
 }
 

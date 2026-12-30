@@ -23,6 +23,14 @@ var (
 	ErrSeriesInvalid = errors.New("invoice: ký hiệu hóa đơn sai dạng")
 	// ErrKeysMissing là tiến trình không có FIELD_ENC_KEYS mà cần niêm, mở mật khẩu hãng.
 	ErrKeysMissing = errors.New("invoice: chưa cấu hình khóa mã hóa trường")
+	// ErrNameTaken là tên xuất hóa đơn trùng tên đã có (không phân biệt hoa thường, khoảng trắng; có phân biệt dấu).
+	ErrNameTaken = errors.New("invoice: tên xuất hóa đơn đã có")
+	// ErrNameInactive là ghép sản phẩm vào tên xuất hóa đơn đã tắt.
+	ErrNameInactive = errors.New("invoice: tên xuất hóa đơn đã tắt")
+	// ErrNameNotFound là tên xuất hóa đơn không có trong shop.
+	ErrNameNotFound = errors.New("invoice: không có tên xuất hóa đơn")
+	// ErrVariantNotFound là sản phẩm (màu, size) cần ghép không có, đã xóa hoặc của người bán khác.
+	ErrVariantNotFound = errors.New("invoice: không có sản phẩm cần ghép")
 )
 
 // SettingOutOfRangeError là chi tiết của ErrSettingOutOfRange: tên ô (như trong hợp đồng API).

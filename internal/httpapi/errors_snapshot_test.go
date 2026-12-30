@@ -393,6 +393,7 @@ func domainErrorSnapshot() []snapshotCase {
 		{"order.ErrCampaignChanged", order.ErrCampaignChanged, http.StatusConflict, "campaign_changed"},
 		{"order.CampaignChangedError", &order.CampaignChangedError{}, http.StatusConflict, "campaign_changed"},
 		{"order.ErrAddressIncomplete", order.ErrAddressIncomplete, http.StatusUnprocessableEntity, "address_incomplete"},
+		{"order.ErrAwaitingPayment", order.ErrAwaitingPayment, http.StatusConflict, "awaiting_payment"},
 		{"order.ErrNeedsApproval", order.ErrNeedsApproval, http.StatusUnprocessableEntity, "needs_approval"},
 		{"order.ErrDiscountNeedsApproval", order.ErrDiscountNeedsApproval, http.StatusForbidden, "discount_needs_approval"},
 		{"order.ErrVariantNotFound", order.ErrVariantNotFound, http.StatusUnprocessableEntity, "variant_not_found"},
@@ -605,6 +606,10 @@ func domainErrorSnapshot() []snapshotCase {
 		{"invoice.ErrTaxCodeInvalid", invoice.ErrTaxCodeInvalid, http.StatusUnprocessableEntity, "invoice_tax_code_invalid"},
 		{"invoice.ErrSeriesInvalid", invoice.ErrSeriesInvalid, http.StatusUnprocessableEntity, "invoice_series_invalid"},
 		{"invoice.ErrKeysMissing", invoice.ErrKeysMissing, http.StatusServiceUnavailable, "keys_missing"},
+		{"invoice.ErrNameTaken", invoice.ErrNameTaken, http.StatusConflict, "invoice_name_taken"},
+		{"invoice.ErrNameInactive", invoice.ErrNameInactive, http.StatusConflict, "invoice_name_inactive"},
+		{"invoice.ErrNameNotFound", invoice.ErrNameNotFound, http.StatusNotFound, "not_found"},
+		{"invoice.ErrVariantNotFound", invoice.ErrVariantNotFound, http.StatusNotFound, "not_found"},
 	}
 }
 
@@ -717,6 +722,7 @@ func domainErrorMembership() []membershipCase {
 		{"orderError", orderError, order.ErrDiscountForbidden},
 		{"orderError", orderError, order.ErrPriceForbidden},
 		{"orderError", orderError, order.ErrAddressIncomplete},
+		{"orderError", orderError, order.ErrAwaitingPayment},
 		{"orderError", orderError, order.ErrNeedsApproval},
 		{"orderError", orderError, order.ErrDiscountNeedsApproval},
 		{"orderError", orderError, order.ErrVariantNotFound},
@@ -937,5 +943,9 @@ func domainErrorMembership() []membershipCase {
 		{"invoiceError", invoiceError, invoice.ErrTaxCodeInvalid},
 		{"invoiceError", invoiceError, invoice.ErrSeriesInvalid},
 		{"invoiceError", invoiceError, invoice.ErrKeysMissing},
+		{"invoiceError", invoiceError, invoice.ErrNameTaken},
+		{"invoiceError", invoiceError, invoice.ErrNameInactive},
+		{"invoiceError", invoiceError, invoice.ErrNameNotFound},
+		{"invoiceError", invoiceError, invoice.ErrVariantNotFound},
 	}
 }

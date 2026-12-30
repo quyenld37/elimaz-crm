@@ -217,6 +217,9 @@ import type {
   CountFlashSalesData,
   CountFlashSalesErrors,
   CountFlashSalesResponses,
+  CountInvoiceVariantsData,
+  CountInvoiceVariantsErrors,
+  CountInvoiceVariantsResponses,
   CountJobsData,
   CountJobsErrors,
   CountJobsResponses,
@@ -319,6 +322,9 @@ import type {
   CreateInventoryReportRunData,
   CreateInventoryReportRunErrors,
   CreateInventoryReportRunResponses,
+  CreateInvoiceNameData,
+  CreateInvoiceNameErrors,
+  CreateInvoiceNameResponses,
   CreateLabelBatchData,
   CreateLabelBatchErrors,
   CreateLabelBatchResponses,
@@ -1035,9 +1041,15 @@ import type {
   ListInventoryReportRunsData,
   ListInventoryReportRunsErrors,
   ListInventoryReportRunsResponses,
+  ListInvoiceNamesData,
+  ListInvoiceNamesErrors,
+  ListInvoiceNamesResponses,
   ListInvoiceProvidersData,
   ListInvoiceProvidersErrors,
   ListInvoiceProvidersResponses,
+  ListInvoiceVariantsData,
+  ListInvoiceVariantsErrors,
+  ListInvoiceVariantsResponses,
   ListJobsData,
   ListJobsErrors,
   ListJobsResponses,
@@ -1311,6 +1323,9 @@ import type {
   PutInvoiceSettingsData,
   PutInvoiceSettingsErrors,
   PutInvoiceSettingsResponses,
+  PutInvoiceVariantNameData,
+  PutInvoiceVariantNameErrors,
+  PutInvoiceVariantNameResponses,
   PutLoyaltySettingsData,
   PutLoyaltySettingsErrors,
   PutLoyaltySettingsResponses,
@@ -1633,6 +1648,9 @@ import type {
   UnlockStaffData,
   UnlockStaffErrors,
   UnlockStaffResponses,
+  UnmatchInvoiceVariantsData,
+  UnmatchInvoiceVariantsErrors,
+  UnmatchInvoiceVariantsResponses,
   UnpublishProductsData,
   UnpublishProductsErrors,
   UnpublishProductsResponses,
@@ -1708,6 +1726,9 @@ import type {
   UpdateFulfillmentSettingsData,
   UpdateFulfillmentSettingsErrors,
   UpdateFulfillmentSettingsResponses,
+  UpdateInvoiceNameData,
+  UpdateInvoiceNameErrors,
+  UpdateInvoiceNameResponses,
   UpdateMyAccountData,
   UpdateMyAccountErrors,
   UpdateMyAccountResponses,
@@ -2667,6 +2688,110 @@ export const listInvoiceProviders = <ThrowOnError extends boolean = false>(
   (options?.client ?? client).get<ListInvoiceProvidersResponses, ListInvoiceProvidersErrors, ThrowOnError>({
     url: "/api/v1/invoice/providers",
     ...options,
+  });
+
+/**
+ * Tên xuất hóa đơn, tên mới trước, kèm số sản phẩm đang ghép (HD-2)
+ */
+export const listInvoiceNames = <ThrowOnError extends boolean = false>(
+  options?: Options<ListInvoiceNamesData, ThrowOnError>,
+): RequestResult<ListInvoiceNamesResponses, ListInvoiceNamesErrors, ThrowOnError> =>
+  (options?.client ?? client).get<ListInvoiceNamesResponses, ListInvoiceNamesErrors, ThrowOnError>({
+    url: "/api/v1/invoice/names",
+    ...options,
+  });
+
+/**
+ * Thêm tên xuất hóa đơn; trùng tên đã có (không phân biệt hoa thường, khoảng trắng; có phân biệt dấu) → 409 invoice_name_taken (HD-2)
+ *
+ * Tên rỗng, quá 200 ký tự hay có ký tự điều khiển → 422 setting_out_of_range kèm field name.
+ */
+export const createInvoiceName = <ThrowOnError extends boolean = false>(
+  options: Options<CreateInvoiceNameData, ThrowOnError>,
+): RequestResult<CreateInvoiceNameResponses, CreateInvoiceNameErrors, ThrowOnError> =>
+  (options.client ?? client).post<CreateInvoiceNameResponses, CreateInvoiceNameErrors, ThrowOnError>({
+    url: "/api/v1/invoice/names",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Sửa tên, bật tắt tên xuất hóa đơn khi version còn khớp (sai → 409 version_conflict) (HD-2)
+ *
+ * Tắt tên (active false) thì gỡ mọi sản phẩm đang ghép tên đó trong cùng transaction; unmatched là số đã gỡ. Tên
+ * mới trùng tên khác → 409 invoice_name_taken; tên sai luật → 422 setting_out_of_range kèm field name; mã lạ → 404
+ * not_found.
+ *
+ */
+export const updateInvoiceName = <ThrowOnError extends boolean = false>(
+  options: Options<UpdateInvoiceNameData, ThrowOnError>,
+): RequestResult<UpdateInvoiceNameResponses, UpdateInvoiceNameErrors, ThrowOnError> =>
+  (options.client ?? client).patch<UpdateInvoiceNameResponses, UpdateInvoiceNameErrors, ThrowOnError>({
+    url: "/api/v1/invoice/names/{id}",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Sản phẩm (màu, size) kèm tên xuất hóa đơn đang ghép; tab unmatched chỉ dòng chưa ghép (HD-2)
+ *
+ * Sản phẩm của mẫu chưa xóa, mẫu mới trước. nextCursor vắng mặt là hết.
+ */
+export const listInvoiceVariants = <ThrowOnError extends boolean = false>(
+  options?: Options<ListInvoiceVariantsData, ThrowOnError>,
+): RequestResult<ListInvoiceVariantsResponses, ListInvoiceVariantsErrors, ThrowOnError> =>
+  (options?.client ?? client).get<ListInvoiceVariantsResponses, ListInvoiceVariantsErrors, ThrowOnError>({
+    url: "/api/v1/invoice/variants",
+    ...options,
+  });
+
+/**
+ * Số trên hai tab Ghép sản phẩm và Sản phẩm chưa ghép (HD-2)
+ */
+export const countInvoiceVariants = <ThrowOnError extends boolean = false>(
+  options?: Options<CountInvoiceVariantsData, ThrowOnError>,
+): RequestResult<CountInvoiceVariantsResponses, CountInvoiceVariantsErrors, ThrowOnError> =>
+  (options?.client ?? client).get<CountInvoiceVariantsResponses, CountInvoiceVariantsErrors, ThrowOnError>({
+    url: "/api/v1/invoice/variants/counts",
+    ...options,
+  });
+
+/**
+ * Hủy ghép các sản phẩm được chọn (tối đa 200); dòng chưa ghép thì bỏ qua (HD-2)
+ */
+export const unmatchInvoiceVariants = <ThrowOnError extends boolean = false>(
+  options: Options<UnmatchInvoiceVariantsData, ThrowOnError>,
+): RequestResult<UnmatchInvoiceVariantsResponses, UnmatchInvoiceVariantsErrors, ThrowOnError> =>
+  (options.client ?? client).post<UnmatchInvoiceVariantsResponses, UnmatchInvoiceVariantsErrors, ThrowOnError>({
+    url: "/api/v1/invoice/variants/unmatch",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Ghép một sản phẩm (màu, size) với một tên xuất hóa đơn, hoặc đổi sang tên khác (HD-2)
+ *
+ * Tên đã tắt → 409 invoice_name_inactive; sản phẩm hay tên không có → 404 not_found.
+ */
+export const putInvoiceVariantName = <ThrowOnError extends boolean = false>(
+  options: Options<PutInvoiceVariantNameData, ThrowOnError>,
+): RequestResult<PutInvoiceVariantNameResponses, PutInvoiceVariantNameErrors, ThrowOnError> =>
+  (options.client ?? client).put<PutInvoiceVariantNameResponses, PutInvoiceVariantNameErrors, ThrowOnError>({
+    url: "/api/v1/invoice/variants/{variantId}/name",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
   });
 
 /**
@@ -3696,7 +3821,7 @@ export const createOrder = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Số đơn theo từng nhãn gộp (17 nhãn) cùng bộ lọc của listOrders trừ nhãn (Task 576, rà UI 29/11)
+ * Số đơn theo từng nhãn gộp (18 nhãn) cùng bộ lọc của listOrders trừ nhãn (Task 576, rà UI 29/11)
  *
  * Đếm trên các đơn của người bán mặc định khớp bộ lọc (kênh, nguồn, người phụ trách, khách, ngày lên, q, nghi trùng, kho); mỗi nhãn đếm bằng đúng điều kiện nhãn của listOrders. total là tổng mọi nhãn. q như listOrders, không ghi vào log.
  */
@@ -3750,7 +3875,7 @@ export const listOrderShipments = <ThrowOnError extends boolean = false>(
 /**
  * Tạo vận đơn cho đơn bằng một tài khoản hãng (vận đơn creating, lệnh tạo ở hãng chạy nền)
  *
- * Quyền fulfillment.ship theo đích kho của tài khoản hãng. Đơn đã có vận đơn chưa hủy → shipment_exists. Đơn đổi chưa có phiếu cấn trừ tiền món trả → 409 exchange_credit_pending (bỏ qua bằng skipExchangeCredit, Task 524). Bỏ qua mà đơn gốc đã chi hoa hồng cho CTV thì chỉ Chủ shop làm được; người khác → 409 affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
+ * Quyền fulfillment.ship theo đích kho của tài khoản hãng. Đơn đã có vận đơn chưa hủy → shipment_exists. Đơn chờ khách chuyển khoản → 409 awaiting_payment (TT-2). Đơn đổi chưa có phiếu cấn trừ tiền món trả → 409 exchange_credit_pending (bỏ qua bằng skipExchangeCredit, Task 524). Bỏ qua mà đơn gốc đã chi hoa hồng cho CTV thì chỉ Chủ shop làm được; người khác → 409 affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
  */
 export const createShipment = <ThrowOnError extends boolean = false>(
   options: Options<CreateShipmentData, ThrowOnError>,
@@ -4463,7 +4588,7 @@ export const getCustomerImport = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Xác nhận đơn mới hoặc chốt đơn nháp (cần địa chỉ đủ); chờ duyệt giảm giá → 422 needs_approval (Task M2-19)
+ * Xác nhận đơn mới hoặc chốt đơn nháp (cần địa chỉ đủ); chờ duyệt giảm giá → 422 needs_approval; chờ khách chuyển khoản → 409 awaiting_payment (Task M2-19, TT-2)
  */
 export const confirmOrder = <ThrowOnError extends boolean = false>(
   options: Options<ConfirmOrderData, ThrowOnError>,
@@ -4493,7 +4618,7 @@ export const approveOrderDiscount = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Đặt hoặc bỏ lý do chờ của đơn mới (chờ khách, hết hàng) (Task M2-19)
+ * Đặt hoặc bỏ lý do chờ của đơn mới (chờ khách, hết hàng); đơn chờ khách chuyển khoản → 409 awaiting_payment (Task M2-19, TT-2)
  */
 export const setOrderPending = <ThrowOnError extends boolean = false>(
   options: Options<SetOrderPendingData, ThrowOnError>,

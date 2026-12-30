@@ -25,6 +25,7 @@ const (
 	PendingAwaitingCustomer = "awaiting_customer"
 	PendingOutOfStock       = "out_of_stock"
 	PendingDiscountApproval = "discount_approval"
+	PendingAwaitingPayment  = "awaiting_payment"
 )
 
 // Lỗi của Check. Gói order bọc thành sentinel của mình ở order/errors.go.
@@ -33,6 +34,8 @@ var (
 	ErrInvalidTransition = errors.New("state: không chuyển được trạng thái đơn")
 	// ErrNeedsApproval: đơn đang chờ duyệt giảm giá, chưa xác nhận được.
 	ErrNeedsApproval = errors.New("state: đơn chờ duyệt giảm giá")
+	// ErrAwaitingPayment: đơn đang chờ khách chuyển khoản, chưa xác nhận được.
+	ErrAwaitingPayment = errors.New("state: đơn chờ khách chuyển khoản")
 	// ErrAddressIncomplete: đơn chưa đủ địa chỉ giao, chưa xác nhận được.
 	ErrAddressIncomplete = errors.New("state: địa chỉ giao chưa đủ")
 )
@@ -56,8 +59,8 @@ type Conditions struct {
 //     ErrNeedsApproval, lý do khác → ErrInvalidTransition);
 //   - draft → cancelled, new → cancelled, new → new, draft → draft, cancel_requested → cancelled, cancel_requested → confirmed,
 //     confirmed → delivered, confirmed → returned: không điều kiện;
-//   - new → confirmed: cần AddressComplete (không thì ErrAddressIncomplete), lý do chờ khác discount_approval (không thì
-//     ErrNeedsApproval);
+//   - new → confirmed: lý do chờ khác awaiting_payment (không thì ErrAwaitingPayment, kiểm trước địa chỉ), cần
+//     AddressComplete (không thì ErrAddressIncomplete), lý do chờ khác discount_approval (không thì ErrNeedsApproval);
 //   - confirmed → cancelled chỉ khi chưa có vận đơn hiện hành, confirmed → cancel_requested chỉ khi có;
 //   - delivered → confirmed chỉ khi CarrierCorrection (M3-06: hãng sửa "đã giao" thành "hoàn");
 //   - cancelled → confirmed chỉ khi Reopen (ADR-51) và không còn vận đơn hiện hành, cần AddressComplete (không thì
@@ -79,6 +82,8 @@ func Check(from, to Status, c Conditions) error {
 		return nil
 	case [2]Status{New, Confirmed}:
 		switch {
+		case c.PendingReason == PendingAwaitingPayment:
+			return ErrAwaitingPayment
 		case !c.AddressComplete:
 			return ErrAddressIncomplete
 		case c.PendingReason == PendingDiscountApproval:

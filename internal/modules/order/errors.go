@@ -38,6 +38,9 @@ var (
 	ErrOrderNotDeletable = errors.New("order: đơn không xóa được")
 	// ErrAddressIncomplete: chốt đơn khi địa chỉ giao chưa đủ tỉnh, xã, số nhà.
 	ErrAddressIncomplete = errors.New("order: địa chỉ giao chưa đủ")
+	// ErrAwaitingPayment: đơn đang chờ khách chuyển khoản (pending_reason awaiting_payment): chưa xác nhận, chưa gửi hãng,
+	// chưa đổi lý do chờ được.
+	ErrAwaitingPayment = errors.New("order: đơn chờ khách chuyển khoản")
 	// ErrNeedsApproval: đơn đang chờ duyệt giảm giá, chưa xác nhận được.
 	ErrNeedsApproval = errors.New("order: đơn chờ duyệt giảm giá")
 	// ErrDiscountNeedsApproval: sửa đơn đã xác nhận làm giảm giá vượt ngưỡng mà người sửa không có quyền duyệt.

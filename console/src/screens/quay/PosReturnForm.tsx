@@ -10,6 +10,14 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  createPosReturn,
+  type CreatePosReturnRequest,
+  type PosBill,
+  type PosRefundMethod,
+  type PosReturn,
+} from "../../api";
+import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { useNow } from "../../app/useNow";
@@ -19,6 +27,7 @@ import {
   LockedItems,
   Money,
   MoneyInput,
+  PERM,
   Popup,
   PopupBody,
   PopupError,
@@ -29,35 +38,31 @@ import {
   parseMoney,
   usePerms,
 } from "../../shared/khung";
-import { Goods, NEW_BILL_PATH, POS_KEYS, SHIFT_KEY } from "./billParts";
+import { Goods, NEW_BILL_PATH, POS_KEYS, SHIFT_KEY, billQuery, shiftQuery } from "./billParts";
 import { exchangeBill, loadBills, saveBills } from "./bills";
-import {
-  PERM_POS_SELL,
-  createPosReturn,
-  getCurrentShift,
-  type PosBill,
-  type PosRefundMethod,
-  type PosReturn,
-  type PosReturnRequest,
-} from "./pendingApi";
 import { posErrorText } from "./posErrors";
+import { TEXT_ASK_SHIFT } from "./PosBottom";
 import { Method } from "./PosPay";
 import { returnErrorText, returnMoney, returnableQty } from "./returnMoney";
 import { shiftStale } from "./shiftMoney";
 
 export function PosReturnForm({ bill, onClose }: { bill: PosBill; onClose: () => void }) {
   // Chốt hóa đơn lúc mở phiếu: lưu xong hóa đơn tải lại, số đã trả đổi, nhưng phiếu đang hiện phải giữ nguyên.
-  const [sold] = useState(bill);
+  // Máy chủ từ chối thì nạp số mới (người khác vừa trả) để sửa tại chỗ.
+  const [sold, setSold] = useState(bill);
   const client = useQueryClient();
   const now = useNow();
-  const shiftQ = useQuery({ queryKey: SHIFT_KEY, queryFn: getCurrentShift });
+  const canShift = usePerms().can(PERM.posShift);
+  const shiftQ = useQuery(shiftQuery);
   const [qtys, setQtys] = useState<readonly string[]>(() => sold.lines.map(() => ""));
   const [feeText, setFeeText] = useState("");
   const [method, setMethod] = useState<PosRefundMethod>("cash");
   const [note, setNote] = useState("");
   const [touched, setTouched] = useState(false);
   const [saved, setSaved] = useState<PosReturn | null>(null);
-  const write = useWriteAction(createPosReturn);
+  const write = useWriteAction((key, body: CreatePosReturnRequest) =>
+    unwrap(createPosReturn({ body, headers: { "Idempotency-Key": key } })),
+  );
 
   const who = sold.customerName === "" ? "Khách lẻ" : sold.customerName;
   if (saved !== null) return <Saved ret={saved} onClose={onClose} />;
@@ -76,7 +81,7 @@ export function PosReturnForm({ bill, onClose }: { bill: PosBill; onClose: () =>
   const save = async () => {
     setTouched(true);
     if (blocked || money.error !== undefined || write.pending) return;
-    const body: PosReturnRequest = {
+    const body: CreatePosReturnRequest = {
       saleId: sold.id,
       lines: sold.lines.flatMap((l, i) => {
         const qty = money.lines[i]?.qty ?? 0;
@@ -93,6 +98,8 @@ export function PosReturnForm({ bill, onClose }: { bill: PosBill; onClose: () =>
     void client.invalidateQueries({ queryKey: SHIFT_KEY });
     if (!r.ok) {
       failToast("Chưa lưu được phiếu trả", posErrorText(r.error));
+      const fresh = await client.query({ ...billQuery(sold.id), staleTime: 0 }).catch(() => undefined);
+      if (fresh !== undefined) setSold(fresh);
       return;
     }
     void client.invalidateQueries({ queryKey: queryKey("catalog.changed", "variant-search") });
@@ -126,9 +133,13 @@ export function PosReturnForm({ bill, onClose }: { bill: PosBill; onClose: () =>
             {shiftProblem !== null && (
               <div className="flex flex-col gap-2 rounded-lg border border-st-amber-line bg-st-amber-bg p-3">
                 <p className="text-sm font-medium text-st-amber-fg">{shiftProblem}</p>
-                <Button variant="outline" className="h-10 self-start max-md:h-11" asChild>
-                  <Link to={NEW_BILL_PATH}>Sang màn Bán lẻ để {shift === null ? "mở ca" : "kết ca cũ"}</Link>
-                </Button>
+                {canShift ? (
+                  <Button variant="outline" className="h-10 self-start max-md:h-11" asChild>
+                    <Link to={NEW_BILL_PATH}>Sang màn Bán lẻ để {shift === null ? "mở ca" : "kết ca cũ"}</Link>
+                  </Button>
+                ) : (
+                  <p className="text-sm text-st-amber-fg">{TEXT_ASK_SHIFT}</p>
+                )}
               </div>
             )}
             <ul className="flex flex-col divide-y rounded-lg border">
@@ -234,6 +245,7 @@ export function PosReturnForm({ bill, onClose }: { bill: PosBill; onClose: () =>
                 id="quay-ghi-chu-tra"
                 rows={2}
                 placeholder="Lý do trả, tình trạng hàng"
+                maxLength={500}
                 disabled={write.pending || blocked}
                 value={note}
                 onChange={(e) => {
@@ -267,12 +279,17 @@ export function PosReturnForm({ bill, onClose }: { bill: PosBill; onClose: () =>
 function Saved({ ret, onClose }: { ret: PosReturn; onClose: () => void }) {
   const perms = usePerms();
   const navigate = useNavigate();
+  const shift = useQuery(shiftQuery).data?.shift;
+  // Tiền trả hàng chỉ trừ được vào hóa đơn cùng ca: máy chủ từ chối phiếu của ca khác.
+  const swap = perms.can(PERM.posSell) && ret.refundAmount > 0;
+  const sameShift = shift?.id === ret.shiftId;
   const exchange = () => {
     const customer = {
       id: ret.customerId ?? "",
       code: ret.customerCode ?? "",
       name: ret.customerName,
-      phone: ret.customerPhone ?? "",
+      // Người không được xem đủ SĐT nhận số đã che: đã có hồ sơ khách nên để trống.
+      phone: ret.customerPhone?.includes("*") === true ? "" : (ret.customerPhone ?? ""),
     };
     const credit = { returnId: ret.id, code: ret.code, amount: ret.refundAmount };
     // Hóa đơn đang mở lưu trên máy theo người đăng nhập (bills.ts): tên, SĐT khách không đi qua đường link.
@@ -293,7 +310,12 @@ function Saved({ ret, onClose }: { ret: PosReturn; onClose: () => void }) {
           </span>
           <Money value={ret.refundAmount} className="text-big font-bold tracking-tight" />
         </div>
-        {perms.can(PERM_POS_SELL) && ret.refundAmount > 0 && (
+        {swap && shift !== undefined && !sameShift && (
+          <p className="text-sm font-medium text-st-amber-fg">
+            Phiếu trả này thuộc ca khác ca đang mở nên không trừ tiền vào hóa đơn mới được.
+          </p>
+        )}
+        {swap && sameShift && (
           <p className="text-sm text-foreground-mid">
             Khách đổi món khác thì khoan đưa tiền: bấm Bán món mới cho khách này. Hóa đơn mới có sẵn khách và dòng Trừ
             tiền trả hàng; khách chỉ trả thêm phần chênh, món mới rẻ hơn thì trả lại khách phần thừa.
@@ -302,9 +324,7 @@ function Saved({ ret, onClose }: { ret: PosReturn; onClose: () => void }) {
       </PopupBody>
       <PopupFooter
         cancel="Đóng"
-        {...(perms.can(PERM_POS_SELL) && ret.refundAmount > 0
-          ? { confirm: "Bán món mới cho khách này", icon: ShoppingBag, onConfirm: exchange }
-          : {})}
+        {...(swap && sameShift ? { confirm: "Bán món mới cho khách này", icon: ShoppingBag, onConfirm: exchange } : {})}
         onCancel={onClose}
       />
     </Popup>

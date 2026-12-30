@@ -192,6 +192,8 @@ export interface LineView {
   running: number;
   /** Tên chiến dịch đang giảm giá món này. */
   campaign?: string | undefined;
+  /** Dòng đang bán đúng giá chiến dịch: không giảm tay thêm được. */
+  promo: boolean;
   available: number | undefined;
 }
 
@@ -248,7 +250,7 @@ export function LinesTable({
         <span className="sr-only">Xóa dòng</span>
       </div>
       <ul>
-        {rows.map(({ line: l, money, running, campaign, available }) => {
+        {rows.map(({ line: l, money, running, campaign, promo, available }) => {
           const err = money.error;
           const stockBad = err === "out_of_stock" || err === "short_stock";
           const qty = /^\d+$/u.test(l.qty.trim()) ? Number(l.qty) : 0;
@@ -344,14 +346,17 @@ export function LinesTable({
                   <Tag>Chiết khấu</Tag>
                   <DiscountInput
                     label={`Chiết khấu của ${name}`}
-                    value={canDiscount ? l.discount : ""}
+                    value={canDiscount && !promo ? l.discount : ""}
                     kind={l.discountKind}
-                    disabled={disabled || !canDiscount}
+                    disabled={disabled || !canDiscount || promo}
                     invalid={err === "discount" || err === "discount_exceeds"}
                     onChange={(discount, discountKind) => {
                       onChange(l.variantId, { discount, discountKind });
                     }}
                   />
+                  {canDiscount && promo && (
+                    <span className="text-xs text-foreground-mid @[54rem]:text-right">Đã có giá giảm</span>
+                  )}
                 </div>
                 <div className="flex flex-col gap-1 @max-[54rem]:col-span-2 @max-[54rem]:flex-row @max-[54rem]:items-center @max-[54rem]:justify-between @[54rem]:text-right">
                   <Tag>Thành tiền</Tag>

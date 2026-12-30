@@ -548,7 +548,7 @@ hoa-don-dien-tu		1	Hóa đơn điện tử
 hoa-don-dien-tu/cai-dat-hoa-don-dien-tu	hoa-don-dien-tu	2	Cài đặt hóa đơn điện tử				
 hoa-don-dien-tu/cai-dat-hoa-don-dien-tu/cai-dat-hoa-don-dien-tu	hoa-don-dien-tu/cai-dat-hoa-don-dien-tu	3	Cài đặt hóa đơn điện tử	ready	invoice.settings.manage		
 hoa-don-dien-tu/san-pham-xuat-hoa-don-dien-tu	hoa-don-dien-tu	2	Sản phẩm xuất hóa đơn điện tử				
-hoa-don-dien-tu/san-pham-xuat-hoa-don-dien-tu/danh-sach-san-pham-xuat-hoa-don-dien-tu	hoa-don-dien-tu/san-pham-xuat-hoa-don-dien-tu	3	Danh sách sản phẩm xuất hóa đơn điện tử	locked			
+hoa-don-dien-tu/san-pham-xuat-hoa-don-dien-tu/danh-sach-san-pham-xuat-hoa-don-dien-tu	hoa-don-dien-tu/san-pham-xuat-hoa-don-dien-tu	3	Danh sách sản phẩm xuất hóa đơn điện tử	ready	invoice.product.manage		
 hoa-don-dien-tu/hoa-don-dien-tu	hoa-don-dien-tu	2	Hóa đơn điện tử				
 hoa-don-dien-tu/hoa-don-dien-tu/tao-hoa-don-dien-tu-nhap	hoa-don-dien-tu/hoa-don-dien-tu	3	Tạo hóa đơn điện tử nháp	locked			
 hoa-don-dien-tu/hoa-don-dien-tu/danh-sach-hoa-don-dien-tu	hoa-don-dien-tu/hoa-don-dien-tu	3	Danh sách hóa đơn điện tử	locked			

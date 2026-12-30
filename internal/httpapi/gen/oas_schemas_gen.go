@@ -9937,8 +9937,9 @@ func (s *CancelOrderRequestReason) UnmarshalText(data []byte) error {
 	}
 }
 
-// Lý do hủy (Q18, thêm lý do của Nhanh); draft_expired, deleted do hệ thống đặt;
-// duplicate do hệ thống đặt hoặc nhân viên chọn ở kiểu Khách hủy.
+// Lý do hủy (Q18, thêm lý do của Nhanh); draft_expired, payment_timeout (quá hạn chuyển
+// khoản), deleted do hệ thống đặt; duplicate do hệ thống đặt hoặc nhân viên chọn
+// ở kiểu Khách hủy.
 // Ref: #/components/schemas/CancelReason
 type CancelReason string
 
@@ -9956,6 +9957,7 @@ const (
 	CancelReasonSlowDelivery        CancelReason = "slow_delivery"
 	CancelReasonBoughtInStore       CancelReason = "bought_in_store"
 	CancelReasonDeleted             CancelReason = "deleted"
+	CancelReasonPaymentTimeout      CancelReason = "payment_timeout"
 )
 
 // AllValues returns all CancelReason values.
@@ -9974,6 +9976,7 @@ func (CancelReason) AllValues() []CancelReason {
 		CancelReasonSlowDelivery,
 		CancelReasonBoughtInStore,
 		CancelReasonDeleted,
+		CancelReasonPaymentTimeout,
 	}
 }
 
@@ -10005,6 +10008,8 @@ func (s CancelReason) MarshalText() ([]byte, error) {
 	case CancelReasonBoughtInStore:
 		return []byte(s), nil
 	case CancelReasonDeleted:
+		return []byte(s), nil
+	case CancelReasonPaymentTimeout:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -10052,6 +10057,9 @@ func (s *CancelReason) UnmarshalText(data []byte) error {
 		return nil
 	case CancelReasonDeleted:
 		*s = CancelReasonDeleted
+		return nil
+	case CancelReasonPaymentTimeout:
+		*s = CancelReasonPaymentTimeout
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -21934,6 +21942,32 @@ func (s *CreateFallbackImportRequest) SetFileId(val uuid.UUID) {
 	s.FileId = val
 }
 
+// Ref: #/components/schemas/CreateInvoiceNameRequest
+type CreateInvoiceNameRequest struct {
+	Name   string  `json:"name"`
+	Active OptBool `json:"active"`
+}
+
+// GetName returns the value of Name.
+func (s *CreateInvoiceNameRequest) GetName() string {
+	return s.Name
+}
+
+// GetActive returns the value of Active.
+func (s *CreateInvoiceNameRequest) GetActive() OptBool {
+	return s.Active
+}
+
+// SetName sets the value of Name.
+func (s *CreateInvoiceNameRequest) SetName(val string) {
+	s.Name = val
+}
+
+// SetActive sets the value of Active.
+func (s *CreateInvoiceNameRequest) SetActive(val OptBool) {
+	s.Active = val
+}
+
 // Ref: #/components/schemas/CreateLabelBatchRequest
 type CreateLabelBatchRequest struct {
 	ShipmentIds []uuid.UUID `json:"shipmentIds"`
@@ -23216,7 +23250,10 @@ type CreateProductRequest struct {
 	Article     ArticleInput     `json:"article"`
 	Status      OptProductStatus `json:"status"`
 	MeasureCm   OptMeasureCm     `json:"measureCm"`
-	Variants    []VariantInput   `json:"variants"`
+	// Đơn vị tính (HD-2); vắng mặt → "Chiếc", rỗng là chưa có. Có ký tự điều
+	// khiển → 422 invalid_input.
+	Unit     OptString      `json:"unit"`
+	Variants []VariantInput `json:"variants"`
 }
 
 // GetCode returns the value of Code.
@@ -23247,6 +23284,11 @@ func (s *CreateProductRequest) GetStatus() OptProductStatus {
 // GetMeasureCm returns the value of MeasureCm.
 func (s *CreateProductRequest) GetMeasureCm() OptMeasureCm {
 	return s.MeasureCm
+}
+
+// GetUnit returns the value of Unit.
+func (s *CreateProductRequest) GetUnit() OptString {
+	return s.Unit
 }
 
 // GetVariants returns the value of Variants.
@@ -23282,6 +23324,11 @@ func (s *CreateProductRequest) SetStatus(val OptProductStatus) {
 // SetMeasureCm sets the value of MeasureCm.
 func (s *CreateProductRequest) SetMeasureCm(val OptMeasureCm) {
 	s.MeasureCm = val
+}
+
+// SetUnit sets the value of Unit.
+func (s *CreateProductRequest) SetUnit(val OptString) {
+	s.Unit = val
 }
 
 // SetVariants sets the value of Variants.
@@ -28590,6 +28637,7 @@ func (*ErrorStatusCode) countCouponsRes()                   {}
 func (*ErrorStatusCode) countCustomersRes()                 {}
 func (*ErrorStatusCode) countFeedbackRes()                  {}
 func (*ErrorStatusCode) countFlashSalesRes()                {}
+func (*ErrorStatusCode) countInvoiceVariantsRes()           {}
 func (*ErrorStatusCode) countJobsRes()                      {}
 func (*ErrorStatusCode) countLivePendingRes()               {}
 func (*ErrorStatusCode) countOrderRequestsRes()             {}
@@ -28624,6 +28672,7 @@ func (*ErrorStatusCode) createFallbackImportRes()           {}
 func (*ErrorStatusCode) createFeeRuleRes()                  {}
 func (*ErrorStatusCode) createFlashSaleRes()                {}
 func (*ErrorStatusCode) createInventoryReportRunRes()       {}
+func (*ErrorStatusCode) createInvoiceNameRes()              {}
 func (*ErrorStatusCode) createLabelBatchRes()               {}
 func (*ErrorStatusCode) createLaunchRunRes()                {}
 func (*ErrorStatusCode) createLegacyReturnRes()             {}
@@ -28861,7 +28910,9 @@ func (*ErrorStatusCode) listFeedbackRes()                   {}
 func (*ErrorStatusCode) listFlashSalesRes()                 {}
 func (*ErrorStatusCode) listFollowUpsRes()                  {}
 func (*ErrorStatusCode) listInventoryReportRunsRes()        {}
+func (*ErrorStatusCode) listInvoiceNamesRes()               {}
 func (*ErrorStatusCode) listInvoiceProvidersRes()           {}
+func (*ErrorStatusCode) listInvoiceVariantsRes()            {}
 func (*ErrorStatusCode) listJobsRes()                       {}
 func (*ErrorStatusCode) listLaunchRunsRes()                 {}
 func (*ErrorStatusCode) listLegacyReturnsRes()              {}
@@ -28953,6 +29004,7 @@ func (*ErrorStatusCode) putCarrierCredentialsRes()          {}
 func (*ErrorStatusCode) putCustomerTagRuleRes()             {}
 func (*ErrorStatusCode) putInvoiceEntityRes()               {}
 func (*ErrorStatusCode) putInvoiceSettingsRes()             {}
+func (*ErrorStatusCode) putInvoiceVariantNameRes()          {}
 func (*ErrorStatusCode) putLoyaltySettingsRes()             {}
 func (*ErrorStatusCode) putPaymentAccountCredentialsRes()   {}
 func (*ErrorStatusCode) putPaymentSettingsRes()             {}
@@ -29060,6 +29112,7 @@ func (*ErrorStatusCode) undoCustomerMergeRes()              {}
 func (*ErrorStatusCode) unhideCommentRes()                  {}
 func (*ErrorStatusCode) unlockAffiliatePayoutsRes()         {}
 func (*ErrorStatusCode) unlockStaffRes()                    {}
+func (*ErrorStatusCode) unmatchInvoiceVariantsRes()         {}
 func (*ErrorStatusCode) unpublishProductsRes()              {}
 func (*ErrorStatusCode) updateAffiliateRes()                {}
 func (*ErrorStatusCode) updateAffiliateSettingsRes()        {}
@@ -29085,6 +29138,7 @@ func (*ErrorStatusCode) updateFeedbackRes()                 {}
 func (*ErrorStatusCode) updateFlashItemRes()                {}
 func (*ErrorStatusCode) updateFlashSaleRes()                {}
 func (*ErrorStatusCode) updateFulfillmentSettingsRes()      {}
+func (*ErrorStatusCode) updateInvoiceNameRes()              {}
 func (*ErrorStatusCode) updateMyAccountRes()                {}
 func (*ErrorStatusCode) updateOrderRes()                    {}
 func (*ErrorStatusCode) updateOrderSettingsRes()            {}
@@ -35193,6 +35247,127 @@ func (s *InvoiceEntityStatus) UnmarshalText(data []byte) error {
 	}
 }
 
+// Tên sản phẩm in trên hóa đơn điện tử.
+// Ref: #/components/schemas/InvoiceName
+type InvoiceName struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+	// Trạng thái Hoạt động; tên đã tắt không ghép được.
+	Active bool `json:"active"`
+	// Số sản phẩm (màu, size) đang ghép tên này.
+	MatchedCount int64 `json:"matchedCount"`
+	Version      int64 `json:"version"`
+}
+
+// GetID returns the value of ID.
+func (s *InvoiceName) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *InvoiceName) GetName() string {
+	return s.Name
+}
+
+// GetActive returns the value of Active.
+func (s *InvoiceName) GetActive() bool {
+	return s.Active
+}
+
+// GetMatchedCount returns the value of MatchedCount.
+func (s *InvoiceName) GetMatchedCount() int64 {
+	return s.MatchedCount
+}
+
+// GetVersion returns the value of Version.
+func (s *InvoiceName) GetVersion() int64 {
+	return s.Version
+}
+
+// SetID sets the value of ID.
+func (s *InvoiceName) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *InvoiceName) SetName(val string) {
+	s.Name = val
+}
+
+// SetActive sets the value of Active.
+func (s *InvoiceName) SetActive(val bool) {
+	s.Active = val
+}
+
+// SetMatchedCount sets the value of MatchedCount.
+func (s *InvoiceName) SetMatchedCount(val int64) {
+	s.MatchedCount = val
+}
+
+// SetVersion sets the value of Version.
+func (s *InvoiceName) SetVersion(val int64) {
+	s.Version = val
+}
+
+func (*InvoiceName) createInvoiceNameRes() {}
+
+// Ref: #/components/schemas/InvoiceNamePage
+type InvoiceNamePage struct {
+	Items      []InvoiceName `json:"items"`
+	NextCursor OptUUID       `json:"nextCursor"`
+}
+
+// GetItems returns the value of Items.
+func (s *InvoiceNamePage) GetItems() []InvoiceName {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *InvoiceNamePage) GetNextCursor() OptUUID {
+	return s.NextCursor
+}
+
+// SetItems sets the value of Items.
+func (s *InvoiceNamePage) SetItems(val []InvoiceName) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *InvoiceNamePage) SetNextCursor(val OptUUID) {
+	s.NextCursor = val
+}
+
+func (*InvoiceNamePage) listInvoiceNamesRes() {}
+
+// Ref: #/components/schemas/InvoiceNameUpdated
+type InvoiceNameUpdated struct {
+	Name InvoiceName `json:"name"`
+	// Số sản phẩm vừa bị gỡ ghép vì tắt tên; 0 khi không tắt.
+	Unmatched int64 `json:"unmatched"`
+}
+
+// GetName returns the value of Name.
+func (s *InvoiceNameUpdated) GetName() InvoiceName {
+	return s.Name
+}
+
+// GetUnmatched returns the value of Unmatched.
+func (s *InvoiceNameUpdated) GetUnmatched() int64 {
+	return s.Unmatched
+}
+
+// SetName sets the value of Name.
+func (s *InvoiceNameUpdated) SetName(val InvoiceName) {
+	s.Name = val
+}
+
+// SetUnmatched sets the value of Unmatched.
+func (s *InvoiceNameUpdated) SetUnmatched(val int64) {
+	s.Unmatched = val
+}
+
+func (*InvoiceNameUpdated) updateInvoiceNameRes() {}
+
 // Ref: #/components/schemas/InvoiceProvider
 type InvoiceProvider struct {
 	Key  string `json:"key"`
@@ -35624,6 +35799,250 @@ func (s *InvoiceSettingsZero) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
+
+// Ref: #/components/schemas/InvoiceUnmatched
+type InvoiceUnmatched struct {
+	// Số sản phẩm vừa bị gỡ ghép.
+	Unmatched int64 `json:"unmatched"`
+}
+
+// GetUnmatched returns the value of Unmatched.
+func (s *InvoiceUnmatched) GetUnmatched() int64 {
+	return s.Unmatched
+}
+
+// SetUnmatched sets the value of Unmatched.
+func (s *InvoiceUnmatched) SetUnmatched(val int64) {
+	s.Unmatched = val
+}
+
+func (*InvoiceUnmatched) unmatchInvoiceVariantsRes() {}
+
+// Một sản phẩm (màu, size) ở tab Ghép sản phẩm xuất hóa đơn.
+// Ref: #/components/schemas/InvoiceVariant
+type InvoiceVariant struct {
+	VariantId   uuid.UUID `json:"variantId"`
+	ProductId   uuid.UUID `json:"productId"`
+	ProductCode string    `json:"productCode"`
+	ProductName string    `json:"productName"`
+	Color       string    `json:"color"`
+	Size        string    `json:"size"`
+	Sku         string    `json:"sku"`
+	// Giá bán (đồng).
+	Price int64 `json:"price"`
+	// Đơn vị tính của sản phẩm; rỗng là chưa có.
+	Unit string `json:"unit"`
+	// Tên danh mục của sản phẩm; rỗng khi chưa xếp danh mục.
+	CategoryName string `json:"categoryName"`
+	// Tên xuất hóa đơn đang ghép; vắng mặt là chưa ghép.
+	InvoiceNameId OptUUID `json:"invoiceNameId"`
+	// Chữ của tên đang ghép; vắng mặt là chưa ghép.
+	InvoiceName OptString `json:"invoiceName"`
+}
+
+// GetVariantId returns the value of VariantId.
+func (s *InvoiceVariant) GetVariantId() uuid.UUID {
+	return s.VariantId
+}
+
+// GetProductId returns the value of ProductId.
+func (s *InvoiceVariant) GetProductId() uuid.UUID {
+	return s.ProductId
+}
+
+// GetProductCode returns the value of ProductCode.
+func (s *InvoiceVariant) GetProductCode() string {
+	return s.ProductCode
+}
+
+// GetProductName returns the value of ProductName.
+func (s *InvoiceVariant) GetProductName() string {
+	return s.ProductName
+}
+
+// GetColor returns the value of Color.
+func (s *InvoiceVariant) GetColor() string {
+	return s.Color
+}
+
+// GetSize returns the value of Size.
+func (s *InvoiceVariant) GetSize() string {
+	return s.Size
+}
+
+// GetSku returns the value of Sku.
+func (s *InvoiceVariant) GetSku() string {
+	return s.Sku
+}
+
+// GetPrice returns the value of Price.
+func (s *InvoiceVariant) GetPrice() int64 {
+	return s.Price
+}
+
+// GetUnit returns the value of Unit.
+func (s *InvoiceVariant) GetUnit() string {
+	return s.Unit
+}
+
+// GetCategoryName returns the value of CategoryName.
+func (s *InvoiceVariant) GetCategoryName() string {
+	return s.CategoryName
+}
+
+// GetInvoiceNameId returns the value of InvoiceNameId.
+func (s *InvoiceVariant) GetInvoiceNameId() OptUUID {
+	return s.InvoiceNameId
+}
+
+// GetInvoiceName returns the value of InvoiceName.
+func (s *InvoiceVariant) GetInvoiceName() OptString {
+	return s.InvoiceName
+}
+
+// SetVariantId sets the value of VariantId.
+func (s *InvoiceVariant) SetVariantId(val uuid.UUID) {
+	s.VariantId = val
+}
+
+// SetProductId sets the value of ProductId.
+func (s *InvoiceVariant) SetProductId(val uuid.UUID) {
+	s.ProductId = val
+}
+
+// SetProductCode sets the value of ProductCode.
+func (s *InvoiceVariant) SetProductCode(val string) {
+	s.ProductCode = val
+}
+
+// SetProductName sets the value of ProductName.
+func (s *InvoiceVariant) SetProductName(val string) {
+	s.ProductName = val
+}
+
+// SetColor sets the value of Color.
+func (s *InvoiceVariant) SetColor(val string) {
+	s.Color = val
+}
+
+// SetSize sets the value of Size.
+func (s *InvoiceVariant) SetSize(val string) {
+	s.Size = val
+}
+
+// SetSku sets the value of Sku.
+func (s *InvoiceVariant) SetSku(val string) {
+	s.Sku = val
+}
+
+// SetPrice sets the value of Price.
+func (s *InvoiceVariant) SetPrice(val int64) {
+	s.Price = val
+}
+
+// SetUnit sets the value of Unit.
+func (s *InvoiceVariant) SetUnit(val string) {
+	s.Unit = val
+}
+
+// SetCategoryName sets the value of CategoryName.
+func (s *InvoiceVariant) SetCategoryName(val string) {
+	s.CategoryName = val
+}
+
+// SetInvoiceNameId sets the value of InvoiceNameId.
+func (s *InvoiceVariant) SetInvoiceNameId(val OptUUID) {
+	s.InvoiceNameId = val
+}
+
+// SetInvoiceName sets the value of InvoiceName.
+func (s *InvoiceVariant) SetInvoiceName(val OptString) {
+	s.InvoiceName = val
+}
+
+// Ref: #/components/schemas/InvoiceVariantCounts
+type InvoiceVariantCounts struct {
+	All       int64 `json:"all"`
+	Unmatched int64 `json:"unmatched"`
+}
+
+// GetAll returns the value of All.
+func (s *InvoiceVariantCounts) GetAll() int64 {
+	return s.All
+}
+
+// GetUnmatched returns the value of Unmatched.
+func (s *InvoiceVariantCounts) GetUnmatched() int64 {
+	return s.Unmatched
+}
+
+// SetAll sets the value of All.
+func (s *InvoiceVariantCounts) SetAll(val int64) {
+	s.All = val
+}
+
+// SetUnmatched sets the value of Unmatched.
+func (s *InvoiceVariantCounts) SetUnmatched(val int64) {
+	s.Unmatched = val
+}
+
+func (*InvoiceVariantCounts) countInvoiceVariantsRes() {}
+
+// Ref: #/components/schemas/InvoiceVariantMatch
+type InvoiceVariantMatch struct {
+	VariantId uuid.UUID `json:"variantId"`
+	NameId    uuid.UUID `json:"nameId"`
+}
+
+// GetVariantId returns the value of VariantId.
+func (s *InvoiceVariantMatch) GetVariantId() uuid.UUID {
+	return s.VariantId
+}
+
+// GetNameId returns the value of NameId.
+func (s *InvoiceVariantMatch) GetNameId() uuid.UUID {
+	return s.NameId
+}
+
+// SetVariantId sets the value of VariantId.
+func (s *InvoiceVariantMatch) SetVariantId(val uuid.UUID) {
+	s.VariantId = val
+}
+
+// SetNameId sets the value of NameId.
+func (s *InvoiceVariantMatch) SetNameId(val uuid.UUID) {
+	s.NameId = val
+}
+
+func (*InvoiceVariantMatch) putInvoiceVariantNameRes() {}
+
+// Ref: #/components/schemas/InvoiceVariantPage
+type InvoiceVariantPage struct {
+	Items      []InvoiceVariant `json:"items"`
+	NextCursor OptUUID          `json:"nextCursor"`
+}
+
+// GetItems returns the value of Items.
+func (s *InvoiceVariantPage) GetItems() []InvoiceVariant {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *InvoiceVariantPage) GetNextCursor() OptUUID {
+	return s.NextCursor
+}
+
+// SetItems sets the value of Items.
+func (s *InvoiceVariantPage) SetItems(val []InvoiceVariant) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *InvoiceVariantPage) SetNextCursor(val OptUUID) {
+	s.NextCursor = val
+}
+
+func (*InvoiceVariantPage) listInvoiceVariantsRes() {}
 
 // Ref: #/components/schemas/Job
 type Job struct {
@@ -37904,6 +38323,47 @@ func (s *ListDispatchReviewsGroup) UnmarshalText(data []byte) error {
 		return nil
 	case ListDispatchReviewsGroupStock:
 		*s = ListDispatchReviewsGroupStock
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListInvoiceVariantsTab string
+
+const (
+	ListInvoiceVariantsTabAll       ListInvoiceVariantsTab = "all"
+	ListInvoiceVariantsTabUnmatched ListInvoiceVariantsTab = "unmatched"
+)
+
+// AllValues returns all ListInvoiceVariantsTab values.
+func (ListInvoiceVariantsTab) AllValues() []ListInvoiceVariantsTab {
+	return []ListInvoiceVariantsTab{
+		ListInvoiceVariantsTabAll,
+		ListInvoiceVariantsTabUnmatched,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListInvoiceVariantsTab) MarshalText() ([]byte, error) {
+	switch s {
+	case ListInvoiceVariantsTabAll:
+		return []byte(s), nil
+	case ListInvoiceVariantsTabUnmatched:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListInvoiceVariantsTab) UnmarshalText(data []byte) error {
+	switch ListInvoiceVariantsTab(data) {
+	case ListInvoiceVariantsTabAll:
+		*s = ListInvoiceVariantsTabAll
+		return nil
+	case ListInvoiceVariantsTabUnmatched:
+		*s = ListInvoiceVariantsTabUnmatched
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -47116,6 +47576,52 @@ func (o OptListDispatchReviewsGroup) Or(d ListDispatchReviewsGroup) ListDispatch
 	return d
 }
 
+// NewOptListInvoiceVariantsTab returns new OptListInvoiceVariantsTab with value set to v.
+func NewOptListInvoiceVariantsTab(v ListInvoiceVariantsTab) OptListInvoiceVariantsTab {
+	return OptListInvoiceVariantsTab{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListInvoiceVariantsTab is optional ListInvoiceVariantsTab.
+type OptListInvoiceVariantsTab struct {
+	Value ListInvoiceVariantsTab
+	Set   bool
+}
+
+// IsSet returns true if OptListInvoiceVariantsTab was set.
+func (o OptListInvoiceVariantsTab) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListInvoiceVariantsTab) Reset() {
+	var v ListInvoiceVariantsTab
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListInvoiceVariantsTab) SetTo(v ListInvoiceVariantsTab) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListInvoiceVariantsTab) Get() (v ListInvoiceVariantsTab, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListInvoiceVariantsTab) Or(d ListInvoiceVariantsTab) ListInvoiceVariantsTab {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptListJobsStatus returns new OptListJobsStatus with value set to v.
 func NewOptListJobsStatus(v ListJobsStatus) OptListJobsStatus {
 	return OptListJobsStatus{
@@ -53861,10 +54367,10 @@ func (*Order) setOrderPendingRes()      {}
 func (*Order) updateOrderRes()          {}
 
 // Loại hủy theo Nhanh của đơn đã hủy (Task 635, orderview.CancelKindOf): customer Khách
-// hủy, out_of_stock Hết hàng, system Hệ thống hủy (nháp quá hạn, đơn trùng do hệ
-// thống gộp, đơn bị xóa), carrier HVC hủy (hủy qua hãng, dù lý do là gì). Đơn có
-// kiểu hủy nhân viên chọn thì theo kiểu đó; đơn cũ suy từ lý do. Ở Order chỉ
-// getOrder điền (phản hồi của lệnh ghi không có).
+// hủy, out_of_stock Hết hàng, system Hệ thống hủy (nháp quá hạn, quá hạn chuyển
+// khoản, đơn trùng do hệ thống gộp, đơn bị xóa), carrier HVC hủy (hủy qua hãng,
+// dù lý do là gì). Đơn có kiểu hủy nhân viên chọn thì theo kiểu đó; đơn cũ suy
+// từ lý do. Ở Order chỉ getOrder điền (phản hồi của lệnh ghi không có).
 // Ref: #/components/schemas/OrderCancelKind
 type OrderCancelKind string
 
@@ -53969,7 +54475,7 @@ type OrderCounts struct {
 	// Đủ 4 loại hủy của các đơn cancelled (Task 635); cộng lại bằng số của nhãn
 	// cancelled.
 	CancelKinds []OrderCountsCancelKindsItem `json:"cancelKinds"`
-	// Đủ 17 nhãn theo thứ tự thanh nhãn, nhãn không có đơn là 0.
+	// Đủ 18 nhãn theo thứ tự thanh nhãn, nhãn không có đơn là 0.
 	Labels []OrderCountsLabelsItem `json:"labels"`
 	Total  int32                   `json:"total"`
 	// Chỉ có khi gửi createdFrom. Đủ 4 nhóm trạng thái theo thứ tự cột
@@ -54797,6 +55303,7 @@ type OrderLabel string
 const (
 	OrderLabelDraft                    OrderLabel = "draft"
 	OrderLabelNew                      OrderLabel = "new"
+	OrderLabelAwaitingPayment          OrderLabel = "awaiting_payment"
 	OrderLabelAwaitingDiscountApproval OrderLabel = "awaiting_discount_approval"
 	OrderLabelAwaitingCustomer         OrderLabel = "awaiting_customer"
 	OrderLabelOutOfStock               OrderLabel = "out_of_stock"
@@ -54819,6 +55326,7 @@ func (OrderLabel) AllValues() []OrderLabel {
 	return []OrderLabel{
 		OrderLabelDraft,
 		OrderLabelNew,
+		OrderLabelAwaitingPayment,
 		OrderLabelAwaitingDiscountApproval,
 		OrderLabelAwaitingCustomer,
 		OrderLabelOutOfStock,
@@ -54843,6 +55351,8 @@ func (s OrderLabel) MarshalText() ([]byte, error) {
 	case OrderLabelDraft:
 		return []byte(s), nil
 	case OrderLabelNew:
+		return []byte(s), nil
+	case OrderLabelAwaitingPayment:
 		return []byte(s), nil
 	case OrderLabelAwaitingDiscountApproval:
 		return []byte(s), nil
@@ -54887,6 +55397,9 @@ func (s *OrderLabel) UnmarshalText(data []byte) error {
 		return nil
 	case OrderLabelNew:
 		*s = OrderLabelNew
+		return nil
+	case OrderLabelAwaitingPayment:
+		*s = OrderLabelAwaitingPayment
 		return nil
 	case OrderLabelAwaitingDiscountApproval:
 		*s = OrderLabelAwaitingDiscountApproval
@@ -55951,11 +56464,12 @@ func (s *OrderRef) SetCode(val string) {
 }
 
 // Cột của báo cáo Đơn hàng theo trạng thái (orderview.ReportColumnOf): new Mới (gồm
-// nháp, chờ duyệt giảm giá), awaiting Chờ xác nhận, confirmed Đã xác nhận,
-// out_of_stock Hết hàng, transfer Đổi kho hàng (luôn 0), packing Đang đóng gói, packed
-// Đã đóng gói, awaiting_pickup Chờ thu gom, shipping Đang chuyển, delivered Thành công,
-// failed Thất bại, cancel_customer Khách hủy, cancel_system Hệ thống hủy, cancel_carrier
-// HVC hủy, returning Đang hoàn, return_confirm Xác nhận hoàn (luôn 0), returned Đã hoàn.
+// nháp, chờ chuyển khoản, chờ duyệt giảm giá), awaiting Chờ xác nhận, confirmed
+// Đã xác nhận, out_of_stock Hết hàng, transfer Đổi kho hàng (luôn 0), packing Đang
+// đóng gói, packed Đã đóng gói, awaiting_pickup Chờ thu gom, shipping Đang chuyển,
+// delivered Thành công, failed Thất bại, cancel_customer Khách hủy, cancel_system Hệ
+// thống hủy, cancel_carrier HVC hủy, returning Đang hoàn, return_confirm Xác nhận hoàn
+// (luôn 0), returned Đã hoàn.
 // Ref: #/components/schemas/OrderReportColumn
 type OrderReportColumn string
 
@@ -60513,7 +61027,8 @@ func (s *PendingDraftList) SetConfirmedCount(val int32) {
 
 func (*PendingDraftList) listPendingDraftsRes() {}
 
-// Lý do đơn mới còn chờ; không có trường này nghĩa là không chờ.
+// Lý do đơn mới còn chờ (awaiting_payment chờ khách chuyển khoản, hệ thống đặt);
+// không có trường này nghĩa là không chờ.
 // Ref: #/components/schemas/PendingReason
 type PendingReason string
 
@@ -60521,6 +61036,7 @@ const (
 	PendingReasonAwaitingCustomer PendingReason = "awaiting_customer"
 	PendingReasonOutOfStock       PendingReason = "out_of_stock"
 	PendingReasonDiscountApproval PendingReason = "discount_approval"
+	PendingReasonAwaitingPayment  PendingReason = "awaiting_payment"
 )
 
 // AllValues returns all PendingReason values.
@@ -60529,6 +61045,7 @@ func (PendingReason) AllValues() []PendingReason {
 		PendingReasonAwaitingCustomer,
 		PendingReasonOutOfStock,
 		PendingReasonDiscountApproval,
+		PendingReasonAwaitingPayment,
 	}
 }
 
@@ -60540,6 +61057,8 @@ func (s PendingReason) MarshalText() ([]byte, error) {
 	case PendingReasonOutOfStock:
 		return []byte(s), nil
 	case PendingReasonDiscountApproval:
+		return []byte(s), nil
+	case PendingReasonAwaitingPayment:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -60557,6 +61076,9 @@ func (s *PendingReason) UnmarshalText(data []byte) error {
 		return nil
 	case PendingReasonDiscountApproval:
 		*s = PendingReasonDiscountApproval
+		return nil
+	case PendingReasonAwaitingPayment:
+		*s = PendingReasonAwaitingPayment
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -63755,6 +64277,9 @@ type Product struct {
 	Status      ProductStatus `json:"status"`
 	Version     int64         `json:"version"`
 	MeasureCm   OptMeasureCm  `json:"measureCm"`
+	// Đơn vị tính in trên hóa đơn điện tử (HD-2); mặc định "Chiếc", rỗng là chưa
+	// có.
+	Unit string `json:"unit"`
 	// Theo thứ tự nhân viên đặt (reorderProductVariants), rồi mã; biến thể mới ở
 	// cuối (Task 513).
 	Variants []Variant `json:"variants"`
@@ -63805,6 +64330,11 @@ func (s *Product) GetVersion() int64 {
 // GetMeasureCm returns the value of MeasureCm.
 func (s *Product) GetMeasureCm() OptMeasureCm {
 	return s.MeasureCm
+}
+
+// GetUnit returns the value of Unit.
+func (s *Product) GetUnit() string {
+	return s.Unit
 }
 
 // GetVariants returns the value of Variants.
@@ -63860,6 +64390,11 @@ func (s *Product) SetVersion(val int64) {
 // SetMeasureCm sets the value of MeasureCm.
 func (s *Product) SetMeasureCm(val OptMeasureCm) {
 	s.MeasureCm = val
+}
+
+// SetUnit sets the value of Unit.
+func (s *Product) SetUnit(val string) {
+	s.Unit = val
 }
 
 // SetVariants sets the value of Variants.
@@ -65978,6 +66513,21 @@ func (s *PutInvoiceSettingsRequestZero) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Ref: #/components/schemas/PutInvoiceVariantNameRequest
+type PutInvoiceVariantNameRequest struct {
+	NameId uuid.UUID `json:"nameId"`
+}
+
+// GetNameId returns the value of NameId.
+func (s *PutInvoiceVariantNameRequest) GetNameId() uuid.UUID {
+	return s.NameId
+}
+
+// SetNameId sets the value of NameId.
+func (s *PutInvoiceVariantNameRequest) SetNameId(val uuid.UUID) {
+	s.NameId = val
 }
 
 // Ref: #/components/schemas/PutLoyaltySettingsRequest
@@ -75719,7 +76269,7 @@ func (s *SetCustomerDoNotContactRequest) SetOn(val bool) {
 // Ref: #/components/schemas/SetOrderPendingRequest
 type SetOrderPendingRequest struct {
 	Version int64 `json:"version"`
-	// Bỏ trống → bỏ lý do chờ (không bỏ được discount_approval).
+	// Bỏ trống → bỏ lý do chờ (không bỏ được discount_approval, awaiting_payment).
 	Reason OptSetOrderPendingRequestReason `json:"reason"`
 }
 
@@ -75743,7 +76293,7 @@ func (s *SetOrderPendingRequest) SetReason(val OptSetOrderPendingRequestReason) 
 	s.Reason = val
 }
 
-// Bỏ trống → bỏ lý do chờ (không bỏ được discount_approval).
+// Bỏ trống → bỏ lý do chờ (không bỏ được discount_approval, awaiting_payment).
 type SetOrderPendingRequestReason string
 
 const (
@@ -83488,6 +84038,21 @@ func (s *UnmappedLocationPage) SetNextCursor(val OptString) {
 
 func (*UnmappedLocationPage) listUnmappedLocationsRes() {}
 
+// Ref: #/components/schemas/UnmatchInvoiceVariantsRequest
+type UnmatchInvoiceVariantsRequest struct {
+	VariantIds []uuid.UUID `json:"variantIds"`
+}
+
+// GetVariantIds returns the value of VariantIds.
+func (s *UnmatchInvoiceVariantsRequest) GetVariantIds() []uuid.UUID {
+	return s.VariantIds
+}
+
+// SetVariantIds sets the value of VariantIds.
+func (s *UnmatchInvoiceVariantsRequest) SetVariantIds(val []uuid.UUID) {
+	s.VariantIds = val
+}
+
 // Sự kiện hãng của vận đơn không có trong CRM (không dữ liệu khách).
 // Ref: #/components/schemas/UnmatchedCarrierEvent
 type UnmatchedCarrierEvent struct {
@@ -85328,6 +85893,45 @@ func (s *UpdateFulfillmentSettingsRequestStuckHours) init() UpdateFulfillmentSet
 	return m
 }
 
+// Ref: #/components/schemas/UpdateInvoiceNameRequest
+type UpdateInvoiceNameRequest struct {
+	Version int64 `json:"version"`
+	// Vắng mặt: giữ tên.
+	Name OptString `json:"name"`
+	// Vắng mặt: giữ trạng thái. false: gỡ mọi sản phẩm đang ghép.
+	Active OptBool `json:"active"`
+}
+
+// GetVersion returns the value of Version.
+func (s *UpdateInvoiceNameRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// GetName returns the value of Name.
+func (s *UpdateInvoiceNameRequest) GetName() OptString {
+	return s.Name
+}
+
+// GetActive returns the value of Active.
+func (s *UpdateInvoiceNameRequest) GetActive() OptBool {
+	return s.Active
+}
+
+// SetVersion sets the value of Version.
+func (s *UpdateInvoiceNameRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
+// SetName sets the value of Name.
+func (s *UpdateInvoiceNameRequest) SetName(val OptString) {
+	s.Name = val
+}
+
+// SetActive sets the value of Active.
+func (s *UpdateInvoiceNameRequest) SetActive(val OptBool) {
+	s.Active = val
+}
+
 // Ref: #/components/schemas/UpdateMyAccountRequest
 type UpdateMyAccountRequest struct {
 	DisplayName string `json:"displayName"`
@@ -85851,6 +86455,9 @@ type UpdateProductRequest struct {
 	Description OptString        `json:"description"`
 	Article     ArticleInput     `json:"article"`
 	Status      OptProductStatus `json:"status"`
+	// Đơn vị tính mới (HD-2): vắng mặt giữ nguyên; rỗng bỏ đơn vị tính. Cần
+	// catalog.update như tên, mô tả.
+	Unit OptString `json:"unit"`
 	// Số đo mới của mẫu (cm, mỗi số 0,1–1000, tối đa một chữ số thập phân; sai
 	// → 422 invalid_input): vắng mặt giữ nguyên; null bỏ cả ba số; một đối tượng
 	// đặt đúng các số trong đó (số vắng mặt là bỏ số đó) (Task 516, 517).
@@ -85882,6 +86489,11 @@ func (s *UpdateProductRequest) GetStatus() OptProductStatus {
 	return s.Status
 }
 
+// GetUnit returns the value of Unit.
+func (s *UpdateProductRequest) GetUnit() OptString {
+	return s.Unit
+}
+
 // GetMeasureCm returns the value of MeasureCm.
 func (s *UpdateProductRequest) GetMeasureCm() OptNilUpdateProductRequestMeasureCm {
 	return s.MeasureCm
@@ -85910,6 +86522,11 @@ func (s *UpdateProductRequest) SetArticle(val ArticleInput) {
 // SetStatus sets the value of Status.
 func (s *UpdateProductRequest) SetStatus(val OptProductStatus) {
 	s.Status = val
+}
+
+// SetUnit sets the value of Unit.
+func (s *UpdateProductRequest) SetUnit(val OptString) {
+	s.Unit = val
 }
 
 // SetMeasureCm sets the value of MeasureCm.
@@ -93155,6 +93772,7 @@ type WebOrderLabel string
 const (
 	WebOrderLabelDraft                    WebOrderLabel = "draft"
 	WebOrderLabelNew                      WebOrderLabel = "new"
+	WebOrderLabelAwaitingPayment          WebOrderLabel = "awaiting_payment"
 	WebOrderLabelAwaitingDiscountApproval WebOrderLabel = "awaiting_discount_approval"
 	WebOrderLabelAwaitingCustomer         WebOrderLabel = "awaiting_customer"
 	WebOrderLabelOutOfStock               WebOrderLabel = "out_of_stock"
@@ -93178,6 +93796,7 @@ func (WebOrderLabel) AllValues() []WebOrderLabel {
 	return []WebOrderLabel{
 		WebOrderLabelDraft,
 		WebOrderLabelNew,
+		WebOrderLabelAwaitingPayment,
 		WebOrderLabelAwaitingDiscountApproval,
 		WebOrderLabelAwaitingCustomer,
 		WebOrderLabelOutOfStock,
@@ -93203,6 +93822,8 @@ func (s WebOrderLabel) MarshalText() ([]byte, error) {
 	case WebOrderLabelDraft:
 		return []byte(s), nil
 	case WebOrderLabelNew:
+		return []byte(s), nil
+	case WebOrderLabelAwaitingPayment:
 		return []byte(s), nil
 	case WebOrderLabelAwaitingDiscountApproval:
 		return []byte(s), nil
@@ -93249,6 +93870,9 @@ func (s *WebOrderLabel) UnmarshalText(data []byte) error {
 		return nil
 	case WebOrderLabelNew:
 		*s = WebOrderLabelNew
+		return nil
+	case WebOrderLabelAwaitingPayment:
+		*s = WebOrderLabelAwaitingPayment
 		return nil
 	case WebOrderLabelAwaitingDiscountApproval:
 		*s = WebOrderLabelAwaitingDiscountApproval

@@ -6,6 +6,8 @@ import { Link, useSearchParams } from "react-router";
 import { ChevronLeft, Lock } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { listPosShifts, type PosShiftReportSummary } from "../../api";
+import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import {
   EmptyBlock,
@@ -25,7 +27,6 @@ import {
   writePeriod,
 } from "../../shared/khung";
 import { POS_KEYS } from "./billParts";
-import { listClosedShifts, type PosShiftReportSummary } from "./pendingApi";
 import { ShiftTable, Variance } from "./ShiftTable";
 
 const TAB = "flex-none px-3 after:bg-primary data-active:text-primary-strong";
@@ -90,7 +91,7 @@ export function ShiftReport() {
     queryKey: queryKey(POS_KEYS.shifts, "closed", filter, pages.cursor ?? ""),
     enabled: bad === null,
     placeholderData: keepPreviousData,
-    queryFn: () => listClosedShifts({ ...filter, ...pages.page }),
+    queryFn: () => unwrap(listPosShifts({ query: { ...filter, ...pages.page } })),
   });
   const rows = list.data?.items ?? [];
   return (
