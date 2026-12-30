@@ -1044,7 +1044,7 @@ func TestStockMoves_RetailKinds(t *testing.T) {
 			t.Errorf("mở phiếu %s: kiểu %q, %v; muốn %q", w.key, m.Source, err, w.source)
 		}
 		lines, _, total := e.lineList(queries.MoveLineFilter{MoveFilter: queries.MoveFilter{Scope: allStock(), Source: w.source}})
-		if total != 1 || len(lines) != 1 || lines[0].Move.Key != w.key || lines[0].Move.Source != w.source {
+		if total != 1 || len(lines) != 1 || lines[0].Key != w.key || lines[0].Source != w.source {
 			t.Errorf("tab Sản phẩm, lọc %s: %+v (total %d)", w.source, lines, total)
 		}
 	}
