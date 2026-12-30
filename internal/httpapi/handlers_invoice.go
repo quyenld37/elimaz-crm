@@ -194,7 +194,8 @@ func (h *handler) CreateInvoice(ctx context.Context, req *gen.CreateInvoiceReque
 }
 
 // RebuildInvoices (POST /api/v1/invoice/invoices/rebuild): dựng lại các hóa đơn chưa gửi hãng. Audit một dòng trên
-// tenant, ghi số lượng.
+// tenant, ghi số lượng. Hóa đơn nháp, cần xử lý của đơn không còn Thành công chỉ bị xóa khi người gọi có thêm quyền
+// invoice.draft.delete; có xóa thì ghi thêm một dòng audit invoice.draft.delete cùng dạng với lệnh Xóa.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) RebuildInvoices(ctx context.Context, req *gen.InvoiceIdsRequest, _ gen.RebuildInvoicesParams) (gen.RebuildInvoicesRes, error) {
@@ -204,7 +205,13 @@ func (h *handler) RebuildInvoices(ctx context.Context, req *gen.InvoiceIdsReques
 			if err != nil {
 				return invoice.BulkResult{}, fmt.Errorf("đọc người bán mặc định: %w", err)
 			}
-			return invoice.Rebuild(ctx, tx, u.TenantID, seller, req.Ids, u.UserID)
+			res, err := invoice.Rebuild(ctx, tx, u.TenantID, seller, req.Ids, u.UserID, identity.Can(u, "invoice.draft.delete", nil))
+			if err != nil || res.Deleted == 0 {
+				return res, err //nolint:wrapcheck // sentinel của invoice
+			}
+			fields := invoice.BulkResult{Done: res.Deleted}.AuditFields()
+			fields["requested"] = len(req.Ids)
+			return res, h.audit(ctx, tx, u, "invoice.draft.delete", entityInvoice, u.TenantID, nil, fields)
 		})
 	if err != nil {
 		return nil, err
@@ -239,6 +246,9 @@ func (h *handler) invoiceBulk(ctx context.Context, status int, action, what stri
 				return nil, err
 			}
 			body := &gen.InvoiceBulkResult{Done: res.Done, Skipped: []gen.InvoiceBulkSkip{}}
+			if res.Deleted > 0 { // chỉ lệnh Tạo lại có: hóa đơn của đơn không còn Thành công bị xóa
+				body.Deleted = gen.NewOptInt(res.Deleted)
+			}
 			for _, s := range res.Skipped {
 				body.Skipped = append(body.Skipped, gen.InvoiceBulkSkip{Ref: s.Ref, Code: s.Code})
 			}

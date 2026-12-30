@@ -161,3 +161,43 @@ func TestInvoiceAPI_Permissions(t *testing.T) {
 		t.Errorf("người xem thấy %d hóa đơn, muốn 1", len(got))
 	}
 }
+
+// Tạo lại hóa đơn nháp của đơn không còn Thành công (không còn gì để xuất). Người chỉ có invoice.draft.create: hóa đơn
+// còn nguyên, bỏ qua với invoice_order_not_delivered, không có audit xóa. Người có thêm invoice.draft.delete: hóa đơn bị
+// xóa, audit thêm đúng một dòng invoice.draft.delete cùng dạng với lệnh Xóa.
+func TestInvoiceAPI_RebuildDeletesOnlyWithDeletePermission(t *testing.T) {
+	t.Parallel()
+	e := newOrderViewEnv(t)
+	e.invoiceReady()
+	orderID := e.order(viewSeller)
+	e.deliver(orderID)
+	const maker, remover = "tao-hoa-don@elimaz.test", "tao-xoa-hoa-don@elimaz.test"
+	e.grantUser(maker, "invoice.draft.create", "order.read")
+	e.grantUser(remover, "invoice.draft.create", "invoice.draft.delete", "order.read")
+	inv := e.ok("tạo hóa đơn", maker, http.MethodPost, invoicesPath, fmt.Sprintf(`{"orderId":%q}`, orderID), http.StatusOK)
+	// Đường ghi thật cần cả luồng hãng hoàn: đặt thẳng trạng thái đơn, lệnh Tạo lại chỉ đọc trạng thái này.
+	e.set(orderID, "status", "returned")
+	ids := fmt.Sprintf(`{"ids":[%q]}`, inv["id"])
+	const deletes = `SELECT count(*) FROM identity.audit_logs WHERE action = 'invoice.draft.delete'`
+
+	r := e.ok("tạo lại, không có quyền xóa", maker, http.MethodPost, invoicesPath+"/rebuild", ids, http.StatusOK)
+	skipped, _ := r["skipped"].([]any)
+	_, hasDeleted := r["deleted"]
+	if r["done"] != float64(0) || hasDeleted || len(skipped) != 1 || !strings.Contains(fmt.Sprint(skipped[0]), "invoice_order_not_delivered") {
+		t.Fatalf("tạo lại không có quyền xóa: %v", r)
+	}
+	if left := e.ids(viewSeller, invoicesPath); len(left) != 1 || e.count(deletes) != 0 {
+		t.Fatalf("không có quyền xóa: còn %d hóa đơn, %d dòng audit xóa", len(left), e.count(deletes))
+	}
+
+	r = e.ok("tạo lại, có quyền xóa", remover, http.MethodPost, invoicesPath+"/rebuild", ids, http.StatusOK)
+	if skipped, _ := r["skipped"].([]any); r["done"] != float64(1) || r["deleted"] != float64(1) || len(skipped) != 0 {
+		t.Fatalf("tạo lại có quyền xóa: %v", r)
+	}
+	if left := e.ids(viewSeller, invoicesPath); len(left) != 0 {
+		t.Errorf("có quyền xóa mà còn %d hóa đơn", len(left))
+	}
+	if n := e.count(deletes + ` AND after->>'done' = '1' AND after->>'requested' = '1'`); n != 1 || e.count(deletes) != 1 {
+		t.Errorf("audit xóa: %d dòng đúng dạng trên %d dòng, muốn 1 trên 1", n, e.count(deletes))
+	}
+}

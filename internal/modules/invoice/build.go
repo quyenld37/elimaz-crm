@@ -76,12 +76,15 @@ type variantFacts struct {
 	NegativeStock                               bool
 }
 
-// Line là một dòng hóa đơn đã dựng. VariantID nil ở dòng phí vận chuyển, chiết khấu. Amount là tiền của cả dòng;
-// UnitPrice = Amount chia Qty, làm tròn xuống (phần lẻ nằm trong Amount).
+// Line là một dòng hóa đơn đã dựng. VariantID, OrderItemID (dòng đơn của dòng hàng) nil ở dòng phí vận chuyển, chiết
+// khấu. Amount là tiền của cả dòng; UnitPrice = Amount chia Qty, làm tròn xuống (phần lẻ nằm trong Amount). Dòng của hóa
+// đơn điều chỉnh giảm: LineNo là số dòng của hóa đơn gốc mà nó giảm, Qty là số lượng giảm, Amount âm, UnitPrice chép từ
+// dòng gốc.
 type Line struct {
 	LineNo            int32
 	Kind              string
 	VariantID         *uuid.UUID
+	OrderItemID       *uuid.UUID
 	Code, Name, Unit  string
 	Qty               int32
 	UnitPrice, Amount int64
@@ -138,9 +141,9 @@ func itemLines(items []orderItem, s Settings, vs map[uuid.UUID]variantFacts) []L
 	lines := make([]Line, 0, len(items))
 	for _, it := range items {
 		v := vs[it.VariantID]
-		id := it.VariantID
+		id, item := it.VariantID, it.ID
 		l := Line{
-			Kind: LineItem, VariantID: &id, Code: lineCode(it, v, s), Name: lineName(it, v, s), Unit: v.Unit,
+			Kind: LineItem, VariantID: &id, OrderItemID: &item, Code: lineCode(it, v, s), Name: lineName(it, v, s), Unit: v.Unit,
 			Qty: max(it.Qty, 1), Amount: max(it.NetAmount, 0),
 		}
 		full := int64(l.Qty) * max(it.UnitPrice, 0)

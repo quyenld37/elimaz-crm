@@ -6687,7 +6687,7 @@ export type InvoiceBulkSkip = {
      */
     ref: string;
     /**
-     * Mã lỗi: invoice_issued_locked, invoice_not_draft, invoice_blocked, invoice_not_issued, not_found
+     * Mã lỗi: invoice_issued_locked, invoice_not_draft, invoice_blocked, invoice_not_issued, invoice_order_not_delivered, not_found
      */
     code: string;
 };
@@ -6697,6 +6697,10 @@ export type InvoiceBulkResult = {
      * Số hóa đơn đã làm
      */
     done: number;
+    /**
+     * Số hóa đơn bị xóa khi Tạo lại đơn không còn Thành công; nằm trong done. Vắng khi không xóa hóa đơn nào
+     */
+    deleted?: number;
     skipped: Array<InvoiceBulkSkip>;
 };
 

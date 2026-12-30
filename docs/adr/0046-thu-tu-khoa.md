@@ -168,6 +168,17 @@ trước (sự kiện vận đơn đổi đơn và tồn) khóa dòng nhóm trư
   `LockOrderInvoice`, khóa `invoice.order:<tenant>:<đơn>`) **trước mọi khóa dòng** của nhóm 12e, nên nháp không mang
   người mua vừa bị sửa. Chỉ hai đường này lấy khóa đó và không đường nào giữ khóa dòng `invoice.*` trước khi lấy nó;
   dòng đơn (`ord.orders`) không bị khóa.
+- `invoice` hóa đơn điều chỉnh (HD-5, `adjust.go`): consumer `order.returned`, `order.partially_returned`,
+  `order.delivery_reversed` và `order.delivered` của đơn giao lại cũng lấy khóa theo (tenant, đơn) đó trước, rồi
+  `invoice.entities` `FOR SHARE` (chỉ khi shop bật tự phát hành, như `Service.Issue`), rồi dòng hóa đơn bán của đơn
+  `FOR UPDATE` (`LockAdjustOrigin`), rồi mới tới các hóa đơn điều chỉnh của nó (`LockPendingAdjusts`, theo `id` tăng
+  dần), dòng hàng, lịch sử, `platform.jobs`. Hóa đơn điều chỉnh sinh sau hóa đơn gốc nên `id` (uuidv7) lớn hơn: khóa
+  gốc trước, điều chỉnh sau vẫn là `id` tăng dần của `invoice.invoices`. Tạo lại (`Rebuild`) đọc hóa đơn gốc của các
+  hóa đơn điều chỉnh trong lô (`AdjustOrigins`, không khóa) rồi khóa cả hai trong một câu theo `id` tăng dần; Xóa, Tạo
+  lại hóa đơn bán khóa nó trước rồi mới khóa các hóa đơn điều chỉnh chờ của nó. Hai đường này không lấy khóa theo đơn
+  (không cần: chúng không chèn hóa đơn), nên không có vòng chờ với consumer. Lệnh phát hành xong
+  (`applyIssued`, `settleIssue`) đang giữ dòng hóa đơn gốc thì chuyển trạng thái các hóa đơn điều chỉnh chờ của nó
+  (`PromoteAdjusts`, khóa theo `id` tăng dần).
 
 ## Luật cho mốc sau (Q-X4, C14)
 

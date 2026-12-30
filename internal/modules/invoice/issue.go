@@ -207,7 +207,7 @@ func applyIssued(ctx context.Context, tx pgx.Tx, tenantID, id uuid.UUID, iss Iss
 		return fmt.Errorf("ghi hóa đơn đã phát hành: %w", err)
 	}
 	if n == 1 {
-		return addEvent(ctx, q, tenantID, id, EventIssued, nil)
+		return issuedEvent(ctx, q, tenantID, id, EventIssued)
 	}
 	if iss.TaxAuthCode == "" {
 		return nil
@@ -217,9 +217,18 @@ func applyIssued(ctx context.Context, tx pgx.Tx, tenantID, id uuid.UUID, iss Iss
 		return fmt.Errorf("ghi mã cơ quan thuế của hóa đơn: %w", err)
 	}
 	if n == 1 {
-		return addEvent(ctx, q, tenantID, id, EventTaxCode, nil)
+		return issuedEvent(ctx, q, tenantID, id, EventTaxCode)
 	}
 	return nil
+}
+
+// issuedEvent ghi dòng lịch sử kind của hóa đơn id vừa phát hành hoặc vừa có mã cơ quan thuế, rồi chuyển các hóa đơn điều
+// chỉnh đang chờ nó (adjust.go).
+func issuedEvent(ctx context.Context, q *store.Queries, tenantID, id uuid.UUID, kind string) error {
+	if err := addEvent(ctx, q, tenantID, id, kind, nil); err != nil {
+		return err
+	}
+	return promoteAdjusts(ctx, q, id)
 }
 
 // settleIssue kết thúc lần phát hành attempt của hóa đơn id còn Đang phát hành trong tx: đổi sang status kèm câu lỗi
@@ -232,6 +241,11 @@ func settleIssue(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, p issuePayl
 	}
 	if n == 0 {
 		return nil
+	}
+	if status == StatusDraft { // có hàng trả, đơn lùi trạng thái trong lúc phát hành: giữ ở Cần xử lý tới khi Tạo lại
+		if err := blockSale(ctx, q, p.InvoiceID); err != nil {
+			return err
+		}
 	}
 	return addEvent(ctx, q, tenantID, p.InvoiceID, event, nil)
 }
