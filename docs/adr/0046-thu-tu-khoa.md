@@ -41,11 +41,12 @@ bảng ghi trong ô.
 | 12b | `platform`: tệp | `platform.files` → `platform.file_variants` | M1 (Task M1-25 viết trước, M1-41 tạo `files`, M1-43 ghi `file_variants`) |
 | 12c | `platform`: cấu hình | `platform.settings` | M3 (Task M2-33 viết khung, M3-04 tạo ở migration 0304 và đối chiếu 20/11; chỉ sửa một mình trong transaction của `PUT` cài đặt, kể cả `PUT /api/v1/fulfillment-settings`; đọc không khóa) |
 | 12d | `content` | `content.home_banner_sets` → `content.home_banners` → `content.look_sets` → `content.looks` → `content.look_items` | M5 (Task 453 chèn nhóm, tạo hai bảng banner ở migration 0521; bộ phối ở Task 454). Từ WS-2 (0854) mỗi website một dòng `home_banner_sets`, `look_sets`: một lần lưu chỉ khóa dòng của một website. Lưu banner khóa `home_banner_sets` rồi thay `home_banners`; chỉ đọc `platform.files` qua `files.Status`, không khóa 12b. Lưu bộ phối (Task 454, migration 0522) khóa `look_sets`, xóa `looks` (xóa dây chuyền `look_items`) rồi chèn `looks`, `look_items`; không chạm bảng banner |
+| 12e | `invoice` | `invoice.entities` → `invoice.invoices` | Hóa đơn điện tử (plan `docs/plan/ky-thuat/hoa-don-dien-tu-may-chu.md`). PR HD-1 chèn nhóm và tạo `invoice.entities` ở migration 0894 (mỗi shop một dòng; lưu pháp nhân, bấm kiểm kết nối khóa dòng đó `FOR UPDATE` rồi ghi lệnh `invoice.check` vào `platform.jobs`, nhóm 13; lệnh kiểm ghi kết quả bằng một câu `UPDATE` có điều kiện `credential_updated_at`, trong transaction đổi trạng thái lệnh). `invoice.invoices` viết trước, tạo ở PR HD-3. `invoice.fake_documents` (sổ của hãng giả, 0894) chỉ chèn sau `pg_advisory_xact_lock` theo shop để cấp số; chỉ sửa cột `tax_auth_code` của đúng một dòng, không nằm chung transaction với bảng nghiệp vụ nào. Đường của `invoice` chỉ đọc đơn, hàng qua phần công khai của `order`, `catalog`, không khóa nhóm 5, 7 |
 | 13 | `platform`: dấu "đã xong", luôn cuối transaction | `platform.data_deletion_requests` → `platform.idempotency_keys` → `platform.jobs` | spec; `platform.jobs`: M0 Task 11 (migration 0007; `OnTerminal` của hàng đợi chạy trước câu đổi trạng thái `jobs`); `data_deletion_requests`: M4 (Task M2-33 viết khung, M4-03 = Task 143 đã đối chiếu 25/11, khớp; đứng đầu nhóm vì transaction xử lý yêu cầu xóa chạm `channel.oauth_sessions` (nhóm 3) trước rồi mới đánh dấu yêu cầu xong, phần C mục 7c) |
 
 Mã nhóm đã cấp (R4, A2-4): `12a` `reporting` (M1 giữ chỗ, M6 điền ở Task 225, M7 dùng), `12b` `platform` tệp (M1), `12c`
-`platform.settings` (M3; dòng do Task M2-33 chèn), `12d` `content` (M5, Task 453), `4a` `pos` (Bán tại quầy, PR Q-2; thứ tự 4 → 4a → 5). Thứ tự 12 → 12a → 12b → 12c → 12d →
-13; mã kế tiếp chưa dùng là `12e`. Trong
+`platform.settings` (M3; dòng do Task M2-33 chèn), `12d` `content` (M5, Task 453), `12e` `invoice` (Hóa đơn điện tử, PR HD-1), `4a` `pos` (Bán tại quầy, PR Q-2; thứ tự 4 → 4a → 5).
+Thứ tự 12 → 12a → 12b → 12c → 12d → 12e → 13; mã kế tiếp chưa dùng là `12f`. Trong
 `inventory.stock_balances`: theo `(variant_id, warehouse_id)` tăng dần. Đường bắt đầu từ nhóm sau mà phải sửa nhóm
 trước (sự kiện vận đơn đổi đơn và tồn) khóa dòng nhóm trước trước (luật đi kèm dưới đây).
 
@@ -60,6 +61,11 @@ trước (sự kiện vận đơn đổi đơn và tồn) khóa dòng nhóm trư
   khôi phục khách (`LockCustomers`) còn dùng `FOR UPDATE`, và các đường đó không được chờ khóa nào ở nhóm sau. Xóa hoặc
   gộp nhóm nhiều hồ sơ (giữ `FOR UPDATE` theo `ORDER BY id`) vẫn có thể khóa chéo với lệnh trừ điểm qua hai hồ sơ của nhóm
   đó; chấp nhận vì `RetryTx` chạy lại, dữ liệu không sai. Kiểm bằng `TestRedeem_LockOrder`, `TestRedeem_LockOrderGroup`.
+- **Tạo phiếu đổi hàng khóa khách trước đơn gốc** (30/12/2026): đơn thay thế khóa khách (`FindOrCreateForOrder`) trong lúc
+  đơn gốc đã khóa `FOR UPDATE`, nên `order.Writer.CreateReturn` loại `exchange` gọi `customer.LockRoot` cho khách của đơn gốc
+  trước khi khóa đơn đó; không thì chờ ngược với consumer `promotion_points` (khách → `order.Hold`). Phiếu khách trả, nhận
+  hàng, đóng, hủy phiếu không khóa khách, chỉ lấy `FOR KEY SHARE` qua khóa ngoại. Đường mới nào vừa khóa một đơn có sẵn vừa
+  tạo đơn cho khách cũng phải khóa khách trước. Kiểm bằng `TestCreateReturn_ExchangeLockOrderWithPoints`.
 - **Sửa nhiều dòng một lần:** `UPDATE … WHERE id = ANY($1)` không bảo đảm thứ tự lấy khóa. Phải khóa trước bằng
   `SELECT … WHERE id = ANY($1) ORDER BY id FOR UPDATE` rồi mới sửa, hoặc chạy từng câu theo khóa tăng dần (như câu trừ
   có điều kiện cho từng biến thể khi tạo đơn).

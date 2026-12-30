@@ -150,7 +150,7 @@ func hasPassword(rt Route, body []byte) bool {
 	switch rt.OperationID {
 	case opResetPassword, opChangeMyPassword:
 		return true
-	case opCreateStaff: // thân cũ theo email không có mật khẩu: giữ nguyên cách phát lại
+	case opCreateStaff, opPutInvoiceEntity: // thân không có mật khẩu (thân cũ theo email; sửa pháp nhân giữ mật khẩu cũ): phát lại như thường
 		var b struct {
 			Password json.RawMessage `json:"password"`
 		}

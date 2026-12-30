@@ -3979,6 +3979,91 @@ func (s *Server) handleCheckCouponRequest(args [0]string, argsEscaped bool, w ht
 	}
 }
 
+// handleCheckInvoiceEntityRequest handles checkInvoiceEntity operation.
+//
+// Kiểm tra kết nối lại với hãng (việc nền; kết quả active hoặc auth_failed);
+// chưa có pháp nhân → 404 invoice_entity_missing (HD-1).
+//
+// POST /api/v1/invoice/entity/check
+func (s *Server) handleCheckInvoiceEntityRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CheckInvoiceEntityOperation,
+			ID:   "checkInvoiceEntity",
+		}
+	)
+	params, err := decodeCheckInvoiceEntityParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response CheckInvoiceEntityRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CheckInvoiceEntityOperation,
+			OperationSummary: "Kiểm tra kết nối lại với hãng (việc nền; kết quả active hoặc auth_failed); chưa có pháp nhân → 404 invoice_entity_missing (HD-1)",
+			OperationID:      "checkInvoiceEntity",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = CheckInvoiceEntityParams
+			Response = CheckInvoiceEntityRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackCheckInvoiceEntityParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CheckInvoiceEntity(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CheckInvoiceEntity(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeCheckInvoiceEntityResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleCheckOpeningStocktakeRequest handles checkOpeningStocktake operation.
 //
 // Kiểm lại phiên mở sổ đã đăng: số đếm khớp sổ và số dư (mốc A của đêm
@@ -19396,6 +19481,72 @@ func (s *Server) handleGetInventoryStockTotalsRequest(args [0]string, argsEscape
 	}
 }
 
+// handleGetInvoiceEntityRequest handles getInvoiceEntity operation.
+//
+// Pháp nhân xuất hóa đơn của shop; chưa có → 404 invoice_entity_missing. Không bao giờ
+// trả mật khẩu hãng (HD-1).
+//
+// GET /api/v1/invoice/entity
+func (s *Server) handleGetInvoiceEntityRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err error
+	)
+
+	var rawBody []byte
+
+	var response GetInvoiceEntityRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetInvoiceEntityOperation,
+			OperationSummary: "Pháp nhân xuất hóa đơn của shop; chưa có → 404 invoice_entity_missing. Không bao giờ trả mật khẩu hãng (HD-1)",
+			OperationID:      "getInvoiceEntity",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = GetInvoiceEntityRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetInvoiceEntity(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetInvoiceEntity(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetInvoiceEntityResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleGetInvoiceSettingsRequest handles getInvoiceSettings operation.
 //
 // Cài đặt hóa đơn điện tử; chưa lưu thì mặc định (dòng Đơn hàng tắt, tự
@@ -30715,6 +30866,72 @@ func (s *Server) handleListInventoryReportRunsRequest(args [0]string, argsEscape
 	}
 }
 
+// handleListInvoiceProvidersRequest handles listInvoiceProviders operation.
+//
+// Các hãng hóa đơn điện tử bật ở máy chủ này (bản thử: "Hãng thử"; rỗng khi
+// chưa bật hãng nào) (HD-1).
+//
+// GET /api/v1/invoice/providers
+func (s *Server) handleListInvoiceProvidersRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err error
+	)
+
+	var rawBody []byte
+
+	var response ListInvoiceProvidersRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListInvoiceProvidersOperation,
+			OperationSummary: "Các hãng hóa đơn điện tử bật ở máy chủ này (bản thử: \"Hãng thử\"; rỗng khi chưa bật hãng nào) (HD-1)",
+			OperationID:      "listInvoiceProviders",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = ListInvoiceProvidersRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListInvoiceProviders(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListInvoiceProviders(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListInvoiceProvidersResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleListJobsRequest handles listJobs operation.
 //
 // Việc nền cần người xử lý của tenant người gọi (không có payload).
@@ -39017,6 +39234,112 @@ func (s *Server) handlePutCustomerTagRuleRequest(args [1]string, argsEscaped boo
 	}
 
 	if err := encodePutCustomerTagRuleResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handlePutInvoiceEntityRequest handles putInvoiceEntity operation.
+//
+// Hãng, tên đăng nhập hay mật khẩu đổi thì mật khẩu được niêm, pháp nhân sang
+// checking và một lệnh kiểm kết nối chạy nền: đọc lại pháp nhân tới khi status
+// là active hoặc auth_failed. Sửa mà để trống password: giữ mật khẩu đang lưu. Mã
+// số thuế không phải 10 hoặc 13 chữ số → 422 invoice_tax_code_invalid; ký hiệu
+// không viết liền 6 đến 8 ký tự chữ hoa và số → 422 invoice_series_invalid; hãng
+// không bật ở máy chủ này → 422 invoice_provider_unknown; ô khác rỗng hay quá dài,
+// thêm mới mà thiếu password → 422 setting_out_of_range kèm field; sửa khi chưa có pháp
+// nhân → 404 invoice_entity_missing; máy chủ chưa có khóa mã hóa → 503 keys_missing.
+//
+// PUT /api/v1/invoice/entity
+func (s *Server) handlePutInvoiceEntityRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: PutInvoiceEntityOperation,
+			ID:   "putInvoiceEntity",
+		}
+	)
+	params, err := decodePutInvoiceEntityParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodePutInvoiceEntityRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response PutInvoiceEntityRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    PutInvoiceEntityOperation,
+			OperationSummary: "Thêm (version 0) hoặc sửa pháp nhân khi version còn khớp (sai → 409 version_conflict) (HD-1)",
+			OperationID:      "putInvoiceEntity",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *PutInvoiceEntityRequest
+			Params   = PutInvoiceEntityParams
+			Response = PutInvoiceEntityRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackPutInvoiceEntityParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.PutInvoiceEntity(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.PutInvoiceEntity(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodePutInvoiceEntityResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

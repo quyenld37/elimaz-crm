@@ -374,6 +374,8 @@ func TestRequestHash_PasswordBodies(t *testing.T) {
 		{opCreateStaff, `{"password":"x"}`, true},
 		{opCreateStaff, `{"\u0070assword":"x"}`, true},
 		{opResetPassword, `{"password":"x"}`, true},
+		{opPutInvoiceEntity, `{"version":1,"name":"Hộ A"}`, false},
+		{opPutInvoiceEntity, `{"version":0,"password":"x"}`, true},
 		{opChangeMyPassword, `{"current":"x","next":"y"}`, true},
 		{"lockStaff", `{}`, false},
 	} {
