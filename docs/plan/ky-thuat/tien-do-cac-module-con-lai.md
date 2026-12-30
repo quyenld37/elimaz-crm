@@ -3,7 +3,7 @@
 Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luật đánh trạng thái: `luat-chung-3-module.md`.
 `⬜ Chưa` · `🔄 Đang làm` · `✅ Đã pass` · `⛔ Dừng` · `🔒 Khóa`. Chỉ đánh ✅ khi có ngày và bằng chứng.
 
-**Bảng tổng 12 module nằm ở một chỗ duy nhất: `docs/plan/trang-thai.md`, mục "Đang ở đâu".** Tệp này chỉ giữ từng task và bằng chứng.
+**Bảng tổng 13 module nằm ở một chỗ duy nhất: `docs/plan/trang-thai.md`, mục "Đang ở đâu".** Tệp này chỉ giữ từng task và bằng chứng.
 
 ## Đơn hàng
 
@@ -289,3 +289,28 @@ Plan: `../kenh-ban.md` Phần A, `kenh-ban-quay-may-chu.md`. Màn A1 đến A8: 
 | Q-5 | Kiểu phiếu kho, mẫu in | Sonnet | ⬜ Chưa | | |
 | Q-6 | Nối màn | Opus | ⬜ Chưa | | |
 | Q-7 | Chạy thử trọn luồng trên trang thật | Opus | ⬜ Chưa | | |
+
+## Thanh toán trực tuyến
+
+Plan: `../thanh-toan-truc-tuyen.md` (chủ shop duyệt 30/12), `thanh-toan-truc-tuyen-man-hinh.md`, `thanh-toan-truc-tuyen-may-chu.md`. TT-0, TT-5, TT-6 chờ chủ shop cho tài khoản ngân hàng và OK tạo tài khoản SePay.
+
+| Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
+|---|---|---|---|---|---|
+| Màn 1 | Cài đặt → Thanh toán → Tài khoản ngân hàng | Sonnet | ⬜ Chưa |  |  |
+| Màn 2 | Đơn chờ chuyển khoản: danh sách, chi tiết đơn | Opus | ⬜ Chưa |  |  |
+| Màn 3 | Tạo link thanh toán trên đơn | Sonnet | ⬜ Chưa |  |  |
+| Màn 4 | Màn Xác nhận thanh toán | Sonnet | ⬜ Chưa |  |  |
+| Màn 5 | Tab Cần xử lý: tiền về lệch | Opus | ⬜ Chưa |  |  |
+| Màn 6 | Tự kiểm trọn luồng | Opus | ⬜ Chưa |  |  |
+| TT-0 | Gọi SePay thật một lần | Opus | ⛔ Dừng |  | Chờ chủ shop: tài khoản ngân hàng, OK tạo tài khoản SePay |
+| TT-1 | Người ghi tiền là "Hệ thống" | Opus | ⬜ Chưa |  |  |
+| TT-2 | Đơn chờ thanh toán, lý do hủy quá hạn | Opus | ⬜ Chưa |  |  |
+| TT-3 | Cài đặt và tài khoản nhà cung cấp | Opus | ⬜ Chưa |  |  |
+| TT-4 | Lượt thanh toán, chuỗi VietQR, API cho web, hết hạn | Opus | ⬜ Chưa |  |  |
+| TT-5 | Giao dịch ngân hàng, webhook SePay | Opus | ⬜ Chưa |  | Chờ TT-0 |
+| TT-6 | Gọi SePay: tra giao dịch, tự hỏi lại, kiểm tra kết nối | Opus | ⬜ Chưa |  | Chờ TT-0 |
+| TT-7 | Màn Xác nhận thanh toán và xử lý tiền lệch | Opus | ⬜ Chưa |  |  |
+| TT-8 | Link thanh toán, Chuyển sang COD | Opus | ⬜ Chưa |  |  |
+| Màn 9 | Nối API thật | Opus | ⬜ Chưa |  |  |
+| Web 10 | Checkout, màn QR, chữ chính sách (phiên web) | | ⬜ Chưa |  |  |
+| 11 | Chạy thử trọn luồng trên trang thật | Opus | ⬜ Chưa |  |  |
