@@ -145,7 +145,8 @@ type ReturnReceived struct {
 	MissingQty   int32      `json:"missingQty"`
 }
 
-// CreateReturn tạo phiếu trả cho đơn orderID của người bán sellerID, trong tx của bên gọi: khóa đơn rồi dòng đơn. Phiếu
+// CreateReturn tạo phiếu trả cho đơn orderID của người bán sellerID, trong tx của bên gọi: khóa đơn rồi dòng đơn; phiếu đổi
+// khóa khách của đơn trước (lockExchangeCustomer). Phiếu
 // khách trả tạo được ở mọi trạng thái đơn, không xét đơn đã thu tiền hay đã xuất hàng chưa (như Nhanh, chủ shop
 // 24/12/2026), trừ đơn hãng đang hoàn hay đã hoàn (có phiếu carrier_return; chủ shop 29/12/2026) → ErrReturnNotAllowed;
 // phiếu đổi của đơn không delivered → ErrReturnNotAllowed. Mỗi dòng: số trả ≤ số mua − Σ số của các phiếu
@@ -165,6 +166,11 @@ func (w Writer) CreateReturn(ctx context.Context, tx pgx.Tx, sellerID, orderID u
 		return Return{}, err
 	}
 	now = now.UTC()
+	if in.Kind == ReturnExchange {
+		if err := lockExchangeCustomer(ctx, tx, sellerID, orderID); err != nil {
+			return Return{}, err
+		}
+	}
 	q := store.New(tx)
 	b, err := lockForNewReturn(ctx, q, sellerID, orderID, in.Kind)
 	if err != nil {
@@ -194,6 +200,20 @@ func (w Writer) CreateReturn(ctx context.Context, tx pgx.Tx, sellerID, orderID u
 		return Return{}, fmt.Errorf("ghi phiếu trả: %w", err)
 	}
 	return w.finishNewReturn(ctx, tx, q, b.order, id, lines)
+}
+
+// lockExchangeCustomer khóa khách của đơn gốc orderID trước khi khóa đơn (ADR-46: nhóm 5 trước nhóm 7): đơn thay thế khóa lại
+// đúng dòng khách này ở FindOrCreateForOrder, lúc đơn gốc đã bị khóa; không khóa trước thì chờ ngược với consumer điểm
+// (khách → order.Hold). Đọc khách không khóa là đủ: khách của đơn không bao giờ đổi. Đơn không có, đã xóa → ErrNotFound.
+func lockExchangeCustomer(ctx context.Context, tx pgx.Tx, sellerID, orderID uuid.UUID) error {
+	orig, err := Get(ctx, tx, sellerID, orderID)
+	if err != nil {
+		return err
+	}
+	if _, err := customer.LockRoot(ctx, tx, orig.CustomerID); err != nil {
+		return fmt.Errorf("khóa khách của đơn đổi hàng: %w", err)
+	}
+	return nil
 }
 
 // createLinkedOrder tạo đơn đi kèm phiếu mới returnID: phiếu đổi → đơn thay thế, phiếu khách trả → đơn trả hàng.
