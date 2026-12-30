@@ -126,7 +126,7 @@ func TestRecordPayment_DepositBeforeShipment(t *testing.T) {
 	o := e.orderD2()
 	p := e.mustRecord(o.ID, cash.MethodDeposit, 200000)
 	if p.OrderID != o.ID || p.Method != cash.MethodDeposit || p.Amount != 200000 || p.Reference != "CK-0001" ||
-		p.ActorID != e.user || p.ReceivedAt.IsZero() || p.RefundObligationID != nil {
+		p.ActorID == nil || *p.ActorID != e.user || p.ReceivedAt.IsZero() || p.RefundObligationID != nil {
 		t.Errorf("phiếu: %+v", p)
 	}
 	if m := e.money(o.ID); m.cod != 430000 || m.prepaid != 200000 || m.paymentStatus != order.PaymentPartial {
@@ -153,6 +153,66 @@ func TestRecordPayment_DepositBeforeShipment(t *testing.T) {
 	}
 	if got := e.money(o.ID); got != before || e.paymentsTotal(o.ID) != 200000 {
 		t.Errorf("đơn bị đổi: %+v (trước %+v), tổng phiếu %d", got, before, e.paymentsTotal(o.ID))
+	}
+}
+
+// Hệ thống ghi phiếu thu (Thanh toán trực tuyến TT-1): phiếu có actor_type system, actor_id NULL, không có người ghi; tiền vào đơn,
+// sự kiện payment.received như nhân viên ghi. Phiếu nhân viên ghi sau đó vẫn là staff có người ghi.
+func TestRecordPayment_SystemActor(t *testing.T) {
+	t.Parallel()
+	e := newPayEnv(t)
+	o := e.orderD2()
+	var p cash.PaymentView
+	if err := e.app(func(tx pgx.Tx) (err error) {
+		p, err = e.svc.RecordPayment(t.Context(), tx, e.tenant, cash.PaymentInput{
+			OrderID: o.ID, Method: cash.MethodBankTransfer, Amount: 200000, Reference: "CK-0002",
+		}, cash.Actor{Type: cash.ActorSystem})
+		return err //nolint:wrapcheck // test
+	}); err != nil {
+		t.Fatalf("hệ thống ghi phiếu: %v", err)
+	}
+	if p.ActorID != nil || p.Amount != 200000 {
+		t.Errorf("phiếu hệ thống: %+v", p)
+	}
+	if n := e.count("SELECT count(*) FROM cash.payments WHERE id = $1 AND actor_type = 'system' AND actor_id IS NULL", p.ID); n != 1 {
+		t.Errorf("%d dòng system không người ghi, muốn 1", n)
+	}
+	if m := e.money(o.ID); m.cod != 430000 || m.prepaid != 200000 || m.paymentStatus != order.PaymentPartial {
+		t.Errorf("đơn sau khi hệ thống ghi: %+v", m)
+	}
+	if n := e.count("SELECT count(*) FROM platform.domain_events WHERE topic = $1 AND aggregate_id = $2",
+		cash.TopicPaymentReceived, p.ID.String()); n != 1 {
+		t.Errorf("%d sự kiện %s", n, cash.TopicPaymentReceived)
+	}
+	s := e.mustRecord(o.ID, cash.MethodCash, 1000)
+	if n := e.count("SELECT count(*) FROM cash.payments_v WHERE id = $1 AND actor_type = 'staff' AND actor_id = $2", s.ID, e.user); n != 1 {
+		t.Errorf("%d dòng staff có người ghi, muốn 1", n)
+	}
+}
+
+// Ràng buộc người ghi của phiếu: staff phải có actor_id, system phải không có, loại khác bị chặn; bản cũ không gửi
+// actor_type → staff.
+func TestPayments_ActorCheck(t *testing.T) {
+	t.Parallel()
+	e := newPayEnv(t)
+	o := e.orderD2()
+	insert := func(cols, vals string) error {
+		return e.execApp(`INSERT INTO cash.payments (tenant_id, order_id, method, amount, received_at` + cols + `)
+			VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, '` + o.ID.String() + `', 'bank_transfer', 1000, now()` + vals + `)`)
+	}
+	for _, c := range []struct{ name, cols, vals, want string }{
+		{"staff có id", ", actor_type, actor_id", ", 'staff', gen_random_uuid()", ""},
+		{"staff thiếu id", ", actor_type", ", 'staff'", "23514"},
+		{"system không id", ", actor_type", ", 'system'", ""},
+		{"system có id", ", actor_type, actor_id", ", 'system', gen_random_uuid()", "23514"},
+		{"loại lạ", ", actor_type, actor_id", ", 'carrier', gen_random_uuid()", "23514"},
+		{"bản cũ có id", ", actor_id", ", gen_random_uuid()", ""},
+		{"bản cũ thiếu id", "", "", "23514"},
+	} {
+		err := insert(c.cols, c.vals)
+		if got := pgCode(err); got != c.want || (err == nil) != (c.want == "") {
+			t.Errorf("%s: %q (%v), muốn %q", c.name, got, err, c.want)
+		}
 	}
 }
 
