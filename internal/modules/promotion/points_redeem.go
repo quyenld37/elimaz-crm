@@ -75,7 +75,7 @@ func SetOrderRedeem(ctx context.Context, tx pgx.Tx, in RedeemInput) (int64, erro
 			return 0, err
 		}
 	case diff < 0:
-		if err := giveBack(ctx, tx, takeHolds(holds, -diff)); err != nil {
+		if err := giveBack(ctx, tx, takeHolds(holds, -diff), ""); err != nil {
 			return 0, err
 		}
 	}
@@ -84,8 +84,8 @@ func SetOrderRedeem(ctx context.Context, tx pgx.Tx, in RedeemInput) (int64, erro
 
 // ReleaseOrderRedeem trả lại hết điểm các đơn orderIDs đã tiêu (hủy, xóa đơn, nháp hết hạn, hãng hoàn hàng), không xét luật
 // hay công tắc chương trình. Đơn không tiêu điểm, đã trả rồi: không đổi gì. Nhận cả lô để khóa số dư của mọi khách một
-// lần theo thứ tự (ADR-46). Tiền giảm trên đơn giữ nguyên.
-func ReleaseOrderRedeem(ctx context.Context, tx pgx.Tx, orderIDs ...uuid.UUID) error {
+// lần theo thứ tự (ADR-46). Tiền giảm trên đơn giữ nguyên. cause ghi ở dòng sổ: PointsCauseCancelled, PointsCauseCarrierReturn.
+func ReleaseOrderRedeem(ctx context.Context, tx pgx.Tx, cause string, orderIDs ...uuid.UUID) error {
 	if len(orderIDs) == 0 {
 		return nil
 	}
@@ -93,7 +93,7 @@ func ReleaseOrderRedeem(ctx context.Context, tx pgx.Tx, orderIDs ...uuid.UUID) e
 	if err != nil {
 		return fmt.Errorf("đọc điểm đã tiêu của các đơn: %w", err)
 	}
-	return giveBack(ctx, tx, redeemHolds(rows))
+	return giveBack(ctx, tx, redeemHolds(rows), cause)
 }
 
 // redeemDiscount kiểm luật tiêu điểm (trừ số dư) và trả tiền giảm của in.Points điểm.
@@ -174,8 +174,8 @@ func takeHolds(holds []redeemHold, n int) []redeemHold {
 }
 
 // giveBack trả các phần holds về đúng hồ sơ, mỗi phần một dòng redeem_release; khóa mọi số dư theo mã hồ sơ trước khi cộng,
-// cùng thứ tự với debit.
-func giveBack(ctx context.Context, tx pgx.Tx, holds []redeemHold) error {
+// cùng thứ tự với debit. cause rỗng: người dùng sửa bớt điểm.
+func giveBack(ctx context.Context, tx pgx.Tx, holds []redeemHold, cause string) error {
 	if len(holds) == 0 {
 		return nil
 	}
@@ -188,7 +188,7 @@ func giveBack(ctx context.Context, tx pgx.Tx, holds []redeemHold) error {
 	}
 	for _, h := range holds {
 		if err := credit(ctx, tx, h.customerID, pointMove{
-			Kind: PointsRedeemRelease, Points: h.points, OrderID: h.orderID,
+			Kind: PointsRedeemRelease, Points: h.points, OrderID: h.orderID, Cause: cause,
 		}); err != nil {
 			return err
 		}

@@ -72,7 +72,13 @@ func pointsDelta(target, points, shortfall int) int {
 }
 
 // pointsConsumer đưa điểm của đơn về đúng trạng thái hiện tại của đơn mỗi khi có sự kiện order.*.
-type pointsConsumer struct{ now func() time.Time }
+type pointsConsumer struct {
+	now  func() time.Time
+	hold HoldOrder
+}
+
+// HoldOrder giữ dòng đơn (FOR KEY SHARE) tới hết transaction.
+type HoldOrder func(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) error
 
 func (pointsConsumer) Name() string { return PointsConsumerName }
 
@@ -86,30 +92,31 @@ func (pointsConsumer) Topics() []string {
 func (c pointsConsumer) Handle(ctx context.Context, e events.StoredEvent, tx pgx.Tx) error {
 	justDelivered := e.Topic == topicOrderDelivered
 	if id, err := uuid.Parse(e.AggregateID); err == nil {
-		return settleOrderPoints(ctx, tx, id, justDelivered, c.now())
+		return c.settle(ctx, tx, id, justDelivered)
 	}
 	return fmt.Errorf("sự kiện %s: mã đơn sai: %w", e.ID, queue.ErrPermanent)
 }
 
-// settleOrderPoints ghi phần chênh giữa số điểm đơn đáng được và số đã ghi. justDelivered: đang xử lý lần giao thành công;
+// settle ghi phần chênh giữa số điểm đơn đáng được và số đã ghi. justDelivered: đang xử lý lần giao thành công;
 // chỉ lúc đó đơn mới được cộng lần đầu, nên đơn giao lúc chương trình tắt không được cộng bù khi bật lại. Đơn đã được
 // cộng thì mọi lần sau tính theo tỷ lệ, hệ số đã chụp và không xét lại cài đặt: tắt chương trình vẫn trừ lại khi trả hàng.
-// Khóa khách (ADR-46 nhóm 5) rồi mới đọc sổ và số dư (nhóm 10).
-func settleOrderPoints(ctx context.Context, tx pgx.Tx, orderID uuid.UUID, justDelivered bool, now time.Time) error {
+// Khóa khách (ADR-46 nhóm 5), giữ đơn (nhóm 7) rồi mới đọc lại đơn, đọc sổ và số dư (nhóm 10): dòng sổ có order_id lấy khóa
+// dòng đơn qua khóa ngoại, không giữ trước thì chờ đơn trong lúc đã giữ số dư, deadlock với đường tiêu điểm (points_redeem.go).
+func (c pointsConsumer) settle(ctx context.Context, tx pgx.Tx, orderID uuid.UUID, justDelivered bool) error {
 	q := store.New(tx)
-	row, err := q.OrderForPoints(ctx, orderID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return fmt.Errorf("đơn %s không có: %w", orderID, queue.ErrPermanent)
-	}
-	if err != nil {
-		return fmt.Errorf("đọc đơn để tính điểm: %w", err)
-	}
-	if !justDelivered && !row.Earned {
-		return nil
+	row, err := readOrderForPoints(ctx, q, orderID)
+	if err != nil || (!justDelivered && !row.Earned) {
+		return err
 	}
 	root, err := customer.LockRoot(ctx, tx, row.CustomerID)
 	if err != nil {
 		return fmt.Errorf("khóa khách để tính điểm: %w", err)
+	}
+	if err := c.hold(ctx, tx, orderID); err != nil {
+		return err
+	}
+	if row, err = readOrderForPoints(ctx, q, orderID); err != nil {
+		return err
 	}
 	book, err := q.OrderPointTotals(ctx, orderID)
 	if err != nil {
@@ -123,7 +130,7 @@ func settleOrderPoints(ctx context.Context, tx pgx.Tx, orderID uuid.UUID, justDe
 	m := pointMove{Kind: PointsEarn, OrderID: orderID}
 	var s LoyaltySettings
 	if snap.EarnUnit == 0 {
-		if s, snap, err = firstEarn(ctx, tx, row.CustomerID, now); err != nil || !s.Enabled {
+		if s, snap, err = firstEarn(ctx, tx, row.CustomerID, c.now()); err != nil || !s.Enabled {
 			return err
 		}
 		m.Snap = &snap
@@ -142,6 +149,17 @@ func settleOrderPoints(ctx context.Context, tx pgx.Tx, orderID uuid.UUID, justDe
 		return err
 	}
 	return nil
+}
+
+func readOrderForPoints(ctx context.Context, q *store.Queries, orderID uuid.UUID) (store.OrderForPointsRow, error) {
+	row, err := q.OrderForPoints(ctx, orderID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return row, fmt.Errorf("đơn %s không có: %w", orderID, queue.ErrPermanent)
+	}
+	if err != nil {
+		return row, fmt.Errorf("đọc đơn để tính điểm: %w", err)
+	}
+	return row, nil
 }
 
 // firstEarn trả cài đặt và tỷ lệ, hệ số hiện tại để cộng điểm lần đầu cho một đơn. Hạng tính tươi, gồm cả đơn này.

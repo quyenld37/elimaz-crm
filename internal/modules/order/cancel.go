@@ -272,7 +272,7 @@ func (w Writer) cancelAll(ctx context.Context, tx pgx.Tx, plans []cancelPlan, wh
 	for i, p := range plans {
 		ids[i] = p.o.ID
 	}
-	if err := promotion.ReleaseOrderRedeem(ctx, tx, ids...); err != nil {
+	if err := promotion.ReleaseOrderRedeem(ctx, tx, promotion.PointsCauseCancelled, ids...); err != nil {
 		return fmt.Errorf("trả điểm đã tiêu của đơn hủy: %w", err)
 	}
 	if held := heldItemsToRelease(plans, fr); len(held) > 0 {

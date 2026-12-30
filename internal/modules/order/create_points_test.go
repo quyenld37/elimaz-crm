@@ -11,10 +11,11 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"pgregory.net/rapid"
 
-	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/modules/order/internal/pricing"
 	"elimaz.com.vn/crm/internal/modules/promotion"
+	"elimaz.com.vn/crm/internal/platform/background"
+	"elimaz.com.vn/crm/internal/platform/events"
 )
 
 // Tiêu điểm trong đơn (plan tich-diem-may-chu, TD-5). Dữ liệu chung: áo 250.000, 1 điểm = 100 đồng, tiêu ít nhất 100 điểm,
@@ -47,7 +48,7 @@ func (e *orderEnv) loyalty(change func(*promotion.LoyaltySettings)) {
 		if err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		return promotion.PutLoyaltySettings(e.t.Context(), tx, version, s) //nolint:wrapcheck // test
+		return promotion.PutLoyaltySettings(e.t.Context(), tx, version, s)
 	}); err != nil {
 		e.t.Fatal(err)
 	}
@@ -456,8 +457,8 @@ func TestRedeem_Cancel(t *testing.T) {
 		t.Fatalf("nháp hết hạn: %d %v", n, err)
 	}
 	e.wantPoints("nháp hết hạn", 700)
-	if n := e.count(`SELECT count(*) FROM promotion.point_entries WHERE kind = 'redeem_release'`); n != 3 {
-		t.Errorf("%d dòng trả điểm, mong 3", n)
+	if n := e.count(`SELECT count(*) FROM promotion.point_entries WHERE kind = 'redeem_release' AND cause = 'cancelled'`); n != 3 {
+		t.Errorf("%d dòng trả điểm vì hủy, mong 3", n)
 	}
 }
 
@@ -474,6 +475,9 @@ func TestRedeem_CarrierReturn(t *testing.T) {
 	e.wantPoints("hàng đang hoàn", 0)
 	e.mustReceiveQty(back, fullBack(e.get(id))...)
 	e.wantPoints("kho đã nhận", 300)
+	if n := e.count(`SELECT count(*) FROM promotion.point_entries WHERE kind = 'redeem_release' AND cause = 'carrier_return'`); n != 1 {
+		t.Errorf("%d dòng trả điểm vì hãng hoàn, mong 1", n)
+	}
 }
 
 // Khách trả hàng sau khi nhận: tiền hoàn theo số đã trả sau điểm, không trả lại điểm đã tiêu.
@@ -607,54 +611,66 @@ func TestRedeem_LockOrder(t *testing.T) {
 	e.wantPoints("chỉ đơn sửa còn giữ điểm", 100000-edited.PointsRedeemed)
 }
 
-// earnOne cộng 1 điểm theo đơn id bằng đúng dãy khóa mà đường cộng điểm theo đơn phải giữ (ADR-46): khách (nhóm 5) → đơn FOR
-// KEY SHARE (nhóm 7) → point_accounts → point_entries (nhóm 10). Bỏ bước giữa thì khóa ngoại order_id của dòng sổ chờ đơn
-// trong lúc đã giữ số dư: deadlock với sửa, hủy đơn.
-func (e redeemEnv) earnOne(id uuid.UUID) error {
-	return e.app(func(tx pgx.Tx) error {
-		ctx := e.t.Context()
-		if _, err := customer.LockRoot(ctx, tx, e.cust); err != nil {
-			return err //nolint:wrapcheck // test
-		}
+// earned ghi sẵn 1 điểm đã cộng nhờ đơn id, để lần consumer điểm chạy sau đó phải trừ lại (đơn chưa giao thành công).
+func (e redeemEnv) earned(id uuid.UUID) {
+	e.t.Helper()
+	if err := e.app(func(tx pgx.Tx) error {
 		for _, q := range []string{
-			`SELECT id FROM ord.orders WHERE id = $1 AND $2::uuid IS NOT NULL FOR KEY SHARE`,
 			`UPDATE promotion.point_accounts SET balance = balance + 1 WHERE customer_id = $2 AND $1::uuid IS NOT NULL`,
-			`INSERT INTO promotion.point_entries (tenant_id, customer_id, order_id, kind, points)
-				SELECT tenant_id, $2::uuid, id, 'earn', 1 FROM ord.orders WHERE id = $1`,
+			`INSERT INTO promotion.point_entries (tenant_id, customer_id, order_id, kind, points, earn_unit, multiplier_pct)
+				SELECT tenant_id, $2::uuid, id, 'earn', 1, 10000, 100 FROM ord.orders WHERE id = $1`,
 		} {
-			if _, err := tx.Exec(ctx, q, id, e.cust); err != nil {
+			if _, err := tx.Exec(e.t.Context(), q, id, e.cust); err != nil {
 				return err //nolint:wrapcheck // test
 			}
 		}
 		return nil
+	}); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+// settle chạy consumer điểm thật (như cmd/crm đăng ký) cho đơn id.
+func (e redeemEnv) settle(id uuid.UUID) error {
+	c := promotion.Background(background.Deps{Now: e.now}, order.Hold).Consumers[0]
+	return e.app(func(tx pgx.Tx) error {
+		return c.Handle(e.t.Context(), events.StoredEvent{Topic: "order.updated", AggregateID: id.String()}, tx)
 	})
 }
 
-// Không deadlock trên cùng một đơn: sửa điểm, hủy, mở lại, kho nhận hàng hoàn chạy song song với đường cộng điểm theo đơn.
+// Không deadlock trên cùng một đơn: sửa điểm, hủy, mở lại, kho nhận hàng hoàn chạy song song với consumer điểm đang
+// trừ lại điểm của đơn đó. Bỏ order.Hold trong consumer thì test này báo 40P01.
 func TestRedeem_LockOrderSameOrder(t *testing.T) {
 	t.Parallel()
 	e := newRedeemEnv(t, 1000)
 	const rounds = 50
 	for range rounds {
 		o := e.order(1, 100)
-		id := o.ID // earn chạy song song với việc gán lại o
-		earn := func() error { return e.earnOne(id) }
-		together(t, "sửa điểm", earn, func() error {
+		id := o.ID // consumer chạy song song với việc gán lại o
+		race := func(what string, do func() error) {
+			t.Helper()
+			e.earned(id)
+			together(t, what, func() error { return e.settle(id) }, do)
+		}
+		race("sửa điểm", func() error {
 			res, err := e.setPoints(o, 200)
 			o = res.Order
 			return err
 		})
-		together(t, "hủy", earn, func() (err error) { o, err = e.cancel(o); return err })
-		together(t, "mở lại", earn, func() (err error) { o, err = e.reopen(o); return err })
+		race("hủy", func() (err error) { o, err = e.cancel(o); return err })
+		race("mở lại", func() (err error) { o, err = e.reopen(o); return err })
 		shipment := uuid.New()
 		if err := e.attachBy(o.ID, shipment); err != nil {
 			t.Fatal(err)
 		}
 		e.mustOnEvent(o.ID, shipment, order.StepPickedUp, true)
 		back, lines := e.openCarrierReturn(o.ID, shipment), fullBack(o)
-		together(t, "kho nhận hàng hoàn", earn, func() error { _, err := e.receiveQty(back, lines...); return err })
+		race("kho nhận hàng hoàn", func() error { _, err := e.receiveQty(back, lines...); return err })
 	}
-	e.wantPoints("trả hết điểm tiêu, cộng bốn điểm mỗi vòng", 1000+4*rounds)
+	e.wantPoints("trả hết điểm tiêu, trừ lại hết điểm đã cộng", 1000)
+	if n := e.count(`SELECT count(*) FROM promotion.point_entries WHERE kind = 'earn_reversal' AND points = -1`); n != 4*rounds {
+		t.Errorf("consumer trừ lại %d lần, mong %d", n, 4*rounds)
+	}
 }
 
 // Dòng chiến dịch cấm mã vẫn nhận phần điểm: áo 160.000 sau chiến dịch, quần 100.000 trừ mã 10.000; 100 điểm (10.000 đồng)

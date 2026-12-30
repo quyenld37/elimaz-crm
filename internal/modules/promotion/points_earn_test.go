@@ -20,6 +20,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/inventory"
 	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/modules/promotion"
+	"elimaz.com.vn/crm/internal/platform/background"
 	"elimaz.com.vn/crm/internal/platform/events"
 	"elimaz.com.vn/crm/internal/platform/logging"
 	"elimaz.com.vn/crm/internal/platform/queue"
@@ -265,7 +266,8 @@ func (e *earnEnv) pending() []events.StoredEvent {
 
 //nolint:ireturn // test: consumer chưa xuất
 func (e *earnEnv) consumer() events.Consumer {
-	return promotion.PointsConsumer(func() time.Time { return e.now })
+	now := func() time.Time { return e.now }
+	return promotion.Background(background.Deps{Now: now}, order.Hold).Consumers[0]
 }
 
 // handle giao một sự kiện cho consumer trong một transaction crm_app (như worker).

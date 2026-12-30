@@ -82,7 +82,7 @@ func (s *stack) wireM3(fakeCarrierURL string, hub realtime.Bus, evs *events.Regi
 	}
 	deps := background.Deps{DB: s.app, Queue: queue.NewQueue(), Bus: hub, Events: evs}
 	consumers := background.Collect(w.ful.Consumers(), w.csh.Consumers())
-	for _, p := range []background.Parts{customer.Background(deps), order.Background(deps), promotion.Background(deps)} {
+	for _, p := range []background.Parts{customer.Background(deps), order.Background(deps), promotion.Background(deps, order.Hold)} {
 		consumers = append(consumers, p.Consumers...)
 		w.jobs = append(w.jobs, p.JobHandlers...)
 		w.schedules = append(w.schedules, p.Schedules...)

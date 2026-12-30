@@ -261,7 +261,7 @@ func releaseCarrierDiscounts(ctx context.Context, tx pgx.Tx, l lockedReturn) err
 	if _, err := promotion.Release(ctx, tx, l.order.ID, reasonCarrierReturned); err != nil {
 		return fmt.Errorf("trả lượt mã của đơn hãng hoàn: %w", err)
 	}
-	if err := promotion.ReleaseOrderRedeem(ctx, tx, l.order.ID); err != nil {
+	if err := promotion.ReleaseOrderRedeem(ctx, tx, promotion.PointsCauseCarrierReturn, l.order.ID); err != nil {
 		return fmt.Errorf("trả điểm đã tiêu của đơn hãng hoàn: %w", err)
 	}
 	return nil
