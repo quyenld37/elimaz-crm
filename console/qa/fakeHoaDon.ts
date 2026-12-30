@@ -430,7 +430,8 @@ function deleteMany(picked: string[]): Reply {
     if (i === undefined) skipped.push({ ref: "", code: "not_found" });
     else if (i.kind === "adjust") {
       const sale = INVOICES.find((x) => x.kind === "sale" && x.orderId === i.orderId);
-      const withSale = sale !== undefined && picked.includes(sale.id) && locked(sale) === undefined && sale.status !== "skipped";
+      const withSale =
+        sale !== undefined && picked.includes(sale.id) && locked(sale) === undefined && sale.status !== "skipped";
       if (!withSale || locked(i) !== undefined) skipped.push({ ref: i.ref, code: locked(i) ?? "invoice_not_draft" });
     } else if (locked(i) !== undefined || i.status === "skipped") {
       skipped.push({ ref: i.ref, code: locked(i) ?? "invoice_not_draft" });

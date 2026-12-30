@@ -143,15 +143,7 @@ export const LOCKED: Readonly<Partial<Record<MenuKey, readonly LockedGroup[]>>> 
       title: "Cửa hàng",
       // Thứ tự của Nhanh (docs/plan/kenh-ban.md, việc A1). "Tìm hóa đơn", "Bán lẻ", "Trả hàng" đã có màn (screens/quay).
       // "Hóa đơn điện tử" đã có màn (screens/hoa-don-dien-tu); người không có quyền thấy dòng khóa.
-      items: [
-        "Tìm hóa đơn",
-        "Hóa đơn nháp",
-        "Bán lẻ",
-        "Bán sỉ",
-        "Hóa đơn điện tử",
-        "Trả hàng",
-        "Nợ quà tặng",
-      ],
+      items: ["Tìm hóa đơn", "Hóa đơn nháp", "Bán lẻ", "Bán sỉ", "Hóa đơn điện tử", "Trả hàng", "Nợ quà tặng"],
     },
     { title: "Sàn TMĐT", items: ["Shopee", "Tiktok", "Lazada", "Tiki", "Facebook Shop"] },
   ],
