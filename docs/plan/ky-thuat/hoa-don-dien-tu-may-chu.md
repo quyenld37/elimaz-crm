@@ -281,6 +281,9 @@ Khác plan, theo mã (migration 0902):
   (`item`, `shipping`, `discount`) và `code`; `invoice_events.id`, `tenant_id`; `order_buyers.kind`
   (`company`, `household`, `person`, `sole`), `receiver`, `phone` theo form của màn. `variant_id` của dòng phí ship, dòng
   chiết khấu là NULL. CHECK: hóa đơn chỉ có `reason` khi ở `todo`; `adjust` phải có `origin_id`, `sale` thì không.
+- `invoice.invoices` không có cột `seller_id` (khung của plan có): ADR-29 đòi mọi unique của bảng có `seller_id` phải mang
+  nó ngay sau `tenant_id`, trong khi `ref` và "một đơn một hóa đơn bán" phải duy nhất theo cả shop. Người bán lấy từ bên
+  gọi (người bán mặc định) khi đọc đơn; `Rebuild` nhận thêm `sellerID`. Bộ lọc danh sách tên `invoice.Filter`.
 - Tiền dòng = `NetAmount` của dòng đơn, nguyên đồng; đơn giá = tiền dòng chia số lượng, làm tròn xuống. Vì tiền dòng
   không tính lại từ đơn giá nên không có phần dư phải dồn vào dòng cuối. Phí ship `spread` chia theo tiền dòng, dư dồn
   dòng cuối; mọi dòng 0đ thì dồn cả vào dòng cuối. Dòng phí ship tên "Phí vận chuyển", đơn vị "Lần"; dòng chiết khấu của

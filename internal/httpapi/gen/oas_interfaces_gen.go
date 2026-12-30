@@ -449,6 +449,10 @@ type CreateOrderRes interface {
 	createOrderRes()
 }
 
+type CreatePaymentAccountRes interface {
+	createPaymentAccountRes()
+}
+
 type CreatePosReturnRes interface {
 	createPosReturnRes()
 }
@@ -939,6 +943,10 @@ type GetOriginalImageURLRes interface {
 
 type GetPageSettingsRes interface {
 	getPageSettingsRes()
+}
+
+type GetPaymentSettingsRes interface {
+	getPaymentSettingsRes()
 }
 
 type GetPermissionMatrixRes interface {
@@ -1489,6 +1497,10 @@ type ListPagePostsRes interface {
 	listPagePostsRes()
 }
 
+type ListPaymentAccountsRes interface {
+	listPaymentAccountsRes()
+}
+
 type ListPendingDraftsRes interface {
 	listPendingDraftsRes()
 }
@@ -1783,6 +1795,14 @@ type PutLoyaltySettingsRes interface {
 
 type PutOrderInvoiceBuyerRes interface {
 	putOrderInvoiceBuyerRes()
+}
+
+type PutPaymentAccountCredentialsRes interface {
+	putPaymentAccountCredentialsRes()
+}
+
+type PutPaymentSettingsRes interface {
+	putPaymentSettingsRes()
 }
 
 type PutShopProfileRes interface {
@@ -2331,6 +2351,10 @@ type UpdateOrderSettingsRes interface {
 
 type UpdatePageSettingsRes interface {
 	updatePageSettingsRes()
+}
+
+type UpdatePaymentAccountRes interface {
+	updatePaymentAccountRes()
 }
 
 type UpdateProductRes interface {

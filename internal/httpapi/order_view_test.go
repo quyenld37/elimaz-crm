@@ -215,9 +215,9 @@ func (e *orderViewEnv) invoice(orderID uuid.UUID) uuid.UUID {
 			VALUES ($1, $2, true, 'person', 'Khách Thử', '0901234567')`, e.shop.Tenant, orderID); err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		return tx.QueryRow(ctx, `INSERT INTO invoice.invoices (tenant_id, seller_id, entity_id, ref, order_id, order_code, status,
+		return tx.QueryRow(ctx, `INSERT INTO invoice.invoices (tenant_id, entity_id, ref, order_id, order_code, status,
 				buyer_name, buyer_phone, total, sold_at)
-			SELECT o.tenant_id, o.seller_id, en.id, o.code, o.id, o.code, 'draft', 'Khách Thử', '0901234567', o.grand_total, o.created_at
+			SELECT o.tenant_id, en.id, o.code, o.id, o.code, 'draft', 'Khách Thử', '0901234567', o.grand_total, o.created_at
 			FROM ord.orders AS o, invoice.entities AS en WHERE o.id = $1 RETURNING id`, orderID).Scan(&id)
 	})
 	return id

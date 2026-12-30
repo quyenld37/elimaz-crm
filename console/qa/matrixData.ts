@@ -3842,7 +3842,7 @@ export const SEED_ROWS: readonly SeedRow[] = [
     parentId: "cai-dat",
     level: 2,
     name: "Cài đặt thanh toán",
-    state: "locked",
+    state: "ready",
     defaultFor: [],
   },
   {
@@ -3850,7 +3850,9 @@ export const SEED_ROWS: readonly SeedRow[] = [
     parentId: "cai-dat/cai-dat-thanh-toan",
     level: 3,
     name: "Cổng thanh toán và Bank QR Code",
-    state: "locked",
+    state: "ready",
+    key: "payment.settings.manage",
+    needsKey: true,
     defaultFor: [],
   },
   {

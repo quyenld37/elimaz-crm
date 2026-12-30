@@ -122,7 +122,7 @@ func build(o orderFacts, s Settings, vs map[uuid.UUID]variantFacts, b *OrderBuye
 	}
 	lines = withShipping(lines, o.ShippingFee, s.Ship)
 	for i := range lines {
-		lines[i].LineNo = int32(i + 1) //nolint:gosec // G115: số dòng của một đơn
+		lines[i].LineNo = int32(i + 1)
 		out.Total += lines[i].Amount
 	}
 	out.Lines, out.Status = lines, StatusDraft

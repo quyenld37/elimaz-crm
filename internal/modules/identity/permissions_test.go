@@ -149,6 +149,8 @@ func laterPermissionScopes() map[identity.Permission]identity.ScopeKind {
 		"invoice.draft.delete": identity.ScopeShop,
 		// Hóa đơn điện tử (PR HD-4): phát hành, cập nhật thông tin.
 		"invoice.issue": identity.ScopeShop,
+		// Thanh toán trực tuyến (PR TT-3): cài đặt, tài khoản nhận tiền.
+		"payment.settings.manage": identity.ScopeShop,
 	}
 }
 

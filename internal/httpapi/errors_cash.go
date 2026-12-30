@@ -17,6 +17,7 @@ const (
 	codeCODLockedByShipment = "cod_locked_by_shipment"
 	codeRefundExceeds       = "refund_exceeds_remaining"
 	codeExchangeCreditWait  = "exchange_credit_pending"
+	codePayAccountNotReady  = "payment_account_not_ready"
 )
 
 // cashError đổi lỗi nghiệp vụ của tiền, bảng kê COD (M3, Task M3-31) sang mã HTTP, rồi lỗi phiếu thu, nghĩa vụ hoàn
@@ -49,7 +50,7 @@ func cashError(err error) (status int, code string, ok bool) {
 	return paymentsError(err)
 }
 
-// paymentsError đổi lỗi của phiếu thu, nghĩa vụ hoàn (M3, Task M3-30) sang mã HTTP; cashError gọi khi không khớp lỗi
+// paymentsError đổi lỗi của phiếu thu, nghĩa vụ hoàn (M3, Task M3-30), cấu hình thanh toán (TT-3) sang mã HTTP; cashError gọi khi không khớp lỗi
 // bảng kê. Đơn, nghĩa vụ không có hay của tenant khác: 404.
 func paymentsError(err error) (status int, code string, ok bool) {
 	return matchError(err, []errorMapping{
@@ -63,5 +64,12 @@ func paymentsError(err error) (status int, code string, ok bool) {
 		{cash.ErrRefundExceedsRemaining, http.StatusConflict, codeRefundExceeds},
 		{cash.ErrReasonRequired, http.StatusUnprocessableEntity, codeInvalidInput},
 		{cash.ErrExchangeCreditPending, http.StatusConflict, codeExchangeCreditWait},
+		// Cài đặt thanh toán, tài khoản nhà cung cấp (TT-3).
+		{cash.ErrProviderAccountNotFound, http.StatusNotFound, codeNotFound},
+		{cash.ErrProviderAccountExists, http.StatusConflict, codeAlreadyExists},
+		{cash.ErrPaymentConfigInvalid, http.StatusUnprocessableEntity, codeInvalidInput},
+		{cash.ErrPaymentConfigConflict, http.StatusConflict, codeVersionConflict},
+		{cash.ErrPaymentAccountNotReady, http.StatusConflict, codePayAccountNotReady},
+		{cash.ErrKeysMissing, http.StatusServiceUnavailable, codeKeysMissing},
 	})
 }

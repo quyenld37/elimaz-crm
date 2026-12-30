@@ -341,6 +341,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   invoice_order_not_delivered: "Đơn phải ở trạng thái Thành công mới tạo được hóa đơn",
   invoice_order_unsupported: "Đơn đổi, trả hàng và đơn bán lẻ tại cửa hàng không tạo hóa đơn",
   invoice_provider_unavailable: "Chưa lấy được tệp từ hãng hóa đơn, thử lại sau",
+  payment_account_not_ready: "Tài khoản nhận tiền chưa đủ điều kiện để bật. Kiểm lại khóa và trạng thái",
   invoice_provider_unknown: "Hãng hóa đơn này chưa được bật trên máy chủ",
   invoice_series_invalid: "Ký hiệu hóa đơn phải viết liền 6 đến 8 ký tự chữ hoa và số",
   invoice_tax_code_invalid: "Mã số thuế phải có 10 hoặc 13 chữ số",

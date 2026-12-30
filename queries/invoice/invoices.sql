@@ -11,10 +11,10 @@ SELECT pg_advisory_xact_lock(hashtextextended('invoice.order:' || current_settin
 -- name: InsertInvoice :one
 -- Chèn hóa đơn bán của một đơn. Đơn đã có hóa đơn (trùng ref hoặc trùng đơn, kể cả máy khác vừa chèn song song) thì
 -- không chèn và trả 0 dòng.
-INSERT INTO invoice.invoices (tenant_id, seller_id, entity_id, ref, order_id, order_code, channel, status, reason,
+INSERT INTO invoice.invoices (tenant_id, entity_id, ref, order_id, order_code, channel, status, reason,
                               error_text, buyer_name, buyer_phone, buyer_address, buyer_tax_code, pay_method, total,
                               sold_at)
-VALUES (@tenant_id, @seller_id, @entity_id, @ref, @order_id, @order_code, @channel, @status, @reason,
+VALUES (@tenant_id, @entity_id, @ref, @order_id, @order_code, @channel, @status, @reason,
         @error_text, @buyer_name, @buyer_phone, @buyer_address, @buyer_tax_code, @pay_method, @total,
         @sold_at)
 ON CONFLICT DO NOTHING
@@ -28,14 +28,14 @@ WHERE order_id = @order_id AND kind = 'sale';
 
 -- name: LockSaleInvoiceOfOrder :one
 -- Khóa hóa đơn bán của đơn trước khi ghi thông tin người mua của đơn.
-SELECT id, seller_id, ref, order_id, kind, status
+SELECT id, ref, order_id, kind, status
 FROM invoice.invoices
 WHERE order_id = @order_id AND kind = 'sale'
 FOR UPDATE;
 
 -- name: LockInvoices :many
 -- Khóa các hóa đơn được chọn theo mã tăng dần (ADR-46: trong một bảng theo khóa chính).
-SELECT id, seller_id, ref, order_id, kind, status
+SELECT id, ref, order_id, kind, status
 FROM invoice.invoices
 WHERE id = ANY (@ids::uuid[])
 ORDER BY id

@@ -60,8 +60,8 @@ func (h *handler) ListInvoices(ctx context.Context, params gen.ListInvoicesParam
 	return out, nil
 }
 
-func invoiceFilter(p gen.ListInvoicesParams) invoice.InvoiceFilter {
-	f := invoice.InvoiceFilter{
+func invoiceFilter(p gen.ListInvoicesParams) invoice.Filter {
+	f := invoice.Filter{
 		Ref: p.Ref.Or(""), Number: p.Number.Or(""), Action: string(p.Action.Or("")), Limit: p.Limit.Or(0),
 		Cursor: optUUID(p.Cursor),
 	}
@@ -76,8 +76,12 @@ func invoiceFilter(p gen.ListInvoicesParams) invoice.InvoiceFilter {
 		to   **time.Time
 		from gen.OptDateTime
 	}{
-		{&f.SoldFrom, p.SoldFrom}, {&f.SoldTo, p.SoldTo}, {&f.CreatedFrom, p.CreatedFrom}, {&f.CreatedTo, p.CreatedTo},
-		{&f.IssuedFrom, p.IssuedFrom}, {&f.IssuedTo, p.IssuedTo},
+		{&f.SoldFrom, p.SoldFrom},
+		{&f.SoldTo, p.SoldTo},
+		{&f.CreatedFrom, p.CreatedFrom},
+		{&f.CreatedTo, p.CreatedTo},
+		{&f.IssuedFrom, p.IssuedFrom},
+		{&f.IssuedTo, p.IssuedTo},
 	} {
 		if d.from.Set {
 			*d.to = &d.from.Value
@@ -196,7 +200,11 @@ func (h *handler) CreateInvoice(ctx context.Context, req *gen.CreateInvoiceReque
 func (h *handler) RebuildInvoices(ctx context.Context, req *gen.InvoiceIdsRequest, _ gen.RebuildInvoicesParams) (gen.RebuildInvoicesRes, error) {
 	out, err := h.invoiceBulk(ctx, http.StatusOK, "invoice.draft.rebuild", "tạo lại hóa đơn", len(req.Ids),
 		func(tx pgx.Tx, u identity.AuthUser) (invoice.BulkResult, error) {
-			return invoice.Rebuild(ctx, tx, u.TenantID, req.Ids, u.UserID)
+			seller, err := catalog.DefaultSeller(ctx, tx)
+			if err != nil {
+				return invoice.BulkResult{}, fmt.Errorf("đọc người bán mặc định: %w", err)
+			}
+			return invoice.Rebuild(ctx, tx, u.TenantID, seller, req.Ids, u.UserID)
 		})
 	if err != nil {
 		return nil, err
@@ -228,7 +236,7 @@ func (h *handler) invoiceBulk(ctx context.Context, status int, action, what stri
 		func(tx pgx.Tx, u identity.AuthUser) (any, error) {
 			res, err := run(tx, u)
 			if err != nil {
-				return nil, err //nolint:wrapcheck // sentinel của invoice
+				return nil, err
 			}
 			body := &gen.InvoiceBulkResult{Done: res.Done, Skipped: []gen.InvoiceBulkSkip{}}
 			for _, s := range res.Skipped {

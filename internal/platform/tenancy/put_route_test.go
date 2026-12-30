@@ -37,7 +37,7 @@ func mustResolve(t *testing.T, s *testkit.Staff, kind, key string, want uuid.UUI
 	}
 }
 
-// PutRoute (đủ bảy loại hàm nhận; viết lại hàm mà bỏ sót một loại là đỏ ở đây): ghi tuyến cho tenant trong ngữ cảnh; gọi lại không lỗi,
+// PutRoute (đủ tám loại hàm nhận; viết lại hàm mà bỏ sót một loại là đỏ ở đây): ghi tuyến cho tenant trong ngữ cảnh; gọi lại không lỗi,
 // một dòng; khóa đã thuộc tenant khác → ErrRouteTaken và giữ dòng cũ.
 func TestPutRoute(t *testing.T) {
 	s := testkit.OpenStaff(t)
@@ -51,6 +51,7 @@ func TestPutRoute(t *testing.T) {
 		{"zalo_oa", "z1"},
 		{"pancake_page", "p1"},
 		{"staff_username", "lan.kho"},
+		{"payment_account", "AbCdEfGh0123456789AbCdEfGh012345"},
 	} {
 		for range 2 {
 			if err := putAs(ctx, s, a, c.kind, c.key); err != nil {

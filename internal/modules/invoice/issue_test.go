@@ -186,7 +186,7 @@ func (e *issueEnv) refresh(ids ...uuid.UUID) invoice.BulkResult {
 func (e *issueEnv) issueOne(mode string) invoice.Invoice {
 	e.t.Helper()
 	e.deliveredOrder()
-	draft := e.only()
+	draft := e.single()
 	e.mode(mode)
 	e.issue(1, draft.ID)
 	e.drain()
@@ -266,7 +266,7 @@ func TestIssue_HappyPath(t *testing.T) {
 	t.Parallel()
 	e := newIssueEnv(t)
 	e.deliveredOrder()
-	draft := e.only()
+	draft := e.single()
 	e.issue(1, draft.ID)
 	if got := e.get(draft.ID); got.Status != invoice.StatusIssuing || !hasEvent(got, invoice.EventIssueRequested) ||
 		e.jobs(invoice.IssueKindName, "pending") != 1 {
@@ -303,7 +303,7 @@ func TestIssue_Parallel(t *testing.T) {
 	t.Parallel()
 	e := newIssueEnv(t)
 	e.deliveredOrder()
-	draft := e.only()
+	draft := e.single()
 	var done atomic.Int64
 	var wg sync.WaitGroup
 	errs := make([]error, 4)
@@ -357,7 +357,7 @@ func TestIssue_TimeoutNotFoundBackToDraft(t *testing.T) {
 	t.Parallel()
 	e := newIssueEnv(t)
 	e.deliveredOrder()
-	draft := e.only()
+	draft := e.single()
 	e.hook.setLose(true)
 	e.issue(1, draft.ID)
 	e.drain()
@@ -384,7 +384,7 @@ func TestIssue_RejectedGoesTodo(t *testing.T) {
 	t.Parallel()
 	e := newIssueEnv(t)
 	e.deliveredOrder()
-	draft := e.only()
+	draft := e.single()
 	e.mode(fake.ModeReject)
 	e.issue(1, draft.ID)
 	e.drain()
@@ -415,7 +415,7 @@ func TestIssue_NotSentBackToDraft(t *testing.T) {
 	t.Parallel()
 	e := newIssueEnv(t)
 	e.deliveredOrder()
-	draft := e.only()
+	draft := e.single()
 	e.hook.setNotSent(true)
 	e.issue(1, draft.ID)
 	e.staff.DrainJobs(t, e.worker) // kể cả việc hẹn chạy lại: không được có lượt gửi thứ hai
@@ -438,7 +438,7 @@ func TestIssue_LookupErrorStaysInDoubt(t *testing.T) {
 	t.Parallel()
 	e := newIssueEnv(t)
 	e.deliveredOrder()
-	draft := e.only()
+	draft := e.single()
 	e.mode(fake.ModeFailBeforeSend)
 	e.issue(1, draft.ID)
 	e.staff.DrainJobs(t, e.worker)
@@ -535,7 +535,7 @@ func TestEntity_SaveWaitsForIssue(t *testing.T) {
 	t.Parallel()
 	e := newIssueEnv(t)
 	e.deliveredOrder()
-	draft := e.only()
+	draft := e.single()
 	tax, version := entInput(""), e.entity().Version
 	tax.TaxCode = "0100000002"
 	saved := make(chan error, 1)
@@ -573,7 +573,7 @@ func TestIssue_AuthFailedMarksEntity(t *testing.T) {
 	e := newIssueEnv(t)
 	e.deliveredOrder()
 	e.deliveredOrder()
-	all := e.list(invoice.InvoiceFilter{})
+	all := e.list(invoice.Filter{})
 	e.mode(fake.ModeAuthFailed)
 	e.issue(2, all[0].ID, all[1].ID)
 	e.drain()
@@ -581,7 +581,7 @@ func TestIssue_AuthFailedMarksEntity(t *testing.T) {
 	if ent.Status != invoice.EntityAuthFailed || e.jobs(invoice.AuthAlertKind, "") != 1 || len(e.hook.docs()) != 0 {
 		t.Fatalf("pháp nhân %s, %d lệnh cảnh báo, gửi hãng %d lần; muốn auth_failed, 1, 0", ent.Status, e.jobs(invoice.AuthAlertKind, ""), len(e.hook.docs()))
 	}
-	for _, inv := range e.list(invoice.InvoiceFilter{}) {
+	for _, inv := range e.list(invoice.Filter{}) {
 		if inv.Status != invoice.StatusDraft || !strings.Contains(inv.ErrorText, "Hãng không nhận tài khoản") {
 			t.Errorf("hóa đơn %s: %s, lỗi %q", inv.Ref, inv.Status, inv.ErrorText)
 		}
@@ -656,7 +656,7 @@ func TestPoll_RotatesAndPausesOnAuthFailed(t *testing.T) {
 	e := newIssueEnvBatch(t, 1)
 	e.deliveredOrder()
 	e.deliveredOrder()
-	all := e.list(invoice.InvoiceFilter{})
+	all := e.list(invoice.Filter{})
 	e.mode(fake.ModeNoTaxCode)
 	e.issue(2, all[0].ID, all[1].ID)
 	e.drain()
@@ -690,7 +690,7 @@ func TestRefresh_FillsTaxCode(t *testing.T) {
 	t.Parallel()
 	e := newIssueEnv(t)
 	e.deliveredOrder()
-	issued := e.only()
+	issued := e.single()
 	e.mode(fake.ModeNoTaxCode)
 	e.issue(1, issued.ID)
 	e.drain()
@@ -704,7 +704,7 @@ func TestRefresh_FillsTaxCode(t *testing.T) {
 	}
 	o := e.deliveredOrder()
 	var draft invoice.Invoice
-	for _, inv := range e.list(invoice.InvoiceFilter{}) {
+	for _, inv := range e.list(invoice.Filter{}) {
 		if inv.OrderID == o.ID {
 			draft = inv
 		}
@@ -763,7 +763,7 @@ func TestPoll_PicksStuckOnly(t *testing.T) {
 	for range 4 {
 		e.deliveredOrder()
 	}
-	all := e.list(invoice.InvoiceFilter{})
+	all := e.list(invoice.Filter{})
 	stuck, noCode, full, draft := all[0], all[1], all[2], all[3]
 	e.mode(fake.ModeNoTaxCode)
 	e.issue(1, noCode.ID)
@@ -815,7 +815,7 @@ func TestAutoIssue_OnDelivered(t *testing.T) {
 	e := newIssueEnv(t)
 	e.settings(func(s *invoice.Settings) { s.Apply = invoice.ApplyIssue })
 	o := e.deliveredOrder()
-	inv := e.get(e.only().ID)
+	inv := e.get(e.single().ID)
 	i := slices.IndexFunc(inv.Events, func(ev invoice.Event) bool { return ev.Kind == invoice.EventIssueRequested })
 	if inv.Status != invoice.StatusIssuing || i < 0 || inv.Events[i].By != nil || e.jobs(invoice.IssueKindName, "pending") != 1 {
 		t.Fatalf("đơn vừa giao: %+v, %d lệnh chờ", inv.AuditFields(), e.jobs(invoice.IssueKindName, "pending"))
@@ -823,7 +823,7 @@ func TestAutoIssue_OnDelivered(t *testing.T) {
 	e.delivered(o)
 	e.drain()
 	e.delivered(o)
-	if got := e.only(); got.Status != invoice.StatusIssued || e.jobs(invoice.IssueKindName, "") != 1 || len(e.hook.docs()) != 1 {
+	if got := e.single(); got.Status != invoice.StatusIssued || e.jobs(invoice.IssueKindName, "") != 1 || len(e.hook.docs()) != 1 {
 		t.Fatalf("sau khi chạy lệnh: %+v, %d lệnh, hãng nhận %d lần", got.AuditFields(), e.jobs(invoice.IssueKindName, ""), len(e.hook.docs()))
 	}
 }
@@ -834,7 +834,7 @@ func TestIssue_SendsSavedContent(t *testing.T) {
 	t.Parallel()
 	e := newIssueEnv(t)
 	e.deliveredOrder()
-	draft := e.only()
+	draft := e.single()
 	e.issue(1, draft.ID)
 	e.settings(func(s *invoice.Settings) { s.Ship = invoice.ShipLine })
 	locked := []invoice.BulkSkip{{Ref: draft.Ref, Code: invoice.SkipIssuedLocked}}
@@ -864,7 +864,7 @@ func TestFile_FromProvider(t *testing.T) {
 	t.Parallel()
 	e := newIssueEnv(t)
 	e.deliveredOrder()
-	draft := e.only()
+	draft := e.single()
 	if _, _, err := e.mod.Service.File(t.Context(), e.tenant, draft.Ref); !errors.Is(err, invoice.ErrProviderUnavailable) {
 		t.Fatalf("tệp của hóa đơn hãng chưa có: %v", err)
 	}

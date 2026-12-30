@@ -45,9 +45,9 @@ func (i Invoice) AuditFields() map[string]any {
 	return map[string]any{"ref": i.Ref, "status": i.Status, "reason": i.Reason, "total": i.Total, "version": i.Version}
 }
 
-// InvoiceFilter lọc danh sách hóa đơn; ô rỗng hay nil: không lọc. Status là tab. Ref, Number khớp theo tiền tố. Ba
+// Filter lọc danh sách hóa đơn; ô rỗng hay nil: không lọc. Status là tab. Ref, Number khớp theo tiền tố. Ba
 // khoảng ngày là [From, To). Cursor: mã hóa đơn cuối của trang trước. Limit 0 → 50, còn lại kẹp vào 1..MaxPage.
-type InvoiceFilter struct {
+type Filter struct {
 	Status, Ref, Number, Action string
 	Reasons                     []string
 	SoldFrom, SoldTo            *time.Time
@@ -60,7 +60,7 @@ type InvoiceFilter struct {
 }
 
 // ListInvoices trả một trang hóa đơn kèm dòng hàng, mới trước; next khác nil khi còn trang sau.
-func ListInvoices(ctx context.Context, tx pgx.Tx, f InvoiceFilter) (items []Invoice, next *uuid.UUID, err error) {
+func ListInvoices(ctx context.Context, tx pgx.Tx, f Filter) (items []Invoice, next *uuid.UUID, err error) {
 	limit := pageLimit(f.Limit)
 	q := store.New(tx)
 	reasons := f.Reasons
@@ -118,7 +118,7 @@ func CountInvoices(ctx context.Context, tx pgx.Tx) (Counts, error) {
 
 // GetInvoice trả hóa đơn id kèm dòng hàng và lịch sử. Lỗi: ErrInvoiceNotFound.
 func GetInvoice(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Invoice, error) {
-	items, _, err := ListInvoices(ctx, tx, InvoiceFilter{ids: []uuid.UUID{id}, Limit: 1})
+	items, _, err := ListInvoices(ctx, tx, Filter{ids: []uuid.UUID{id}, Limit: 1})
 	if err != nil {
 		return Invoice{}, err
 	}
@@ -139,7 +139,7 @@ func GetInvoice(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Invoice, error) {
 
 // OrderInvoices trả các hóa đơn của đơn orderID (hóa đơn bán và các hóa đơn điều chỉnh), mới trước.
 func OrderInvoices(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) ([]Invoice, error) {
-	items, _, err := ListInvoices(ctx, tx, InvoiceFilter{orderID: &orderID, Limit: MaxPage})
+	items, _, err := ListInvoices(ctx, tx, Filter{orderID: &orderID, Limit: MaxPage})
 	return items, err
 }
 

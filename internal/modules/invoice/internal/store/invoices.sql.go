@@ -179,19 +179,18 @@ func (q *Queries) HasIssuingInvoices(ctx context.Context) (bool, error) {
 }
 
 const insertInvoice = `-- name: InsertInvoice :one
-INSERT INTO invoice.invoices (tenant_id, seller_id, entity_id, ref, order_id, order_code, channel, status, reason,
+INSERT INTO invoice.invoices (tenant_id, entity_id, ref, order_id, order_code, channel, status, reason,
                               error_text, buyer_name, buyer_phone, buyer_address, buyer_tax_code, pay_method, total,
                               sold_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
-        $10, $11, $12, $13, $14, $15, $16,
-        $17)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
+        $9, $10, $11, $12, $13, $14, $15,
+        $16)
 ON CONFLICT DO NOTHING
 RETURNING id
 `
 
 type InsertInvoiceParams struct {
 	TenantID     uuid.UUID
-	SellerID     uuid.UUID
 	EntityID     uuid.UUID
 	Ref          string
 	OrderID      uuid.UUID
@@ -214,7 +213,6 @@ type InsertInvoiceParams struct {
 func (q *Queries) InsertInvoice(ctx context.Context, arg InsertInvoiceParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, insertInvoice,
 		arg.TenantID,
-		arg.SellerID,
 		arg.EntityID,
 		arg.Ref,
 		arg.OrderID,
@@ -607,7 +605,7 @@ func (q *Queries) ListInvoices(ctx context.Context, arg ListInvoicesParams) ([]L
 }
 
 const lockInvoices = `-- name: LockInvoices :many
-SELECT id, seller_id, ref, order_id, kind, status
+SELECT id, ref, order_id, kind, status
 FROM invoice.invoices
 WHERE id = ANY ($1::uuid[])
 ORDER BY id
@@ -615,12 +613,11 @@ FOR UPDATE
 `
 
 type LockInvoicesRow struct {
-	ID       uuid.UUID
-	SellerID uuid.UUID
-	Ref      string
-	OrderID  uuid.UUID
-	Kind     string
-	Status   string
+	ID      uuid.UUID
+	Ref     string
+	OrderID uuid.UUID
+	Kind    string
+	Status  string
 }
 
 // Khóa các hóa đơn được chọn theo mã tăng dần (ADR-46: trong một bảng theo khóa chính).
@@ -635,7 +632,6 @@ func (q *Queries) LockInvoices(ctx context.Context, ids []uuid.UUID) ([]LockInvo
 		var i LockInvoicesRow
 		if err := rows.Scan(
 			&i.ID,
-			&i.SellerID,
 			&i.Ref,
 			&i.OrderID,
 			&i.Kind,
@@ -668,19 +664,18 @@ func (q *Queries) LockOrderInvoice(ctx context.Context, orderID uuid.UUID) error
 }
 
 const lockSaleInvoiceOfOrder = `-- name: LockSaleInvoiceOfOrder :one
-SELECT id, seller_id, ref, order_id, kind, status
+SELECT id, ref, order_id, kind, status
 FROM invoice.invoices
 WHERE order_id = $1 AND kind = 'sale'
 FOR UPDATE
 `
 
 type LockSaleInvoiceOfOrderRow struct {
-	ID       uuid.UUID
-	SellerID uuid.UUID
-	Ref      string
-	OrderID  uuid.UUID
-	Kind     string
-	Status   string
+	ID      uuid.UUID
+	Ref     string
+	OrderID uuid.UUID
+	Kind    string
+	Status  string
 }
 
 // Khóa hóa đơn bán của đơn trước khi ghi thông tin người mua của đơn.
@@ -689,7 +684,6 @@ func (q *Queries) LockSaleInvoiceOfOrder(ctx context.Context, orderID uuid.UUID)
 	var i LockSaleInvoiceOfOrderRow
 	err := row.Scan(
 		&i.ID,
-		&i.SellerID,
 		&i.Ref,
 		&i.OrderID,
 		&i.Kind,

@@ -1140,6 +1140,17 @@ func (UnimplementedHandler) CreateOrder(ctx context.Context, req *CreateOrderReq
 	return r, ht.ErrNotImplemented
 }
 
+// CreatePaymentAccount implements createPaymentAccount operation.
+//
+// Đợt này mỗi shop một tài khoản mỗi nhà cung cấp: đã có → 409 already_exists. Ô
+// sai (mã BIN không phải 6 chữ số, số tài khoản không phải 6 đến 19 chữ số,
+// tên trống) → 422 invalid_input.
+//
+// POST /api/v1/payment-accounts
+func (UnimplementedHandler) CreatePaymentAccount(ctx context.Context, req *CreatePaymentAccountRequest, params CreatePaymentAccountParams) (r CreatePaymentAccountRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CreatePosReturn implements createPosReturn operation.
 //
 // Chưa mở ca → 409 shift_not_open; ca mở từ hôm trước → 409 shift_stale. Không có
@@ -2396,6 +2407,16 @@ func (UnimplementedHandler) GetOriginalImageURL(ctx context.Context, params GetO
 //
 // GET /api/v1/channels/{id}/page-settings
 func (UnimplementedHandler) GetPageSettings(ctx context.Context, params GetPageSettingsParams) (r GetPageSettingsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetPaymentSettings implements getPaymentSettings operation.
+//
+// Cài đặt thanh toán trực tuyến; chưa lưu thì hai công tắc tắt, hạn 30 phút,
+// version 0 (TT-3).
+//
+// GET /api/v1/settings/payment
+func (UnimplementedHandler) GetPaymentSettings(ctx context.Context) (r GetPaymentSettingsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3766,6 +3787,16 @@ func (UnimplementedHandler) ListPagePosts(ctx context.Context, params ListPagePo
 	return r, ht.ErrNotImplemented
 }
 
+// ListPaymentAccounts implements listPaymentAccounts operation.
+//
+// Tài khoản ngân hàng nhận tiền nối qua nhà cung cấp; không bao giờ trả khóa
+// (TT-3).
+//
+// GET /api/v1/payment-accounts
+func (UnimplementedHandler) ListPaymentAccounts(ctx context.Context) (r ListPaymentAccountsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListPendingDrafts implements listPendingDrafts operation.
 //
 // Đơn nháp "đã chốt, thiếu địa chỉ" của phiên live (Task 173).
@@ -4515,6 +4546,27 @@ func (UnimplementedHandler) PutLoyaltySettings(ctx context.Context, req *PutLoya
 //
 // PUT /api/v1/orders/{id}/invoice-buyer
 func (UnimplementedHandler) PutOrderInvoiceBuyer(ctx context.Context, req *OrderInvoiceBuyer, params PutOrderInvoiceBuyerParams) (r PutOrderInvoiceBuyerRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// PutPaymentAccountCredentials implements putPaymentAccountCredentials operation.
+//
+// Khóa không gửi thì giữ khóa đang lưu; không gửi khóa nào → 422 invalid_input. Máy
+// chủ chưa có khóa mã hóa → 503 keys_missing.
+//
+// PUT /api/v1/payment-accounts/{id}/credentials
+func (UnimplementedHandler) PutPaymentAccountCredentials(ctx context.Context, req *PutPaymentAccountCredentialsRequest, params PutPaymentAccountCredentialsParams) (r PutPaymentAccountCredentialsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// PutPaymentSettings implements putPaymentSettings operation.
+//
+// Bật một công tắc khi chưa có tài khoản đang dùng, đủ khóa API và khóa webhook
+// → 409 payment_account_not_ready; đang bật thì luôn tắt được. Hạn ngoài 10 đến 120
+// phút → 422 invalid_input. Hạn mới chỉ áp cho đơn tạo sau khi đổi.
+//
+// PUT /api/v1/settings/payment
+func (UnimplementedHandler) PutPaymentSettings(ctx context.Context, req *PutPaymentSettingsRequest, params PutPaymentSettingsParams) (r PutPaymentSettingsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -5931,6 +5983,16 @@ func (UnimplementedHandler) UpdatePageSettings(ctx context.Context, req *UpdateP
 	return r, ht.ErrNotImplemented
 }
 
+// UpdatePaymentAccount implements updatePaymentAccount operation.
+//
+// Sửa tài khoản nhận tiền khi version còn khớp (sai → 409 version_conflict); giữ
+// khóa, bỏ kết quả kiểm cũ (TT-3).
+//
+// PUT /api/v1/payment-accounts/{id}
+func (UnimplementedHandler) UpdatePaymentAccount(ctx context.Context, req *UpdatePaymentAccountRequest, params UpdatePaymentAccountParams) (r UpdatePaymentAccountRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // UpdateProduct implements updateProduct operation.
 //
 // Đổi trạng thái đòi thêm catalog.status, đổi trường khác đòi thêm catalog.update;
@@ -6649,6 +6711,7 @@ func (UnimplementedHandler) WebShippingQuote(ctx context.Context, req *WebShippi
 //
 // WS-4. Website lấy theo khóa, không nhận tham số. Ô chưa nhập không có trong câu trả
 // lời. Bộ đệm 60 s, làm mới sớm hơn theo sự kiện platform.website_settings.changed.
+// Khối payment (TT-3) luôn có, đổi cài đặt thanh toán thì hiện sau tối đa 60 s.
 //
 // GET /api/v1/web/site
 func (UnimplementedHandler) WebSite(ctx context.Context, params WebSiteParams) (r WebSiteRes, _ error) {
