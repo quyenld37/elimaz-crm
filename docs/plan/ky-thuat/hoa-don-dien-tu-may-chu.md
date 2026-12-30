@@ -194,9 +194,9 @@ API: `GET`, `POST /invoice/names`, `PATCH /invoice/names/{id}` (tắt tên thì 
 - [x] `make gen`, build, vet; console `tsc`, `eslint`, `vitest` thư mục đã sửa.
 - [ ] `reviewer`, mở pull request, CI xanh.
 
-Khác plan, theo mã (migration 0897, 0898):
+Khác plan, theo mã (migration 0898, 0901):
 
-- Hai migration, mỗi schema một tệp: 0897 thêm `catalog.products.unit` và nối `unit` vào cuối `catalog.variants_v`;
+- Hai migration, mỗi schema một tệp: 0901 thêm `catalog.products.unit` và nối `unit` vào cuối `catalog.variants_v`;
   0898 tạo `invoice.names`, `invoice.variant_names`. `variant_names.variant_id` không có khóa ngoại sang `catalog` (module
   chỉ nhắc schema của mình); có thêm index `(tenant_id, name_id)`.
 - `name_fold` phân biệt dấu (chủ shop chốt 30/12/2026): là `foldName` của tên trong module `invoice` (đưa về NFC, viết
@@ -272,7 +272,7 @@ API: `GET /invoice/invoices` (lọc `tab`, `ref`, `reason`, `action`, `number`, 
 - [x] `make gen`, build, vet (máy Mac; test cần database chờ CI).
 - [ ] `reviewer`, mở pull request, CI xanh.
 
-Khác plan, theo mã (migration 0899):
+Khác plan, theo mã (migration 0902):
 
 - Tệp test: `build_internal_test.go` (test trong gói, theo cách đặt tên của repo), `draft_test.go`,
   `internal/httpapi/handlers_invoice_test.go` (`TestInvoiceAPI_DraftFlow`, `TestInvoiceAPI_Permissions`). Test cô lập

@@ -15,7 +15,7 @@ import (
 // Dựng nội dung hóa đơn từ đơn hàng (plan hoa-don-dien-tu-may-chu, PR HD-3). build là hàm thuần: cùng đầu vào cho cùng
 // kết quả, không đọc database, không đọc đồng hồ. Tổng tiền các dòng luôn bằng đúng Built.Total.
 
-// Trạng thái hóa đơn (CHECK của migration 0899). HD-3 chỉ ghi todo, draft, skipped; issuing, issued là của HD-4.
+// Trạng thái hóa đơn (CHECK của migration 0902). HD-3 chỉ ghi todo, draft, skipped; issuing, issued là của HD-4.
 const (
 	StatusTodo    = "todo"    // Cần xử lý: vi phạm một luật chặn, kèm Reason
 	StatusDraft   = "draft"   // Hóa đơn nháp
