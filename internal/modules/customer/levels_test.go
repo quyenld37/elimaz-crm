@@ -77,7 +77,7 @@ func (e *statsEnv) runLevels(batch int) int {
 		if err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		return json.Unmarshal(raw, &out) //nolint:wrapcheck // test
+		return json.Unmarshal(raw, &out)
 	})
 	return out.Processed
 }
