@@ -107,11 +107,10 @@ export const CATALOG: readonly ReportGroup[] = [
     title: "Sổ kế toán",
     // Ba sổ doanh thu mới có màn bằng số giả (plan ke-toan.md việc 1): chỉ mở ở `npm run dev:gia`, trang thật còn khóa.
     items: [
-      ...LEDGERS.filter((l) => l.missing === undefined).map(
-        (l): ReportItem =>
-          LEDGER_DEMO
-            ? { title: `${l.code}: Doanh thu`, path: `${LEDGER_PATH}?so=${l.id}`, access: REPORT_ACCESS.revenue }
-            : { title: `${l.code}: Doanh thu` },
+      ...LEDGERS.filter((l) => l.missing === undefined).map((l): ReportItem =>
+        LEDGER_DEMO
+          ? { title: `${l.code}: Doanh thu`, path: `${LEDGER_PATH}?so=${l.id}`, access: REPORT_ACCESS.revenue }
+          : { title: `${l.code}: Doanh thu` },
       ),
       ...later("S2c: Doanh thu, chi phí", "S2d: Hàng nhập, xuất, tồn", "S2e: Tiền mặt, tiền gửi"),
     ],

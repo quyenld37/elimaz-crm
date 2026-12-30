@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, FilePlus2, Info, Lock, RefreshCw } from "lucide-react";
+import { FilePlus2, Info, Lock, RefreshCw } from "lucide-react";
 import { listOrders } from "../../../api";
 import { unwrap } from "../../../app/errors";
 import { queryKey } from "../../../app/queryClient";
@@ -21,7 +21,6 @@ import {
   LockedField,
   LockedItems,
   Money,
-  PageHeader,
   PickField,
   TextField,
   dayText,
@@ -29,9 +28,9 @@ import {
   vnToday,
 } from "../../../shared/khung";
 import { useReportAccess } from "../reportAccess";
+import { ReportHead } from "../ReportFrame";
 import { ReportPager, rowsBefore, useReportPage } from "../ReportPager";
 import { ReportTable, useReportColumns, type SummaryRow, type TableColumn } from "../ReportTable";
-import { carriedSearch } from "../useReportFilter";
 import { DEMO_CHANNELS, demoLedger, demoWait, type LedgerResult, type LedgerRow } from "./ledgerDemo";
 import {
   INDUSTRIES,
@@ -190,14 +189,7 @@ function LedgerTable({
         </div>
       </div>
       <div className="max-md:hidden">
-        <ReportTable
-          c={columns}
-          specs={specs}
-          rows={rows}
-          rowKey={(r) => r.key}
-          bottom={[total]}
-          footer={pager}
-        />
+        <ReportTable c={columns} specs={specs} rows={rows} rowKey={(r) => r.key} bottom={[total]} footer={pager} />
       </div>
       {/* Điện thoại: mỗi chứng từ một thẻ, dòng tổng dính đáy. */}
       <div className="flex flex-col gap-2 md:hidden">
@@ -338,24 +330,16 @@ export function LedgerReport() {
 
   return (
     <div className="flex min-w-0 flex-col gap-4 p-4 md:px-6 md:pt-5">
-      <div className="flex flex-col gap-1">
-        <Link
-          to={`/bao-cao${carriedSearch(sp)}`}
-          className="inline-flex items-center gap-1 self-start text-sm font-medium text-primary-strong max-md:min-h-9"
-        >
-          <ChevronLeft className="size-4" aria-hidden /> Báo cáo
-        </Link>
-        <PageHeader
-          title="Sổ kế toán"
-          sub="Theo Thông tư 152/2025/TT-BTC, sổ của hộ kinh doanh"
-          actions={
-            <Button size="lg" disabled={busy} onClick={() => void create()} className="max-md:h-11 max-md:w-full">
-              {busy ? <Spinner /> : made === null ? <FilePlus2 /> : <RefreshCw />}
-              Tạo sổ
-            </Button>
-          }
-        />
-      </div>
+      <ReportHead
+        title="Sổ kế toán"
+        sub="Theo Thông tư 152/2025/TT-BTC, sổ của hộ kinh doanh"
+        actions={
+          <Button size="lg" disabled={busy} onClick={() => void create()} className="max-md:h-11 max-md:w-full">
+            {busy ? <Spinner /> : made === null ? <FilePlus2 /> : <RefreshCw />}
+            Tạo sổ
+          </Button>
+        }
+      />
 
       <Alert>
         <Info />

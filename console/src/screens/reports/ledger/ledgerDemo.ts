@@ -70,7 +70,8 @@ function months(from: string, to: string): string[] {
   }
 }
 
-const daysIn = (month: string) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
+const daysIn = (month: string) =>
+  new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
 
 function perMonth(sample: string | null, monthCount: number): number {
   if (sample === "0") return 0;
