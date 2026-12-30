@@ -265,11 +265,52 @@ API: `GET /invoice/invoices` (lọc `tab`, `ref`, `reason`, `action`, `number`, 
 (`invoice.read`). Lệnh nhiều dòng trả `{done, skipped: [{ref, code}]}`, tối đa 100 id. Mã lỗi: `invoice_order_not_delivered`
 (câu của plan: "Đơn phải ở trạng thái Thành công mới tạo được hóa đơn"), `invoice_not_draft`, `invoice_issued_locked`.
 
-- [ ] Test viết trước: `TestBuild_*` (bảng: ba kiểu 0đ, ba kiểu ship, năm luật chặn, bỏ sản phẩm, người mua),
+- [x] Test viết trước: `TestBuild_*` (bảng: ba kiểu 0đ, ba kiểu ship, năm luật chặn, bỏ sản phẩm, người mua),
   `TestBuild_SumsToTotal` (`rapid`), `TestOnDelivered_Replay`, `TestOnDelivered_SkipsOldAndReturnOrders`,
   `TestCreate_NotDelivered`, `TestRebuild_AfterMatch`, `TestDelete_OnlyDraftAndTodo`, `TestIssued_Immutable`,
-  `TestList_FiltersAndCounts`, `TestInvoice_TenantIsolation`.
-- [ ] `make gen`, build, vet. `reviewer`, mở pull request, CI xanh.
+  `TestList_FiltersAndCounts`, `TestInvoiceDraft_TenantIsolation`.
+- [x] `make gen`, build, vet (máy Mac; test cần database chờ CI).
+- [ ] `reviewer`, mở pull request, CI xanh.
+
+Khác plan, theo mã (migration 0899):
+
+- Tệp test: `build_internal_test.go` (test trong gói, theo cách đặt tên của repo), `draft_test.go`,
+  `internal/httpapi/handlers_invoice_test.go` (`TestInvoiceAPI_DraftFlow`, `TestInvoiceAPI_Permissions`). Test cô lập
+  tenant tên `TestInvoiceDraft_TenantIsolation` vì HD-1 đã có `TestInvoice_TenantIsolation`.
+- Cột thêm so với khung: `invoices.channel` (kênh của đơn, cho lọc và HD-4); `invoice_lines.kind`
+  (`item`, `shipping`, `discount`) và `code`; `invoice_events.id`, `tenant_id`; `order_buyers.kind`
+  (`company`, `household`, `person`, `sole`), `receiver`, `phone` theo form của màn. `variant_id` của dòng phí ship, dòng
+  chiết khấu là NULL. CHECK: hóa đơn chỉ có `reason` khi ở `todo`; `adjust` phải có `origin_id`, `sale` thì không.
+- Tiền dòng = `NetAmount` của dòng đơn, nguyên đồng; đơn giá = tiền dòng chia số lượng, làm tròn xuống. Vì tiền dòng
+  không tính lại từ đơn giá nên không có phần dư phải dồn vào dòng cuối. Phí ship `spread` chia theo tiền dòng, dư dồn
+  dòng cuối; mọi dòng 0đ thì dồn cả vào dòng cuối. Dòng phí ship tên "Phí vận chuyển", đơn vị "Lần"; dòng chiết khấu của
+  kiểu `full` tên "Chiết khấu thương mại", số tiền âm.
+- Luật chặn `negativeStock` đọc `inventory.stock_available_v` (có dòng `on_hand < 0` ở bất kỳ kho nào); khai trong
+  `viewReadExceptions` và `docs/views.md`.
+- Thêm lý do `noBuyer` (luôn xét, sau năm luật chặn): tên người mua rỗng sau khi thay từ khóa thì hóa đơn vào `todo`.
+  `Buyer`, `OrderBuyer` có `LogValue()`; audit chỉ ghi mã, ref, trạng thái, số dòng.
+- Consumer tên `invoice_draft` (tên consumer trong repo dùng gạch dưới). Đơn không đạt điều kiện thì không tạo dòng nào
+  (không có dòng `skipped` cho đơn cũ); `skipped` chỉ dành cho đơn mà mọi dòng đều thuộc "bỏ sản phẩm" hoặc bị ẩn hết.
+  Sự kiện của đơn giao một phần mà đơn chưa ở Thành công thì bỏ qua; lần giao cuối mới lập.
+- Tạo tay (`POST /invoice/invoices`) không xét công tắc dòng Đơn hàng và `apply`, vẫn xét: đơn Thành công, loại `ship`,
+  kênh khác `store`, ngày tạo đơn (giờ Việt Nam) từ `startDay`, có pháp nhân `active`. Đơn đã có hóa đơn thì trả hóa đơn
+  đó (200), không báo lỗi. Thêm ba mã 409: `invoice_order_before_start`, `invoice_order_unsupported`,
+  `invoice_entity_inactive`. `startDay` rỗng coi như chưa tới ngày áp dụng.
+- Tạo lại (`rebuild`) nhận hóa đơn ở `todo`, `draft`, `skipped`; `issuing`, `issued` vào `skipped` với mã
+  `invoice_issued_locked`. Xóa chỉ nhận `todo`, `draft`; `skipped` → `invoice_not_draft`. Mã không có → `not_found`.
+  Quá 100 mã → 400 (OpenAPI chặn), gọi thẳng module → `setting_out_of_range`.
+- `PUT /orders/{id}/invoice-buyer` dựng lại luôn hóa đơn `todo`, `draft`, `skipped` của đơn; hóa đơn đã `issuing`,
+  `issued` → 409 `invoice_issued_locked`. Mã số thuế sai dạng → 422 `invoice_tax_code_invalid`.
+- Ba khoảng ngày là tham số `date-time`: `soldFrom/To`, `createdFrom/To`, `issuedFrom/To`. `counts` trả
+  `{all, todo, draft, issuing, issued, skipped}`. Danh sách, số đếm, chi tiết theo giới hạn xem đơn (PQ-5,
+  `ord.order_visible`); SĐT người mua che theo quyền xem SĐT như các route khác.
+- Không câu SQL nào của `invoice` chạm bảng đơn: đơn đọc qua `order.Get` (không khóa dòng đơn), nên không có dòng nào
+  trong `return_order_readers_test.go`. Module `order` không đổi.
+- Thứ tự khóa (ADR-46 nhóm 12e) nối thêm: `invoice.invoices` → `invoice_lines` → `invoice_events` → `order_buyers`.
+  Lệnh nhiều dòng khóa hóa đơn theo thứ tự mã.
+- Ba quyền loại toàn shop, mặc định chỉ Chủ nên không có migration điền quyền. `matrixData.ts` sửa tay. Số đếm: dòng
+  cần khóa 57 → 60; "Có sẵn quyền" 19 → 22, "Khóa" 364 → 361.
+- Đơn Thành công trước bản này không có nháp tự động (sự kiện không phát lại): tạo tay ở menu đơn.
 
 ## PR HD-4. Phát hành
 
