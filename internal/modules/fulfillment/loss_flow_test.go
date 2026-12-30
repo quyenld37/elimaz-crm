@@ -194,9 +194,7 @@ func TestRecordLoss_Rejects(t *testing.T) {
 	if _, err := e.tryLoss(s.ID, "la"); !errors.Is(err, fulfillment.ErrShipInvalid) {
 		t.Errorf("kết quả lạ: %v", err)
 	}
-	e.orderIs(o.ID, order.StatusConfirmed)
-	e.shipmentIs(s.ID, fulfillment.StatusShipping)
-	e.stockAll(map[uuid.UUID][3]int32{vA: {5, 0, 1}, vB: {10, 0, 2}})
+	e.d1StillShipping(o, s.ID, vA, vB)
 
 	// Giao xong rồi hãng mới báo mất: việc mở, nhưng đơn đã khép nên chỉ đóng việc, không ghi mất được.
 	e.apply(s.ID, ev("d", fulfillment.CanonDelivered, 9, 0), ev("l", fulfillment.CanonLost, 10, 0))

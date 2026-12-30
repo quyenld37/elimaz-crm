@@ -23,9 +23,9 @@ import (
 type LossOutcome string
 
 const (
-	// LossLost: hàng không về kho — mọi món thất lạc, đơn sang returned.
+	// LossLost là hàng không về kho — mọi món thất lạc, đơn sang returned.
 	LossLost LossOutcome = "lost"
-	// LossReturning: hàng có về — vận đơn returning, kho nhận phiếu hoàn như thường.
+	// LossReturning là hàng có về — vận đơn returning, kho nhận phiếu hoàn như thường.
 	LossReturning LossOutcome = "returning"
 
 	// resolutionLost, resolutionLossReturning: cách đóng việc lost_or_damaged theo kết quả.
@@ -33,7 +33,7 @@ const (
 	resolutionLossReturning = "staff_returning"
 )
 
-// ErrLossNotAllowed: vận đơn không ghi mất, hỏng được (hãng chưa báo hay việc đã đóng, không phải vận đơn hiện hành, đã
+// ErrLossNotAllowed báo vận đơn không ghi mất, hỏng được (hãng chưa báo hay việc đã đóng, không phải vận đơn hiện hành, đã
 // giao, đã hoàn, đã hủy, kho đã nhận phiếu hoàn, giờ của hãng ở tương lai).
 var ErrLossNotAllowed = errors.New("fulfillment: vận đơn không ghi mất, hỏng được")
 

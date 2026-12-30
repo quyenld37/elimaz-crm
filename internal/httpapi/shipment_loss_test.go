@@ -31,7 +31,8 @@ func (e *shipAPIEnv) reportLoss(shipment string) {
 	})
 }
 
-// Hãng báo mất → getShipment có lossReport. Thiếu fulfillment.correct hay order.return.receive → 403; vận đơn kho khác → 404; kết quả lạ → 400;
+// Hãng báo mất → getShipment có lossReport. Thiếu fulfillment.correct hay order.return.receive → 403; vận đơn kho khác → 403 (như đọc
+// vận đơn); kết quả lạ → 400;
 // ghi mất → 200, lossReport hết, một audit có ghi chú đã che SĐT; cùng khóa → cùng thân; khóa khác → 409
 // invalid_transition.
 func TestRecordShipmentLossAPI(t *testing.T) {
@@ -40,9 +41,8 @@ func TestRecordShipmentLossAPI(t *testing.T) {
 	tenant := e.shop.Tenant
 	e.staff.Grant(t, tenant, e.staff.User(t, tenant, lossUser, "active"),
 		[]string{"fulfillment.read", "fulfillment.correct", "order.return.receive"}, "all", "")
-	other := e.staff.User(t, tenant, lossOtherWh, "active")
-	e.staff.Grant(t, tenant, other, []string{"fulfillment.correct", "order.return.receive"}, "all", "")
-	e.staff.Grant(t, tenant, other, []string{"fulfillment.read"}, "warehouse", uuid.NewString())
+	e.staff.Grant(t, tenant, e.staff.User(t, tenant, lossOtherWh, "active"),
+		[]string{"fulfillment.read", "fulfillment.correct", "order.return.receive"}, "warehouse", uuid.NewString())
 	e.staff.Grant(t, tenant, e.staff.User(t, tenant, lossNoRecv, "active"), []string{"fulfillment.read", "fulfillment.correct"}, "all", "")
 	id := e.awaitingShipment("a")
 	path := "/api/v1/shipments/" + id + "/loss"
@@ -59,13 +59,10 @@ func TestRecordShipmentLossAPI(t *testing.T) {
 	if r, _ := s["lossReport"].(map[string]any); r["kind"] != "lost" || r["reportedAt"] == nil {
 		t.Fatalf("lossReport = %v", s["lossReport"])
 	}
-	for _, u := range []string{shipAll, lossNoRecv} {
+	for _, u := range []string{shipAll, lossNoRecv, lossOtherWh} {
 		if c, b := do(u, "k-"+u[:4], body); c != http.StatusForbidden {
 			t.Fatalf("%s = %d %s, muốn 403", u, c, b)
 		}
-	}
-	if c, b := do(lossOtherWh, "k-kho", body); c != http.StatusNotFound {
-		t.Fatalf("kho khác = %d %s, muốn 404", c, b)
 	}
 	if c, b := do(lossUser, "k1", `{"outcome":"la"}`); c != http.StatusBadRequest {
 		t.Fatalf("kết quả lạ = %d %s", c, b)

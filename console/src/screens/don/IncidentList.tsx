@@ -64,6 +64,9 @@ export function IncidentList({ onOpenOrder }: { onOpenOrder: (id: string) => voi
   });
   const rows = list.data?.items ?? [];
   const row = { now, can, onOpenOrder, onAct: setOpen };
+  const onSize = (v: string) => {
+    change(sizeParam(v));
+  };
   return (
     <>
       <div className="no-scrollbar flex shrink-0 gap-2 overflow-x-auto border-b p-3">
@@ -99,24 +102,9 @@ export function IncidentList({ onOpenOrder }: { onOpenOrder: (id: string) => voi
             : "Bấm Tất cả để xem các nhóm khác."
         }
       >
-        {phone ? (
-          <ul className="divide-y">
-            {rows.map((it) => (
-              <PhoneRow key={it.anomalyId} it={it} {...row} />
-            ))}
-          </ul>
-        ) : (
-          <DesktopTable rows={rows} {...row} />
-        )}
+        {phone ? <PhoneRows rows={rows} {...row} /> : <DesktopTable rows={rows} {...row} />}
       </ListBody>
-      <ListPager
-        list={list}
-        pages={pages}
-        size={size}
-        onSize={(v) => {
-          change(sizeParam(v));
-        }}
-      />
+      <ListPager list={list} pages={pages} size={size} onSize={onSize} />
       {open !== null && (
         <IncidentDialog
           it={open}
@@ -218,6 +206,16 @@ function DesktopTable({ rows, ...p }: RowProps & { rows: readonly ShipmentReview
         })}
       </TableBody>
     </Table>
+  );
+}
+
+function PhoneRows({ rows, ...p }: RowProps & { rows: readonly ShipmentReviewItem[] }) {
+  return (
+    <ul className="divide-y">
+      {rows.map((it) => (
+        <PhoneRow key={it.anomalyId} it={it} {...p} />
+      ))}
+    </ul>
   );
 }
 

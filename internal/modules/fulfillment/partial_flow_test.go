@@ -203,9 +203,7 @@ func TestPartialDelivery_Rejects(t *testing.T) {
 	if _, err := e.recordPartial(uuid.New(), 0, td09Lines(o, vA, vB)...); !errors.Is(err, fulfillment.ErrNotFound) {
 		t.Errorf("không có vận đơn: %v", err)
 	}
-	e.orderIs(o.ID, order.StatusConfirmed)
-	e.shipmentIs(s.ID, fulfillment.StatusShipping)
-	e.stockAll(map[uuid.UUID][3]int32{vA: {5, 0, 1}, vB: {10, 0, 2}})
+	e.d1StillShipping(o, s.ID, vA, vB)
 	if n := e.count(`SELECT count(*) FROM ord.returns WHERE order_id = $1`, o.ID); n != 0 {
 		t.Fatalf("phiếu sau từ chối: %d", n)
 	}
@@ -309,6 +307,14 @@ func TestPartialDelivery_Property(t *testing.T) {
 		e.receiveQty(r, lines...)
 		e.stockAll(map[uuid.UUID][3]int32{vA: {5 - ga - lost[0], 0, 0}, vB: {10 - gb - lost[1], 0, 0}})
 	})
+}
+
+// d1StillShipping: đơn D1 đang giao, chưa gì đổi: đơn Đã xác nhận, vận đơn shipping, hàng còn giữ cho đơn.
+func (e *applyEnv) d1StillShipping(o order.Order, sID, vA, vB uuid.UUID) {
+	e.t.Helper()
+	e.orderIs(o.ID, order.StatusConfirmed)
+	e.shipmentIs(sID, fulfillment.StatusShipping)
+	e.stockAll(map[uuid.UUID][3]int32{vA: {5, 0, 1}, vB: {10, 0, 2}})
 }
 
 // partialUnchanged: sau khi bị từ chối đảo, D1 giao một phần vẫn y nguyên: vận đơn delivered, partial; đơn delivered;
