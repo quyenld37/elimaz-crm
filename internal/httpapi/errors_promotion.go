@@ -35,6 +35,10 @@ const (
 // sang mã HTTP. RejectError có thân riêng (kèm
 // reason) ở detailedError.
 func promotionError(err error) (status int, code string, ok bool) {
+	// Cài đặt tích điểm ngoài khoảng (TD-1): kiểm riêng, ngoài bảng dưới.
+	if errors.Is(err, promotion.ErrSettingOutOfRange) {
+		return http.StatusUnprocessableEntity, codeSettingOutOfRange, true
+	}
 	return matchError(err, []errorMapping{
 		{promotion.ErrCouponRejected, http.StatusUnprocessableEntity, codeCouponRejected},
 		{promotion.ErrCouponLockedAfterUse, http.StatusConflict, codeCouponLockedAfterUse},
@@ -75,9 +79,6 @@ func promotionDetail(err error) (errorBody, int, bool) {
 	}
 	if e, ok := errors.AsType[*promotion.SettingOutOfRangeError](err); ok {
 		return errorBody{Error: codeSettingOutOfRange, Field: &e.Field}, http.StatusUnprocessableEntity, true
-	}
-	if errors.Is(err, promotion.ErrSettingOutOfRange) {
-		return errorBody{Error: codeSettingOutOfRange}, http.StatusUnprocessableEntity, true
 	}
 	return flashShortageDetail(err)
 }
