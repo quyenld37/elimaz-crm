@@ -29090,6 +29090,92 @@ func decodeGetWebIntakeParams(args [0]string, argsEscaped bool, r *http.Request)
 	return params, nil
 }
 
+// GetWebOrderPaymentParams is parameters of getWebOrderPayment operation.
+type GetWebOrderPaymentParams struct {
+	// Mã đơn của website (externalRef lúc tạo đơn web).
+	ExternalRef string
+}
+
+func unpackGetWebOrderPaymentParams(packed middleware.Parameters) (params GetWebOrderPaymentParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "externalRef",
+			In:   "path",
+		}
+		params.ExternalRef = packed[key].(string)
+	}
+	return params
+}
+
+func decodeGetWebOrderPaymentParams(args [1]string, argsEscaped bool, r *http.Request) (params GetWebOrderPaymentParams, _ error) {
+	// Decode path: externalRef.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "externalRef",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.ExternalRef = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     1,
+					MinLengthSet:  true,
+					MaxLength:     120,
+					MaxLengthSet:  true,
+					Email:         false,
+					Hostname:      false,
+					Regex:         nil,
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(params.ExternalRef)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "externalRef",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // GetWebsiteParams is parameters of getWebsite operation.
 type GetWebsiteParams struct {
 	ID uuid.UUID

@@ -1,0 +1,64 @@
+-- Lượt thanh toán chuyển khoản (TT-4, docs/plan/ky-thuat/thanh-toan-truc-tuyen-may-chu.md). Chạy trong tenancy.WithTenant
+-- (RLS của cash.payment_attempts). Câu nào khóa hay ghi lượt đều chạy sau khi đơn của lượt đã khóa (ADR-46: 7 rồi 9).
+
+-- name: UsableProviderAccount :one
+-- Tài khoản nhận tiền cho lượt mới: đang dùng, đủ hai khóa (cùng điều kiện với ProviderAccountReady).
+SELECT id FROM cash.payment_provider_accounts
+WHERE status = 'active' AND api_key_enc IS NOT NULL AND webhook_key_enc IS NOT NULL
+ORDER BY id
+LIMIT 1;
+
+-- name: InsertAttempt :one
+-- Trùng mã chuyển khoản (hiếm) thì không chèn và trả 0 dòng: bên gọi sinh mã khác.
+INSERT INTO cash.payment_attempts (tenant_id, order_id, account_id, origin, amount, transfer_code, status, expires_at,
+                                   created_by, created_at)
+VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, @order_id, @account_id, @origin, @amount, @transfer_code,
+        'pending', @expires_at, sqlc.narg(created_by)::uuid, @created_at)
+ON CONFLICT (tenant_id, transfer_code) DO NOTHING
+RETURNING id;
+
+-- name: LatestAttempt :one
+-- Lượt mới nhất của đơn kèm tài khoản nhận.
+SELECT a.id, a.order_id, a.account_id, a.origin, a.amount, a.transfer_code, a.status, a.expires_at, a.paid_at,
+       a.created_at, a.version, p.bank_bin, p.bank_name, p.account_number, p.account_name
+FROM cash.payment_attempts AS a
+JOIN cash.payment_provider_accounts AS p ON p.id = a.account_id
+WHERE a.order_id = @order_id
+ORDER BY a.id DESC
+LIMIT 1;
+
+-- name: LockPendingAttempt :one
+SELECT id, account_id, origin, amount, expires_at
+FROM cash.payment_attempts
+WHERE order_id = @order_id AND status = 'pending'
+FOR UPDATE;
+
+-- name: ClosePendingAttempts :many
+-- Đóng các lượt còn chờ trong ids (status: expired | cancelled); trả mã đơn của lượt vừa đóng.
+UPDATE cash.payment_attempts
+SET status = @status, closed_at = @now::timestamptz, version = version + 1
+WHERE id = ANY(@ids::uuid[]) AND status = 'pending'
+RETURNING order_id;
+
+-- name: DueAttempts :many
+-- Lượt đang chờ đã quá hạn, quá hạn lâu nhất trước; không khóa. Index payment_attempts_due.
+SELECT id, order_id
+FROM cash.payment_attempts
+WHERE status = 'pending' AND expires_at <= @now::timestamptz
+ORDER BY expires_at, id
+LIMIT @max_rows;
+
+-- name: LockDueAttempts :many
+-- Khóa lại các lượt ids của những đơn order_ids đã khóa, bỏ lượt vừa đổi (đã trả tiền, đã đóng) từ lúc DueAttempts đọc.
+SELECT id, order_id, origin
+FROM cash.payment_attempts
+WHERE id = ANY(@ids::uuid[]) AND order_id = ANY(@order_ids::uuid[]) AND status = 'pending'
+  AND expires_at <= @now::timestamptz
+ORDER BY id
+FOR UPDATE;
+
+-- name: PaymentDeadlines :many
+-- Hạn của lượt đang chờ của từng đơn trong ids (mỗi đơn tối đa một lượt chờ).
+SELECT order_id, expires_at
+FROM cash.payment_attempts
+WHERE order_id = ANY(@ids::uuid[]) AND status = 'pending';

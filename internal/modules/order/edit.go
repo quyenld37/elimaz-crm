@@ -90,10 +90,12 @@ type EditInput struct {
 
 // EditResult là đơn sau sửa (như Get) và tên các trường đã đổi (EditField*, theo thứ tự cố định; rỗng khi không trường
 // nào khác giá trị hiện tại — khi đó không ghi gì, version giữ nguyên). PriceChanges: các dòng đổi giá bán bằng tay.
+// RemainingBefore: tiền còn phải thu của đơn trước khi sửa, đọc dưới khóa đơn.
 type EditResult struct {
-	Order        Order
-	Fields       []string
-	PriceChanges []PriceChange
+	Order           Order
+	Fields          []string
+	PriceChanges    []PriceChange
+	RemainingBefore int64
 }
 
 // Edit sửa đơn id của người bán sellerID trong tx của bên gọi (một transaction: lỗi nào bên gọi cũng lùi cả lần sửa,
@@ -159,7 +161,7 @@ func (w Writer) Edit(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, in 
 	}
 	p, err := planEdit(cur, coupon, req)
 	if err != nil || len(p.fields) == 0 {
-		return EditResult{Order: cur}, err
+		return EditResult{Order: cur, RemainingBefore: cur.CODAmount}, err
 	}
 	if in.KeepDiscounts && p.manualDiscountChanged(cur) {
 		return EditResult{}, ErrDiscountForbidden
@@ -184,7 +186,9 @@ func (w Writer) Edit(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, in 
 	if err != nil {
 		return EditResult{}, err
 	}
-	return EditResult{Order: o, Fields: e.p.fields, PriceChanges: e.priceChanges}, nil
+	return EditResult{
+		Order: o, Fields: e.p.fields, PriceChanges: e.priceChanges, RemainingBefore: locked.CodAmount,
+	}, nil
 }
 
 // editRequest là EditInput đã kiểm phần không cần database (mã cắt khoảng trắng, địa chỉ đã làm sạch).

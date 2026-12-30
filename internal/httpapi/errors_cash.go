@@ -18,6 +18,7 @@ const (
 	codeRefundExceeds       = "refund_exceeds_remaining"
 	codeExchangeCreditWait  = "exchange_credit_pending"
 	codePayAccountNotReady  = "payment_account_not_ready"
+	codePayMethodOff        = "payment_method_unavailable"
 )
 
 // cashError đổi lỗi nghiệp vụ của tiền, bảng kê COD (M3, Task M3-31) sang mã HTTP, rồi lỗi phiếu thu, nghĩa vụ hoàn
@@ -70,6 +71,7 @@ func paymentsError(err error) (status int, code string, ok bool) {
 		{cash.ErrPaymentConfigInvalid, http.StatusUnprocessableEntity, codeInvalidInput},
 		{cash.ErrPaymentConfigConflict, http.StatusConflict, codeVersionConflict},
 		{cash.ErrPaymentAccountNotReady, http.StatusConflict, codePayAccountNotReady},
+		{cash.ErrPaymentMethodUnavailable, http.StatusConflict, codePayMethodOff},
 		{cash.ErrKeysMissing, http.StatusServiceUnavailable, codeKeysMissing},
 	})
 }

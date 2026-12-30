@@ -667,6 +667,7 @@ var Routes = []Route{
 	{Method: "GET", Pattern: "GET /api/v1/web/orders/changes", OperationID: "webOrderChanges", Permission: "web.orders.read", Auth: "service_key"},
 	{Method: "GET", Pattern: "GET /api/v1/web/orders/{externalRef}", OperationID: "webGetOrder", Permission: "web.orders.read", Auth: "service_key"},
 	{Method: "POST", Pattern: "POST /api/v1/web/orders/{externalRef}/cancel", OperationID: "webCancelOrder", Permission: "web.orders.cancel", Write: true, IdempotencyMode: "required", Auth: "service_key"},
+	{Method: "GET", Pattern: "GET /api/v1/web/orders/{externalRef}/payment", OperationID: "getWebOrderPayment", Permission: "web.orders.read", Auth: "service_key"},
 	{Method: "GET", Pattern: "GET /api/v1/web/orders/{externalRef}/requests", OperationID: "webListRequests", Permission: "web.orders.read", Auth: "service_key"},
 	{Method: "POST", Pattern: "POST /api/v1/web/orders/{externalRef}/requests", OperationID: "webCreateRequest", Permission: "web.requests.write", Write: true, IdempotencyMode: "required", Auth: "service_key"},
 	{Method: "POST", Pattern: "POST /api/v1/web/orders/{externalRef}/requests/{ref}/cancel", OperationID: "webCancelRequest", Permission: "web.requests.write", Write: true, IdempotencyMode: "required", Auth: "service_key"},

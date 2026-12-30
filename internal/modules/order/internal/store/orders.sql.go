@@ -94,3 +94,38 @@ func (q *Queries) LockOrder(ctx context.Context, arg LockOrderParams) (LockOrder
 	)
 	return i, err
 }
+
+const lockOrdersSkipBusy = `-- name: LockOrdersSkipBusy :many
+SELECT id, seller_id
+FROM ord.orders
+WHERE id = ANY($1::uuid[])
+ORDER BY id
+FOR UPDATE SKIP LOCKED
+`
+
+type LockOrdersSkipBusyRow struct {
+	ID       uuid.UUID
+	SellerID uuid.UUID
+}
+
+// Lịch cash.expire_attempts (TT-4): khóa các đơn ids theo id tăng dần (ADR-46 nhóm 7); đơn đang bị khóa (nhân viên đang sửa, tiền đang về) bỏ qua tới kỳ
+// sau. Việc hệ thống, mọi người bán; không lọc đơn đã xóa (lượt của đơn đã xóa vẫn phải đóng).
+func (q *Queries) LockOrdersSkipBusy(ctx context.Context, ids []uuid.UUID) ([]LockOrdersSkipBusyRow, error) {
+	rows, err := q.db.Query(ctx, lockOrdersSkipBusy, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockOrdersSkipBusyRow{}
+	for rows.Next() {
+		var i LockOrdersSkipBusyRow
+		if err := rows.Scan(&i.ID, &i.SellerID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

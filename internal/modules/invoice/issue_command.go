@@ -69,7 +69,7 @@ type issueResult struct {
 }
 
 func (r issueResult) issued() Issued {
-	return Issued{Number: r.Number, TaxAuthCode: r.TaxAuthCode, IssuedAt: r.IssuedAt}
+	return Issued(r)
 }
 
 func parseIssue(j queue.Job) (issuePayload, bool) {
