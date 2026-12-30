@@ -344,10 +344,56 @@ quyền `invoice.issue`.
 - Hãng trả `auth_failed`: pháp nhân sang `auth_failed`, hóa đơn về `draft`, cảnh báo cho người có
   `invoice.settings.manage`.
 
-- [ ] Test viết trước: `TestIssue_HappyPath`, `TestIssue_Parallel`, `TestIssue_TimeoutThenLookup`,
+- [x] Test viết trước: `TestIssue_HappyPath`, `TestIssue_Parallel`, `TestIssue_TimeoutThenLookup`,
   `TestIssue_RejectedGoesTodo`, `TestIssue_NotSentBackToDraft`, `TestIssue_AuthFailedMarksEntity`,
   `TestRefresh_FillsTaxCode`, `TestPoll_PicksStuckOnly`, `TestAutoIssue_OnDelivered`.
-- [ ] `make gen`, build, vet. `reviewer`, mở pull request, CI xanh.
+- [x] `make gen`, build, vet (máy Mac; test cần database chờ CI).
+- [ ] `reviewer`, mở pull request, CI xanh.
+
+Khác plan, theo mã (không thêm migration: quyền trên ba bảng hóa đơn và `invoice.entities` của 0894, 0902 đã đủ):
+
+- Tệp thêm: `invoice/alert.go` (lệnh cảnh báo), `internal/httpapi/handlers_invoice_issue.go`. Test:
+  `invoice/issue_test.go` (chín test của plan, thêm `TestIssue_TimeoutNotFoundBackToDraft`, `TestIssue_SendsSavedContent`,
+  `TestFile_FromProvider`, `TestAuthAlertCommand`), `internal/httpapi/handlers_invoice_issue_test.go`
+  (`TestInvoiceAPI_IssueFlow`, `TestInvoiceAPI_IssuePermissions`). Mỗi ca của hãng giả có một test.
+- Không bao giờ gửi lại khi chưa hỏi: lệnh `invoice.issue` chạy lần thứ hai (người bấm chạy lại lệnh `in_doubt` ở màn
+  việc nền), hay lần phát hành thứ hai trở đi của một hóa đơn, đều `Lookup` theo mã tham chiếu trước; hãng đã có thì nhận
+  kết quả đó, không gọi `Issue`. Lệnh mang `{invoiceId, attempt}`; lệnh của lần phát hành cũ, hay hóa đơn không còn
+  `issuing`, kết thúc mà không gọi hãng. Mọi câu ghi kết quả có điều kiện `status = 'issuing'` và đúng `issue_attempt`.
+- Tra lại lệnh `in_doubt` (lịch chung `commands.ResolveInDoubt`, 30 giây): hãng có → `issued`; hãng chắc chắn chưa có →
+  lệnh `dead`, hóa đơn về `draft` kèm câu "Chưa gửi được tới hãng…"; không hỏi được → giữ `in_doubt`, hóa đơn giữ
+  `issuing` kèm câu "Chưa rõ kết quả, bấm Cập nhật thông tin.".
+- Hai lệnh `invoice.issue`, `invoice.lookup` dùng thứ tự `best_effort` theo khóa `invoice:<id>`: lệnh `dead`, `in_doubt`
+  của lần trước không chặn lần sau (thứ tự `strict` mặc định sẽ khóa cứng hóa đơn sau một lần hãng từ chối).
+- Hãng từ chối: câu hãng trả (cắt 1000 ký tự) chỉ nằm ở `error_text` của hóa đơn; `platform.jobs` chỉ giữ mã lý do.
+  Hóa đơn vào `todo` với `reason` rỗng; bấm Phát hành khi còn `todo` hay `skipped` → bỏ qua với mã mới `invoice_blocked`
+  (sửa rồi Tạo lại trước). Phát hành hóa đơn `issuing`, `issued` → `invoice_issued_locked`.
+- Chưa gửi được (`ErrNotSent`, pháp nhân hay tài khoản không dùng được lúc lệnh chạy): lệnh `dead`, không tự gửi lại,
+  hóa đơn về `draft` kèm câu báo; lỗi đọc database trước khi gọi hãng thì lệnh tự thử lại (chưa gửi gì).
+- `auth_failed`: một transaction ngắn sửa pháp nhân (có điều kiện `credential_updated_at`, nên tài khoản vừa nhập lại
+  không bị đánh dấu), đưa hóa đơn về `draft`, ghi lệnh `invoice.auth_alert`. Cảnh báo đi theo mẫu sẵn có của hãng vận
+  chuyển: tin Telegram vận hành qua `Alerter` chung (khóa `invoice-auth:<pháp nhân>`, chỉ có mã pháp nhân), không phải
+  thông báo trong màn cho người có `invoice.settings.manage`: repo chưa có kênh thông báo theo quyền. Trạng thái
+  `auth_failed` hiện ở tab Cài đặt và ô Lỗi của hóa đơn. Mọi lệnh `dead` còn có cảnh báo chung `dead:<loại>` của hàng đợi.
+- Cập nhật thông tin nhận hóa đơn `draft`, `issuing`, `issued`; `todo`, `skipped` → bỏ qua với mã mới
+  `invoice_not_issued`. Hãng chưa có thì lệnh hỏi không đổi gì: đưa hóa đơn `issuing` về nháp là việc của lệnh phát hành
+  (tra lại `in_doubt`), không phải của lệnh hỏi. Cần pháp nhân có tài khoản hãng (không đòi `active`, để còn hỏi được khi
+  pháp nhân vừa tắt).
+- Lịch `invoice.poll` so `updated_at` của hóa đơn với đồng hồ của worker (`Deps.Now`); lệnh hỏi có DedupeKey
+  `poll:<id>:<kỳ>`. Lịch nối ở `cmd/crm/main.go` (`mods.Invoice.Schedules()`), không qua `modules.Schedules`.
+- Tệp: 409 `invoice_not_issued` khi chưa phát hành, 502 `invoice_provider_unavailable` khi hãng không trả (không chép
+  lỗi của hãng). Tệp do hãng dựng nên cổng che SĐT không áp được: người không có quyền xem SĐT khách tải hóa đơn có SĐT
+  người mua → 403 `forbidden`; hóa đơn không có SĐT thì tải được (`phoneExempt` ghi lý do). **Chờ chủ shop chốt** cách
+  này hay cho mọi người có `invoice.read` tải.
+- `Document` thêm người mua (tên, mã số thuế, địa chỉ, SĐT), hình thức thanh toán, ngày bán; dòng thêm loại và mã.
+  `Document` có `LogValue()` chỉ ghi mã tham chiếu, loại, số dòng. Payload lệnh chỉ có mã.
+- Tự phát hành (`apply = issue`): consumer `order.delivered` xếp lệnh ngay trong transaction lập hóa đơn, chỉ cho hóa đơn
+  vừa lập và là nháp; hóa đơn `todo` không tự phát hành. Dòng lịch sử `issue_requested` không có người làm.
+- Lịch sử hóa đơn thêm loại: `issue_requested`, `issued`, `issue_rejected`, `issue_not_sent`, `issue_unknown`, `tax_code`.
+- Thứ tự khóa: ADR-46 nhóm 12e đã ghi đường phát hành (không thêm bảng).
+- Quyền `invoice.issue` loại toàn shop, mặc định chỉ Chủ, không có migration điền quyền. Số đếm: dòng cần khóa 60 → 61;
+  "Có sẵn quyền" 22 → 23, "Khóa" 361 → 360.
+- Chưa làm ở PR này (plan màn có nhắc): xóa hóa đơn bên hãng trước khi xóa nháp; tài khoản không ký từ xa.
 
 ## PR HD-5. Hóa đơn điều chỉnh
 
