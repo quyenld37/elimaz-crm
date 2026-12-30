@@ -11,6 +11,28 @@ const ITEMS = [
   { ma: "VAY-THU-02-DEN-S", ten: "Chân váy chữ A xếp ly (Đen, S)", sl: "2", gia: "359.000đ", tien: "718.000đ" },
 ];
 
+/** Hóa đơn mẫu: một món tên dài có chiết khấu dòng, một món thường. */
+const BILL_ITEMS = [
+  {
+    ma: "AO-THU-01-KEM-M",
+    ten: "Áo sơ mi lụa tay dài cổ nơ thêu hoa nhí phối cúc ngọc trai dáng suông công sở",
+    phanLoai: "Kem, M",
+    sl: "1",
+    gia: "599.000đ",
+    giam: "20.000đ",
+    tien: "579.000đ",
+  },
+  {
+    ma: "VAY-THU-02-DEN-S",
+    ten: "Chân váy chữ A xếp ly",
+    phanLoai: "Đen, S",
+    sl: "2",
+    gia: "359.000đ",
+    giam: "",
+    tien: "718.000đ",
+  },
+];
+
 export function sampleValues(kind: PrintKey, shop: ShopProfile | undefined): Values {
   const name = shop?.name.trim() ?? "";
   const from = senderOf(shop);
@@ -23,6 +45,28 @@ export function sampleValues(kind: PrintKey, shop: ShopProfile | undefined): Val
     maDon: "DH000123",
     sanPham: ITEMS.map((it, i) => ({ stt: String(i + 1), ...it })),
   };
+  if (kind === "hoadon") {
+    return {
+      ...common,
+      maHoaDon: "DH000123",
+      ngayGio: "25/12/2026 14:05",
+      nguoiBan: "Nguyễn Thị Thu Ngân",
+      sanPham: BILL_ITEMS.map((it, i) => ({ stt: String(i + 1), ...it })),
+      tongSL: "3",
+      tongTien: "1.297.000đ",
+      chietKhau: "50.000đ",
+      maGiam: "THU10",
+      giamMa: "47.000đ",
+      tong: "1.200.000đ",
+      thanhToan: [
+        { cach: "Tiền mặt", soTien: "700.000đ" },
+        { cach: "Chuyển khoản", soTien: "500.000đ" },
+      ],
+      khachDua: "1.000.000đ",
+      tienThua: "300.000đ",
+      ghiChu: "Khách lấy túi giấy",
+    };
+  }
   if (kind === "tra") {
     return {
       ...common,

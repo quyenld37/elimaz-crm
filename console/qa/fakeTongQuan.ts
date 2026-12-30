@@ -9,6 +9,7 @@
 import type { FakeResult } from "./fakeApi.ts";
 import { donGia, shipOrders, type Viewer } from "./fakeDon.ts";
 import { OTHER } from "./fakeKyChi.ts";
+import { SALES } from "./fakeQuay.ts";
 
 interface Trio {
   revenue: number;
@@ -20,6 +21,8 @@ const CHANNELS = [
   { channel: "manual", perDay: 34 },
   { channel: "facebook", perDay: 21 },
   { channel: "web", perDay: 8 },
+  // Kênh Cửa hàng (kenh-ban.md, việc A8): số cộng từ hóa đơn bán tại quầy giả (qa/fakeQuay.ts). Máy chủ thật có ở việc A9.
+  { channel: "store", perDay: 12 },
 ] as const;
 
 const DAY_MS = 86_400_000;
@@ -47,8 +50,18 @@ function dayOf(date: string, today: string, channel: number): Trio {
 
 /** Số của một kênh trong một ngày, cộng từ đơn giả. */
 function ordersOf(date: string, _today: string, channel: number): Trio {
-  return shipOrders()
-    .filter((o) => vnDay(o.at) === date && o.channel === CHANNELS[channel]?.channel)
+  const name = CHANNELS[channel]?.channel;
+  const orders =
+    name === "store"
+      ? SALES.map((s) => ({
+          at: Date.parse(s.createdAt),
+          channel: name,
+          revenue: s.grandTotal,
+          items: s.lines.reduce((n, l) => n + l.qty, 0),
+        }))
+      : shipOrders();
+  return orders
+    .filter((o) => vnDay(o.at) === date && o.channel === name)
     .reduce((s, o) => add(s, { revenue: o.revenue, orders: 1, items: o.items }), zero());
 }
 

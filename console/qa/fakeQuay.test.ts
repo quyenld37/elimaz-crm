@@ -2,7 +2,9 @@
 import { expect, it } from "vitest";
 import { shiftCash } from "../src/screens/quay/shiftMoney.ts";
 import { quayVariant } from "./fakeDon.ts";
-import { CLOSED, RETURNS, SALES, quayGia } from "./fakeQuay.ts";
+import { khachCuaQuay, khachGia } from "./fakeKhach.ts";
+import { CLOSED, QUAY_CUSTOMER, RETURNS, SALES, quayGia } from "./fakeQuay.ts";
+import { tongQuanGia } from "./fakeTongQuan.ts";
 import { uuid } from "./reply.ts";
 
 const url = (p: string) => new URL(`http://gia/api/v1${p}`);
@@ -28,7 +30,7 @@ const bodyOf = (r: { body: unknown }) => r.body;
 
 it("dữ liệu mẫu: ba ca đã kết, hóa đơn đã trả một phần và trả hết; tiền từng ca cộng khớp sổ", () => {
   expect(CLOSED).toHaveLength(3);
-  expect(SALES.map((s) => s.returnState).sort()).toEqual(["full", "none", "none", "none", "none", "partial"]);
+  expect(SALES.map((s) => s.returnState).sort()).toEqual(["full", "none", "none", "none", "none", "none", "partial"]);
   expect(RETURNS).toHaveLength(2);
   for (const s of SALES) {
     expect(s.lines.reduce((t, l) => t + l.netTotal, 0)).toBe(s.grandTotal);
@@ -168,4 +170,51 @@ it("ca làm việc: chi phí trừ tiền mặt; kết ca lệch bắt ghi chú;
   expect(report.items).toHaveLength(2);
   expect(report.nextCursor).toBe("2");
   expect(report.summary).toMatchObject({ shiftCount: 4, variance: -15_000 });
+});
+
+// ---- Việc A8: số bán tại quầy ở module khác.
+const vnDay = (iso: string) => new Date(Date.parse(iso) + 7 * 3_600_000).toISOString().slice(0, 10);
+
+it("Khách hàng: hóa đơn quầy của khách có hồ sơ vào lịch sử mua và tổng mua; trả hàng thì trừ lại", () => {
+  const who = khachCuaQuay(QUAY_CUSTOMER);
+  const bill = SALES.find((s) => s.customerId === who?.customerId && s.lines.length === 15);
+  if (who === undefined || bill === undefined) throw new Error("thiếu hóa đơn mẫu 15 món");
+  const get = (tail: string) =>
+    khachGia("GET", url(`/customers/${who.customerId}${tail}`), {}) as { body: Record<string, unknown> };
+  const lines = () => get("/purchases?limit=100").body.items as { code: string; type: string; total: number }[];
+  const spent = () => (get("").body.stats as { totalSpent: number; deliveredCount: number }).totalSpent;
+  const mine = lines().filter((l) => l.code === bill.code);
+  expect(mine).toHaveLength(15);
+  expect(mine.reduce((n, l) => n + l.total, 0)).toBe(bill.grandTotal);
+
+  // Trả một món của hóa đơn đó ở ca đang mở: thêm một dòng trả, tổng mua giảm đúng tiền trả.
+  const before = spent();
+  call("POST", "/pos/shifts", { openingCash: 0 }, "a8-ca");
+  const first = bill.lines[0];
+  const refund = Math.floor((first?.netTotal ?? 0) / (first?.qty ?? 1));
+  const r = call(
+    "POST",
+    "/pos/returns",
+    { saleId: bill.id, lines: [{ saleLineId: first?.id, qty: 1 }], fee: 0, refundAmount: refund, method: "cash" },
+    "a8-tra",
+  );
+  expect(r.status).toBe(201);
+  expect(lines().filter((l) => l.type === "return" && l.total === -refund)).toHaveLength(1);
+  expect(spent()).toBe(before - refund);
+});
+
+it("Tổng quan: khối Kênh bán có dòng Cửa hàng, doanh thu bằng tổng các hóa đơn quầy trong kỳ", () => {
+  const today = vnDay(new Date().toISOString());
+  const from = vnDay(new Date(Date.now() - 6 * 86_400_000).toISOString());
+  const r = tongQuanGia(
+    url(`/reports/sales/overview?from=${from}&to=${today}`),
+    "http://gia/bao-cao/tong-quan",
+    () => ({ status: 200, body: {} }),
+  );
+  const body = r?.body as { channels: { channel: string; now: { revenue: number; orders: number } }[] };
+  const store = body.channels.find((c) => c.channel === "store");
+  const inPeriod = SALES.filter((s) => vnDay(s.createdAt) >= from && vnDay(s.createdAt) <= today);
+  expect(inPeriod.length).toBeGreaterThan(0);
+  expect(store?.now.orders).toBe(inPeriod.length);
+  expect(store?.now.revenue).toBe(inPeriod.reduce((n, s) => n + s.grandTotal, 0));
 });

@@ -51,14 +51,14 @@ import {
   useDebounced,
 } from "../../shared/khung";
 import { PrintPreview } from "../../shared/in/PrintFrame";
-import type { PrintKey, PrintKind } from "../../shared/in/printTemplates";
+import type { PrintKey, PrintKind, SavedPrintKey } from "../../shared/in/printTemplates";
 import { sampleValues } from "../../shared/in/sample";
 import { templatesKey, usePrintTemplates, type Keyword, type PrintTemplate } from "../../shared/in/shopTemplates";
 import { useShopProfile } from "../../shared/shopProfile";
 import { CompareDialog } from "./CompareDialog";
 import { EditFrame, type Caret, type EditHandle, type Format } from "./EditFrame";
 import { KeywordList } from "./KeywordList";
-import { ALL_KINDS, LOCKED_TYPES, PAPER_TYPES } from "./paperTypes";
+import { ALL_KINDS, LOCKED_TYPES, PAPER_TYPES, savedKey } from "./paperTypes";
 import { scanTemplate } from "./templateCheck";
 import { openBlocks, snippetOf } from "./templateRules";
 import { historyKey } from "./TemplateHistory";
@@ -84,13 +84,17 @@ export function TemplateEditor({
   kind,
   template,
   canEdit,
+  locked,
   header,
   onKind,
   onDirty,
 }: {
   kind: PrintKind;
-  template: PrintTemplate;
+  /** Mẫu của shop; loại máy chủ chưa lưu (Hóa đơn bán lẻ) thì là mẫu gốc, chỉ xem. */
+  template: Omit<PrintTemplate, "kind">;
   canEdit: boolean;
+  /** Vì sao loại phiếu này chưa sửa được. */
+  locked?: string;
   /** Đầu màn; nhận các nút của tab này. */
   header: (actions: ReactNode) => ReactNode;
   onKind: (k: PrintKey) => void;
@@ -98,7 +102,7 @@ export function TemplateEditor({
 }) {
   const qc = useQueryClient();
   const templates = usePrintTemplates();
-  const save = useWriteAction((key, b: SavePrintTemplateRequest & { kind: PrintKey }) => {
+  const save = useWriteAction((key, b: SavePrintTemplateRequest & { kind: SavedPrintKey }) => {
     const { kind: to, ...body } = b;
     return unwrap(savePrintTemplate({ path: { kind: to }, body, headers: { "Idempotency-Key": key } }));
   });
@@ -141,7 +145,9 @@ export function TemplateEditor({
   };
 
   const send = async (body: string | null, copies: number, version: number, done: string) => {
-    const r = await save.run({ kind: kind.key, body, copies, version });
+    const to = savedKey(kind.key);
+    if (to === undefined) return;
+    const r = await save.run({ kind: to, body, copies, version });
     setPopup(null);
     if (r.ok) {
       qc.setQueryData<{ items: PrintTemplate[] }>(templatesKey, (old) =>
@@ -229,6 +235,12 @@ export function TemplateEditor({
           }}
         />
       </Section>
+      {locked !== undefined && (
+        <p className="flex items-start gap-2 rounded-lg bg-muted px-3 py-2 text-sm text-foreground-mid">
+          <Lock className="mt-0.5 size-4 shrink-0" aria-hidden />
+          {locked}
+        </p>
+      )}
       {mine !== null && (
         <Mine
           onCompare={() => {
