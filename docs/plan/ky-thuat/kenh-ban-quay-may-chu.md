@@ -286,8 +286,19 @@ migration (CHECK của `fulfillment.print_template_versions` thêm `hoadon`); `i
 - Kho: dòng sổ `doc_type = 'order'` của đơn kênh `store` mang kiểu `retail` ("Bán lẻ"); dòng nhập trả của phiếu trả
   thuộc đơn `store` mang kiểu `retail_return` ("Trả hàng"). Lọc được theo hai kiểu.
 - Mẫu in: thêm loại `hoadon`, từ khóa lấy theo `console/src/screens/quay/billSheet.ts` (`billValues`).
-- [ ] Test viết trước: `TestStockMoves_RetailKinds` (kể cả lọc), `TestPrintTemplate_HoadonKind`.
+- [x] Test viết trước: `TestStockMoves_RetailKinds` (kể cả lọc), `TestPrintTemplate_HoadonKind`.
 - [ ] `reviewer`, mở pull request, CI xanh.
+
+**Mã khác plan, thêm so với plan (30/12):**
+
+- Migration 0895 (0894 đã thuộc Hóa đơn điện tử, gộp trước).
+- Kiểu phiếu suy từ `channel = 'store'` của đơn gốc, không đọc `pos`. Không đổi sổ, không đổi khóa phiếu.
+- Tiền của phiếu `retail`, `retail_return` là tiền bán: ai xem được phiếu đều thấy, như phiếu giao hàng
+  (`TestMoveAccess_SalePrice`).
+- Nhãn "Bán lẻ", "Trả hàng" thêm vào `console/src/shared/moveLine.ts` (kiểu sinh đổi thì `tsc` đòi đủ nhãn). Ô lọc Kiểu
+  ở Kho vẫn khóa hai dòng này, Q-6 mở.
+- Q-6: lọc bằng `source=retail`, `source=retail_return`; loại mẫu `hoadon`, từ khóa máy chủ gửi kèm (bỏ `BILL_KEYWORDS`),
+  thêm `hoadon` vào `SavedPrintKey`, `SAVED_KINDS` và `serverParity.test.ts`.
 
 ## PR Q-6. Nối màn
 

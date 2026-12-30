@@ -64,7 +64,7 @@ func TestPrintTemplatesAPI_Permissions(t *testing.T) {
 	e := newPrintAPIEnv(t)
 	items := e.get(printPath, printStaff)["items"].([]any) //nolint:forcetypeassert // test
 	first := items[0].(map[string]any)                     //nolint:forcetypeassert // test
-	if words, _ := first["keywords"].([]any); len(items) != 6 || first["body"] != nil || first["version"] != float64(0) || len(words) == 0 {
+	if words, _ := first["keywords"].([]any); len(items) != 7 || first["body"] != nil || first["version"] != float64(0) || len(words) == 0 {
 		t.Fatalf("chưa lưu: %d loại, %v", len(items), first)
 	}
 	expect(t, "lưu thiếu khóa", serveAs(e.srv, e.keys, http.MethodPut, printPath+"/a5", printStaff, "print-x",

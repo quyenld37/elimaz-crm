@@ -4,8 +4,9 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { printKeywords } from "../../../qa/mauInKeywords.ts";
-import { ORDER_KINDS, RETURN_KIND_PRINT } from "../../shared/in/printTemplates";
+import { BILL_KIND_PRINT, ORDER_KINDS, RETURN_KIND_PRINT } from "../../shared/in/printTemplates";
 import { sampleValues } from "../../shared/in/sample";
+import { BILL_KEYWORDS } from "../../shared/in/shopTemplates";
 import { MAX_BYTES, MAX_IMAGE_BYTES, STYLES, TAGS } from "./templateCheck";
 
 const server = (file: string) =>
@@ -30,9 +31,12 @@ it("giới hạn độ dài giống máy chủ", () => {
   expect(kb("maxImageBytes")).toBe(MAX_IMAGE_BYTES);
 });
 
-it.each(KINDS.map((k) => [k.key, k] as const))("%s: mẫu gốc đúng bản máy chủ đang kiểm", (key, kind) => {
-  expect(server(`testdata/print/${key}.html`)).toBe(kind.body);
-});
+it.each([...KINDS, BILL_KIND_PRINT].map((k) => [k.key, k] as const))(
+  "%s: mẫu gốc đúng bản máy chủ đang kiểm",
+  (key, kind) => {
+    expect(server(`testdata/print/${key}.html`)).toBe(kind.body);
+  },
+);
 
 it.each(KINDS.map((k) => k.key))("%s: từ khóa máy chủ cho dùng đúng bằng dữ liệu màn điền được", (key) => {
   const values = sampleValues(key, undefined);
@@ -42,4 +46,8 @@ it.each(KINDS.map((k) => k.key))("%s: từ khóa máy chủ cho dùng đúng b�
     const has = k.list === undefined ? values : rows[0];
     expect(has, k.key).toHaveProperty(k.key);
   }
+});
+
+it("hoadon: từ khóa máy chủ cho dùng đúng bằng danh sách màn đang khai", () => {
+  expect(printKeywords("hoadon")).toEqual(BILL_KEYWORDS);
 });

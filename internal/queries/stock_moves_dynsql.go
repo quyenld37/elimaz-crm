@@ -33,6 +33,9 @@ const (
 	MoveSupplier  = "supplier"
 	MoveStocktake = "stocktake"
 	MoveOther     = "other"
+	// Hóa đơn quầy (đơn kênh store): phiếu xuất bán và phiếu nhập trả có kiểu riêng.
+	MoveRetail       = "retail"
+	MoveRetailReturn = "retail_return"
 
 	moveDefaultLimit = 50
 	moveMaxLimit     = 100
@@ -197,6 +200,7 @@ type moveSource struct {
 type ledgerMoves struct {
 	key, direction, stocktake, order, ret, amount string
 	joins, cond                                   string
+	source                                        string // rỗng: kiểu đầu của nguồn
 }
 
 func moveSources() []moveSource {
@@ -209,9 +213,10 @@ func moveSources() []moveSource {
 	return []moveSource{
 		{[]string{MoveSupplier, MoveOther}, both, func(d moveDocs) []uuid.UUID { return d.documents }, nil},
 		// Đơn sang Thành công, giao đủ hay một phần: các dòng sổ của một lần giao cùng giờ ghi.
-		{[]string{MoveDelivery}, []string{MoveOut}, func(d moveDocs) []uuid.UUID { return d.reservations }, &ledgerMoves{
+		{[]string{MoveDelivery, MoveRetail}, []string{MoveOut}, func(d moveDocs) []uuid.UUID { return d.reservations }, &ledgerMoves{
 			key:       "'out:' || i.order_id::text || ':' || (extract(epoch FROM l.created_at) * 1000000)::bigint::text",
-			direction: "'out'", order: "i.order_id", amount: sold, joins: soldItemSQL(),
+			direction: "'out'", order: "i.order_id", amount: sold,
+			source: storeSource(MoveRetail), joins: soldItemSQL() + storeJoinSQL("ord.orders_v AS n WHERE n.id = i.order_id"),
 			cond: "l.doc_type = 'order' AND l.step IN ('consume', 'consume_partial')",
 		}},
 		// Hãng đảo Thành công: chứng từ là sự kiện vận đơn.
@@ -220,9 +225,11 @@ func moveSources() []moveSource {
 			cond: "l.doc_type = 'adjust' AND l.step = 'reverse_consume'",
 		}},
 		// Phiếu khách trả, đổi đã nhập kho: tiền là tiền hoàn của biến thể.
-		{[]string{MoveDelivery}, in, returns, &ledgerMoves{
-			key: "'ret:' || l.doc_id::text", direction: "'in'", ret: "l.doc_id", amount: "x.refund", joins: refundSQL(),
-			cond: "l.doc_type = 'return' AND l.step = 'return_receive'",
+		{[]string{MoveDelivery, MoveRetailReturn}, in, returns, &ledgerMoves{
+			key: "'ret:' || l.doc_id::text", direction: "'in'", ret: "l.doc_id", amount: "x.refund",
+			source: storeSource(MoveRetailReturn),
+			joins:  refundSQL() + storeJoinSQL("ord.returns_v AS r JOIN ord.orders_v AS n ON n.id = r.order_id WHERE r.id = l.doc_id"),
+			cond:   "l.doc_type = 'return' AND l.step = 'return_receive'",
 		}},
 		// Bù trừ kiểm kho (cả phiên mở sổ): phần thừa và phần thiếu là hai phiếu.
 		{[]string{MoveStocktake}, both, func(d moveDocs) []uuid.UUID { return d.stocktakes }, &ledgerMoves{
@@ -235,6 +242,17 @@ func moveSources() []moveSource {
 			cond: "l.doc_type = 'adjust' AND l.step = 'loss'",
 		}},
 	}
+}
+
+// storeSource là kiểu của dòng sổ: kind khi đơn của storeJoinSQL là hóa đơn quầy, không thì giao hàng.
+func storeSource(kind string) string {
+	return "CASE WHEN c.channel = 'store' THEN '" + kind + "' ELSE '" + MoveDelivery + "' END"
+}
+
+// storeJoinSQL tra kênh c.channel của đơn n mà dòng sổ thuộc về; from là phần sau FROM.
+func storeJoinSQL(from string) string {
+	return `
+LEFT JOIN LATERAL (SELECT n.channel FROM ` + from + ` LIMIT 1) AS c ON true`
 }
 
 // moveLinesSQL ghép các nguồn thành dòng (phiếu, biến thể) thỏa s; qty luôn dương, amount NULL là không có giá.
@@ -295,7 +313,7 @@ WHERE d.status = 'posted' AND d.kind IN ('import', 'export', 'damage_export', 'a
 // sql dựng câu của một nguồn đọc sổ, cột như documentMovesSQL.
 func (m ledgerMoves) sql(source, where string) string {
 	col := func(expr, typ string) string { return cmp.Or(expr, "NULL") + "::" + typ }
-	return "SELECT " + m.key + ", l.created_at, l.warehouse_id, " + m.direction + ", '" + source + "', NULL::uuid, " +
+	return "SELECT " + m.key + ", l.created_at, l.warehouse_id, " + m.direction + ", " + cmp.Or(m.source, "'"+source+"'") + ", NULL::uuid, " +
 		col(m.stocktake, "uuid") + ", " + col(m.order, "uuid") + ", " + col(m.ret, "uuid") + `,
        CASE WHEN l.actor_type = 'staff' THEN l.actor_id END, l.variant_id, abs(l.delta)::bigint, (` + cmp.Or(m.amount, "NULL") + `)::numeric
 FROM inventory.stock_ledger_v AS l ` + m.joins + `

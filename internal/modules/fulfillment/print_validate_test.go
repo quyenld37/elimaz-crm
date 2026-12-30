@@ -27,12 +27,12 @@ func defaultBody(t testing.TB, kind string) string {
 	return string(b)
 }
 
-// Cả 6 mẫu gốc phải lưu được, và mỗi loại phiếu có bộ từ khóa.
+// Cả 7 mẫu gốc phải lưu được, và mỗi loại phiếu có bộ từ khóa.
 func TestValidateBody_Accepts(t *testing.T) {
 	t.Parallel()
 	kinds := fulfillment.PrintKinds()
-	if len(kinds) != 6 {
-		t.Fatalf("mong 6 loại phiếu, có %v", kinds)
+	if len(kinds) != 7 {
+		t.Fatalf("mong 7 loại phiếu, có %v", kinds)
 	}
 	for _, kind := range kinds {
 		if err := fulfillment.ValidateBody(kind, defaultBody(t, kind)); err != nil {

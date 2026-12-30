@@ -285,8 +285,8 @@ Plan: `../kenh-ban.md` Phần A, `kenh-ban-quay-may-chu.md`. Màn A1 đến A8: 
 | Q-1 | Kênh `store` | Sonnet | ✅ Đã pass | 30/12 | Pull request 373: reviewer ĐẠT, CI xanh; đã gộp. Ba quyền chuyển sang Q-2, Q-3, Q-4 |
 | Q-2 | Sổ ca | Opus | ✅ Đã pass | 30/12 | Pull request 375: reviewer ĐẠT, CI xanh; đã gộp |
 | Q-3 | Lệnh bán, danh sách và chi tiết hóa đơn | Opus | ✅ Đã pass | 30/12 | Pull request 382: reviewer ĐẠT, CI xanh; đã gộp |
-| Q-4 | Trả hàng tại quầy, đổi hàng | Opus | 🔄 Đang làm | 30/12 | Nhánh `feat/kenh-ban-q4-tra-doi`; chờ `reviewer`, CI |
-| Q-5 | Kiểu phiếu kho, mẫu in | Sonnet | ⬜ Chưa | | |
+| Q-4 | Trả hàng tại quầy, đổi hàng | Opus | ✅ Đã pass | 30/12 | Pull request 387: reviewer ĐẠT, CI xanh; đã gộp |
+| Q-5 | Kiểu phiếu kho, mẫu in | Sonnet | 🔄 Đang làm | 30/12 | Nhánh `feat/kenh-ban-q5-kho-mau-in`; chờ `reviewer`, CI |
 | Q-6 | Nối màn | Opus | ⬜ Chưa | | |
 | Q-7 | Chạy thử trọn luồng trên trang thật | Opus | ⬜ Chưa | | |
 

@@ -116828,6 +116828,8 @@ func (s *PrintKind) Decode(d *jx.Decoder) error {
 		*s = PrintKindNhan
 	case PrintKindTra:
 		*s = PrintKindTra
+	case PrintKindHoadon:
+		*s = PrintKindHoadon
 	default:
 		*s = PrintKind(v)
 	}
@@ -156642,6 +156644,10 @@ func (s *StockMoveSource) Decode(d *jx.Decoder) error {
 		*s = StockMoveSourceStocktake
 	case StockMoveSourceOther:
 		*s = StockMoveSourceOther
+	case StockMoveSourceRetail:
+		*s = StockMoveSourceRetail
+	case StockMoveSourceRetailReturn:
+		*s = StockMoveSourceRetailReturn
 	default:
 		*s = StockMoveSource(v)
 	}

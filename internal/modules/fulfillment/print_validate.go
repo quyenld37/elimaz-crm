@@ -68,8 +68,8 @@ type Keyword struct {
 //go:embed print_keywords.json
 var printKeywordsJSON []byte
 
-// PrintKinds trả các loại phiếu sửa được mẫu, theo thứ tự của nút In đơn, phiếu trả hàng cuối.
-func PrintKinds() []string { return []string{"a4", "a5", "k80", "a4x4", "nhan", "tra"} }
+// PrintKinds trả các loại phiếu sửa được mẫu, theo thứ tự của nút In đơn, rồi phiếu trả hàng, hóa đơn bán lẻ.
+func PrintKinds() []string { return []string{"a4", "a5", "k80", "a4x4", "nhan", "tra", "hoadon"} }
 
 // PrintKeywords trả từ khóa của loại phiếu kind (đúng bộ printData.ts của console đang cấp). Loại lạ →
 // ErrSettingOutOfRange.

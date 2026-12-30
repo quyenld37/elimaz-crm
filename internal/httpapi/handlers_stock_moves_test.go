@@ -18,6 +18,7 @@ import (
 	"elimaz.com.vn/crm/internal/platform/events"
 	"elimaz.com.vn/crm/internal/platform/queue"
 	"elimaz.com.vn/crm/internal/platform/tenancy"
+	"elimaz.com.vn/crm/internal/queries"
 )
 
 const (
@@ -287,6 +288,19 @@ func TestMoveWindow(t *testing.T) {
 		}
 		if !c.bad && (!start.Equal(now.AddDate(0, 0, c.start)) || end.IsZero() != c.openEnd || !c.openEnd && !end.Equal(c.to.Value)) {
 			t.Errorf("%s: %v đến %v", name, start, end)
+		}
+	}
+}
+
+// Tiền của phiếu bán lẻ, trả hàng tại quầy là tiền bán như phiếu giao hàng; phiếu khác là giá nhập.
+func TestMoveAccess_SalePrice(t *testing.T) {
+	t.Parallel()
+	for source, want := range map[string]bool{
+		queries.MoveDelivery: true, queries.MoveRetail: true, queries.MoveRetailReturn: true,
+		queries.MoveSupplier: false, queries.MoveStocktake: false, queries.MoveOther: false,
+	} {
+		if got := (moveAccess{}).money(queries.Move{Source: source}); got != want {
+			t.Errorf("%s không có quyền giá: thấy tiền = %v, muốn %v", source, got, want)
 		}
 	}
 }
