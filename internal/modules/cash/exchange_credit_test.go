@@ -180,7 +180,7 @@ func TestExchangeCredit_TD06(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(ps) != 1 || ps[0].Method != cash.MethodExchangeCredit || ps[0].Amount != 177049 ||
-		ps[0].Reference != "exchange:"+c.ret.ID.String() || ps[0].ActorID != uuid.Nil || ps[0].RefundObligationID != nil {
+		ps[0].Reference != "exchange:"+c.ret.ID.String() || ps[0].ActorID != nil || ps[0].RefundObligationID != nil {
 		t.Fatalf("phiếu của đơn thay thế: %+v", ps)
 	}
 	if m := e.money(c.replacement); m.cod != 2951 || m.prepaid != 177049 || m.paymentStatus != order.PaymentPartial {

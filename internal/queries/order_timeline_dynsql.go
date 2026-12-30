@@ -43,10 +43,10 @@ JOIN fulfillment.shipment_events_v AS e ON e.shipment_id = s.id
 WHERE s.order_id = $1 AND s.seller_id = $2 AND e.ignored_reason IS DISTINCT FROM 'duplicate_state'
 ORDER BY e.occurred_at, e.id`
 
-// orderPaymentsSQL: phiếu thu/chi ngoài COD của đơn (cash.payments_v; người ghi luôn là nhân viên). total là tổng cộng dồn
+// orderPaymentsSQL: phiếu thu/chi ngoài COD của đơn (cash.payments_v; người ghi là nhân viên, hay hệ thống thì actor_id NULL). total là tổng cộng dồn
 // của phương thức tới phiếu đó theo thứ tự ghi; NULL khi phương thức không phải cọc, chuyển khoản, hay trước đó đã chi hoàn
 // (tổng cộng dồn không còn là tiền của đơn).
-const orderPaymentsSQL = `SELECT p.id, p.received_at, p.method, p.amount, p.actor_id,
+const orderPaymentsSQL = `SELECT p.id, p.received_at, p.method, p.amount, p.actor_type, p.actor_id,
        CASE WHEN p.method IN ('deposit', 'bank_transfer')
                  AND count(*) FILTER (WHERE p.method = 'refund') OVER (ORDER BY p.id) = 0
             THEN sum(p.amount) OVER (PARTITION BY p.method ORDER BY p.id)::bigint END AS total
@@ -71,13 +71,12 @@ func OrderShippingTimeline(ctx context.Context, tx pgx.Tx, sellerID, orderID uui
 			e      OrderTimelineEntry
 			method string
 			amount int64
-			actor  uuid.UUID
 			total  *int64
 		)
-		if err := rows.Scan(&e.RefID, &e.At, &method, &amount, &actor, &total); err != nil {
+		if err := rows.Scan(&e.RefID, &e.At, &method, &amount, &e.ActorType, &e.ActorID, &total); err != nil {
 			return err //nolint:wrapcheck // scanEach bọc
 		}
-		e.Kind, e.ActorType, e.ActorID = TimelinePayment, actorStaff, &actor
+		e.Kind = TimelinePayment
 		e.Summary = map[string]string{"method": method, "amount": strconv.FormatInt(amount, 10)}
 		if total != nil {
 			e.Summary["from"], e.Summary["to"] = strconv.FormatInt(*total-amount, 10), strconv.FormatInt(*total, 10)
