@@ -39,7 +39,7 @@ describe("visibleBlocks", () => {
 
 describe("fillDays", () => {
   const zero = { revenue: 0, orders: 0 };
-  const empty = { manual: zero, facebook: zero, web: zero, unknown: zero };
+  const empty = { manual: zero, facebook: zero, web: zero, store: zero, unknown: zero };
 
   it("ngày không có đơn ra 0 đủ mọi kênh", () => {
     const rows = [{ date: "2026-12-24", channel: "web" as const, revenue: 500_000, orders: 2 }];

@@ -25,6 +25,7 @@ import {
   CHANNEL_ORDER,
   CHANNEL_COLOR,
   CHANNEL_TEXT,
+  QUIET_CHANNELS,
   dayTotal,
   fillDays,
   shortMoney,
@@ -51,7 +52,13 @@ const PERIODS: readonly (readonly [PeriodPreset, string])[] = [
 ];
 
 /** Cột hôm nay: màu chính, mỗi kênh một độ đậm. */
-const TODAY_OPACITY: Readonly<Record<Channel, number>> = { manual: 1, facebook: 0.75, web: 0.55, unknown: 0.4 };
+const TODAY_OPACITY: Readonly<Record<Channel, number>> = {
+  manual: 1,
+  facebook: 0.75,
+  web: 0.55,
+  store: 0.65,
+  unknown: 0.4,
+};
 const PREVIOUS_OPACITY = 0.35;
 
 interface Row {
@@ -312,9 +319,11 @@ export function RevenueChart({ canOrders }: { canOrders: boolean }) {
   const rows: Row[] = now.data
     ? fillDays(now.data.days, from, to).map((day, i) => ({ day, before: beforeDays[i] }))
     : [];
-  // Kênh chưa rõ chỉ hiện khi có số.
+  // Kênh chưa rõ, kênh Cửa hàng chỉ hiện khi có số.
   const channels = CHANNEL_ORDER.filter(
-    (c) => c !== "unknown" || rows.some((r) => r.day.channels[c].orders > 0 || (r.before?.channels[c].orders ?? 0) > 0),
+    (c) =>
+      !QUIET_CHANNELS.includes(c) ||
+      rows.some((r) => r.day.channels[c].orders > 0 || (r.before?.channels[c].orders ?? 0) > 0),
   );
   const picked = rows.find((r) => r.day.date === pickedDate);
   const failed = now.isError ? now : compare && before.isError ? before : undefined;

@@ -72,6 +72,26 @@ export const printFrame = (f: HTMLIFrameElement | null) => {
   f?.contentWindow?.print();
 };
 
+/** In ngay không qua bản xem trước: khung nằm ngoài màn hình, tải xong là mở hộp in của trình duyệt. Đổi `n` là in lần nữa. */
+export function PrintNow({ n, kind, html }: { n: number; kind: PrintKind; html: string }) {
+  return (
+    <iframe
+      key={n}
+      title="Bản in"
+      aria-hidden
+      tabIndex={-1}
+      sandbox="allow-same-origin allow-modals"
+      srcDoc={html}
+      // Ngoài màn hình chứ không ẩn hẳn: khung ẩn không có kích thước nên không đo được chiều dài giấy cuộn.
+      className="pointer-events-none fixed top-0 left-[-200vw] h-screen w-[900px]"
+      onLoad={(e) => {
+        fitFrame(e.currentTarget, kind);
+        printFrame(e.currentTarget);
+      }}
+    />
+  );
+}
+
 /** Hình tờ giấy vẽ đúng tỷ lệ giữa các khổ, để chọn bằng mắt. */
 export function Paper({ kind }: { kind: PrintKind }) {
   // Giấy cuộn không có chiều dài cố định: vẽ một phiếu thường gặp.
