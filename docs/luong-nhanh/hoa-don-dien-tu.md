@@ -177,7 +177,7 @@ CRM đứng độc lập với Nhanh nên phải **tự nối thẳng với hãn
 | Tab Xuất hóa đơn trong form đơn; hai mục Hóa đơn điện tử nháp, Phát hành trong menu đơn (đang có ổ khóa) | Mục 4 |
 | Hóa đơn điều chỉnh giảm tự lập khi đơn hoàn, khách trả hàng, nếu gốc đã phát hành | Luồng điều chỉnh |
 | Sáu quyền như Nhanh (đang là dòng khóa trong bảng phân quyền) | Mục 4 |
-| Ô thuế trên sản phẩm: VAT (công ty) hoặc Danh mục ngành nghề (hộ kinh doanh), đang khóa ở form sản phẩm | Tab Ghép |
+| Ô thuế trên sản phẩm cho hộ kinh doanh: Danh mục ngành nghề, Thuế cho hộ kinh doanh (đang khóa ở form sản phẩm) | Tab Ghép |
 
 **Khóa, hiện đúng chỗ, có ổ khóa:**
 
@@ -186,15 +186,19 @@ CRM đứng độc lập với Nhanh nên phải **tự nối thẳng với hãn
 - Nhập từ file, Ghép sản phẩm từ file excel, Xuất dữ liệu.
 - Lịch sử cài đặt; nhiều pháp nhân; nhiều ký hiệu cho một kho; Email 2.
 - Hóa đơn thay thế: Nhanh cũng để người dùng làm bên hãng.
-- "Tạo lại hóa đơn không khớp VAT - 2027": chỉ cần khi có đơn vắt qua ngày 01/01/2027 đã lưu VAT 8%. CRM chưa chạy thật nên không có đơn như vậy.
+- Mọi thứ về VAT: ô VAT, Giá đã gồm VAT, Giảm VAT trên sản phẩm; cột VAT, lọc Mức thuế ở tab Ghép; lý do "Sản phẩm chưa khai báo VAT"; thao tác "Tạo lại hóa đơn không khớp VAT - 2027". Lý do: shop là hộ kinh doanh, hóa đơn không có dòng VAT (chủ shop 30/12/2026).
+- Loại pháp nhân Công ty, Cá nhân kinh doanh: hiện, khóa; chỉ chọn được Hộ kinh doanh.
 
 **Bỏ hẳn, không hiện:** tab Bảng giá (giá Nhanh bán dịch vụ), bước "chờ Nhanh duyệt pháp nhân".
+
+## Chủ shop đã chốt
+
+- **30/12/2026: shop xuất hóa đơn theo hộ kinh doanh.** CRM làm kiểu hộ kinh doanh: sản phẩm có Danh mục ngành nghề và Thuế cho hộ kinh doanh, hóa đơn không có dòng VAT. Kiểu công ty (VAT) khóa. Mục 5 (VAT từ 01/01/2027) không đụng tới shop.
 
 ## Chờ chủ shop quyết
 
 | Câu hỏi | Vì sao phải hỏi | Đề xuất |
 |---|---|---|
-| Shop xuất hóa đơn theo **hộ kinh doanh** hay **công ty**? | Công ty: mỗi sản phẩm có VAT, hóa đơn có dòng thuế. Hộ kinh doanh: không có VAT, dùng danh mục ngành nghề. Hai kiểu khác cả dữ liệu lẫn mẫu hóa đơn | Làm đúng một kiểu shop đang đăng ký, kiểu kia khóa |
 | Dùng hãng nào: **Mắt Bão** hay hãng khác? | CRM phải nối thẳng với hãng. Được: Mắt Bão là hãng Nhanh đang nối, luồng nháp, phát hành, điều chỉnh đã biết. Mất: chưa biết Mắt Bão có bán tài khoản API cho phần mềm ngoài Nhanh không. Tốn: một gói hóa đơn và chữ ký số. Cách khác: Hilo, hoặc hãng khác có API mở | Mắt Bão, sau khi chủ shop hỏi được tài khoản API và tôi gọi thử một lần |
 | **Chữ ký số** loại nào: USB token hay tập trung? | USB token: CRM chỉ tạo nháp, phát hành phải bấm bên trang của hãng. Tập trung: phát hành thẳng từ CRM, tự động được | Tập trung nếu shop đăng ký được; không thì làm luồng nháp trước |
 | Mặc định **Áp dụng xuất**: nháp tự động, phát hành tự động hay thủ công? | Phát hành rồi không sửa được | Tự động xuất hóa đơn nháp, người có quyền xem rồi bấm phát hành |
