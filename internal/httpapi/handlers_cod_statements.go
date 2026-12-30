@@ -73,10 +73,11 @@ func (h *handler) ImportCodStatement(ctx context.Context, req *gen.ImportCodStat
 			if err != nil {
 				return nil, err
 			}
-			// Ghi chú là chữ tự do của kế toán: audit chỉ ghi có hay không, không ghi nội dung.
+			// Ghi chú là chữ tự do của kế toán: audit chỉ ghi có hay không, không ghi nội dung. Khóa là has_memo vì
+			// khóa nào chứa "note" đều bị logging.Redact che giá trị.
 			return body, h.audit(ctx, tx, u, "cash.statement.import", "cash.cod_statement", st.ID, nil, map[string]any{
 				"carrier_account_id": st.CarrierAccountID.String(), "file_id": st.FileID.String(), "format": st.Format,
-				"has_statement_date": st.StatementDate != nil, "has_note": st.Note != "",
+				"has_statement_date": st.StatementDate != nil, "has_memo": st.Note != "",
 			})
 		})
 	if err != nil {

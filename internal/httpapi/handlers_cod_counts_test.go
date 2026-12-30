@@ -145,7 +145,7 @@ func TestCodStatementsAPI_DateNoteAndFilters(t *testing.T) {
 		return tx.QueryRow(t.Context(), `SELECT after::text FROM identity.audit_logs WHERE action = 'cash.statement.import'
 			AND entity_id = $1`, id).Scan(&audit)
 	})
-	if !strings.Contains(audit, `"has_note": true`) || strings.Contains(audit, "GHI-CHU-RIENG") {
+	if !strings.Contains(audit, `"has_memo": true`) || strings.Contains(audit, "GHI-CHU-RIENG") {
 		t.Errorf("audit phải ghi có ghi chú mà không ghi nội dung: %s", audit)
 	}
 	e.staff.DrainJobs(t, queue.NewWorker(e.staff.App, nil, queue.WorkerOptions{
