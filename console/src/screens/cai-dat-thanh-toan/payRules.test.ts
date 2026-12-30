@@ -1,0 +1,89 @@
+import { describe, expect, it } from "vitest";
+import type { PayAccount } from "../../shared/paymentSettings";
+import { canEnable, connectionLine, validateAccount, validateExpiry, webhookMissing } from "./payRules";
+
+const account = (patch: Partial<PayAccount> = {}): PayAccount => ({
+  id: "a1",
+  provider: "sepay",
+  bankBin: "970422",
+  bankName: "MBBank",
+  accountNumber: "0368222888",
+  accountName: "HKD ELIMAZ",
+  hasApiKey: true,
+  hasWebhookKey: true,
+  status: "active",
+  version: 1,
+  ...patch,
+});
+
+describe("validateAccount", () => {
+  const good = { bankBin: "970422", accountNumber: "0368222888", accountName: "HKD ELIMAZ" };
+
+  it("đủ thì không lỗi", () => {
+    expect(validateAccount(good)).toEqual({});
+  });
+
+  it("thiếu ngân hàng, thiếu chủ tài khoản: lỗi đúng ô", () => {
+    expect(Object.keys(validateAccount({ ...good, bankBin: "" }))).toEqual(["bankBin"]);
+    expect(Object.keys(validateAccount({ ...good, accountName: "  " }))).toEqual(["accountName"]);
+  });
+
+  it.each(["", "12345", "1".repeat(20), "0368 222 888", "03682228a8"])("số tài khoản %j không nhận", (n) => {
+    expect(Object.keys(validateAccount({ ...good, accountNumber: n }))).toEqual(["accountNumber"]);
+  });
+
+  it.each(["123456", "1".repeat(19)])("số tài khoản %j nhận", (n) => {
+    expect(validateAccount({ ...good, accountNumber: n })).toEqual({});
+  });
+});
+
+describe("validateExpiry", () => {
+  it.each(["9", "121", "", "abc", "30.5"])("%j phút báo lỗi", (v) => {
+    expect(validateExpiry(v)).toBeDefined();
+  });
+
+  it.each(["10", "30", "120"])("%j phút nhận", (v) => {
+    expect(validateExpiry(v)).toBeUndefined();
+  });
+});
+
+describe("canEnable", () => {
+  it("đủ khóa, đang dùng thì bật được", () => {
+    expect(canEnable(account())).toEqual({ ok: true });
+  });
+
+  it.each([
+    ["chưa có tài khoản", undefined],
+    ["thiếu khóa API", account({ hasApiKey: false })],
+    ["thiếu khóa webhook", account({ hasWebhookKey: false })],
+    ["tạm dừng", account({ status: "paused" })],
+    ["SePay không nhận khóa", account({ lastCheckResult: "sepay_credentials" })],
+  ])("%s: không bật được, có lý do", (_name, a) => {
+    const got = canEnable(a);
+    expect(got.ok).toBe(false);
+    expect(got.ok ? "" : got.why).not.toBe("");
+  });
+});
+
+describe("connectionLine", () => {
+  const now = new Date("2026-12-30T16:00:00+07:00");
+
+  it("chưa có tài khoản, chưa kiểm, hay khóa bị từ chối: Chưa nối", () => {
+    expect(connectionLine(undefined, now)).toBe("Chưa nối");
+    expect(connectionLine(account(), now)).toBe("Chưa nối");
+    const bad = account({ lastCheckResult: "sepay_credentials", lastWebhookAt: "2026-12-30T07:02:00Z" });
+    expect(connectionLine(bad, now)).toBe("Chưa nối");
+  });
+
+  it("đã có giao dịch gọi về: ghi giờ Việt Nam", () => {
+    const a = account({ lastCheckResult: "ok", lastWebhookAt: "2026-12-30T07:02:00Z" });
+    expect(connectionLine(a, now)).toBe("Đã nối, giao dịch gần nhất 14:02 hôm nay");
+    expect(webhookMissing(a)).toBe(false);
+  });
+
+  it("kiểm đạt mà chưa thấy gọi về", () => {
+    const a = account({ lastCheckResult: "ok" });
+    expect(connectionLine(a, now)).toBe("Đã nối, chưa thấy SePay gọi về");
+    expect(webhookMissing(a)).toBe(true);
+  });
+});

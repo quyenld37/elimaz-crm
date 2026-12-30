@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Grant } from "../api";
 import { menuItemFor } from "../app/menu";
 import { SCREENS } from "../app/screens";
+import { PERM_PAYMENT_SETTINGS_TEMP } from "../shared/paymentSettings";
 import { groupSettings, SETTINGS_GROUPS } from "./settingsGroups";
 
 const perms = (...names: string[]): Grant[] =>
@@ -33,6 +34,15 @@ describe("trang Cài đặt", () => {
     expect(open(perms("order.read", "fulfillment.carrier_accounts.read"))).toEqual([
       ["Bán hàng", ["Đơn hàng và vận chuyển"]],
     ]);
+  });
+
+  it("người có quyền của Tài khoản ngân hàng mở được mục đó trong nhóm Kết nối", () => {
+    expect(open(perms(PERM_PAYMENT_SETTINGS_TEMP))).toEqual([["Kết nối", ["Tài khoản ngân hàng"]]]);
+  });
+
+  it("người đổi cài đặt đơn, không có quyền tài khoản ngân hàng, vẫn thấy nhóm Kết nối với các mục khóa", () => {
+    const kn = groupSettings(SCREENS, perms("order.settings.manage")).find((s) => s.title === "Kết nối");
+    expect(kn?.items.map((i) => i.label)).toEqual(["Zalo", "Email", "SMS", "MoMo"]);
   });
 
   it("người đổi cài đặt đơn thấy thêm nhóm Kết nối (toàn mục khóa)", () => {

@@ -20,6 +20,7 @@ import { phanQuyenGia } from "./fakeMatrix.ts";
 import { goiLaiGia } from "./fakeGoiLai.ts";
 import { quayGia } from "./fakeQuay.ts";
 import { suCoGia } from "./fakeSuCo.ts";
+import { thanhToanGia } from "./fakeThanhToan.ts";
 import { nhanVienGia, viewerOf } from "./fakeNhanVien.ts";
 import { fileBytes, putFile, sanPhamFormGia } from "./fakeSanPhamForm.ts";
 import { sanPhamGia, sanPhamGrants } from "./fakeSanPhamList.ts";
@@ -204,7 +205,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
     }
     if (
       profile === "thuong" &&
-      /^\/api\/v1\/(address-changes|affiliate|callback-tasks|care|order-requests|orders|deleted-orders|order-duplicate-check|shipments|shipping-quotes|returns|refund-obligations|customers|deleted-customers|admin-units|old-admin-units|carrier-accounts|carrier-locations|fulfillment-settings|customer-levels|settings\/(shipping-fee-rules|shop|print-templates|loyalty)|coupon-check|coupons|coupon-batches|promotion|web-campaign[a-z-]*|flash-sales|birthday-[a-z]+|catalog\/variants\/search|catalog\/categories|gia|traffic-sources|identity\/users|inventory\/warehouses(\/[^/]+\/pickup|$))/u.test(
+      /^\/api\/v1\/(address-changes|affiliate|callback-tasks|care|order-requests|orders|deleted-orders|order-duplicate-check|shipments|shipping-quotes|returns|refund-obligations|customers|deleted-customers|admin-units|old-admin-units|carrier-accounts|carrier-locations|fulfillment-settings|customer-levels|settings\/(shipping-fee-rules|shop|print-templates|loyalty|payment)|payment-accounts|coupon-check|coupons|coupon-batches|promotion|web-campaign[a-z-]*|flash-sales|birthday-[a-z]+|catalog\/variants\/search|catalog\/categories|gia|traffic-sources|identity\/users|inventory\/warehouses(\/[^/]+\/pickup|$))/u.test(
         pathname,
       )
     ) {
@@ -249,6 +250,14 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
             diem ??
             chamSocNhomGia(method, url, body, typeof idem === "string" ? idem : undefined, req.headers.referer) ??
             chamSocGia(method, url, body, typeof idem === "string" ? idem : undefined, req.headers.referer) ??
+            thanhToanGia(
+              method,
+              url,
+              body,
+              typeof idem === "string" ? idem : undefined,
+              account,
+              req.headers.referer,
+            ) ??
             ctvGia(method, url, body, typeof idem === "string" ? idem : undefined, req.headers.referer) ??
             caiDatGia(method, url, body, typeof idem === "string" ? idem : undefined, req.headers.referer) ??
             khuyenMaiGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
