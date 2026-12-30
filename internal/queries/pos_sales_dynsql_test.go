@@ -46,17 +46,7 @@ func TestPosSales_List(t *testing.T) {
 	}
 	early, twin, late := order(at), order(at), order(at.Add(time.Hour))
 	order(at)
-	s.Exec(t, tenant, func(tx pgx.Tx) error {
-		shift := uuid.New()
-		if _, err := tx.Exec(t.Context(), "INSERT INTO pos.shifts (id, tenant_id, opened_at, opened_by, opening_cash) VALUES ($1, $2, $3, $4, 0)",
-			shift, tenant, at, uuid.New()); err != nil {
-			return err //nolint:wrapcheck // test
-		}
-		_, err := tx.Exec(t.Context(), `INSERT INTO pos.sales (order_id, tenant_id, shift_id, cashier_id, sold_at, cash, bank_transfer, return_credit,
-			tendered, change) SELECT id, $2, $3, $4, created_at, 200000, 0, 0, 200000, 0 FROM ord.orders WHERE id = ANY ($1)`,
-			[]uuid.UUID{early, twin, late}, tenant, shift, uuid.New())
-		return err //nolint:wrapcheck // test
-	})
+	seedPosSales(t, s, tenant, at, []uuid.UUID{early, twin, late})
 	twins := []uuid.UUID{early, twin}
 	slices.SortFunc(twins, func(a, b uuid.UUID) int { return strings.Compare(b.String(), a.String()) })
 	all := append([]uuid.UUID{late}, twins...)
@@ -93,18 +83,42 @@ func TestPosSales_List(t *testing.T) {
 				t.Errorf("%s: %v, muốn %v", name, got, c.want)
 			}
 		}
-		var paged []uuid.UUID
-		var after *queries.PosSaleCursor
-		for range len(all) {
-			ids, next := list(seed.Own(), queries.PosSaleFilter{Limit: 1, After: after})
-			paged, after = append(paged, ids...), next
-		}
-		if !slices.Equal(paged, all) || after != nil {
-			t.Errorf("lật trang: %v, muốn %v, con trỏ cuối %v", paged, all, after)
-		}
-		if got, _ := list(seed.Seller("khac", "consignor"), queries.PosSaleFilter{Limit: 10}); len(got) != 0 {
+		pageThrough(t, all, func(after *queries.PosSaleCursor) ([]uuid.UUID, *queries.PosSaleCursor) {
+			return list(seed.Own(), queries.PosSaleFilter{Limit: 1, After: after})
+		})
+		if got, _ := list(seed.Seller("khac", "partner"), queries.PosSaleFilter{Limit: 10}); len(got) != 0 {
 			t.Errorf("người bán khác thấy %v", got)
 		}
 		return nil
 	})
+}
+
+// seedPosSales mở một ca và gắn các đơn ids vào ca đó thành hóa đơn quầy trả đủ 200.000 tiền mặt.
+func seedPosSales(t *testing.T, s *testkit.Staff, tenant uuid.UUID, at time.Time, ids []uuid.UUID) {
+	t.Helper()
+	s.Exec(t, tenant, func(tx pgx.Tx) error {
+		shift := uuid.New()
+		if _, err := tx.Exec(t.Context(), "INSERT INTO pos.shifts (id, tenant_id, opened_at, opened_by, opening_cash) VALUES ($1, $2, $3, $4, 0)",
+			shift, tenant, at, uuid.New()); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		_, err := tx.Exec(t.Context(), `INSERT INTO pos.sales (order_id, tenant_id, shift_id, cashier_id, sold_at, cash, bank_transfer, return_credit,
+			tendered, change) SELECT id, $2, $3, $4, created_at, 200000, 0, 0, 200000, 0 FROM ord.orders WHERE id = ANY ($1)`,
+			ids, tenant, shift, uuid.New())
+		return err //nolint:wrapcheck // test
+	})
+}
+
+// pageThrough lật từng trang một dòng: phải ra đúng want, không sót không lặp, trang cuối không còn con trỏ.
+func pageThrough(t *testing.T, want []uuid.UUID, page func(after *queries.PosSaleCursor) ([]uuid.UUID, *queries.PosSaleCursor)) {
+	t.Helper()
+	var paged []uuid.UUID
+	var after *queries.PosSaleCursor
+	for range len(want) {
+		ids, next := page(after)
+		paged, after = append(paged, ids...), next
+	}
+	if !slices.Equal(paged, want) || after != nil {
+		t.Errorf("lật trang: %v, muốn %v, con trỏ cuối %v", paged, want, after)
+	}
 }

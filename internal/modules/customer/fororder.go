@@ -60,14 +60,7 @@ func (w Writer) FindOrCreateForOrder(ctx context.Context, tx pgx.Tx, in OrderCus
 		return OrderCustomer{}, err
 	}
 	if in.WalkIn {
-		if in.CustomerID != nil || in.FullName != "" || in.Phone != "" {
-			return OrderCustomer{}, fmt.Errorf("khách lẻ: %w", ErrInvalidInput)
-		}
-		id, err := walkIn(ctx, tx, now)
-		if err != nil {
-			return OrderCustomer{}, err
-		}
-		return OrderCustomer{CustomerID: id, RootID: id, WalkIn: true}, nil
+		return walkInForOrder(ctx, tx, in, now)
 	}
 	var out OrderCustomer
 	if in.Phone != "" {
@@ -224,4 +217,16 @@ func lockPair(ctx context.Context, tx pgx.Tx, id, root uuid.UUID) (uuid.UUID, er
 		root = locked
 	}
 	return uuid.Nil, errRootChurn
+}
+
+// walkInForOrder trả hồ sơ Khách lẻ của tenant cho một hóa đơn quầy không có khách; gửi kèm khách thì từ chối.
+func walkInForOrder(ctx context.Context, tx pgx.Tx, in OrderCustomerInput, now time.Time) (OrderCustomer, error) {
+	if in.CustomerID != nil || in.FullName != "" || in.Phone != "" {
+		return OrderCustomer{}, fmt.Errorf("khách lẻ: %w", ErrInvalidInput)
+	}
+	id, err := walkIn(ctx, tx, now)
+	if err != nil {
+		return OrderCustomer{}, err
+	}
+	return OrderCustomer{CustomerID: id, RootID: id, WalkIn: true}, nil
 }

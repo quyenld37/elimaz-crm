@@ -108,7 +108,7 @@ func TestPosSale_Refusals(t *testing.T) {
 		"đưa thiếu tiền":       {cashier, strings.Replace(body, `"tendered":150000`, `"tendered":90000`, 1), http.StatusUnprocessableEntity, "payment_short"},
 		"tổng tiền đã đổi":     {cashier, strings.Replace(body, `"grandTotal":100000`, `"grandTotal":90000`, 1), http.StatusConflict, "quote_changed"},
 		"nhân viên bán lạ":     {cashier, saleBody(e.v, 1, 100_000, `,"sellerId":"`+uuid.NewString()+`"`), http.StatusUnprocessableEntity, "invalid_input"},
-		"kênh gửi kèm bị chặn": {cashier, saleBody(e.v, 1, 100_000, `,"channel":"web"`), http.StatusBadRequest, "invalid_input"},
+		"kênh gửi kèm bị chặn": {cashier, saleBody(e.v, 1, 100_000, `,"channel":"web"`), http.StatusBadRequest, "bad_request"},
 		"SĐT đang che":         {cashier, saleBody(e.v, 1, 100_000, `,"customer":{"phone":"******4567"}`), http.StatusUnprocessableEntity, "phone_masked"},
 		"SĐT sai dạng":         {cashier, saleBody(e.v, 1, 100_000, `,"customer":{"phone":"12345678"}`), http.StatusUnprocessableEntity, "invalid_phone"},
 	} {

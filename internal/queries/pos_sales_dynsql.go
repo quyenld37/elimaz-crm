@@ -15,7 +15,7 @@ import (
 // Hóa đơn bán tại quầy (docs/plan/ky-thuat/kenh-ban-quay-may-chu.md, PR Q-3): danh sách và chi tiết dùng chung một câu. Quyền xem là
 // pos.sell, không theo giới hạn Page của nhân viên: không gọi ord.order_visible. Tên khách, SĐT, ghi chú không vào lỗi, log.
 
-// ErrPosSaleNotFound: không có hóa đơn này (hay của cửa hàng khác, hay đơn không bán ở quầy).
+// ErrPosSaleNotFound là lỗi khi không có hóa đơn này (hay của cửa hàng khác, hay đơn không bán ở quầy).
 var ErrPosSaleNotFound = errors.New("queries: không có hóa đơn này")
 
 // CustomerMatch là một phần tìm khách đã giải (customer.ResolveSearch; gói này không nhập module): Roots khác nil (kể cả
