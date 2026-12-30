@@ -260,9 +260,6 @@ func TestListStatements_FilterCode(t *testing.T) {
 	a := e.rawStatement("matched", time.Time{})
 	b := e.rawStatement("matched", time.Time{})
 	tail := func(id uuid.UUID, n int) string { s := id.String(); return s[len(s)-n:] }
-	if tail(a, 8) == tail(b, 8) {
-		t.Skip("hai mã ngẫu nhiên trùng đuôi")
-	}
 	e.wantIDs("8 ký tự cuối", cash.StatementListFilter{IDSuffix: tail(a, 8)}, a)
 	e.wantIDs("in hoa", cash.StatementListFilter{IDSuffix: strings.ToUpper(tail(b, 8))}, b)
 	e.wantIDs("cả mã", cash.StatementListFilter{IDSuffix: a.String()}, a)
