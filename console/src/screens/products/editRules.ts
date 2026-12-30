@@ -20,6 +20,9 @@ import { moneyInput, parseMoney } from "../../shared/khung";
 const CODE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const BARCODE_RE = /^[0-9A-Za-z-]{4,32}$/;
 export const MAX_NAME = 200;
+/** Đơn vị tính in trên hóa đơn điện tử: tối đa 50 ký tự; máy chủ đặt "Chiếc" khi tạo mà không gửi. */
+export const MAX_UNIT = 50;
+export const DEFAULT_UNIT = "Chiếc";
 export const MAX_DESCRIPTION = 1000;
 export const MAX_OPTION = 50;
 export const MAX_VARIANTS = 200;
@@ -72,6 +75,8 @@ export interface Draft {
   article: EditBlock[];
   /** Chữ trong ba ô số đo Dài, Rộng, Cao. */
   measure: Record<MeasureKey, string>;
+  /** Đơn vị tính; "" là chưa có. */
+  unit: string;
   /**
    * Khóa các dòng nhân viên đã kéo, bấm ↑ ↓. Có giá trị: thứ tự do người đặt, dòng sinh thêm vào cuối;
    * không có: dòng mới xếp theo màu × size sau các dòng đã lưu.
@@ -152,6 +157,7 @@ export function emptyDraft(): Draft {
     rows: [],
     article: [],
     measure: measureText(undefined),
+    unit: DEFAULT_UNIT,
   };
 }
 
@@ -212,6 +218,7 @@ export function draftFromProduct(p: Product, c: ProductClassification): Draft {
     rows: p.variants.map(savedRow),
     article: editBlocks(p.article),
     measure: measureText(p.measureCm),
+    unit: p.unit,
   };
 }
 
@@ -454,6 +461,7 @@ export function createBody(d: Draft, { canCost = true }: CostRule = {}): CreateP
   if (d.article.length > 0) out.article = articleBody(d.article);
   const m = measureBody(d.measure);
   if (m !== undefined) out.measureCm = m;
+  if (d.unit.trim() !== DEFAULT_UNIT) out.unit = d.unit.trim();
   return out;
 }
 
@@ -511,6 +519,7 @@ export function savePlan(base: Draft, edit: Draft, { canCost = true }: CostRule 
   if (edit.status !== base.status && !launching(base, edit)) p.status = edit.status;
   if (!sameArticle(base.article, edit.article)) p.article = articleBody(edit.article);
   if (!sameMeasure(base.measure, edit.measure)) p.measureCm = measureBody(edit.measure) ?? null;
+  if (edit.unit.trim() !== base.unit) p.unit = edit.unit.trim();
   if (Object.keys(p).length > 0) steps.push({ kind: "product", body: p });
   if (classificationChanged(base, edit)) steps.push({ kind: "classification", body: classificationBody(edit) });
   for (const r of edit.rows)
@@ -542,7 +551,7 @@ export interface Pair {
   edit: Draft;
 }
 
-/** Bước sửa mẫu xong: bản đã lưu nhận tên, mô tả, trạng thái, bài viết, số đo mới; cả hai nhận version mới. */
+/** Bước sửa mẫu xong: bản đã lưu nhận tên, mô tả, trạng thái, bài viết, số đo, đơn vị tính mới; cả hai nhận version mới. */
 export function applyProduct({ base, edit }: Pair, p: Product): Pair {
   return {
     base: {
@@ -552,6 +561,7 @@ export function applyProduct({ base, edit }: Pair, p: Product): Pair {
       status: p.status,
       article: editBlocks(p.article),
       measure: measureText(p.measureCm),
+      unit: p.unit,
       version: p.version,
     },
     edit: { ...edit, version: p.version },
@@ -623,6 +633,7 @@ export function changeSummary(plan: readonly SaveStep[]): { count: number; text:
     status: "trạng thái",
     article: "bài viết",
     measureCm: "số đo",
+    unit: "đơn vị tính",
   };
   const variantFields = new Map<string, number>();
   let added = 0;

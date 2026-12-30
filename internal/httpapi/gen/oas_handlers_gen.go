@@ -6690,6 +6690,71 @@ func (s *Server) handleCountFlashSalesRequest(args [0]string, argsEscaped bool, 
 	}
 }
 
+// handleCountInvoiceVariantsRequest handles countInvoiceVariants operation.
+//
+// Số trên hai tab Ghép sản phẩm và Sản phẩm chưa ghép (HD-2).
+//
+// GET /api/v1/invoice/variants/counts
+func (s *Server) handleCountInvoiceVariantsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err error
+	)
+
+	var rawBody []byte
+
+	var response CountInvoiceVariantsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CountInvoiceVariantsOperation,
+			OperationSummary: "Số trên hai tab Ghép sản phẩm và Sản phẩm chưa ghép (HD-2)",
+			OperationID:      "countInvoiceVariants",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = CountInvoiceVariantsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CountInvoiceVariants(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CountInvoiceVariants(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeCountInvoiceVariantsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleCountJobsRequest handles countJobs operation.
 //
 // Số việc nền cần người xử lý theo trạng thái (dead, in_doubt, expired = Đã bỏ)
@@ -9950,6 +10015,106 @@ func (s *Server) handleCreateInventoryReportRunRequest(args [0]string, argsEscap
 	}
 
 	if err := encodeCreateInventoryReportRunResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleCreateInvoiceNameRequest handles createInvoiceName operation.
+//
+// Tên rỗng, quá 200 ký tự hay có ký tự điều khiển → 422 setting_out_of_range kèm
+// field name.
+//
+// POST /api/v1/invoice/names
+func (s *Server) handleCreateInvoiceNameRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CreateInvoiceNameOperation,
+			ID:   "createInvoiceName",
+		}
+	)
+	params, err := decodeCreateInvoiceNameParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeCreateInvoiceNameRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response CreateInvoiceNameRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CreateInvoiceNameOperation,
+			OperationSummary: "Thêm tên xuất hóa đơn; trùng tên đã có (không phân biệt hoa thường và dấu) → 409 invoice_name_taken (HD-2)",
+			OperationID:      "createInvoiceName",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *CreateInvoiceNameRequest
+			Params   = CreateInvoiceNameParams
+			Response = CreateInvoiceNameRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackCreateInvoiceNameParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CreateInvoiceName(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CreateInvoiceName(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeCreateInvoiceNameResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -30866,6 +31031,106 @@ func (s *Server) handleListInventoryReportRunsRequest(args [0]string, argsEscape
 	}
 }
 
+// handleListInvoiceNamesRequest handles listInvoiceNames operation.
+//
+// Tên xuất hóa đơn, tên mới trước, kèm số sản phẩm đang ghép (HD-2).
+//
+// GET /api/v1/invoice/names
+func (s *Server) handleListInvoiceNamesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListInvoiceNamesOperation,
+			ID:   "listInvoiceNames",
+		}
+	)
+	params, err := decodeListInvoiceNamesParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response ListInvoiceNamesRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListInvoiceNamesOperation,
+			OperationSummary: "Tên xuất hóa đơn, tên mới trước, kèm số sản phẩm đang ghép (HD-2)",
+			OperationID:      "listInvoiceNames",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "q",
+					In:   "query",
+				}: params.Q,
+				{
+					Name: "active",
+					In:   "query",
+				}: params.Active,
+				{
+					Name: "matched",
+					In:   "query",
+				}: params.Matched,
+				{
+					Name: "cursor",
+					In:   "query",
+				}: params.Cursor,
+				{
+					Name: "limit",
+					In:   "query",
+				}: params.Limit,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ListInvoiceNamesParams
+			Response = ListInvoiceNamesRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackListInvoiceNamesParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListInvoiceNames(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListInvoiceNames(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListInvoiceNamesResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleListInvoiceProvidersRequest handles listInvoiceProviders operation.
 //
 // Các hãng hóa đơn điện tử bật ở máy chủ này (bản thử: "Hãng thử"; rỗng khi
@@ -30924,6 +31189,110 @@ func (s *Server) handleListInvoiceProvidersRequest(args [0]string, argsEscaped b
 	}
 
 	if err := encodeListInvoiceProvidersResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleListInvoiceVariantsRequest handles listInvoiceVariants operation.
+//
+// Sản phẩm của mẫu chưa xóa, mẫu mới trước. nextCursor vắng mặt là hết.
+//
+// GET /api/v1/invoice/variants
+func (s *Server) handleListInvoiceVariantsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListInvoiceVariantsOperation,
+			ID:   "listInvoiceVariants",
+		}
+	)
+	params, err := decodeListInvoiceVariantsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response ListInvoiceVariantsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListInvoiceVariantsOperation,
+			OperationSummary: "Sản phẩm (màu, size) kèm tên xuất hóa đơn đang ghép; tab unmatched chỉ dòng chưa ghép (HD-2)",
+			OperationID:      "listInvoiceVariants",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "tab",
+					In:   "query",
+				}: params.Tab,
+				{
+					Name: "q",
+					In:   "query",
+				}: params.Q,
+				{
+					Name: "categoryId",
+					In:   "query",
+				}: params.CategoryId,
+				{
+					Name: "nameId",
+					In:   "query",
+				}: params.NameId,
+				{
+					Name: "cursor",
+					In:   "query",
+				}: params.Cursor,
+				{
+					Name: "limit",
+					In:   "query",
+				}: params.Limit,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ListInvoiceVariantsParams
+			Response = ListInvoiceVariantsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackListInvoiceVariantsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListInvoiceVariants(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListInvoiceVariants(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListInvoiceVariantsResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -39442,6 +39811,109 @@ func (s *Server) handlePutInvoiceSettingsRequest(args [0]string, argsEscaped boo
 	}
 
 	if err := encodePutInvoiceSettingsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handlePutInvoiceVariantNameRequest handles putInvoiceVariantName operation.
+//
+// Tên đã tắt → 409 invoice_name_inactive; sản phẩm hay tên không có → 404 not_found.
+//
+// PUT /api/v1/invoice/variants/{variantId}/name
+func (s *Server) handlePutInvoiceVariantNameRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: PutInvoiceVariantNameOperation,
+			ID:   "putInvoiceVariantName",
+		}
+	)
+	params, err := decodePutInvoiceVariantNameParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodePutInvoiceVariantNameRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response PutInvoiceVariantNameRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    PutInvoiceVariantNameOperation,
+			OperationSummary: "Ghép một sản phẩm (màu, size) với một tên xuất hóa đơn, hoặc đổi sang tên khác (HD-2)",
+			OperationID:      "putInvoiceVariantName",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "variantId",
+					In:   "path",
+				}: params.VariantId,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *PutInvoiceVariantNameRequest
+			Params   = PutInvoiceVariantNameParams
+			Response = PutInvoiceVariantNameRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackPutInvoiceVariantNameParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.PutInvoiceVariantName(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.PutInvoiceVariantName(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodePutInvoiceVariantNameResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -49909,6 +50381,106 @@ func (s *Server) handleUnlockStaffRequest(args [1]string, argsEscaped bool, w ht
 	}
 }
 
+// handleUnmatchInvoiceVariantsRequest handles unmatchInvoiceVariants operation.
+//
+// Hủy ghép các sản phẩm được chọn (tối đa 200); dòng chưa ghép thì bỏ qua
+// (HD-2).
+//
+// POST /api/v1/invoice/variants/unmatch
+func (s *Server) handleUnmatchInvoiceVariantsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: UnmatchInvoiceVariantsOperation,
+			ID:   "unmatchInvoiceVariants",
+		}
+	)
+	params, err := decodeUnmatchInvoiceVariantsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeUnmatchInvoiceVariantsRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response UnmatchInvoiceVariantsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    UnmatchInvoiceVariantsOperation,
+			OperationSummary: "Hủy ghép các sản phẩm được chọn (tối đa 200); dòng chưa ghép thì bỏ qua (HD-2)",
+			OperationID:      "unmatchInvoiceVariants",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *UnmatchInvoiceVariantsRequest
+			Params   = UnmatchInvoiceVariantsParams
+			Response = UnmatchInvoiceVariantsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackUnmatchInvoiceVariantsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.UnmatchInvoiceVariants(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.UnmatchInvoiceVariants(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeUnmatchInvoiceVariantsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleUnpublishProductsRequest handles unpublishProducts operation.
 //
 // Ẩn lại sản phẩm đang bán (về nháp); đơn cũ giữ giá, tên lúc đặt (Task 261).
@@ -52487,6 +53059,111 @@ func (s *Server) handleUpdateFulfillmentSettingsRequest(args [0]string, argsEsca
 	}
 
 	if err := encodeUpdateFulfillmentSettingsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleUpdateInvoiceNameRequest handles updateInvoiceName operation.
+//
+// Tắt tên (active false) thì gỡ mọi sản phẩm đang ghép tên đó trong cùng
+// transaction; unmatched là số đã gỡ. Tên mới trùng tên khác → 409 invoice_name_taken;
+// tên sai luật → 422 setting_out_of_range kèm field name; mã lạ → 404 not_found.
+//
+// PATCH /api/v1/invoice/names/{id}
+func (s *Server) handleUpdateInvoiceNameRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: UpdateInvoiceNameOperation,
+			ID:   "updateInvoiceName",
+		}
+	)
+	params, err := decodeUpdateInvoiceNameParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeUpdateInvoiceNameRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response UpdateInvoiceNameRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    UpdateInvoiceNameOperation,
+			OperationSummary: "Sửa tên, bật tắt tên xuất hóa đơn khi version còn khớp (sai → 409 version_conflict) (HD-2)",
+			OperationID:      "updateInvoiceName",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *UpdateInvoiceNameRequest
+			Params   = UpdateInvoiceNameParams
+			Response = UpdateInvoiceNameRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackUpdateInvoiceNameParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.UpdateInvoiceName(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.UpdateInvoiceName(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeUpdateInvoiceNameResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

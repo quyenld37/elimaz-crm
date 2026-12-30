@@ -97,6 +97,7 @@ function productOf(p: Product): ApiProduct {
     articleHtml: "",
     status: p.status,
     version: p.version ?? 1,
+    unit: "Chiếc",
     ...(p.measureCm === undefined ? {} : { measureCm: p.measureCm }),
     variants: p.variants.map((v) => variantOf(p, v)),
     images: imagesOfProduct(p).map((i, position) => ({

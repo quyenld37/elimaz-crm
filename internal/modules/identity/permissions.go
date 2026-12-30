@@ -235,6 +235,8 @@ var Permissions = []PermissionDef{ //nolint:gochecknoglobals // danh sách hằn
 	{"pos.return", ScopeNone},
 	// Hóa đơn điện tử (docs/plan/hoa-don-dien-tu.md, việc 11): cài đặt và pháp nhân xuất hóa đơn (HD-1).
 	{"invoice.settings.manage", ScopeShop},
+	// Tên xuất hóa đơn, ghép sản phẩm (HD-2).
+	{"invoice.product.manage", ScopeShop},
 }
 
 // Loại phạm vi của một grant.

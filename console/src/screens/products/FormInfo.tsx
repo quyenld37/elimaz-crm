@@ -7,7 +7,7 @@ import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { LockedItems, Section } from "../../shared/khung";
 import { CategoryForm } from "./CategoryForm";
-import { MAX_NAME, MEASURE_KEYS, setCode, type Draft, type MeasureKey, type Validation } from "./editRules";
+import { MAX_NAME, MAX_UNIT, MEASURE_KEYS, setCode, type Draft, type MeasureKey, type Validation } from "./editRules";
 import { Gate, TextField } from "./formFields";
 import type { SaleStatus } from "../../shared/productRows";
 import { STATUSES, STATUS_CHIP, categoryOptions } from "./productRules";
@@ -216,6 +216,17 @@ export function FormInfo({
           />
         ))}
       </fieldset>
+      <Gate on={canEdit}>
+        <TextField
+          label="Đơn vị tính"
+          placeholder="VD: Chiếc"
+          maxLength={MAX_UNIT}
+          value={draft.unit}
+          onValue={(unit) => {
+            onDraft({ ...draft, unit });
+          }}
+        />
+      </Gate>
       <fieldset disabled={!canLater} className="flex min-w-0 flex-col gap-1.5">
         <TextField
           label="Khối lượng (gram)"
@@ -232,7 +243,6 @@ export function FormInfo({
       <div className="sm:col-span-2">
         <LockedItems
           items={[
-            "Đơn vị tính",
             "Mã vạch chung",
             "Sản phẩm cha",
             "Danh mục nội bộ",

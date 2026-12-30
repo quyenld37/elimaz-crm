@@ -60,6 +60,7 @@ function product(variants: Variant[], extra: Partial<Product> = {}): Product {
     articleHtml: "",
     status: "active",
     version: 7,
+    unit: "Chiếc",
     variants,
     images: [],
     ...extra,
@@ -420,6 +421,25 @@ describe("số đo Dài/Rộng/Cao (Task 516, 517)", () => {
     expect(savePlan(base, { ...base, measure: { length: "", width: "", height: "" } })).toEqual([
       { kind: "product", body: { measureCm: null } },
     ]);
+  });
+
+  it("đơn vị tính: tạo chỉ gửi khi khác Chiếc; sửa gửi chữ đã cắt khoảng trắng, rỗng là bỏ; lưu xong hết thay đổi", () => {
+    let d = newDraft();
+    for (const r of d.rows) d = setRow(d, r.key, { price: "350.000" });
+    expect(d.unit).toBe("Chiếc");
+    expect(createBody(d).unit).toBeUndefined();
+    expect(createBody({ ...d, unit: " Bộ " }).unit).toBe("Bộ");
+    expect(createBody({ ...d, unit: "" }).unit).toBe("");
+    expect(savePlan(base, { ...base, unit: " Chiếc " })).toEqual([]);
+    expect(savePlan(base, { ...base, unit: "Đôi " })).toEqual([{ kind: "product", body: { unit: "Đôi" } }]);
+    expect(savePlan(base, { ...base, unit: "" })).toEqual([{ kind: "product", body: { unit: "" } }]);
+    expect(changeSummary(savePlan(base, { ...base, unit: "Đôi" })).text).toContain("đơn vị tính");
+    const edit = { ...base, unit: "Đôi" };
+    const saved = applyProduct(
+      { base, edit },
+      product([variant(1, "Đen", "S")], { version: 8, unit: "Đôi", measureCm: { length: 72.5, width: 20 } }),
+    );
+    expect(savePlan(saved.base, saved.edit)).toEqual([]);
   });
 
   it("lưu xong: bản đã lưu nhận số đo của máy chủ → không còn thay đổi", () => {
