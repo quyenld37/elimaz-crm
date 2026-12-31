@@ -556,7 +556,7 @@ func TestFollowUps_SkipsPendingReminder(t *testing.T) {
 	f, a := newFuEnvWithA(t)
 	f.staff.Exec(t, f.tenant, func(tx pgx.Tx) error {
 		_, err := tx.Exec(t.Context(), `INSERT INTO conversation.reminders (tenant_id, conversation_id, user_id, remind_at,
-			created_by) VALUES ($1, $2, $3, $4, $3)`, f.tenant, a, f.user, f.now().Add(time.Hour))
+			source, created_by) VALUES ($1, $2, $3, $4, 'manual', $3)`, f.tenant, a, f.user, f.now().Add(time.Hour))
 		return err //nolint:wrapcheck // test
 	})
 	if got, n := f.list(readerOf(f.tenant, f.page), nil, 3), f.sweep(); len(got) != 0 || n != 0 {
@@ -576,10 +576,15 @@ func TestFollowUps_SkipsOrdered(t *testing.T) {
 	t.Parallel()
 	f, a := newFuEnvWithA(t)
 	var o order.Order
+	var shop *shiptest.Shop
+	var variant uuid.UUID
+	f.staff.Exec(t, f.tenant, func(tx pgx.Tx) error { // người bán, kho: chỉ chủ bảng ghi được
+		shop = shiptest.NewShop(t, tx, f.tenant)
+		variant = shop.Variant(t, tx, shop.Seller, 100000, 50)
+		return nil
+	})
 	testkit.InTenant(t, f.staff.App, f.tenant, func(tx pgx.Tx) (err error) {
-		shop := shiptest.NewShop(t, tx, f.tenant)
-		o, err = shop.Order(t.Context(), tx, shop.Seller, uuid.Nil, 0,
-			order.ItemInput{VariantID: shop.Variant(t, tx, shop.Seller, 100000, 50), Qty: 1})
+		o, err = shop.Order(t.Context(), tx, shop.Seller, uuid.Nil, 0, order.ItemInput{VariantID: variant, Qty: 1})
 		return err //nolint:wrapcheck // test
 	})
 	for _, c := range []struct {

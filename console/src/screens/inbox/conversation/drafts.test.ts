@@ -318,6 +318,37 @@ describe("ảnh của mẫu trả lời", () => {
     expect(d.text("A", "reply")).toBe("đang gõ");
   });
 
+  it.each(["failed", "unknown"] as const)(
+    "ảnh đầu %s: ảnh sau và chữ dừng, bấm Gửi lại một lần thì chạy tiếp",
+    (phase) => {
+      const d = open();
+      d.setImages("A", pictures);
+      d.queue("A", "reply", "Dạ mẫu đây ạ", "k1");
+      d.queue("A", "reply", "tin khác", "k9");
+      const first = d.outbox("A")[0]?.key ?? "";
+      d.mark(first, { phase });
+      expect(d.outbox("A").map((o) => [o.phase, o.held])).toEqual([
+        [phase, undefined],
+        ["failed", true],
+        ["queued", undefined],
+      ]);
+      d.retry(first, "k3");
+      expect(d.outbox("A").map((o) => [o.phase, o.held, o.why])).toEqual(
+        Array.from({ length: 3 }, () => ["queued", undefined, undefined]),
+      );
+    },
+  );
+
+  it("ảnh đầu máy chủ nhận nhưng không tới khách: phần sau dừng", () => {
+    const d = open();
+    d.setImages("A", pictures);
+    d.queue("A", "reply", "Dạ mẫu đây ạ", "k1");
+    const first = d.outbox("A")[0]?.key ?? "";
+    d.mark(first, { phase: "waiting", messageId: "m1" });
+    d.mediaResult(first, message("failed"), "k2");
+    expect(d.outbox("A")).toMatchObject([{ key: "k1", phase: "failed", held: true, text: "Dạ mẫu đây ạ" }]);
+  });
+
   it("tải lại trang: ảnh và chữ còn, thành chưa rõ, giữ khóa cũ", () => {
     const storage = memory();
     open(storage).queueFollowUp("A", "Dạ chị ơi", pictures.slice(0, 1), "k1");

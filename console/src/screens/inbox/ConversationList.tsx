@@ -73,7 +73,11 @@ export function ConversationList({ state, platform, accounts, selected }: ListPr
         >
           Khách chưa trả lời{" "}
           {count !== undefined && (
-            <span className="tabular-nums">{count >= FOLLOW_UP_LIMIT ? `${String(FOLLOW_UP_LIMIT)}+` : count}</span>
+            <span className="tabular-nums">
+              {count}
+              {/* Máy chủ cắt ở mức này trên mọi trang: có thể còn nữa. */}
+              {followUps.list.data?.items.length === FOLLOW_UP_LIMIT && "+"}
+            </span>
           )}
         </Button>
       </div>

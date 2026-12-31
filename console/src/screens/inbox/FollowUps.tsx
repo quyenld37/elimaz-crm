@@ -146,8 +146,14 @@ export function FollowUps({
       ) : rows.length === 0 ? (
         <EmptyBlock
           icon={MessageCircleReply}
-          title="Không có khách nào chưa trả lời"
-          text={`Khách im từ ${String(hours)} giờ sau tin của shop thì hiện ở đây.`}
+          title={
+            fresh?.length === FOLLOW_UP_LIMIT ? "Chưa thấy khách ở nền tảng này" : "Không có khách nào chưa trả lời"
+          }
+          text={
+            fresh?.length === FOLLOW_UP_LIMIT
+              ? `${String(FOLLOW_UP_LIMIT)} khách sắp hết hạn nhất đều ở nền tảng khác. Chọn đúng một trang để xem riêng trang đó.`
+              : `Khách im từ ${String(hours)} giờ sau tin của shop thì hiện ở đây.`
+          }
         />
       ) : (
         <>

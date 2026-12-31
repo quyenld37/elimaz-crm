@@ -86,7 +86,8 @@ function Sender({ conversationId }: { conversationId: string }) {
             },
           });
         }
-        if (picture && next.text !== "") drafts.mark(key, { phase: "waiting", messageId: r.data.id });
+        if (picture && (next.text !== "" || next.batch !== undefined))
+          drafts.mark(key, { phase: "waiting", messageId: r.data.id });
         else drafts.sent(key);
       } else {
         const refused = r.error instanceof ApiError && !outcomeUnknown(r.error);
@@ -104,7 +105,7 @@ function Sender({ conversationId }: { conversationId: string }) {
     };
   }, [next, run, qc, conversationId, navigate]);
 
-  // Có chữ đi kèm ảnh: chờ ảnh tới khách rồi mới gửi chữ (máy chủ không giữ thứ tự hai tin).
+  // Còn ảnh hay chữ đi sau: chờ ảnh này tới khách rồi mới gửi tiếp (máy chủ không giữ thứ tự hai tin).
   const page = useQuery({
     ...latestMessagesQuery(conversationId),
     enabled: waiting !== undefined,

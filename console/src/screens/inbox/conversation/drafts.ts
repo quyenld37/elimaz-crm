@@ -48,6 +48,10 @@ export interface Outgoing {
   messageId?: string;
   media?: PickedFile & { sendKey: string };
   image?: TemplateImage;
+  /** Các tin của cùng một lần bấm Gửi (ảnh của mẫu rồi tới chữ): phải tới khách đúng thứ tự. */
+  batch?: string;
+  /** Chưa gửi lần nào: dừng lại vì ảnh trước trong cùng lần bấm bị hỏng. */
+  held?: true;
   /** Gửi từ danh sách "Khách chưa trả lời". */
   followUp?: true;
 }
@@ -100,10 +104,20 @@ function parse(raw: string | null): Saved | null {
 /** Mỗi ảnh một tin, chữ đi sau ảnh cuối. */
 function withImages(item: Outgoing, pictures: readonly TemplateImage[]): Outgoing[] {
   if (pictures.length === 0) return [item];
+  const one = { ...item, batch: item.key };
   return pictures.map((image, i) =>
-    i === pictures.length - 1 ? { ...item, image } : { ...item, image, key: crypto.randomUUID(), text: "" },
+    i === pictures.length - 1 ? { ...one, image } : { ...one, image, key: crypto.randomUUID(), text: "" },
   );
 }
+
+function requeue(o: Outgoing): Outgoing {
+  const again: Outgoing = { ...o, phase: "queued" };
+  delete again.held;
+  delete again.why;
+  return again;
+}
+
+const HELD = "Ảnh trước chưa gửi được nên dừng lại, để khách không nhận chữ mà thiếu ảnh.";
 
 /** Phần chữ còn lại sau khi ảnh đã xong. */
 const textOnly = (
@@ -187,6 +201,20 @@ export function createDrafts(storage: DraftStorage) {
     );
     if (cur.media !== undefined && next?.media === undefined) URL.revokeObjectURL(cur.media.url);
     changed();
+  };
+  /** Tin cur hỏng: các tin sau trong cùng lần bấm dừng lại. */
+  const holdRest = (cur: Outgoing) => {
+    if (cur.batch === undefined) return;
+    const list = items.get(cur.conversationId) ?? NONE;
+    const from = list.findIndex((o) => o.key === cur.key);
+    setItems(
+      cur.conversationId,
+      list.map((o, i) =>
+        i > from && o.batch === cur.batch && o.phase === "queued"
+          ? { ...o, phase: "failed", held: true, why: HELD }
+          : o,
+      ),
+    );
   };
   /** Chữ chưa gửi được về lại ô soạn, đứng trước chữ mới gõ. */
   const giveBack = (conversationId: string, box: Box, text: string) => {
@@ -310,7 +338,7 @@ export function createDrafts(storage: DraftStorage) {
       const media = file === undefined ? {} : { media: { ...file, sendKey: crypto.randomUUID() } };
       if (pictures.length === 0) push(conversationId, [{ ...item, ...media }]);
       else {
-        const first = file === undefined ? [] : [{ ...item, ...media, key: crypto.randomUUID(), text: "" }];
+        const first = file === undefined ? [] : [{ ...item, ...media, batch: key, key: crypto.randomUUID(), text: "" }];
         push(conversationId, [...first, ...withImages(item, pictures)]);
       }
     },
@@ -337,22 +365,35 @@ export function createDrafts(storage: DraftStorage) {
     },
     mark(key: string, patch: Pick<Outgoing, "phase"> & Partial<Pick<Outgoing, "why" | "messageId">>) {
       const cur = find(key);
-      if (cur !== undefined) replace(key, { ...cur, ...patch });
+      if (cur === undefined) return;
+      if (patch.phase === "failed" || patch.phase === "unknown") holdRest(cur);
+      replace(key, { ...cur, ...patch });
     },
     /** Nhân viên bấm Bỏ. */
     done(key: string) {
       replace(key, undefined);
     },
-    /** Gửi lại: chưa rõ kết quả thì giữ khóa cũ (máy chủ không gửi hai lần); đã bị từ chối thì khóa mới. */
+    /**
+     * Gửi lại: chưa rõ kết quả thì giữ khóa cũ (máy chủ không gửi hai lần); đã bị từ chối thì khóa mới. Các tin sau đang
+     * dừng vì tin này thì chạy tiếp theo.
+     */
     retry(key: string, newKey: string) {
       const cur = find(key);
       if (cur === undefined || (cur.phase !== "unknown" && cur.phase !== "failed")) return;
+      if (cur.batch !== undefined) {
+        const list = items.get(cur.conversationId) ?? NONE;
+        const from = list.findIndex((o) => o.key === key);
+        setItems(
+          cur.conversationId,
+          list.map((o, i) => (i > from && o.batch === cur.batch && o.held === true ? requeue(o) : o)),
+        );
+      }
       if (cur.phase === "unknown") {
         replace(key, { ...cur, phase: "queued" });
         return;
       }
       const media = cur.media === undefined ? {} : { media: { ...cur.media, sendKey: crypto.randomUUID() } };
-      replace(key, { ...cur, ...media, key: newKey, phase: "queued" });
+      replace(key, { ...requeue(cur), ...media, key: newKey });
     },
     /** Ảnh chưa gửi được: chữ đi kèm về lại ô soạn, ảnh ở lại hàng chờ để gửi lại. */
     releaseText(key: string) {
@@ -366,8 +407,10 @@ export function createDrafts(storage: DraftStorage) {
       const cur = find(key);
       if (cur?.phase !== "waiting") return;
       if (m.sendStatus === "queued" || m.sendStatus === "checking") return;
+      const arrived = m.sendStatus === "sent" || m.sendStatus === undefined;
+      if (!arrived) holdRest(cur);
       if (cur.text === "") replace(key, undefined);
-      else if (m.sendStatus === "sent" || m.sendStatus === undefined) {
+      else if (arrived) {
         replace(key, textOnly(cur, textKey, { phase: "queued" }));
       } else if (cur.image !== undefined) {
         // Tin ảnh hỏng có nút gửi lại riêng trong khung chat; ở đây chỉ còn chữ.

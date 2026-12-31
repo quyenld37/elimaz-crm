@@ -270,6 +270,7 @@ export function OutgoingBubble({ o, start = false }: { o: Outgoing; start?: bool
     setAsk(false);
     drafts.retry(o.key, crypto.randomUUID());
   };
+  if (o.phase === "waiting" && o.text === "") return null;
   return (
     <div className="pt-4">
       <Message align={start ? "start" : "end"}>
