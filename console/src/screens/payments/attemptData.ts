@@ -66,7 +66,7 @@ export function usePayLink(): (m: MenuOrder, codAmount: number) => MenuOrder {
 }
 
 /** Dấu thanh toán của một đơn đang mở. */
-export function useOrderPayMark(o: Pick<Order, "id" | "label">): PayMark {
+export function useOrderPayMark(o: Pick<Order, "id" | "label" | "prepaid">): PayMark {
   const now = useNow();
   const q = useOrderAttempt(o.id);
   return attemptMark(o, q.data ?? null, now, q.dataUpdatedAt);

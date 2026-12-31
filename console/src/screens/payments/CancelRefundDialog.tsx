@@ -11,7 +11,7 @@ import { REASON_TEXT, STAFF_REASONS } from "../don/cancelReasons";
 import { TEXT_CONFLICT, failToast } from "../don/orderActions";
 import { useOrder } from "../don/orderData";
 import { ReasonDialog } from "../don/ReasonDialog";
-import { resolveBankTransaction, type BankTxn } from "./pendingApi";
+import { resolveBankTransaction, type BankTxn } from "./txnApi";
 import { RefundDialog, refundToast } from "./ResolveDialog";
 import { isRefundNotOpen, reviewErrorText } from "./reviewRules";
 import { OrderPart, TxnPopup, Warn, reloadTxn, type JobProps } from "./TxnPopup";

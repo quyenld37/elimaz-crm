@@ -68,13 +68,169 @@ SELECT EXISTS (
 ) AS found;
 
 -- name: SetBankTransactionVerdict :one
--- Kết quả quyết của giao dịch vừa chèn trong cùng transaction (không tăng version: chưa ai thấy bản trước).
+-- Kết quả quyết của giao dịch. Vừa chèn trong cùng transaction thì không tăng version (chưa ai thấy bản trước); dòng đã có
+-- người thấy (dòng bị giữ vì nghi trùng nay được ghi tiền) thì bump = true, để lệnh xử lý tay đang mở nhận 409.
 UPDATE cash.bank_transactions
 SET transfer_code = sqlc.narg(transfer_code)::text,
     attempt_id    = sqlc.narg(attempt_id)::uuid,
     order_id      = sqlc.narg(order_id)::uuid,
     payment_id    = sqlc.narg(payment_id)::uuid,
     state         = @state,
-    review_reason = sqlc.narg(review_reason)::text
+    review_reason = sqlc.narg(review_reason)::text,
+    version       = version + CASE WHEN @bump::boolean THEN 1 ELSE 0 END
 WHERE id = @id
 RETURNING *;
+
+-- ---- Xử lý tay ở tab Cần xử lý (TT-7). Thứ tự khóa: LockBankTxnMatch, đơn (ADR-46 nhóm 7), lượt, rồi mới tới dòng giao dịch.
+
+-- name: GetBankTransaction :one
+SELECT *
+FROM cash.bank_transactions
+WHERE id = @id;
+
+-- name: LockBankTransaction :one
+-- Khóa dòng giao dịch id; bên gọi đã giữ khóa tư vấn LockBankTxnMatch và khóa đơn (nếu có).
+SELECT *
+FROM cash.bank_transactions
+WHERE id = @id
+FOR UPDATE;
+
+-- name: ResolveBankTransaction :one
+-- Đóng dòng đang ở Cần xử lý (đã khóa, đã kiểm version).
+UPDATE cash.bank_transactions
+SET state        = 'resolved',
+    resolution   = @resolution,
+    resolved_by  = @resolved_by::uuid,
+    resolved_at  = @now::timestamptz,
+    resolve_note = @note,
+    version      = version + 1
+WHERE id = @id AND state = 'review'
+RETURNING *;
+
+-- name: SetBankTransactionOrder :one
+-- Gắn dòng không khớp vào đơn sau khi đã ghi phiếu thu (đã khóa, đã kiểm version). state resolved thì resolution là attached;
+-- còn lệch thì ở lại Cần xử lý với lý do mới.
+UPDATE cash.bank_transactions
+SET order_id      = @order_id::uuid,
+    payment_id    = @payment_id::uuid,
+    attempt_id    = sqlc.narg(attempt_id)::uuid,
+    state         = @state,
+    review_reason = @review_reason,
+    resolution    = sqlc.narg(resolution)::text,
+    resolved_by   = sqlc.narg(resolved_by)::uuid,
+    resolved_at   = sqlc.narg(resolved_at)::timestamptz,
+    version       = version + 1
+WHERE id = @id AND state = 'review'
+RETURNING *;
+
+-- name: OrderRefundState :one
+-- Khoản phải hoàn của đơn: còn khoản đang mở không, và có khoản đã trả xong sau mốc since không (khoản hoàn của chính lần
+-- tiền về này đã được ghi trả trước khi nhân viên bấm Hoàn tiền khách).
+SELECT count(*) FILTER (WHERE status = 'open') > 0                                    AS has_open,
+       count(*) FILTER (WHERE status = 'paid' AND updated_at >= @since::timestamptz) > 0 AS paid_since
+FROM cash.refund_obligations
+WHERE order_id = @order_id;
+
+-- name: ListBankTxnRows :many
+-- Dòng của màn Xác nhận thanh toán: giao dịch tiền vào và lượt đang chờ khách chuyển (kind attempt, state waiting). tab: all |
+-- waiting | paid | review; paid là tiền đã nằm trong đơn. Mới nhất trước theo (at, id); trang sau: dòng đứng sau (before_at,
+-- before_id). only_id: chỉ đọc một dòng (câu trả lời của lệnh ghi). Đơn ngoài phạm vi xem của người gọi thì không có dòng
+-- (ord.order_visible, PQ-5); dòng chưa có đơn nhưng mã chuyển khoản tra ra lượt của một đơn (nghi trùng, đang giữ) thì xét
+-- theo đơn đó (scope_order_id). Dòng thật sự không dẫn tới đơn nào thì ai có quyền cũng thấy. Tên người xác nhận do lớp HTTP tra.
+WITH rows AS (
+    SELECT b.id, b.occurred_at AS at, b.amount, 'txn'::text AS kind, b.state, COALESCE(b.review_reason, '')::text AS review_reason,
+           COALESCE(b.resolution, '')::text AS resolution, b.order_id, b.provider_txn_id, b.content, b.payer_account,
+           b.payer_name, COALESCE(b.transfer_code, '')::text AS transfer_code, b.resolved_by, b.version,
+           COALESCE(a.amount, 0)::bigint AS expected, 'epoch'::timestamptz AS expires_at,
+           COALESCE(b.order_id, (SELECT x.order_id FROM cash.payment_attempts AS x
+                                 WHERE x.transfer_code = b.transfer_code)) AS scope_order_id
+    FROM cash.bank_transactions AS b
+    LEFT JOIN cash.payment_attempts AS a ON a.id = b.attempt_id
+    WHERE @tab::text <> 'waiting'
+      AND (@tab::text <> 'review' OR b.state = 'review')
+      AND (@tab::text <> 'paid' OR b.state = 'matched'
+           OR (b.state = 'resolved' AND b.resolution IN ('attached', 'order_restored', 'to_cod', 'acknowledged')))
+    UNION ALL
+    SELECT p.id, p.created_at AS at, p.amount, 'attempt'::text AS kind, 'waiting'::text AS state, ''::text AS review_reason,
+           ''::text AS resolution, p.order_id, ''::text AS provider_txn_id, ''::text AS content, ''::text AS payer_account,
+           ''::text AS payer_name, p.transfer_code, NULL::uuid AS resolved_by, p.version, p.amount AS expected, p.expires_at,
+           p.order_id AS scope_order_id
+    FROM cash.payment_attempts AS p
+    WHERE p.status = 'pending' AND @tab::text IN ('all', 'waiting')
+)
+SELECT r.id, r.at, r.amount, r.kind, r.state, r.review_reason, r.resolution, r.order_id, r.provider_txn_id, r.content,
+       r.payer_account, r.payer_name, r.transfer_code, r.resolved_by, r.version, r.expected, r.expires_at,
+       COALESCE(o.code, '')::text AS order_code, COALESCE(o.status, '')::text AS order_status
+FROM rows AS r
+LEFT JOIN ord.orders_v AS o ON o.id = r.order_id
+WHERE (r.scope_order_id IS NULL OR ord.order_visible(r.scope_order_id))
+  AND (sqlc.narg(only_id)::uuid IS NULL OR r.id = sqlc.narg(only_id)::uuid)
+  AND (sqlc.narg(from_at)::timestamptz IS NULL OR r.at >= sqlc.narg(from_at)::timestamptz)
+  AND (sqlc.narg(to_at)::timestamptz IS NULL OR r.at < sqlc.narg(to_at)::timestamptz)
+  AND (sqlc.narg(amount_from)::bigint IS NULL OR r.amount >= sqlc.narg(amount_from)::bigint)
+  AND (sqlc.narg(amount_to)::bigint IS NULL OR r.amount <= sqlc.narg(amount_to)::bigint)
+  AND (@q::text = '' OR strpos(lower(r.provider_txn_id), lower(@q::text)) > 0
+       OR strpos(lower(r.content), lower(@q::text)) > 0 OR strpos(lower(r.transfer_code), lower(@q::text)) > 0)
+  AND (@order_code::text = '' OR strpos(lower(COALESCE(o.code, '')), lower(@order_code::text)) > 0)
+  AND (@account::text = '' OR strpos(r.payer_account, @account::text) > 0)
+  AND (sqlc.narg(before_at)::timestamptz IS NULL
+       OR (r.at, r.id) < (sqlc.narg(before_at)::timestamptz, sqlc.narg(before_id)::uuid))
+ORDER BY r.at DESC, r.id DESC
+LIMIT @lim;
+
+-- name: CountBankTxnRows :one
+-- Số dòng của bốn tab theo cùng bộ lọc với ListBankTxnRows (không tab, không trang).
+WITH rows AS (
+    SELECT b.id, b.occurred_at AS at, b.amount, b.state, COALESCE(b.resolution, '')::text AS resolution, b.order_id,
+           b.provider_txn_id, b.content, b.payer_account, COALESCE(b.transfer_code, '')::text AS transfer_code,
+           COALESCE(b.order_id, (SELECT x.order_id FROM cash.payment_attempts AS x
+                                 WHERE x.transfer_code = b.transfer_code)) AS scope_order_id
+    FROM cash.bank_transactions AS b
+    UNION ALL
+    SELECT p.id, p.created_at AS at, p.amount, 'waiting'::text AS state, ''::text AS resolution, p.order_id,
+           ''::text AS provider_txn_id, ''::text AS content, ''::text AS payer_account, p.transfer_code,
+           p.order_id AS scope_order_id
+    FROM cash.payment_attempts AS p
+    WHERE p.status = 'pending'
+)
+SELECT count(*)                                    AS total,
+       count(*) FILTER (WHERE r.state = 'waiting') AS waiting,
+       count(*) FILTER (WHERE r.state = 'matched' OR (r.state = 'resolved'
+                              AND r.resolution IN ('attached', 'order_restored', 'to_cod', 'acknowledged'))) AS paid,
+       count(*) FILTER (WHERE r.state = 'review')  AS review
+FROM rows AS r
+LEFT JOIN ord.orders_v AS o ON o.id = r.order_id
+WHERE (r.scope_order_id IS NULL OR ord.order_visible(r.scope_order_id))
+  AND (sqlc.narg(from_at)::timestamptz IS NULL OR r.at >= sqlc.narg(from_at)::timestamptz)
+  AND (sqlc.narg(to_at)::timestamptz IS NULL OR r.at < sqlc.narg(to_at)::timestamptz)
+  AND (sqlc.narg(amount_from)::bigint IS NULL OR r.amount >= sqlc.narg(amount_from)::bigint)
+  AND (sqlc.narg(amount_to)::bigint IS NULL OR r.amount <= sqlc.narg(amount_to)::bigint)
+  AND (@q::text = '' OR strpos(lower(r.provider_txn_id), lower(@q::text)) > 0
+       OR strpos(lower(r.content), lower(@q::text)) > 0 OR strpos(lower(r.transfer_code), lower(@q::text)) > 0)
+  AND (@order_code::text = '' OR strpos(lower(COALESCE(o.code, '')), lower(@order_code::text)) > 0)
+  AND (@account::text = '' OR strpos(r.payer_account, @account::text) > 0);
+
+-- name: PaymentConnection :one
+-- Tình trạng nối với nhà cung cấp cho băng đầu màn Xác nhận thanh toán: tài khoản đang dùng có lần kiểm gần nhất báo lỗi
+-- không, từ lúc nào, và lúc ghi giao dịch gần nhất (epoch: không có). Không trả số tài khoản, khóa, tên nhà cung cấp.
+SELECT EXISTS (SELECT 1 FROM cash.payment_provider_accounts
+               WHERE status = 'active' AND COALESCE(last_check_result, 'ok') <> 'ok')             AS lost,
+       COALESCE((SELECT min(last_check_at) FROM cash.payment_provider_accounts
+                 WHERE status = 'active' AND COALESCE(last_check_result, 'ok') <> 'ok'), 'epoch')::timestamptz AS since,
+       COALESCE((SELECT max(created_at) FROM cash.bank_transactions), 'epoch')::timestamptz          AS last_txn_at;
+
+-- name: BankTxnVisibleToCaller :one
+-- Giao dịch @id có trong giới hạn xem đơn của người gọi không: xét đơn của dòng, dòng chưa có đơn thì xét đơn của lượt mang
+-- mã chuyển khoản của dòng (cùng luật với ListBankTxnRows). Không dẫn tới đơn nào → thấy.
+SELECT COALESCE(NOT EXISTS (
+    SELECT 1
+    FROM cash.bank_transactions AS b
+    LEFT JOIN cash.payment_attempts AS x ON x.transfer_code = b.transfer_code
+    WHERE b.id = @id
+      AND COALESCE(b.order_id, x.order_id) IS NOT NULL
+      AND NOT COALESCE(ord.order_visible(COALESCE(b.order_id, x.order_id)), false)
+), false)::boolean AS visible;
+
+-- name: OrderVisibleToCaller :one
+-- Đơn @order_id có trong giới hạn xem đơn của người gọi không (ord.order_visible, PQ-5): gắn tay giao dịch chỉ vào đơn nhìn thấy.
+SELECT coalesce(ord.order_visible(@order_id::uuid), false)::boolean AS visible;

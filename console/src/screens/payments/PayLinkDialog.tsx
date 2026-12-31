@@ -162,7 +162,8 @@ export function PayLinkDialog({ o, onClose }: { o: Order; onClose: () => void })
         <OrderBrief o={o} />
         {asking && live ? (
           <p role="alert" className="rounded-lg bg-st-amber-bg px-3 py-2 text-st-amber-fg">
-            Hủy thì link này thôi nhận tiền. Khách vẫn chuyển vào thì tiền nằm ở Xác nhận thanh toán, tab Cần xử lý.
+            Hủy thì khách không mở được link này nữa. Khách vẫn chuyển theo mã cũ thì tiền vẫn được ghi vào đơn, kèm một
+            dòng báo ở Xác nhận thanh toán, tab Cần xử lý.
           </p>
         ) : (
           <Body link={link} />

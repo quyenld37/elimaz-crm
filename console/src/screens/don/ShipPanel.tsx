@@ -350,6 +350,12 @@ function Send({ o, can }: { o: Order; can: (p: string) => boolean }) {
                 className="text-2xl font-bold tracking-tight text-st-green-fg [&>span]:text-st-green-fg"
               />
             </div>
+            {o.paymentAttempt?.status === "pending" && (
+              <p role="alert" className="rounded-lg bg-st-amber-bg px-3 py-2 text-st-amber-fg">
+                Đơn đang có link thanh toán chờ khách chuyển khoản. Gửi hãng thì link tự hủy, {carrier} thu đủ{" "}
+                {formatMoney(o.codAmount)} khi giao.
+              </p>
+            )}
           </PopupBody>
           <PopupFooter
             confirm={ready === null ? "Gửi hãng" : `Gửi ${carrier}`}

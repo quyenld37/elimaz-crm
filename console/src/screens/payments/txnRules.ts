@@ -10,7 +10,7 @@ import {
   type Period,
 } from "../../shared/khung";
 import { addDays, daysBetween } from "../../shared/khung/period";
-import type { BankTxn, ReviewReason, TxnQuery } from "./pendingApi";
+import type { BankTxn, ReviewReason, TxnQuery } from "./txnApi";
 
 export const TXN_TOPIC = "bank_transaction.changed";
 export const TXN_PATH = "/don/xac-nhan-thanh-toan";
@@ -86,6 +86,8 @@ const REASON_TEXT: Readonly<Record<ReviewReason, string>> = {
   overpaid: "Chuyển thừa",
   unmatched: "Không khớp đơn nào",
   order_shipped: "Đơn đã gửi hãng",
+  old_code: "Trả theo mã cũ, tiền đã vào đơn",
+  possible_duplicate: "Nghi trùng, chưa ghi tiền",
 };
 export const reasonText = (r: ReviewReason, orderCancelled = false): string =>
   r === "underpaid" && orderCancelled ? "Chuyển thiếu, đơn đã hủy" : REASON_TEXT[r];

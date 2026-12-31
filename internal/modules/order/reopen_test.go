@@ -275,3 +275,80 @@ func TestReopen_DuplicateFlagBack(t *testing.T) {
 		t.Errorf("cờ sau mở lại: %v %v, %d cặp", d.suspect(o1.ID), d.suspect(o2.ID), d.links(o1.ID, o2.ID, ""))
 	}
 }
+
+// Khôi phục đơn khi tiền khách chuyển về sau lúc hủy (TT-7, chủ shop 30/12/2026): KeepCoupon giữ nguyên tiền giảm của mã dù mã
+// đã hết lượt, không trừ thêm lượt.
+func TestReopen_KeepCoupon(t *testing.T) {
+	t.Parallel()
+	e := newM2Env(t)
+	cid := e.coupon(sale10("GIUMA", 1))
+	v1, v2 := e.variant(250000, 10), e.variant(180000, 10)
+	o := e.mustCreateM2(e.dh01(v1, v2, "GIUMA")).Order
+	c := e.mustCancel(o)
+	e.mustCreateM2(e.dh01(v1, v2, "GIUMA")) // đơn khác lấy lượt duy nhất
+	got, err := e.reopenAt(o.ID, order.ReopenInput{Version: c.Version, KeepCoupon: true})
+	if err != nil {
+		t.Fatalf("khôi phục giữ mã: %v", err)
+	}
+	if o.CouponDiscount == 0 || got.CouponDiscount != o.CouponDiscount || got.GrandTotal != o.GrandTotal || e.usedCount(cid) != 1 {
+		t.Errorf("giảm %d tổng %d lượt %d, mong %d %d 1", got.CouponDiscount, got.GrandTotal, e.usedCount(cid), o.CouponDiscount, o.GrandTotal)
+	}
+}
+
+// Đơn khôi phục giữ mã không còn lượt mã đang hiệu lực: sửa số lượng sau đó không được lặng lẽ bỏ tiền giảm của mã (đơn đắt
+// lên mà không ai chọn), cũng không trừ thêm lượt.
+func TestReopen_KeepCoupon_EditKeepsDiscount(t *testing.T) {
+	t.Parallel()
+	e := newM2Env(t)
+	cid := e.coupon(sale10("GIUMA2", 1))
+	v1, v2 := e.variant(250000, 10), e.variant(180000, 10)
+	o := e.mustCreateM2(e.dh01(v1, v2, "GIUMA2")).Order
+	c := e.mustCancel(o)
+	e.mustCreateM2(e.dh01(v1, v2, "GIUMA2")) // đơn khác lấy lượt duy nhất
+	got, err := e.reopenAt(o.ID, order.ReopenInput{Version: c.Version, KeepCoupon: true})
+	if err != nil {
+		t.Fatalf("khôi phục giữ mã: %v", err)
+	}
+	lines := make([]order.EditLine, 0, len(got.Items))
+	for i, it := range got.Items {
+		qty := it.Qty
+		if i == 0 {
+			qty++
+		}
+		lines = append(lines, editKeep(it, qty, 0))
+	}
+	after := e.mustEdit(got.ID, order.EditInput{Version: got.Version, Lines: editLines(lines...)}, e.actor)
+	if o.CouponDiscount == 0 || after.CouponDiscount != o.CouponDiscount || e.usedCount(cid) != 1 {
+		t.Errorf("sau sửa: giảm của mã %d lượt %d, mong giữ %d và 1 lượt", after.CouponDiscount, e.usedCount(cid), o.CouponDiscount)
+	}
+	if after.GrandTotal <= got.GrandTotal {
+		t.Errorf("thêm một món mà tổng không tăng: %d → %d", got.GrandTotal, after.GrandTotal)
+	}
+}
+
+// Mở lại đơn web hết hàng nhiều món: lỗi kể đủ từng món thiếu và số còn bán được (TT-7).
+func TestReopen_OutOfStock_ListsAllItems(t *testing.T) {
+	t.Parallel()
+	e := newM2Env(t)
+	v1, v2, v3 := e.variant(100000, 1), e.variant(120000, 1), e.variant(90000, 5)
+	in := e.m2Input(0, ln(v1, 1, 0), ln(v2, 1, 0), ln(v3, 1, 0))
+	in.Channel = order.ChannelWeb
+	c := e.mustCancel(e.mustCreateM2(in).Order)
+	e.mustCreateM2(e.m2Input(0, ln(v1, 1, 0), ln(v2, 1, 0)))
+	_, err := e.reopen(c)
+	oos, ok := errors.AsType[*order.OutOfStockError](err)
+	if !ok {
+		t.Fatalf("mở lại: %v, mong OutOfStockError", err)
+	}
+	short := map[uuid.UUID]int32{}
+	for _, it := range oos.Short {
+		short[it.VariantID] = it.Available
+	}
+	if _, has3 := short[v3]; len(short) != 2 || has3 || short[v1] != 0 || short[v2] != 0 {
+		t.Errorf("món thiếu %v, mong đúng hai món đầu, còn 0", oos.Short)
+	}
+	if _, has1 := short[v1]; !has1 {
+		t.Errorf("thiếu món đầu trong danh sách: %v", oos.Short)
+	}
+	e.wantStillCancelled(c)
+}

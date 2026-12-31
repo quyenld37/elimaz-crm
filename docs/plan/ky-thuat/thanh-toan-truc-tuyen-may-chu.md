@@ -328,8 +328,22 @@ Khác plan, theo mã (migration 0909, 0910):
 - Hoàn tiền và hủy đơn của ca `underpaid`: dùng lệnh hủy đơn đang có; khoản phải hoàn tự mở; màn gọi `resolveBankTransaction(refund_opened)` sau đó.
 - Audit mỗi lệnh: hành động, id giao dịch, id đơn; không ghi nội dung chuyển khoản, số tài khoản.
 
-- [ ] **Bước 1: test thất bại.** `TestListBankTxn_Tabs`, `TestListBankTxn_Filters`, `TestCountBankTxn`, `TestExport_MatchesFilter`, `TestAttach_AppliesDecide`, `TestAttach_AlreadyPaid`, `TestAttach_WrongState`, `TestRestore_OutOfStock`, `TestRestore_ClosesRefund`, `TestResolve_NoteRequired`, `TestResolve_RefundNeedsOpenObligation`, `TestConvertRemainderToCOD`, `TestResolve_Conflict`, `TestBankTxn_Forbidden`, `TestBankTxn_AuditNoContent`.
-- [ ] **Bước 2:** như TT-1.
+- [x] **Bước 1: test.** Viết cùng mã; máy Mac không chạy được test cần database nên không ca nào thấy đỏ trước, CI là lần chạy đầu. Tên thật: `TestListBankTxn_TabsAndCounts`, `TestListBankTxn_Filters`, `TestPaymentConnection`, `TestAttach_AppliesDecide`, `TestAttach_AlreadyPaid`, `TestAttach_WrongState`, `TestRestore_OutOfStock`, `TestRestore_ClosesRefund`, `TestRestore_Underpaid_RemainderBecomesCOD`, `TestResolve_NoteRequired`, `TestResolve_RefundNeedsOpenObligation`, `TestResolveRefund_AlreadyPaid_ClosesTxn`, `TestConvertRemainderToCOD`, `TestResolveDuplicate_NoMoney`, `TestRecordHeld_NoDoubleMoney`, `TestRecordHeld_RaceWithPoll`, `TestResolve_AcknowledgeOldCode` (`internal/modules/cash/bank_resolve_test.go`); `TestReopen_KeepCoupon`, `TestReopen_OutOfStock_ListsAllItems` (`internal/modules/order/reopen_test.go`); `TestBankTransactions_HTTP` (cấm, xung đột, audit không có nội dung, xuất tệp).
+- [x] **Bước 2:** như TT-1.
+
+**Khác plan (TT-7, 31/12/2026):**
+- Danh sách và số đếm là câu sqlc tĩnh `ListBankTxnRows`, `CountBankTxnRows` trong `queries/cash/bank_transactions.sql`, không phải `*_dynsql.go`: bộ lọc cố định nên không cần dựng SQL lúc chạy.
+- Xuất tệp là `POST /api/v1/bank-transactions/export` (`x-idempotency: no-replay`), trả `{filename, rows, csv}`: đường GET chạy trong transaction chỉ đọc nên không ghi được audit ai xuất.
+- Thêm lệnh `recordBankTransaction` `POST /api/v1/bank-transactions/{id}/record` cho dòng `possible_duplicate` ("Là khoản riêng, ghi vào đơn"): lấy khóa `LockBankTxnMatch` rồi mới kiểm lại `state`, `payment_id`, sau đó ghi tiền như lúc tiền vừa về.
+- `resolution` thêm ba giá trị (migration 0911): `refunded` (khoản hoàn đã trả trước), `duplicate` (nghi trùng, đúng là trùng), `acknowledged` (trả theo mã cũ, tiền đã trong đơn).
+- Tab "Đã thanh toán" = `matched` cộng dòng đã đóng bằng `attached`, `order_restored`, `to_cod`, `acknowledged`.
+- "Mất kết nối" của `getPaymentConnectionStatus` lấy từ lần kiểm tay gần nhất của tài khoản (`last_check_result`); lượt hỏi định kỳ lỗi chưa ghi vào đó.
+- Khoản hoàn "đã trả trước đó" nhận theo `updated_at` của khoản hoàn không sớm hơn giờ tạo giao dịch.
+- Khôi phục đơn giữ mã giảm giá đã ghi trên đơn mà không trừ thêm lượt (`ReopenInput.KeepCoupon`); điểm đã tiêu không đủ để trừ lại thì lệnh từ chối.
+- Gắn tay chỉ vào đơn người gọi nhìn thấy (`ord.order_visible`). Danh sách, số đếm, xuất tệp và mọi lệnh xử lý xét cả đơn mà mã chuyển khoản của dòng dẫn tới (dòng nghi trùng chưa có đơn): ngoài phạm vi thì như không có dòng. Test `TestBankTxn_OrderViewScope`.
+- Dòng "đơn đã hủy" mà đơn đã được mở lại ở màn đơn: đóng bằng `acknowledged` (tiền đã trong đơn), để dòng không kẹt. Test `TestResolve_AcknowledgeReopenedOrder`.
+- Sửa đơn đã khôi phục giữ mã: tiền giảm của mã giữ nguyên (không vượt nền mới) thay vì về 0. Test `TestReopen_KeepCoupon_EditKeepsDiscount`.
+- "Tải giao dịch" lỗi giữa chừng: ghi audit `cash.bank_transactions.pull_failed` ở transaction riêng. Lượt tự ghi được dòng đang giữ đếm vào `added`.
 
 ## PR TT-8. Link thanh toán, Chuyển sang COD
 

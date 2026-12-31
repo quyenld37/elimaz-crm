@@ -9,7 +9,7 @@ import {
   type ColumnSpec,
   type LaterColumn,
 } from "../../shared/khung";
-import type { BankTxn } from "./pendingApi";
+import type { BankTxn } from "./txnApi";
 import { ReviewActions } from "./ReviewActions";
 import type { ReviewAct } from "./reviewRules";
 import { confirmedByText, expectedText, reasonText, rowTone } from "./txnRules";

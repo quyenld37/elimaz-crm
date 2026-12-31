@@ -62,6 +62,15 @@ describe("attemptMark", () => {
     });
     expect(mark("new", attempt({ status: "paid" }))).toEqual({ note: "Đã chuyển khoản 450.000đ", hold: undefined });
   });
+  it("khách trả làm hai lần, trả thừa: ghi tổng tiền chuyển khoản đơn thật sự nhận, không phải số của lượt", () => {
+    const paid = attempt({ status: "paid", amount: 330_000 });
+    expect(attemptMark({ label: "new", prepaid: { bankTransfer: 400_000 } }, paid, FETCHED, FETCHED).note).toBe(
+      "Đã chuyển khoản 400.000đ",
+    );
+    expect(attemptMark({ label: "new", prepaid: { bankTransfer: 0 } }, paid, FETCHED, FETCHED).note).toBe(
+      "Đã chuyển khoản 330.000đ",
+    );
+  });
   it("link của đơn nhân viên lên không giữ đơn; không có lượt, lượt đã đóng: không có dòng", () => {
     const none = { note: null, hold: undefined };
     expect(mark("new", attempt({ origin: "order_link" }))).toEqual(none);

@@ -55,8 +55,17 @@ export function checkText(a: PaymentAccount): string | null {
   if (a.lastCheckResult === "ok") return "Đã kết nối";
   if (keyRejected(a)) return "SePay không nhận khóa này";
   if (a.lastCheckResult === "sepay_account_missing") return "Khóa đúng nhưng SePay không có tài khoản ngân hàng này";
+  if (a.lastCheckResult === "sepay_unavailable") return "Chưa gọi được SePay, bấm Kiểm tra kết nối lại sau ít phút";
   return `Chưa kiểm được với SePay (mã ${a.lastCheckResult})`;
 }
+
+/** Sau khi bấm Kiểm tra kết nối, hỏi lại tài khoản theo nhịp này tới khi lần kiểm có kết quả mới, tối đa CHECK_WAIT. */
+export const CHECK_POLL = 2000;
+export const CHECK_WAIT = 30_000;
+
+/** Lần kiểm vừa bấm đã có kết quả chưa: giờ kiểm của tài khoản khác giờ lúc bấm. */
+export const checkDone = (a: Pick<PaymentAccount, "lastCheckAt">, before: string | undefined) =>
+  a.lastCheckAt !== undefined && a.lastCheckAt !== before;
 
 /** Câu của lỗi ghi ở màn này: xung đột phiên bản thì màn đã tải lại. */
 export function payError(e: unknown): unknown {

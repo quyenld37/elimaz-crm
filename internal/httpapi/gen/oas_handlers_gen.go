@@ -2578,6 +2578,115 @@ func (s *Server) handleAssignConversationRequest(args [1]string, argsEscaped boo
 	}
 }
 
+// handleAttachBankTransactionRequest handles attachBankTransaction operation.
+//
+// Chỉ cho dòng unmatched. Tiền được ghi vào lịch sử thanh toán của đơn; đủ thì
+// giao dịch đóng (resolution attached), còn thiếu, thừa, đơn đã hủy hay đã gửi
+// hãng thì ở lại Cần xử lý với lý do mới. Đơn đã trả đủ → 409
+// order_already_paid; đơn không có → 404; đơn trả hàng → 409 invalid_transition. version
+// là version của giao dịch người bấm đã đọc: giao dịch vừa đổi (người khác
+// xử lý, hệ thống vừa tự ghi tiền) → 409 version_conflict; giao dịch không ở Cần
+// xử lý hay lý do của nó không làm được việc này → 409 invalid_transition.
+//
+// POST /api/v1/bank-transactions/{id}/attach
+func (s *Server) handleAttachBankTransactionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: AttachBankTransactionOperation,
+			ID:   "attachBankTransaction",
+		}
+	)
+	params, err := decodeAttachBankTransactionParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeAttachBankTransactionRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response AttachBankTransactionRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    AttachBankTransactionOperation,
+			OperationSummary: "Gắn giao dịch không khớp vào một đơn rồi xử như lúc tiền vừa về (TT-7)",
+			OperationID:      "attachBankTransaction",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *AttachBankTransactionRequest
+			Params   = AttachBankTransactionParams
+			Response = AttachBankTransactionRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackAttachBankTransactionParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.AttachBankTransaction(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.AttachBankTransaction(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeAttachBankTransactionResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleAttachProductImageRequest handles attachProductImage operation.
 //
 // Color (không bắt buộc) là một màu đang có của biến thể trong mẫu. Tệp chưa
@@ -6174,6 +6283,114 @@ func (s *Server) handleConnectZaloOARequest(args [0]string, argsEscaped bool, w 
 	}
 }
 
+// handleConvertRemainderToCODRequest handles convertRemainderToCOD operation.
+//
+// Chỉ cho dòng underpaid, đơn chưa hủy. Lượt đang chờ của đơn bị hủy, đơn
+// hết chờ chuyển khoản, thu hộ là phần còn phải thu. Đơn đã gửi hãng → 409
+// cod_locked_by_shipment. version là version của giao dịch người bấm đã đọc: giao
+// dịch vừa đổi (người khác xử lý, hệ thống vừa tự ghi tiền) → 409
+// version_conflict; giao dịch không ở Cần xử lý hay lý do của nó không làm được
+// việc này → 409 invalid_transition.
+//
+// POST /api/v1/bank-transactions/{id}/convert-to-cod
+func (s *Server) handleConvertRemainderToCODRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ConvertRemainderToCODOperation,
+			ID:   "convertRemainderToCOD",
+		}
+	)
+	params, err := decodeConvertRemainderToCODParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeConvertRemainderToCODRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response ConvertRemainderToCODRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ConvertRemainderToCODOperation,
+			OperationSummary: "Chuyển thiếu: thu phần còn lại khi giao (TT-7)",
+			OperationID:      "convertRemainderToCOD",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *BankTransactionVersion
+			Params   = ConvertRemainderToCODParams
+			Response = ConvertRemainderToCODRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackConvertRemainderToCODParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ConvertRemainderToCOD(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ConvertRemainderToCOD(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeConvertRemainderToCODResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleCountAuditLogsRequest handles countAuditLogs operation.
 //
 // Cùng bộ lọc với listAuditLogs (không có cursor); bộ lọc sai → 400 invalid_input.
@@ -6358,6 +6575,114 @@ func (s *Server) handleCountBalancesRequest(args [0]string, argsEscaped bool, w 
 	}
 
 	if err := encodeCountBalancesResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleCountBankTransactionsRequest handles countBankTransactions operation.
+//
+// Số dòng của bốn tab Xác nhận thanh toán theo cùng bộ lọc (TT-7).
+//
+// GET /api/v1/bank-transactions/counts
+func (s *Server) handleCountBankTransactionsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CountBankTransactionsOperation,
+			ID:   "countBankTransactions",
+		}
+	)
+	params, err := decodeCountBankTransactionsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response CountBankTransactionsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CountBankTransactionsOperation,
+			OperationSummary: "Số dòng của bốn tab Xác nhận thanh toán theo cùng bộ lọc (TT-7)",
+			OperationID:      "countBankTransactions",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "from",
+					In:   "query",
+				}: params.From,
+				{
+					Name: "to",
+					In:   "query",
+				}: params.To,
+				{
+					Name: "amountFrom",
+					In:   "query",
+				}: params.AmountFrom,
+				{
+					Name: "amountTo",
+					In:   "query",
+				}: params.AmountTo,
+				{
+					Name: "q",
+					In:   "query",
+				}: params.Q,
+				{
+					Name: "orderCode",
+					In:   "query",
+				}: params.OrderCode,
+				{
+					Name: "account",
+					In:   "query",
+				}: params.Account,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = CountBankTransactionsParams
+			Response = CountBankTransactionsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackCountBankTransactionsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CountBankTransactions(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CountBankTransactions(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeCountBankTransactionsResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -16039,6 +16364,107 @@ func (s *Server) handleExportAffiliatePayoutRunRequest(args [1]string, argsEscap
 	}
 }
 
+// handleExportBankTransactionsRequest handles exportBankTransactions operation.
+//
+// Nhật ký chỉ ghi số dòng và tab, không ghi bộ lọc hay nội dung. Tệp có nội dung
+// chuyển khoản, người chuyển: thân trả lời không lưu theo khóa chống trùng, gửi
+// lại cùng khóa → 409 already_processed.
+//
+// POST /api/v1/bank-transactions/export
+func (s *Server) handleExportBankTransactionsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ExportBankTransactionsOperation,
+			ID:   "exportBankTransactions",
+		}
+	)
+	params, err := decodeExportBankTransactionsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeExportBankTransactionsRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response ExportBankTransactionsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ExportBankTransactionsOperation,
+			OperationSummary: "Tệp CSV các dòng Xác nhận thanh toán theo bộ lọc, tối đa 10.000 dòng mới nhất; ghi nhật ký (TT-7)",
+			OperationID:      "exportBankTransactions",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *BankTransactionExportRequest
+			Params   = ExportBankTransactionsParams
+			Response = ExportBankTransactionsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackExportBankTransactionsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ExportBankTransactions(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ExportBankTransactions(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeExportBankTransactionsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleExportBirthdayCustomersRequest handles exportBirthdayCustomers operation.
 //
 // Thân trả JSON {filename, rows, csv}: csv là UTF-8 có BOM (Excel mở đúng dấu), màn hình
@@ -22180,6 +22606,73 @@ func (s *Server) handleGetPageSettingsRequest(args [1]string, argsEscaped bool, 
 	}
 }
 
+// handleGetPaymentConnectionStatusRequest handles getPaymentConnectionStatus operation.
+//
+// Mất kết nối khi tài khoản nhận tiền đang dùng có lần Kiểm tra kết nối gần
+// nhất báo lỗi. Không trả số tài khoản, khóa hay tên nhà cung cấp: ai mở được
+// màn cũng đọc được.
+//
+// GET /api/v1/payments/connection-status
+func (s *Server) handleGetPaymentConnectionStatusRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err error
+	)
+
+	var rawBody []byte
+
+	var response GetPaymentConnectionStatusRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetPaymentConnectionStatusOperation,
+			OperationSummary: "Có đang mất kết nối với nhà cung cấp thanh toán không, cho băng đầu màn Xác nhận thanh toán (TT-7)",
+			OperationID:      "getPaymentConnectionStatus",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = GetPaymentConnectionStatusRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetPaymentConnectionStatus(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetPaymentConnectionStatus(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetPaymentConnectionStatusResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleGetPaymentSettingsRequest handles getPaymentSettings operation.
 //
 // Cài đặt thanh toán trực tuyến; chưa lưu thì hai công tắc tắt, hạn 30 phút,
@@ -28298,6 +28791,128 @@ func (s *Server) handleListBalancesRequest(args [0]string, argsEscaped bool, w h
 	}
 
 	if err := encodeListBalancesResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleListBankTransactionsRequest handles listBankTransactions operation.
+//
+// Mới nhất trước. Lượt đang chờ (state waiting) dùng cùng hình dòng, các ô của
+// giao dịch vắng, có expiresAt. Đơn ngoài phạm vi xem của người gọi thì không có
+// dòng. Nội dung chuyển khoản, người chuyển là dữ liệu cá nhân: không ghi log.
+//
+// GET /api/v1/bank-transactions
+func (s *Server) handleListBankTransactionsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListBankTransactionsOperation,
+			ID:   "listBankTransactions",
+		}
+	)
+	params, err := decodeListBankTransactionsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response ListBankTransactionsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListBankTransactionsOperation,
+			OperationSummary: "Giao dịch tiền vào và lượt đang chờ khách chuyển của màn Xác nhận thanh toán (TT-7)",
+			OperationID:      "listBankTransactions",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "tab",
+					In:   "query",
+				}: params.Tab,
+				{
+					Name: "from",
+					In:   "query",
+				}: params.From,
+				{
+					Name: "to",
+					In:   "query",
+				}: params.To,
+				{
+					Name: "amountFrom",
+					In:   "query",
+				}: params.AmountFrom,
+				{
+					Name: "amountTo",
+					In:   "query",
+				}: params.AmountTo,
+				{
+					Name: "q",
+					In:   "query",
+				}: params.Q,
+				{
+					Name: "orderCode",
+					In:   "query",
+				}: params.OrderCode,
+				{
+					Name: "account",
+					In:   "query",
+				}: params.Account,
+				{
+					Name: "cursor",
+					In:   "query",
+				}: params.Cursor,
+				{
+					Name: "limit",
+					In:   "query",
+				}: params.Limit,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ListBankTransactionsParams
+			Response = ListBankTransactionsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackListBankTransactionsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListBankTransactions(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListBankTransactions(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListBankTransactionsResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -42772,6 +43387,114 @@ func (s *Server) handleRecordAffiliatePayoutPaidRequest(args [1]string, argsEsca
 	}
 }
 
+// handleRecordBankTransactionRequest handles recordBankTransaction operation.
+//
+// Chỉ cho dòng possible_duplicate. Xử theo mã chuyển khoản của dòng như lúc tiền
+// vừa về; mã không tra ra đơn nào thì dòng thành unmatched, không ghi tiền. Hệ
+// thống vừa tự ghi dòng này → 409 version_conflict, không ghi lần hai. version là
+// version của giao dịch người bấm đã đọc: giao dịch vừa đổi (người khác xử
+// lý, hệ thống vừa tự ghi tiền) → 409 version_conflict; giao dịch không ở Cần xử
+// lý hay lý do của nó không làm được việc này → 409 invalid_transition.
+//
+// POST /api/v1/bank-transactions/{id}/record
+func (s *Server) handleRecordBankTransactionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: RecordBankTransactionOperation,
+			ID:   "recordBankTransaction",
+		}
+	)
+	params, err := decodeRecordBankTransactionParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeRecordBankTransactionRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response RecordBankTransactionRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    RecordBankTransactionOperation,
+			OperationSummary: "Ghi tiền của dòng nghi trùng vào đơn: nhân viên đã đối chiếu, đây là khoản riêng (TT-7)",
+			OperationID:      "recordBankTransaction",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *BankTransactionVersion
+			Params   = RecordBankTransactionParams
+			Response = RecordBankTransactionRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackRecordBankTransactionParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.RecordBankTransaction(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.RecordBankTransaction(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeRecordBankTransactionResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleRecordCallbackOutcomeRequest handles recordCallbackOutcome operation.
 //
 // Ghi kết quả cuộc gọi khi version còn khớp (Task M3-19).
@@ -46195,6 +46918,118 @@ func (s *Server) handleResolveAddressChangeRequest(args [1]string, argsEscaped b
 	}
 }
 
+// handleResolveBankTransactionRequest handles resolveBankTransaction operation.
+//
+// Refund_opened: đơn phải có khoản phải hoàn đang mở, không thì 409 refund_not_open
+// (bộ tính chạy sau vài giây, gửi lại được); khoản hoàn đã được ghi trả từ
+// trước thì giao dịch đóng với resolution refunded. refunded_manually, not_order_money:
+// chỉ dòng unmatched, bắt buộc note 5 đến 300 ký tự (thiếu → 422 invalid_input).
+// waiting_more: chỉ dòng underpaid, đơn chưa hủy. duplicate: chỉ dòng possible_duplicate
+// (là khoản trùng, không ghi tiền). acknowledged: chỉ dòng old_code (tiền đã nằm trong
+// đơn). version là version của giao dịch người bấm đã đọc: giao dịch vừa đổi
+// (người khác xử lý, hệ thống vừa tự ghi tiền) → 409 version_conflict; giao dịch
+// không ở Cần xử lý hay lý do của nó không làm được việc này → 409
+// invalid_transition.
+//
+// POST /api/v1/bank-transactions/{id}/resolve
+func (s *Server) handleResolveBankTransactionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ResolveBankTransactionOperation,
+			ID:   "resolveBankTransaction",
+		}
+	)
+	params, err := decodeResolveBankTransactionParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeResolveBankTransactionRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response ResolveBankTransactionRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ResolveBankTransactionOperation,
+			OperationSummary: "Đóng một dòng Cần xử lý, không ghi thêm tiền (TT-7)",
+			OperationID:      "resolveBankTransaction",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *ResolveBankTransactionRequest
+			Params   = ResolveBankTransactionParams
+			Response = ResolveBankTransactionRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackResolveBankTransactionParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ResolveBankTransaction(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ResolveBankTransaction(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeResolveBankTransactionResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleResolveOrderDuplicateRequest handles resolveOrderDuplicate operation.
 //
 // Hủy một đơn gửi version của đơn đó. Đơn đã gửi hãng chỉ sang
@@ -46716,6 +47551,115 @@ func (s *Server) handleRestoreCustomerRequest(args [1]string, argsEscaped bool, 
 	}
 
 	if err := encodeRestoreCustomerResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleRestoreOrderFromTransactionRequest handles restoreOrderFromTransaction operation.
+//
+// Cho dòng order_cancelled và dòng underpaid mà đơn đã hủy. Đơn về Đã xác nhận,
+// giữ lại hàng, khoản phải hoàn do hủy được khép, phần còn thiếu thành thu
+// hộ; mã giảm giá giữ nguyên, không kiểm lại. Hết hàng → 409 out_of_stock kèm
+// items (đủ món thiếu); đơn không còn ở đã hủy → 409 invalid_transition. version là
+// version của giao dịch người bấm đã đọc: giao dịch vừa đổi (người khác xử
+// lý, hệ thống vừa tự ghi tiền) → 409 version_conflict; giao dịch không ở Cần xử
+// lý hay lý do của nó không làm được việc này → 409 invalid_transition.
+//
+// POST /api/v1/bank-transactions/{id}/restore-order
+func (s *Server) handleRestoreOrderFromTransactionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: RestoreOrderFromTransactionOperation,
+			ID:   "restoreOrderFromTransaction",
+		}
+	)
+	params, err := decodeRestoreOrderFromTransactionParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeRestoreOrderFromTransactionRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response RestoreOrderFromTransactionRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    RestoreOrderFromTransactionOperation,
+			OperationSummary: "Khôi phục đơn đã hủy của giao dịch, kèm tiền đã nhận (TT-7)",
+			OperationID:      "restoreOrderFromTransaction",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *BankTransactionVersion
+			Params   = RestoreOrderFromTransactionParams
+			Response = RestoreOrderFromTransactionRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackRestoreOrderFromTransactionParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.RestoreOrderFromTransaction(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.RestoreOrderFromTransaction(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeRestoreOrderFromTransactionResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

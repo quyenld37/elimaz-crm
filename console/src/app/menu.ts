@@ -115,16 +115,7 @@ export const LOCKED: Readonly<Partial<Record<MenuKey, readonly LockedGroup[]>>> 
   ],
   orders: [
     {
-      items: [
-        "Đơn trùng",
-        "Đóng gói",
-        "Biên bản bàn giao",
-        "Chờ gửi vận chuyển",
-        "Chờ duyệt gửi",
-        "Khiếu nại",
-        // Đã có màn ở `npm run dev:gia` (plan thanh-toan-truc-tuyen.md, việc 4); trang thật còn khóa tới khi nối API.
-        ...(import.meta.env.MODE === "gia" ? [] : ["Xác nhận thanh toán"]),
-      ],
+      items: ["Đơn trùng", "Đóng gói", "Biên bản bàn giao", "Chờ gửi vận chuyển", "Chờ duyệt gửi", "Khiếu nại"],
     },
   ],
   promo: [

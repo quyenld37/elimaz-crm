@@ -1861,6 +1861,304 @@ paths:
                 $ref: "#/components/schemas/BankSyncResult"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/bank-transactions:
+    get:
+      operationId: listBankTransactions
+      summary: 'Giao dịch tiền vào và lượt đang chờ khách chuyển của màn Xác nhận thanh toán (TT-7)'
+      description: |
+        Mới nhất trước. Lượt đang chờ (state waiting) dùng cùng hình dòng, các ô của giao dịch vắng, có expiresAt. Đơn ngoài
+        phạm vi xem của người gọi thì không có dòng. Nội dung chuyển khoản, người chuyển là dữ liệu cá nhân: không ghi log.
+      x-permission: cash.payments.record
+      parameters:
+        - name: tab
+          in: query
+          required: false
+          description: 'all: mọi dòng; waiting: lượt đang chờ khách chuyển; paid: tiền đã nằm trong đơn; review: Cần xử lý'
+          schema:
+            type: string
+            enum: [all, waiting, paid, review]
+            default: all
+        - name: from
+          in: query
+          required: false
+          description: Từ ngày tiền về (lượt chờ thì ngày tạo), giờ Việt Nam
+          schema: {type: string, format: date}
+        - name: to
+          in: query
+          required: false
+          description: Đến hết ngày, giờ Việt Nam
+          schema: {type: string, format: date}
+        - name: amountFrom
+          in: query
+          required: false
+          schema: {type: integer, format: int64, minimum: 0, maximum: 9007199254740991}
+        - name: amountTo
+          in: query
+          required: false
+          schema: {type: integer, format: int64, minimum: 0, maximum: 9007199254740991}
+        - name: q
+          in: query
+          required: false
+          description: Một phần mã giao dịch, nội dung chuyển khoản hay mã chuyển khoản
+          schema: {type: string, maxLength: 100}
+        - name: orderCode
+          in: query
+          required: false
+          description: Một phần mã đơn
+          schema: {type: string, maxLength: 40}
+        - name: account
+          in: query
+          required: false
+          description: Một phần số tài khoản người chuyển
+          schema: {type: string, maxLength: 40}
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: listBankTransactions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankTransactionPage"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/bank-transactions/counts:
+    get:
+      operationId: countBankTransactions
+      summary: 'Số dòng của bốn tab Xác nhận thanh toán theo cùng bộ lọc (TT-7)'
+      x-permission: cash.payments.record
+      parameters:
+        - name: from
+          in: query
+          required: false
+          description: Từ ngày tiền về (lượt chờ thì ngày tạo), giờ Việt Nam
+          schema: {type: string, format: date}
+        - name: to
+          in: query
+          required: false
+          description: Đến hết ngày, giờ Việt Nam
+          schema: {type: string, format: date}
+        - name: amountFrom
+          in: query
+          required: false
+          schema: {type: integer, format: int64, minimum: 0, maximum: 9007199254740991}
+        - name: amountTo
+          in: query
+          required: false
+          schema: {type: integer, format: int64, minimum: 0, maximum: 9007199254740991}
+        - name: q
+          in: query
+          required: false
+          description: Một phần mã giao dịch, nội dung chuyển khoản hay mã chuyển khoản
+          schema: {type: string, maxLength: 100}
+        - name: orderCode
+          in: query
+          required: false
+          description: Một phần mã đơn
+          schema: {type: string, maxLength: 40}
+        - name: account
+          in: query
+          required: false
+          description: Một phần số tài khoản người chuyển
+          schema: {type: string, maxLength: 40}
+      responses:
+        "200":
+          description: countBankTransactions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankTransactionCounts"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/bank-transactions/export:
+    post:
+      operationId: exportBankTransactions
+      summary: 'Tệp CSV các dòng Xác nhận thanh toán theo bộ lọc, tối đa 10.000 dòng mới nhất; ghi nhật ký (TT-7)'
+      description: |
+        Nhật ký chỉ ghi số dòng và tab, không ghi bộ lọc hay nội dung. Tệp có nội dung chuyển khoản, người chuyển: thân trả lời
+        không lưu theo khóa chống trùng, gửi lại cùng khóa → 409 already_processed.
+      x-permission: cash.payments.record
+      x-idempotency: no-replay
+      x-idempotency-reason: "Tệp có nội dung chuyển khoản, người chuyển: không lưu thân trả lời"
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BankTransactionExportRequest"
+      responses:
+        "200":
+          description: exportBankTransactions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankTransactionExport"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/bank-transactions/{id}/attach:
+    post:
+      operationId: attachBankTransaction
+      summary: 'Gắn giao dịch không khớp vào một đơn rồi xử như lúc tiền vừa về (TT-7)'
+      description: |
+        Chỉ cho dòng unmatched. Tiền được ghi vào lịch sử thanh toán của đơn; đủ thì giao dịch đóng (resolution attached), còn
+        thiếu, thừa, đơn đã hủy hay đã gửi hãng thì ở lại Cần xử lý với lý do mới. Đơn đã trả đủ → 409 order_already_paid; đơn
+        không có → 404; đơn trả hàng → 409 invalid_transition.
+        version là version của giao dịch người bấm đã đọc: giao dịch vừa đổi (người khác xử lý, hệ thống vừa tự ghi tiền) → 409
+        version_conflict; giao dịch không ở Cần xử lý hay lý do của nó không làm được việc này → 409 invalid_transition.
+      x-permission: cash.payments.record
+      parameters:
+        - $ref: "#/components/parameters/BankTransactionID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttachBankTransactionRequest"
+      responses:
+        "200":
+          description: attachBankTransaction
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankTransaction"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/bank-transactions/{id}/record:
+    post:
+      operationId: recordBankTransaction
+      summary: 'Ghi tiền của dòng nghi trùng vào đơn: nhân viên đã đối chiếu, đây là khoản riêng (TT-7)'
+      description: |
+        Chỉ cho dòng possible_duplicate. Xử theo mã chuyển khoản của dòng như lúc tiền vừa về; mã không tra ra đơn nào thì dòng
+        thành unmatched, không ghi tiền. Hệ thống vừa tự ghi dòng này → 409 version_conflict, không ghi lần hai.
+        version là version của giao dịch người bấm đã đọc: giao dịch vừa đổi (người khác xử lý, hệ thống vừa tự ghi tiền) → 409
+        version_conflict; giao dịch không ở Cần xử lý hay lý do của nó không làm được việc này → 409 invalid_transition.
+      x-permission: cash.payments.record
+      parameters:
+        - $ref: "#/components/parameters/BankTransactionID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BankTransactionVersion"
+      responses:
+        "200":
+          description: recordBankTransaction
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankTransaction"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/bank-transactions/{id}/restore-order:
+    post:
+      operationId: restoreOrderFromTransaction
+      summary: 'Khôi phục đơn đã hủy của giao dịch, kèm tiền đã nhận (TT-7)'
+      description: |
+        Cho dòng order_cancelled và dòng underpaid mà đơn đã hủy. Đơn về Đã xác nhận, giữ lại hàng, khoản phải hoàn do hủy
+        được khép, phần còn thiếu thành thu hộ; mã giảm giá giữ nguyên, không kiểm lại. Hết hàng → 409 out_of_stock kèm
+        items (đủ món thiếu); đơn không còn ở đã hủy → 409 invalid_transition.
+        version là version của giao dịch người bấm đã đọc: giao dịch vừa đổi (người khác xử lý, hệ thống vừa tự ghi tiền) → 409
+        version_conflict; giao dịch không ở Cần xử lý hay lý do của nó không làm được việc này → 409 invalid_transition.
+      x-permission: cash.payments.record
+      parameters:
+        - $ref: "#/components/parameters/BankTransactionID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BankTransactionVersion"
+      responses:
+        "200":
+          description: restoreOrderFromTransaction
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankTransaction"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/bank-transactions/{id}/resolve:
+    post:
+      operationId: resolveBankTransaction
+      summary: 'Đóng một dòng Cần xử lý, không ghi thêm tiền (TT-7)'
+      description: |
+        refund_opened: đơn phải có khoản phải hoàn đang mở, không thì 409 refund_not_open (bộ tính chạy sau vài giây, gửi lại
+        được); khoản hoàn đã được ghi trả từ trước thì giao dịch đóng với resolution refunded. refunded_manually,
+        not_order_money: chỉ dòng unmatched, bắt buộc note 5 đến 300 ký tự (thiếu → 422 invalid_input). waiting_more: chỉ dòng
+        underpaid, đơn chưa hủy. duplicate: chỉ dòng possible_duplicate (là khoản trùng, không ghi tiền). acknowledged: chỉ
+        dòng old_code (tiền đã nằm trong đơn).
+        version là version của giao dịch người bấm đã đọc: giao dịch vừa đổi (người khác xử lý, hệ thống vừa tự ghi tiền) → 409
+        version_conflict; giao dịch không ở Cần xử lý hay lý do của nó không làm được việc này → 409 invalid_transition.
+      x-permission: cash.payments.record
+      parameters:
+        - $ref: "#/components/parameters/BankTransactionID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResolveBankTransactionRequest"
+      responses:
+        "200":
+          description: resolveBankTransaction
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankTransaction"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/bank-transactions/{id}/convert-to-cod:
+    post:
+      operationId: convertRemainderToCOD
+      summary: 'Chuyển thiếu: thu phần còn lại khi giao (TT-7)'
+      description: |
+        Chỉ cho dòng underpaid, đơn chưa hủy. Lượt đang chờ của đơn bị hủy, đơn hết chờ chuyển khoản, thu hộ là phần còn phải
+        thu. Đơn đã gửi hãng → 409 cod_locked_by_shipment.
+        version là version của giao dịch người bấm đã đọc: giao dịch vừa đổi (người khác xử lý, hệ thống vừa tự ghi tiền) → 409
+        version_conflict; giao dịch không ở Cần xử lý hay lý do của nó không làm được việc này → 409 invalid_transition.
+      x-permission: cash.payments.record
+      parameters:
+        - $ref: "#/components/parameters/BankTransactionID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BankTransactionVersion"
+      responses:
+        "200":
+          description: convertRemainderToCOD
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankTransaction"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/payments/connection-status:
+    get:
+      operationId: getPaymentConnectionStatus
+      summary: 'Có đang mất kết nối với nhà cung cấp thanh toán không, cho băng đầu màn Xác nhận thanh toán (TT-7)'
+      description: |
+        Mất kết nối khi tài khoản nhận tiền đang dùng có lần Kiểm tra kết nối gần nhất báo lỗi. Không trả số tài khoản, khóa
+        hay tên nhà cung cấp: ai mở được màn cũng đọc được.
+      x-permission: cash.payments.record
+      responses:
+        "200":
+          description: getPaymentConnectionStatus
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentConnectionStatus"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/stream:
     get:
       operationId: stream
@@ -16244,6 +16542,13 @@ components:
         minimum: 1
         maximum: 100
         default: 50
+    BankTransactionID:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     # M4 (Task 143): tham số đường dẫn đầu tiên luôn tên id (B21).
     ChannelID:
       name: id
@@ -16711,6 +17016,8 @@ components:
         # Thanh toán trực tuyến (TT-3, TT-4, TT-6, TT-8)
         - payment_account_not_ready
         - payment_just_received
+        - order_already_paid
+        - refund_not_open
         - payment_link_disabled
         - payment_link_unavailable
         - payment_method_unavailable
@@ -16981,6 +17288,15 @@ components:
           type: string
           format: uuid
           description: Chỉ có ở insufficient_stock, out_of_stock, stock_short — biến thể đầu tiên không đủ hàng
+        items:
+          type: array
+          description: Chỉ có ở out_of_stock của lần khôi phục, mở lại đơn — đủ danh sách món thiếu, kể cả món ở variantId (TT-7)
+          items:
+            type: object
+            required: [variantId, available]
+            properties:
+              variantId: {type: string, format: uuid}
+              available: {type: integer, format: int32}
         available:
           type: integer
           format: int32
@@ -26656,6 +26972,103 @@ components:
       properties:
         added: {type: integer, format: int32, minimum: 0, description: 'Giao dịch mới ghi'}
         skipped: {type: integer, format: int32, minimum: 0, description: 'Giao dịch đã có, bỏ qua'}
+    BankTransaction:
+      type: object
+      description: Một dòng của màn Xác nhận thanh toán; lượt đang chờ khách chuyển có state waiting, id là mã lượt (TT-7)
+      required: [id, amount, state, version]
+      properties:
+        id: {type: string, format: uuid}
+        orderId: {type: string, format: uuid}
+        orderCode: {type: string}
+        payerName: {type: string, description: 'Dữ liệu cá nhân'}
+        payerAccount: {type: string, description: 'Dữ liệu cá nhân'}
+        providerTxnId: {type: string}
+        occurredAt: {type: string, format: date-time, description: 'Giờ tiền về; lượt đang chờ thì vắng'}
+        content: {type: string, description: 'Nội dung chuyển khoản, dữ liệu cá nhân'}
+        amount: {$ref: "#/components/schemas/Money"}
+        expected:
+          # Số đơn cần theo lượt của giao dịch; vắng khi giao dịch không mang mã của lượt nào
+          $ref: "#/components/schemas/Money"
+        state:
+          type: string
+          enum: [waiting, matched, review, resolved]
+        reviewReason:
+          type: string
+          enum: [order_cancelled, order_shipped, underpaid, overpaid, unmatched, old_code, possible_duplicate]
+        orderCancelled: {type: boolean, description: 'Đơn của dòng đang ở đã hủy (chuyển thiếu rồi quá hạn: đổi sang Khôi phục đơn)'}
+        resolution:
+          type: string
+          enum: [attached, order_restored, refund_opened, refunded_manually, not_order_money, waiting_more, to_cod,
+            refunded, duplicate, acknowledged]
+        confirmedBy: {type: string, description: 'Tên nhân viên đã xử lý; hệ thống tự khớp thì vắng'}
+        expiresAt: {type: string, format: date-time, description: 'Hạn của lượt đang chờ'}
+        version: {type: integer, format: int64}
+    BankTransactionPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BankTransaction"
+        nextCursor: {type: string}
+    BankTransactionCounts:
+      type: object
+      required: [all, waiting, paid, review]
+      properties:
+        all: {type: integer, format: int64, minimum: 0}
+        waiting: {type: integer, format: int64, minimum: 0}
+        paid: {type: integer, format: int64, minimum: 0}
+        review: {type: integer, format: int64, minimum: 0}
+    BankTransactionExportRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        tab:
+          type: string
+          enum: [all, waiting, paid, review]
+          default: all
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        amountFrom: {$ref: "#/components/schemas/Money"}
+        amountTo: {$ref: "#/components/schemas/Money"}
+        q: {type: string, maxLength: 100}
+        orderCode: {type: string, maxLength: 40}
+        account: {type: string, maxLength: 40}
+    BankTransactionExport:
+      type: object
+      required: [filename, rows, csv]
+      properties:
+        filename: {type: string}
+        rows: {type: integer, format: int32}
+        csv: {type: string}
+    BankTransactionVersion:
+      type: object
+      required: [version]
+      properties:
+        version: {type: integer, format: int64, minimum: 1}
+    AttachBankTransactionRequest:
+      type: object
+      required: [orderId, version]
+      properties:
+        orderId: {type: string, format: uuid}
+        version: {type: integer, format: int64, minimum: 1}
+    ResolveBankTransactionRequest:
+      type: object
+      required: [resolution, version]
+      properties:
+        resolution:
+          type: string
+          enum: [refund_opened, refunded_manually, not_order_money, waiting_more, duplicate, acknowledged]
+        note: {type: string, maxLength: 300, description: 'Bắt buộc với refunded_manually, not_order_money; có thể chứa dữ liệu cá nhân, không ghi log'}
+        version: {type: integer, format: int64, minimum: 1}
+    PaymentConnectionStatus:
+      type: object
+      required: [connected]
+      properties:
+        connected: {type: boolean}
+        since: {type: string, format: date-time, description: 'Mất kết nối từ lần kiểm này'}
+        lastTransactionAt: {type: string, format: date-time, description: 'Lúc ghi giao dịch gần nhất'}
     PaymentAccountList:
       type: object
       required: [items]

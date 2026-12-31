@@ -135,6 +135,11 @@ func TestPullBankTransactions_HTTP(t *testing.T) {
 	if code, b := pull(opsCashier, "p3", "2026-12-01", "2026-12-31"); code != http.StatusServiceUnavailable || b["error"] != "payment_provider_unavailable" {
 		t.Errorf("nhà cung cấp lỗi: %d %v", code, b)
 	}
+	// Tải lỗi giữa chừng vẫn để lại dấu người bấm (TT-7), không có số tài khoản.
+	if n := e.count(`SELECT count(*) FROM identity.audit_logs WHERE action = 'cash.bank_transactions.pull_failed'
+		AND strpos(audit_logs::text, $1) = 0`, payAccountNo); n != 1 {
+		t.Errorf("%d dòng audit tải giao dịch lỗi, muốn 1", n)
+	}
 	bank.err = nil
 	bank.txns = []cash.Incoming{{
 		ProviderTxnID: uuid.NewString(), Amount: 70000, OccurredAt: time.Date(2026, 12, 15, 3, 0, 0, 0, time.UTC),

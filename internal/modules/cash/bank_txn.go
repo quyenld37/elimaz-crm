@@ -57,7 +57,8 @@ type BankTxnEvent struct {
 	Txn      Incoming       `json:"txn"`
 }
 
-// BankTxnView là một giao dịch đã ghi. Duplicate: đã có từ trước, lần này không làm gì.
+// BankTxnView là một giao dịch đã ghi. Duplicate: dòng đã có từ trước. Recorded: dòng đã có nhưng đang bị giữ vì nghi trùng,
+// lần này vừa được ghi tiền vào đơn (đếm là giao dịch mới ghi, không phải bỏ qua).
 type BankTxnView struct {
 	ID, AccountID                    uuid.UUID
 	ProviderTxnID                    string
@@ -69,7 +70,7 @@ type BankTxnView struct {
 	State, ReviewReason, Source      string
 	CreatedAt                        time.Time
 	Version                          int64
-	Duplicate                        bool
+	Duplicate, Recorded              bool
 }
 
 func bankTxnView(r store.CashBankTransaction) BankTxnView {

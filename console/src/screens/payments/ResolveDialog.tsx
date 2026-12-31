@@ -2,7 +2,7 @@
 // giao dịch không thuộc đơn nào. CRM không tự chuyển tiền: hoàn tiền là đưa khoản đó cho người ghi hoàn làm tiếp.
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { Clock, HandCoins, Undo2, X } from "lucide-react";
+import { Check, Clock, CopyX, HandCoins, PlusCircle, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 import { listRefundObligations, type Order } from "../../api";
 import { unwrap } from "../../app/errors";
@@ -14,7 +14,7 @@ import { DEBT_REFRESH, debtKey } from "../don/RefundDebt";
 import { remaining } from "../don/refundRules";
 import { useOrderAttempt } from "./attemptData";
 import { Line } from "./PayLine";
-import { convertRemainderToCOD, resolveBankTransaction, type BankTxn } from "./pendingApi";
+import { convertRemainderToCOD, recordBankTransaction, resolveBankTransaction, type BankTxn } from "./txnApi";
 import { NOTE_MAX, refundDoneText, validateNote } from "./reviewRules";
 import { OrderPart, TxnPopup, Warn, useTxnWrite, type JobProps } from "./TxnPopup";
 
@@ -260,6 +260,109 @@ export function NoteDialog({ t, onClose, resolution }: JobProps & { resolution: 
         />
         {shown !== undefined && <FieldError>{shown}</FieldError>}
       </Field>
+    </TxnPopup>
+  );
+}
+
+/**
+ * Trả theo mã chuyển khoản cũ, hay tiền về lúc đơn đã hủy rồi đơn được mở lại: tiền đã ghi vào đơn lúc về, dòng chỉ để báo.
+ * Đóng dòng, không đổi tiền.
+ */
+export function AckDialog({ t, onClose }: JobProps) {
+  const reopened = t.reviewReason === "order_cancelled";
+  const write = useTxnWrite(resolveBankTransaction, "Chưa đóng được dòng");
+  const submit = async () => {
+    const r = await write.run({ id: t.id, version: t.version, resolution: "acknowledged" });
+    if (!r.ok) return;
+    toast.success("Đã đóng dòng");
+    onClose();
+  };
+  return (
+    <TxnPopup
+      t={t}
+      icon={Check}
+      title={reopened ? `Đơn ${t.orderCode ?? ""} đã được mở lại` : `Khách trả theo mã cũ, đơn ${t.orderCode ?? ""}`}
+      text={
+        reopened
+          ? "Tiền về lúc đơn đã hủy, sau đó đơn được mở lại"
+          : "Khách chuyển theo mã chuyển khoản đã được thay bằng mã mới"
+      }
+      after={["Tiền này đã nằm trong đơn từ lúc về, bấm xong tiền của đơn không đổi", LEAVES]}
+      confirm="Đã xem, đóng dòng"
+      write={write}
+      onClose={onClose}
+      onConfirm={() => void submit()}
+    />
+  );
+}
+
+const TWIN_WHY =
+  "Ngân hàng báo hai lần cùng số tiền, cùng mã chuyển khoản qua hai đường. CRM chưa chắc đây là khoản thứ hai nên chưa ghi tiền này vào đơn nào. Xem sao kê ngân hàng rồi chọn.";
+
+/** Nghi trùng, nhân viên xác nhận là khoản trùng: đóng dòng, không ghi tiền. */
+export function DuplicateDialog({ t, onClose }: JobProps) {
+  const write = useTxnWrite(resolveBankTransaction, "Chưa đóng được dòng");
+  const submit = async () => {
+    const r = await write.run({ id: t.id, version: t.version, resolution: "duplicate" });
+    if (!r.ok) return;
+    toast.success(`Đã bỏ qua khoản trùng ${formatMoney(t.amount)}`);
+    onClose();
+  };
+  return (
+    <TxnPopup
+      t={t}
+      icon={CopyX}
+      tone="warning"
+      title="Là khoản trùng, bỏ qua"
+      text="Sao kê chỉ có một lần chuyển với số tiền này"
+      after={["Tiền này không ghi vào đơn nào", LEAVES]}
+      confirm="Là khoản trùng, bỏ qua"
+      write={write}
+      onClose={onClose}
+      onConfirm={() => void submit()}
+    >
+      <Warn>{TWIN_WHY}</Warn>
+    </TxnPopup>
+  );
+}
+
+/** Nghi trùng, nhân viên xác nhận khách chuyển hai lần thật: ghi tiền vào đơn theo mã chuyển khoản của dòng. */
+export function SeparateDialog({ t, onClose }: JobProps) {
+  const write = useTxnWrite(recordBankTransaction, "Chưa ghi được tiền vào đơn");
+  const submit = async () => {
+    const r = await write.run({ id: t.id, version: t.version });
+    if (!r.ok) return;
+    if (r.data.orderCode === undefined) {
+      toast.info("Mã chuyển khoản không còn khớp đơn nào", {
+        description: "Dòng chuyển sang Không khớp đơn nào, gắn tay vào đơn ở tab Cần xử lý.",
+      });
+    } else if (r.data.state === "review") {
+      toast.success(`Đã ghi ${formatMoney(t.amount)} vào đơn ${r.data.orderCode}`, {
+        description: "Số tiền còn lệch với đơn, dòng vẫn ở Cần xử lý.",
+      });
+    } else {
+      toast.success(`Đã ghi ${formatMoney(t.amount)} vào đơn ${r.data.orderCode}`);
+    }
+    onClose();
+  };
+  return (
+    <TxnPopup
+      t={t}
+      icon={PlusCircle}
+      tone="warning"
+      title="Là khoản riêng, ghi vào đơn"
+      text="Sao kê có hai lần chuyển riêng với số tiền này"
+      after={[
+        "Tiền được ghi vào đơn theo mã chuyển khoản trong nội dung, như lúc tiền vừa về",
+        "Thừa so với đơn thì máy mở khoản phải hoàn, dòng ở lại Cần xử lý",
+        "Hệ thống vừa tự ghi dòng này thì máy chủ từ chối, tiền không ghi hai lần",
+      ]}
+      confirm="Ghi vào đơn"
+      write={write}
+      onClose={onClose}
+      onConfirm={() => void submit()}
+    >
+      <Warn>{TWIN_WHY}</Warn>
     </TxnPopup>
   );
 }

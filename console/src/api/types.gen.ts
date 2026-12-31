@@ -15,6 +15,13 @@ export type Error = {
      */
     variantId?: string;
     /**
+     * Chỉ có ở out_of_stock của lần khôi phục, mở lại đơn — đủ danh sách món thiếu, kể cả món ở variantId (TT-7)
+     */
+    items?: Array<{
+        variantId: string;
+        available: number;
+    }>;
+    /**
      * Chỉ có ở insufficient_stock — số còn làm được của biến thể đó (xuất hàng lỗi là số hàng lỗi, không quá phần trên kệ); ở out_of_stock — số có thể bán hiện tại; ở stock_short — tồn thực còn cho dòng giữ hàng bị chặn (kiểm kho đã ghi thấp hơn phần giữ)
      */
     available?: number;
@@ -6410,6 +6417,109 @@ export type BankSyncResult = {
      * Giao dịch đã có, bỏ qua
      */
     skipped: number;
+};
+
+/**
+ * Một dòng của màn Xác nhận thanh toán; lượt đang chờ khách chuyển có state waiting, id là mã lượt (TT-7)
+ */
+export type BankTransaction = {
+    id: string;
+    orderId?: string;
+    orderCode?: string;
+    /**
+     * Dữ liệu cá nhân
+     */
+    payerName?: string;
+    /**
+     * Dữ liệu cá nhân
+     */
+    payerAccount?: string;
+    providerTxnId?: string;
+    /**
+     * Giờ tiền về; lượt đang chờ thì vắng
+     */
+    occurredAt?: string;
+    /**
+     * Nội dung chuyển khoản, dữ liệu cá nhân
+     */
+    content?: string;
+    amount: Money;
+    expected?: Money;
+    state: 'waiting' | 'matched' | 'review' | 'resolved';
+    reviewReason?: 'order_cancelled' | 'order_shipped' | 'underpaid' | 'overpaid' | 'unmatched' | 'old_code' | 'possible_duplicate';
+    /**
+     * Đơn của dòng đang ở đã hủy (chuyển thiếu rồi quá hạn: đổi sang Khôi phục đơn)
+     */
+    orderCancelled?: boolean;
+    resolution?: 'attached' | 'order_restored' | 'refund_opened' | 'refunded_manually' | 'not_order_money' | 'waiting_more' | 'to_cod' | 'refunded' | 'duplicate' | 'acknowledged';
+    /**
+     * Tên nhân viên đã xử lý; hệ thống tự khớp thì vắng
+     */
+    confirmedBy?: string;
+    /**
+     * Hạn của lượt đang chờ
+     */
+    expiresAt?: string;
+    version: number;
+};
+
+export type BankTransactionPage = {
+    items: Array<BankTransaction>;
+    nextCursor?: string;
+};
+
+export type BankTransactionCounts = {
+    all: number;
+    waiting: number;
+    paid: number;
+    review: number;
+};
+
+export type BankTransactionExportRequest = {
+    tab?: 'all' | 'waiting' | 'paid' | 'review';
+    from?: string;
+    to?: string;
+    amountFrom?: Money;
+    amountTo?: Money;
+    q?: string;
+    orderCode?: string;
+    account?: string;
+};
+
+export type BankTransactionExport = {
+    filename: string;
+    rows: number;
+    csv: string;
+};
+
+export type BankTransactionVersion = {
+    version: number;
+};
+
+export type AttachBankTransactionRequest = {
+    orderId: string;
+    version: number;
+};
+
+export type ResolveBankTransactionRequest = {
+    resolution: 'refund_opened' | 'refunded_manually' | 'not_order_money' | 'waiting_more' | 'duplicate' | 'acknowledged';
+    /**
+     * Bắt buộc với refunded_manually, not_order_money; có thể chứa dữ liệu cá nhân, không ghi log
+     */
+    note?: string;
+    version: number;
+};
+
+export type PaymentConnectionStatus = {
+    connected: boolean;
+    /**
+     * Mất kết nối từ lần kiểm này
+     */
+    since?: string;
+    /**
+     * Lúc ghi giao dịch gần nhất
+     */
+    lastTransactionAt?: string;
 };
 
 export type PaymentAccountList = {
@@ -12928,6 +13038,8 @@ export type IfNoneMatch = string;
 
 export type Limit = number;
 
+export type BankTransactionId = string;
+
 /**
  * Mã tài khoản kênh (channel_accounts.id), không phải Page ID của Meta
  */
@@ -15540,6 +15652,332 @@ export type PullBankTransactionsResponses = {
 };
 
 export type PullBankTransactionsResponse = PullBankTransactionsResponses[keyof PullBankTransactionsResponses];
+
+export type ListBankTransactionsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * all: mọi dòng; waiting: lượt đang chờ khách chuyển; paid: tiền đã nằm trong đơn; review: Cần xử lý
+         */
+        tab?: 'all' | 'waiting' | 'paid' | 'review';
+        /**
+         * Từ ngày tiền về (lượt chờ thì ngày tạo), giờ Việt Nam
+         */
+        from?: string;
+        /**
+         * Đến hết ngày, giờ Việt Nam
+         */
+        to?: string;
+        amountFrom?: number;
+        amountTo?: number;
+        /**
+         * Một phần mã giao dịch, nội dung chuyển khoản hay mã chuyển khoản
+         */
+        q?: string;
+        /**
+         * Một phần mã đơn
+         */
+        orderCode?: string;
+        /**
+         * Một phần số tài khoản người chuyển
+         */
+        account?: string;
+        /**
+         * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
+         */
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/bank-transactions';
+};
+
+export type ListBankTransactionsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListBankTransactionsError = ListBankTransactionsErrors[keyof ListBankTransactionsErrors];
+
+export type ListBankTransactionsResponses = {
+    /**
+     * listBankTransactions
+     */
+    200: BankTransactionPage;
+};
+
+export type ListBankTransactionsResponse = ListBankTransactionsResponses[keyof ListBankTransactionsResponses];
+
+export type CountBankTransactionsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Từ ngày tiền về (lượt chờ thì ngày tạo), giờ Việt Nam
+         */
+        from?: string;
+        /**
+         * Đến hết ngày, giờ Việt Nam
+         */
+        to?: string;
+        amountFrom?: number;
+        amountTo?: number;
+        /**
+         * Một phần mã giao dịch, nội dung chuyển khoản hay mã chuyển khoản
+         */
+        q?: string;
+        /**
+         * Một phần mã đơn
+         */
+        orderCode?: string;
+        /**
+         * Một phần số tài khoản người chuyển
+         */
+        account?: string;
+    };
+    url: '/api/v1/bank-transactions/counts';
+};
+
+export type CountBankTransactionsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountBankTransactionsError = CountBankTransactionsErrors[keyof CountBankTransactionsErrors];
+
+export type CountBankTransactionsResponses = {
+    /**
+     * countBankTransactions
+     */
+    200: BankTransactionCounts;
+};
+
+export type CountBankTransactionsResponse = CountBankTransactionsResponses[keyof CountBankTransactionsResponses];
+
+export type ExportBankTransactionsData = {
+    body: BankTransactionExportRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/bank-transactions/export';
+};
+
+export type ExportBankTransactionsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ExportBankTransactionsError = ExportBankTransactionsErrors[keyof ExportBankTransactionsErrors];
+
+export type ExportBankTransactionsResponses = {
+    /**
+     * exportBankTransactions
+     */
+    200: BankTransactionExport;
+};
+
+export type ExportBankTransactionsResponse = ExportBankTransactionsResponses[keyof ExportBankTransactionsResponses];
+
+export type AttachBankTransactionData = {
+    body: AttachBankTransactionRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bank-transactions/{id}/attach';
+};
+
+export type AttachBankTransactionErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type AttachBankTransactionError = AttachBankTransactionErrors[keyof AttachBankTransactionErrors];
+
+export type AttachBankTransactionResponses = {
+    /**
+     * attachBankTransaction
+     */
+    200: BankTransaction;
+};
+
+export type AttachBankTransactionResponse = AttachBankTransactionResponses[keyof AttachBankTransactionResponses];
+
+export type RecordBankTransactionData = {
+    body: BankTransactionVersion;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bank-transactions/{id}/record';
+};
+
+export type RecordBankTransactionErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type RecordBankTransactionError = RecordBankTransactionErrors[keyof RecordBankTransactionErrors];
+
+export type RecordBankTransactionResponses = {
+    /**
+     * recordBankTransaction
+     */
+    200: BankTransaction;
+};
+
+export type RecordBankTransactionResponse = RecordBankTransactionResponses[keyof RecordBankTransactionResponses];
+
+export type RestoreOrderFromTransactionData = {
+    body: BankTransactionVersion;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bank-transactions/{id}/restore-order';
+};
+
+export type RestoreOrderFromTransactionErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type RestoreOrderFromTransactionError = RestoreOrderFromTransactionErrors[keyof RestoreOrderFromTransactionErrors];
+
+export type RestoreOrderFromTransactionResponses = {
+    /**
+     * restoreOrderFromTransaction
+     */
+    200: BankTransaction;
+};
+
+export type RestoreOrderFromTransactionResponse = RestoreOrderFromTransactionResponses[keyof RestoreOrderFromTransactionResponses];
+
+export type ResolveBankTransactionData = {
+    body: ResolveBankTransactionRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bank-transactions/{id}/resolve';
+};
+
+export type ResolveBankTransactionErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ResolveBankTransactionError = ResolveBankTransactionErrors[keyof ResolveBankTransactionErrors];
+
+export type ResolveBankTransactionResponses = {
+    /**
+     * resolveBankTransaction
+     */
+    200: BankTransaction;
+};
+
+export type ResolveBankTransactionResponse = ResolveBankTransactionResponses[keyof ResolveBankTransactionResponses];
+
+export type ConvertRemainderToCodData = {
+    body: BankTransactionVersion;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bank-transactions/{id}/convert-to-cod';
+};
+
+export type ConvertRemainderToCodErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ConvertRemainderToCodError = ConvertRemainderToCodErrors[keyof ConvertRemainderToCodErrors];
+
+export type ConvertRemainderToCodResponses = {
+    /**
+     * convertRemainderToCOD
+     */
+    200: BankTransaction;
+};
+
+export type ConvertRemainderToCodResponse = ConvertRemainderToCodResponses[keyof ConvertRemainderToCodResponses];
+
+export type GetPaymentConnectionStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payments/connection-status';
+};
+
+export type GetPaymentConnectionStatusErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetPaymentConnectionStatusError = GetPaymentConnectionStatusErrors[keyof GetPaymentConnectionStatusErrors];
+
+export type GetPaymentConnectionStatusResponses = {
+    /**
+     * getPaymentConnectionStatus
+     */
+    200: PaymentConnectionStatus;
+};
+
+export type GetPaymentConnectionStatusResponse = GetPaymentConnectionStatusResponses[keyof GetPaymentConnectionStatusResponses];
 
 export type StreamData = {
     body?: never;

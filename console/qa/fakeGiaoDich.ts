@@ -1,11 +1,11 @@
-// Giao dịch ngân hàng giả của màn Xác nhận thanh toán (đường đề xuất ở src/screens/payments/pendingApi.ts). Tên người
+// Giao dịch ngân hàng giả của màn Xác nhận thanh toán (đường thật của openapi.yaml, TT-7). Tên người
 // chuyển, số tài khoản, mã giao dịch đều bịa. Dòng Chờ thanh toán lấy từ lượt đang chờ của fakeThanhToan; tiền về ở đó
 // thì ghi thêm dòng ở đây. Tải giao dịch lần đầu thêm 3 dòng, lần sau không thêm; ?thu=sepay-loi: không kéo được.
 // Lệnh ở tab Cần xử lý đổi thật giao dịch, đơn, khoản phải hoàn (theo bảng của TT-5, TT-7). Thử lỗi: ?thu=het-hang (khôi
 // phục đơn mà hết hàng), ?thu=het-hai-mon (hết hai món), ?thu=da-hoan
 // (khoản hoàn đã ghi trả trước đó), ?thu=nguoi-khac (người khác vừa xử lý dòng đó), ?thu=xu-ly-loi (máy chủ lỗi).
 import type { PaymentAttempt } from "../src/api/index.ts";
-import type { BankTxn } from "../src/screens/payments/pendingApi.ts";
+import type { BankTxn } from "../src/screens/payments/txnApi.ts";
 import {
   applyPay,
   fold,
@@ -24,13 +24,14 @@ interface Waiting {
   orderCode: string;
   attempt: Omit<PaymentAttempt, "serverNow">;
 }
-/** Tệp xuất: thân là chữ, kèm loại tệp. */
-type FileReply = Reply & { raw?: string; headers?: Record<string, string> };
 
 const err = errOf("gd");
 const LONG_NAME = "CONG TY TNHH THUONG MAI DICH VU VA XUAT NHAP KHAU THOI TRANG PHUONG NAM VIET";
 const NAMES = ["TRAN THI BINH", "NGUYEN VAN AN", "LE HOANG YEN", "PHAM NGOC DUNG", "DANG THU LAN"];
 const STAFF = ["Quyên", "Ngô Thị Mô Phỏng"];
+
+/** Đơn mà dòng nghi trùng sẽ ghi vào khi chọn "là khoản riêng": đơn đầu tiên còn phải thu, không có thì dòng thành không khớp. */
+const TWIN_ORDER = "DH26009006";
 
 let seq = 0;
 let rows: BankTxn[] | undefined;
@@ -110,6 +111,23 @@ function boot(): BankTxn[] {
       amount: shipped?.due ?? 300_000,
       reviewReason: "order_shipped",
     },
+    // Trả theo mã cũ: tiền đã nằm trong đơn, dòng chỉ để báo.
+    {
+      ...byCode("DH26009010"),
+      ...bank(106),
+      occurredAt: ago(3),
+      content: "ELZ7K2M29 tra theo ma cu",
+      amount: 20_000,
+      reviewReason: "old_code",
+    },
+    // Nghi trùng: chưa ghi tiền vào đơn nào, chưa có đơn.
+    {
+      ...bank(107),
+      occurredAt: ago(2),
+      content: `ELZ7K2M32 ${TWIN_ORDER}`,
+      amount: 315_000,
+      reviewReason: "possible_duplicate",
+    },
   ];
   const resolved = Array.from({ length: 16 }, (_, n) =>
     make({
@@ -134,7 +152,6 @@ function all(waiting: readonly Waiting[]): { t: BankTxn; at: string }[] {
   const open = waiting.map(({ orderId, orderCode, attempt: a }) => ({
     t: {
       id: a.id,
-      attemptId: a.id,
       orderId,
       orderCode,
       content: a.transferCode,
@@ -180,7 +197,7 @@ const STATE_OF: Readonly<Record<string, BankTxn["state"]>> = { waiting: "waiting
 const inTab = (list: BankTxn[], tab: string) => list.filter((t) => tab === "all" || t.state === STATE_OF[tab]);
 
 const csvCell = (v: string | number | undefined) => `"${String(v ?? "").replaceAll('"', '""')}"`;
-function csv(list: readonly BankTxn[]): FileReply {
+function csv(list: readonly BankTxn[]): Reply {
   const head = [
     "ID đơn hàng",
     "Khách chuyển khoản",
@@ -195,12 +212,11 @@ function csv(list: readonly BankTxn[]): FileReply {
       .map(csvCell)
       .join(","),
   );
-  return {
-    status: 200,
-    body: null,
-    raw: `\uFEFF${[head.map(csvCell).join(","), ...lines].join("\r\n")}`,
-    headers: { "content-type": "text/csv; charset=utf-8" },
-  };
+  return ok({
+    filename: "giao-dich.csv",
+    rows: list.length,
+    csv: `\uFEFF${[head.map(csvCell).join(","), ...lines].join("\r\n")}`,
+  });
 }
 
 function pull(waiting: readonly Waiting[], body: Obj): Reply {
@@ -277,9 +293,19 @@ function resolve(t: BankTxn, act: string, body: Obj, thu: readonly string[], onP
         : err(409, "version_conflict");
     }
     case "convert-to-cod":
-      if (t.reviewReason !== "underpaid" || cancelled) return err(422, "invalid_input");
+      if (t.reviewReason !== "underpaid" || cancelled) return err(409, "invalid_transition");
       payOrderToCod(orderId);
       return finish("to_cod");
+    case "record": {
+      // Khoản riêng: ghi tiền vào đơn theo mã chuyển khoản, như lúc tiền vừa về.
+      if (t.reviewReason !== "possible_duplicate") return err(409, "invalid_transition");
+      const o = payFacts().find((x) => x.code === TWIN_ORDER);
+      t.reviewReason = "unmatched";
+      if (o === undefined) return ok(Object.assign(t, { version: t.version + 1 }));
+      const done = attach(t, o.id, onPaid);
+      if (done.status >= 300) t.reviewReason = "possible_duplicate";
+      return done;
+    }
     default:
       break;
   }
@@ -290,6 +316,10 @@ function resolve(t: BankTxn, act: string, body: Obj, thu: readonly string[], onP
       return hasOpenDebt(orderId) ? finish("refund_opened") : err(409, "refund_not_open");
     case "waiting_more":
       return t.reviewReason === "underpaid" ? finish("waiting_more") : err(422, "invalid_input");
+    case "duplicate":
+      return t.reviewReason === "possible_duplicate" ? finish("duplicate") : err(409, "invalid_transition");
+    case "acknowledged":
+      return t.reviewReason === "old_code" ? finish("acknowledged") : err(409, "invalid_transition");
     case "refunded_manually":
     case "not_order_money":
       return t.reviewReason === "unmatched" && note.length >= 5 && note.length <= 300
@@ -308,9 +338,9 @@ export function giaoDichGia(
   thu: readonly string[],
   /** Đơn vừa trả đủ nhờ gắn tay: lượt đang chờ của đơn đó là đã trả. */
   onPaid: (t: BankTxn) => void,
-): FileReply | undefined {
+): Reply | undefined {
   const sp = url.searchParams;
-  const one = /^\/api\/v1\/bank-transactions\/([^/]+)\/(attach|restore-order|resolve|convert-to-cod)$/u.exec(
+  const one = /^\/api\/v1\/bank-transactions\/([^/]+)\/(attach|record|restore-order|resolve|convert-to-cod)$/u.exec(
     url.pathname,
   );
   if (one !== null && method === "POST") {
@@ -321,15 +351,18 @@ export function giaoDichGia(
     case "GET ": {
       const list = inTab(filtered(waiting, sp), sp.get("tab") ?? "all");
       const start = Number(sp.get("cursor") ?? "0");
-      const end = start + Number(sp.get("size") ?? "50");
+      const end = start + Number(sp.get("limit") ?? "50");
       return ok({ items: list.slice(start, end), ...(end < list.length ? { nextCursor: String(end) } : {}) });
     }
     case "GET /counts": {
       const list = filtered(waiting, sp);
       return ok(Object.fromEntries(["all", "waiting", "paid", "review"].map((k) => [k, inTab(list, k).length])));
     }
-    case "GET /export":
-      return csv(inTab(filtered(waiting, sp), sp.get("tab") ?? "all"));
+    case "POST /export": {
+      // Bộ lọc nằm trong thân, cùng tên với tham số của danh sách.
+      const f = new URLSearchParams(Object.entries(body).map(([k, v]) => [k, String(v)]));
+      return csv(inTab(filtered(waiting, f), f.get("tab") ?? "all"));
+    }
     case "POST /pull":
       return thu.includes("sepay-loi") ? err(503, "payment_provider_unavailable") : pull(waiting, body);
     default:

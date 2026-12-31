@@ -5,8 +5,16 @@ import { Button } from "@/components/ui/button";
 import { usePerms } from "../../shared/khung";
 import { AttachDialog } from "./AttachDialog";
 import { CancelRefundDialog } from "./CancelRefundDialog";
-import type { BankTxn } from "./pendingApi";
-import { NoteDialog, RefundDialog, RestToCodDialog, WaitDialog } from "./ResolveDialog";
+import type { BankTxn } from "./txnApi";
+import {
+  AckDialog,
+  DuplicateDialog,
+  NoteDialog,
+  RefundDialog,
+  RestToCodDialog,
+  SeparateDialog,
+  WaitDialog,
+} from "./ResolveDialog";
 import { RestoreDialog } from "./RestoreDialog";
 import { actionsFor, type ReviewAct } from "./reviewRules";
 import type { JobProps } from "./TxnPopup";
@@ -65,5 +73,11 @@ export function ReviewJob({ act, ...p }: JobProps & { act: ReviewAct }) {
       return <NoteDialog {...p} resolution="refunded_manually" />;
     case "notOrder":
       return <NoteDialog {...p} resolution="not_order_money" />;
+    case "ack":
+      return <AckDialog {...p} />;
+    case "duplicate":
+      return <DuplicateDialog {...p} />;
+    case "separate":
+      return <SeparateDialog {...p} />;
   }
 }

@@ -94,10 +94,13 @@ func (s *Service) statementParsed(ctx context.Context, tx pgx.Tx, tenantID, id u
 
 // publishStatement báo hiệu SignalStatementChanged cho bảng kê id.
 func (s *Service) publishStatement(ctx context.Context, tx pgx.Tx, tenantID, id uuid.UUID) error {
-	return s.publish(ctx, tx, realtime.Signal{
-		TenantID: tenantID, Topic: SignalStatementChanged, Requires: permCODRead,
-		Entity: realtime.Entity{Type: aggregateStatement, ID: id.String()},
-	})
+	return s.publishEntity(ctx, tx, realtime.Signal{TenantID: tenantID, Topic: SignalStatementChanged, Requires: permCODRead}, aggregateStatement, id)
+}
+
+// publishEntity báo hiệu sig (shop, chủ đề, quyền cần có) về một thực thể loại kind, mã id.
+func (s *Service) publishEntity(ctx context.Context, tx pgx.Tx, sig realtime.Signal, kind string, id uuid.UUID) error {
+	sig.Entity = realtime.Entity{Type: kind, ID: id.String()}
+	return s.publish(ctx, tx, sig)
 }
 
 // publish gửi báo hiệu sig trong tx (Bus nil → bỏ qua).

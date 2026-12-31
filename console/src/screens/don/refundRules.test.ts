@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RefundObligation } from "../../api";
-import { payProblem, remaining, waiveText } from "./refundRules";
+import { DEBT_REASON, payProblem, remaining, waiveText } from "./refundRules";
 
 const debt = (p: Partial<RefundObligation>): RefundObligation => ({
   id: "k1",
@@ -12,6 +12,14 @@ const debt = (p: Partial<RefundObligation>): RefundObligation => ({
   createdAt: "2026-12-28T02:00:00Z",
   version: 1,
   ...p,
+});
+
+describe("DEBT_REASON", () => {
+  it("câu theo nguồn của khoản: tiền thừa không bị ghi là đơn giảm tiền hay giao hỏng", () => {
+    expect(DEBT_REASON.order_excess).toBe("Khách đã trả nhiều hơn số tiền đơn cần thu");
+    expect(DEBT_REASON.order_cancel).toBe("Đơn đã hủy, khách đã trả trước");
+    expect(new Set(Object.values(DEBT_REASON)).size).toBe(Object.keys(DEBT_REASON).length);
+  });
 });
 
 describe("remaining", () => {

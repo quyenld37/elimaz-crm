@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { BankTxn } from "./pendingApi";
+import type { BankTxn } from "./txnApi";
 import {
   amountError,
   confirmedByText,

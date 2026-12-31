@@ -9,6 +9,7 @@ import {
   formMoney,
   hitText,
   prepaidCheck,
+  prepaidShown,
   prepaidPatch,
   type EditLine,
 } from "./formRules";
@@ -168,4 +169,32 @@ it("prepaidPatch: gửi khi đổi tiền, hoặc khi sửa đơn đang có ti�
   expect(prepaidPatch(paid, paid, true, false)).toEqual({ prepaid: paid });
   expect(prepaidPatch(none, none, true, false)).toEqual({});
   expect(prepaidPatch(null, paid, true, false)).toEqual({});
+});
+
+describe("prepaidShown: tiền đã trả trong khối Thu người nhận", () => {
+  it("tiền trừ hết vào tiền thu: hiện đúng từng loại, không có phần thừa", () => {
+    expect(prepaidShown(300_000, { deposit: 100_000, bankTransfer: 200_000 })).toEqual({
+      deposit: 100_000,
+      bankTransfer: 200_000,
+      other: 0,
+      extra: 0,
+    });
+    expect(prepaidShown(350_000, { deposit: 100_000, bankTransfer: 200_000 }).other).toBe(50_000);
+  });
+  it("chuyển khoản sau khi gửi hãng, thu hộ giữ nguyên: không hiện dòng trừ nào, cả số tiền là phần không trừ", () => {
+    expect(prepaidShown(0, { deposit: 0, bankTransfer: 330_000 })).toEqual({
+      deposit: 0,
+      bankTransfer: 0,
+      other: 0,
+      extra: 330_000,
+    });
+  });
+  it("chuyển thừa: dòng trừ chỉ tới số đã trừ vào tiền thu, phần còn lại là thừa", () => {
+    expect(prepaidShown(330_000, { deposit: 0, bankTransfer: 400_000 })).toEqual({
+      deposit: 0,
+      bankTransfer: 330_000,
+      other: 0,
+      extra: 70_000,
+    });
+  });
 });

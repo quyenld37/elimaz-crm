@@ -6,7 +6,7 @@
 // đặt đang bật; ?thu=link-ngan: link mới chỉ sống 20 giây; ?thu=mat-ket-noi: tài khoản nhận tiền đang mất kết nối. Giao
 // dịch ngân hàng: fakeGiaoDich.ts.
 import type { PaymentAccount, PaymentAttempt, PaymentSettings } from "../src/api/index.ts";
-import type { BankTxn, ReviewReason } from "../src/screens/payments/pendingApi.ts";
+import type { BankTxn, ReviewReason } from "../src/screens/payments/txnApi.ts";
 import {
   applyPay,
   awaitsPayment,
@@ -115,9 +115,15 @@ function write(method: string, path: string, body: Obj): Reply | undefined {
     account = { ...f, id: uuid(0xf4, 1), hasApiKey: false, hasWebhookKey: false, webhookUrl: WEBHOOK, version: 1 };
     return ok(account, 201);
   }
-  const m = /^\/api\/v1\/payment-accounts\/([^/]+)(\/credentials)?$/u.exec(path);
+  const m = /^\/api\/v1\/payment-accounts\/([^/]+)(\/credentials|\/check)?$/u.exec(path);
   if (m === null) return undefined;
   if (account === null || account.id !== m[1]) return err(404, "not_found");
+  if (m[2] === "/check") {
+    if (method !== "POST") return undefined;
+    // Máy chủ thật kiểm ở việc nền; ở đây có kết quả ngay (?thu=khoa-sai đổi kết quả lúc đọc).
+    account = { ...account, lastCheckAt: new Date().toISOString(), lastCheckResult: "ok" };
+    return ok({ jobId: uuid(0xf4, 9) }, 202);
+  }
   if (method !== "PUT") return undefined;
   if (body.version !== account.version) return err(409, "version_conflict");
   // Đổi tài khoản hay khóa thì kết quả kiểm cũ không còn đúng.
@@ -195,7 +201,6 @@ function receive(t: Turn, paidAt = new Date().toISOString()) {
   };
   markPaid(t, paidAt);
   recordMoney({
-    attemptId: t.attempt.id,
     orderId: t.orderId,
     orderCode: t.orderCode,
     occurredAt: paidAt,
@@ -215,7 +220,6 @@ const odd = (
 ) => {
   recordMoney({
     ...x,
-    attemptId: t.attempt.id,
     orderId: t.orderId,
     orderCode: t.orderCode,
     payerAccount: `00001007${t.orderCode.slice(-2)}`,
@@ -342,12 +346,20 @@ function orderPay(method: string, url: URL, body: Obj, thu: readonly string[], w
       if (thu.includes(`tien-ve-${t.orderCode}`) && !seenAt.has(t.orderId)) seenAt.set(t.orderId, Date.now());
     return undefined;
   }
-  const m = /^\/api\/v1\/orders\/([^/]+)\/payment-(to-cod|link|link\/cancel)$/u.exec(url.pathname);
+  const m = /^\/api\/v1\/orders\/([^/]+)\/payment-(to-cod|link|link\/cancel|recheck)$/u.exec(url.pathname);
   if (m === null || method !== "POST") return undefined;
   if (!accountPerms(who, []).includes("order.update")) return err(403, "forbidden");
   const orderId = m[1] ?? "";
   if (m[2] === "link") return makeLink(all, orderId, thu);
   const t = all.find((x) => x.orderId === orderId);
+  if (m[2] === "recheck") {
+    // Kiểm tra lại: ?thu=sepay-loi không hỏi được; ?thu=tien-ve-<mã đơn> thì thấy tiền.
+    if (t === undefined) return err(404, "not_found");
+    if (thu.includes("sepay-loi")) return err(503, "payment_provider_unavailable");
+    const found = t.attempt.status === "pending" && thu.includes(`tien-ve-${t.orderCode}`);
+    if (found) receive(t);
+    return ok({ added: found ? 1 : 0, skipped: 0 });
+  }
   if (t?.attempt.status === "pending" && thu.includes(`tien-ve-${t.orderCode}`)) receive(t);
   if (m[2] === "link/cancel") return dropLink(t, body);
   if (t?.attempt.status !== "pending" || !awaitsPayment(orderId)) return refused(t);
