@@ -1377,6 +1377,9 @@ import type {
   PutCarrierCredentialsData,
   PutCarrierCredentialsErrors,
   PutCarrierCredentialsResponses,
+  PutCustomerBankAccountData,
+  PutCustomerBankAccountErrors,
+  PutCustomerBankAccountResponses,
   PutCustomerTagRuleData,
   PutCustomerTagRuleErrors,
   PutCustomerTagRuleResponses,
@@ -1401,6 +1404,9 @@ import type {
   PutPaymentSettingsData,
   PutPaymentSettingsErrors,
   PutPaymentSettingsResponses,
+  PutRefundCustomerBankAccountData,
+  PutRefundCustomerBankAccountErrors,
+  PutRefundCustomerBankAccountResponses,
   PutShopProfileData,
   PutShopProfileErrors,
   PutShopProfileResponses,
@@ -1569,6 +1575,9 @@ import type {
   RevealAffiliatePayoutProfileData,
   RevealAffiliatePayoutProfileErrors,
   RevealAffiliatePayoutProfileResponses,
+  RevealCustomerBankAccountData,
+  RevealCustomerBankAccountErrors,
+  RevealCustomerBankAccountResponses,
   ReviewAffiliateAttributionData,
   ReviewAffiliateAttributionErrors,
   ReviewAffiliateAttributionResponses,
@@ -4730,6 +4739,34 @@ export const removeCustomerIdentity = <ThrowOnError extends boolean = false>(
   });
 
 /**
+ * Lưu tài khoản ngân hàng nhận tiền hoàn của khách; đã có thì thay
+ *
+ * Mỗi khách một tài khoản, lưu ở hồ sơ gốc. Số tài khoản mã hóa khi lưu, câu trả lời chỉ có 4 số cuối. Chủ tài khoản không buộc trùng tên khách. Hồ sơ đã xóa hay hồ sơ "Khách lẻ" dùng chung → 404. Máy chủ chưa có khóa mã hóa → 503 keys_missing.
+ */
+export const putCustomerBankAccount = <ThrowOnError extends boolean = false>(
+  options: Options<PutCustomerBankAccountData, ThrowOnError>,
+): RequestResult<PutCustomerBankAccountResponses, PutCustomerBankAccountErrors, ThrowOnError> =>
+  (options.client ?? client).put<PutCustomerBankAccountResponses, PutCustomerBankAccountErrors, ThrowOnError>({
+    url: "/api/v1/customers/{id}/bank-account",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Xem số tài khoản đầy đủ của khách một lần để chuyển tiền hoàn (ghi nhật ký)
+ */
+export const revealCustomerBankAccount = <ThrowOnError extends boolean = false>(
+  options: Options<RevealCustomerBankAccountData, ThrowOnError>,
+): RequestResult<RevealCustomerBankAccountResponses, RevealCustomerBankAccountErrors, ThrowOnError> =>
+  (options.client ?? client).post<RevealCustomerBankAccountResponses, RevealCustomerBankAccountErrors, ThrowOnError>({
+    url: "/api/v1/customers/{id}/bank-account/reveal",
+    ...options,
+  });
+
+/**
  * Thêm địa chỉ giao cho khách; mã tỉnh, xã kiểm theo danh mục (Task M2-09)
  */
 export const addCustomerAddress = <ThrowOnError extends boolean = false>(
@@ -7040,7 +7077,28 @@ export const countRefundObligations = <ThrowOnError extends boolean = false>(
   });
 
 /**
+ * Người ghi hoàn tiền lưu tài khoản nhận tiền hoàn của khách (cùng việc với putCustomerBankAccount, quyền khác)
+ */
+export const putRefundCustomerBankAccount = <ThrowOnError extends boolean = false>(
+  options: Options<PutRefundCustomerBankAccountData, ThrowOnError>,
+): RequestResult<PutRefundCustomerBankAccountResponses, PutRefundCustomerBankAccountErrors, ThrowOnError> =>
+  (options.client ?? client).put<
+    PutRefundCustomerBankAccountResponses,
+    PutRefundCustomerBankAccountErrors,
+    ThrowOnError
+  >({
+    url: "/api/v1/refund-obligations/customers/{id}/bank-account",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
  * Ghi một lần hoàn tiền cho khách; vượt số còn phải hoàn → 409 (Task M3-30)
+ *
+ * method transfer và khách của đơn đang có tài khoản nhận tiền hoàn → phiếu chi giữ ảnh chụp tài khoản đó (ngân hàng, chủ tài khoản, 4 số cuối, mã dòng tài khoản); khách đổi tài khoản sau đó thì phiếu không đổi. Không gửi method, method cash, hay khách chưa có tài khoản → ghi như trước, không có ảnh chụp.
  */
 export const payRefundObligation = <ThrowOnError extends boolean = false>(
   options: Options<PayRefundObligationData, ThrowOnError>,

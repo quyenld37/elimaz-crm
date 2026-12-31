@@ -169,7 +169,7 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `fulfillment.read` | theo đích: warehouse | M1 | owner, controller, reconciler, accounting, store_manager, cashier, cs_lead, cs, stock_keeper, stock_staff, director | Xem vận đơn của kho được giao |
 | `fulfillment.ship` | theo đích: warehouse | M1 | owner, controller, cs_lead, cs, director | Tạo, gửi vận đơn từ kho được giao |
 | `customer.read` | none | M2 | owner, controller, store_manager, cashier, cs_lead, director | Xem, tìm danh sách khách (hồ sơ cần `customer.detail`) |
-| `customer.write` | none | M2 | owner, controller, store_manager, cashier, cs_lead, director | Sửa hồ sơ khách, danh tính, địa chỉ, ghi chú, gắn nhãn |
+| `customer.write` | none | M2 | owner, controller, store_manager, cashier, cs_lead, director | Sửa hồ sơ khách, danh tính, địa chỉ, ghi chú, gắn nhãn; lưu tài khoản ngân hàng nhận tiền hoàn của khách (không xem được số đầy đủ) |
 | `customer.detail` | none | Phân quyền PQ-1 | owner, controller, cs_lead, director | Xem hồ sơ khách, dòng thời gian, thống kê giao hàng, sổ điểm; lịch sử mua cần thêm `order.read` |
 | `customer.create` | none | Phân quyền PQ-1 | owner, controller, director | Thêm khách hàng |
 | `customer.delete` | none | Phân quyền PQ-1 | owner | Xóa, khôi phục khách; xem danh sách khách đã xóa |
@@ -223,12 +223,12 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `fulfillment.incidents.work` | none | Sự cố giao hàng | owner, store_manager, director | Xử lý sự cố giao hàng: ghi hàng mất/hỏng, kết quả hủy, đóng việc. Chỉ vận đơn của kho xem được |
 | `fulfillment.callbacks.work` | none | M3 | owner, data_entry, controller, reconciler, store_manager, cashier, cs_lead, cs, stock_keeper, stock_staff, director | Làm danh sách gọi lại khách giao thất bại: ghi kết quả, nhận việc |
 | `inventory.aged.read` | theo đích: warehouse | M3 | owner | Xem hàng giữ quá hạn của kho được giao |
-| `cash.cod.read` | none | M3 | owner, accounting, director | Xem tiền COD theo vận đơn, bảng kê, lệch đối soát, quá hạn, khoản phải hoàn |
+| `cash.cod.read` | none | M3 | owner, accounting, director | Xem tiền COD theo vận đơn, bảng kê, lệch đối soát, quá hạn, khoản phải hoàn (kèm ngân hàng, 4 số cuối, chủ tài khoản nhận tiền hoàn của khách) |
 | `cash.statements.import` | none | M3 | owner, accounting | Nhập bảng kê COD của hãng (Kế toán nhận từ DS-3, chủ shop 30/12/2026) |
 | `cash.statements.confirm` | none | M3 | owner, accounting | Chốt bảng kê COD (ghi tiền về sổ; Kế toán nhận từ DS-3, chủ shop 30/12/2026) |
 | `cash.adjust` | none | M3 | owner | Điều chỉnh sổ COD có xem trước và lý do |
 | `cash.payments.record` | none | M3 | owner, data_entry, controller, reconciler, store_manager, cashier, cs_lead, cs, stock_keeper, stock_staff, director | Ghi phiếu thu, cọc, chuyển khoản trên đơn |
-| `cash.refunds.record` | none | M3 | owner, accounting | Ghi phiếu chi trả khoản hoàn tiền cho khách |
+| `cash.refunds.record` | none | M3 | owner, accounting | Ghi phiếu chi trả khoản hoàn tiền cho khách; lưu và xem số đầy đủ tài khoản ngân hàng nhận tiền hoàn của khách (mỗi lần xem ghi nhật ký) |
 | `cash.refunds.waive` | none | M3 | owner | Đóng khoản hoàn "không hoàn" kèm lý do (khách đồng ý mất cọc) |
 | `identity.service_keys.manage` | toàn shop | M5 | owner | Tạo, xem, thu hồi khóa dịch vụ của website (khóa hiện một lần) |
 | `order.web_intake.manage` | toàn shop | M5 | owner, director | Tạm dừng (kèm lý do), mở lại nhận đơn web; xem trạng thái cần quyền này hoặc `order.read` |

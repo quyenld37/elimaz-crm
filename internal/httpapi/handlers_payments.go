@@ -129,7 +129,7 @@ func (h *handler) ListRefundObligations(ctx context.Context, params gen.ListRefu
 		if next != nil {
 			page.NextCursor = gen.NewOptString(next.String())
 		}
-		return nil
+		return attachBankAccounts(ctx, tx, items, page.Items)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("đọc nghĩa vụ hoàn: %w", err)
@@ -160,7 +160,8 @@ func (h *handler) CountRefundObligations(ctx context.Context) (gen.CountRefundOb
 
 // PayRefundObligation (POST /api/v1/refund-obligations/{id}/payments, cash.refunds.record): trong WriteTx khóa đơn rồi
 // nghĩa vụ, cộng số đã chi (đủ → paid), ghi phiếu chi âm, audit cash.refund.pay → 200 nghĩa vụ. Vượt số còn phải hoàn
-// → 409 refund_exceeds_remaining; nghĩa vụ đã đóng → 409 invalid_transition; không có → 404.
+// → 409 refund_exceeds_remaining; nghĩa vụ đã đóng → 409 invalid_transition; không có → 404. method transfer: khóa khách
+// trước (ADR-46 nhóm 5) rồi chụp tài khoản nhận tiền hoàn đang lưu vào phiếu chi; khách chưa có tài khoản thì chi như trước.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) PayRefundObligation(ctx context.Context, req *gen.PayRefundObligationRequest, params gen.PayRefundObligationParams) (gen.PayRefundObligationRes, error) {
@@ -169,15 +170,30 @@ func (h *handler) PayRefundObligation(ctx context.Context, req *gen.PayRefundObl
 	}
 	out, err := h.cashSellerWrite(ctx, http.StatusOK, "chi hoàn tiền", cash.ScopeRefundObligation, params.ID,
 		func(tx pgx.Tx, u identity.AuthUser) (any, error) {
-			r, err := h.d.Cash.PayRefund(ctx, tx, u.TenantID, params.ID, int64(req.Amount), req.Reference.Or(""), cashActor(u))
+			var to *cash.RefundAccount
+			if req.Method.Or("") == gen.PayRefundObligationRequestMethodTransfer {
+				var err error
+				if to, err = h.refundAccount(ctx, tx, params.ID); err != nil {
+					return nil, err
+				}
+			}
+			var r cash.RefundObligation
+			var err error
+			if to != nil {
+				r, err = h.d.Cash.PayRefundTo(ctx, tx, u.TenantID, params.ID, int64(req.Amount), req.Reference.Or(""), *to, cashActor(u))
+			} else {
+				r, err = h.d.Cash.PayRefund(ctx, tx, u.TenantID, params.ID, int64(req.Amount), req.Reference.Or(""), cashActor(u))
+			}
 			if err != nil {
 				return nil, err //nolint:wrapcheck // sentinel của cash
 			}
-			return obligationOut(r), h.audit(ctx, tx, u, "cash.refund.pay", "cash.refund_obligation", r.ID, nil,
-				map[string]any{
-					"order_id": r.OrderID.String(), "amount": int64(req.Amount), "paid_amount": r.PaidAmount,
-					"status": r.Status,
-				})
+			after := map[string]any{
+				"order_id": r.OrderID.String(), "amount": int64(req.Amount), "paid_amount": r.PaidAmount, "status": r.Status,
+			}
+			if to != nil { // chỉ mã dòng tài khoản, không ngân hàng, tên, số
+				after["refund_account_id"] = to.AccountID.String()
+			}
+			return obligationOut(r), h.audit(ctx, tx, u, "cash.refund.pay", "cash.refund_obligation", r.ID, nil, after)
 		})
 	if err != nil {
 		return nil, err

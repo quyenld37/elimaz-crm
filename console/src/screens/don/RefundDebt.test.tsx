@@ -46,7 +46,7 @@ it.each([
   fireEvent.blur(input);
   fireEvent.click(confirm(box));
   await waitFor(() => {
-    expect(fake.writes[0]?.body).toEqual({ amount: want, reference: "Chuyển khoản" });
+    expect(fake.writes[0]?.body).toEqual({ amount: want, reference: "Chuyển khoản", method: "transfer" });
   });
 });
 

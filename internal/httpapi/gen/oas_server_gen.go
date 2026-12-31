@@ -3121,7 +3121,10 @@ type Handler interface {
 	PageBackToReadOnly(ctx context.Context, req *PageBackToReadOnlyRequest, params PageBackToReadOnlyParams) (PageBackToReadOnlyRes, error)
 	// PayRefundObligation implements payRefundObligation operation.
 	//
-	// Ghi một lần hoàn tiền cho khách; vượt số còn phải hoàn → 409 (Task M3-30).
+	// Method transfer và khách của đơn đang có tài khoản nhận tiền hoàn → phiếu chi
+	// giữ ảnh chụp tài khoản đó (ngân hàng, chủ tài khoản, 4 số cuối, mã dòng tài
+	// khoản); khách đổi tài khoản sau đó thì phiếu không đổi. Không gửi method,
+	// method cash, hay khách chưa có tài khoản → ghi như trước, không có ảnh chụp.
 	//
 	// POST /api/v1/refund-obligations/{id}/payments
 	PayRefundObligation(ctx context.Context, req *PayRefundObligationRequest, params PayRefundObligationParams) (PayRefundObligationRes, error)
@@ -3254,6 +3257,15 @@ type Handler interface {
 	//
 	// PUT /api/v1/carrier-accounts/{id}/credentials
 	PutCarrierCredentials(ctx context.Context, req *PutCarrierCredentialsRequest, params PutCarrierCredentialsParams) (PutCarrierCredentialsRes, error)
+	// PutCustomerBankAccount implements putCustomerBankAccount operation.
+	//
+	// Mỗi khách một tài khoản, lưu ở hồ sơ gốc. Số tài khoản mã hóa khi lưu, câu
+	// trả lời chỉ có 4 số cuối. Chủ tài khoản không buộc trùng tên khách. Hồ sơ
+	// đã xóa hay hồ sơ "Khách lẻ" dùng chung → 404. Máy chủ chưa có khóa mã hóa →
+	// 503 keys_missing.
+	//
+	// PUT /api/v1/customers/{id}/bank-account
+	PutCustomerBankAccount(ctx context.Context, req *CustomerBankAccountInput, params PutCustomerBankAccountParams) (PutCustomerBankAccountRes, error)
 	// PutCustomerTagRule implements putCustomerTagRule operation.
 	//
 	// Đặt quy tắc tự gắn nhãn (điều kiện nối bằng VÀ); sai trường hay phép → 422
@@ -3322,6 +3334,13 @@ type Handler interface {
 	//
 	// PUT /api/v1/settings/payment
 	PutPaymentSettings(ctx context.Context, req *PutPaymentSettingsRequest, params PutPaymentSettingsParams) (PutPaymentSettingsRes, error)
+	// PutRefundCustomerBankAccount implements putRefundCustomerBankAccount operation.
+	//
+	// Người ghi hoàn tiền lưu tài khoản nhận tiền hoàn của khách (cùng việc với
+	// putCustomerBankAccount, quyền khác).
+	//
+	// PUT /api/v1/refund-obligations/customers/{id}/bank-account
+	PutRefundCustomerBankAccount(ctx context.Context, req *CustomerBankAccountInput, params PutRefundCustomerBankAccountParams) (PutRefundCustomerBankAccountRes, error)
 	// PutShopProfile implements putShopProfile operation.
 	//
 	// Tên rỗng hoặc toàn khoảng trắng, mã số thuế sai dạng → 422 setting_out_of_range;
@@ -3774,6 +3793,13 @@ type Handler interface {
 	//
 	// POST /api/v1/affiliates/{id}/payout-profile/reveal
 	RevealAffiliatePayoutProfile(ctx context.Context, params RevealAffiliatePayoutProfileParams) (RevealAffiliatePayoutProfileRes, error)
+	// RevealCustomerBankAccount implements revealCustomerBankAccount operation.
+	//
+	// Xem số tài khoản đầy đủ của khách một lần để chuyển tiền hoàn (ghi nhật
+	// ký).
+	//
+	// POST /api/v1/customers/{id}/bank-account/reveal
+	RevealCustomerBankAccount(ctx context.Context, params RevealCustomerBankAccountParams) (RevealCustomerBankAccountRes, error)
 	// ReviewAffiliateAttribution implements reviewAffiliateAttribution operation.
 	//
 	// Cho tính cần affiliate.attribution.release; không tính cần affiliate.attribution.manage.

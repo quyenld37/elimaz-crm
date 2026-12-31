@@ -11,11 +11,15 @@ WHERE id = @id;
 -- name: InsertPayment :one
 -- Chèn một phiếu (thu: amount > 0; chi hoàn: method refund, amount < 0, refund_obligation_id có; giảm cọc hay chuyển khoản
 -- đã ghi: is_correction, amount < 0). Người ghi: staff có actor_id, system thì actor_id NULL. Chỉ ghi thêm.
+-- Phiếu chi hoàn bằng chuyển khoản mang ảnh chụp tài khoản đã chuyển (năm cột refund_*; không có thì cả năm NULL).
 INSERT INTO cash.payments (tenant_id, order_id, method, amount, reference, received_at, refund_obligation_id, actor_type,
-                           actor_id, is_correction)
+                           actor_id, is_correction, refund_account_id, refund_bank_bin, refund_bank_name,
+                           refund_account_holder, refund_account_last4)
 VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, @order_id, @method, @amount, @reference,
         @received_at::timestamptz, sqlc.narg(refund_obligation_id)::uuid, @actor_type,
-        sqlc.narg(actor_id)::uuid, @is_correction)
+        sqlc.narg(actor_id)::uuid, @is_correction, sqlc.narg(refund_account_id)::uuid,
+        sqlc.narg(refund_bank_bin)::text, sqlc.narg(refund_bank_name)::text,
+        sqlc.narg(refund_account_holder)::text, sqlc.narg(refund_account_last4)::text)
 RETURNING *;
 
 -- name: OrderTotals :one

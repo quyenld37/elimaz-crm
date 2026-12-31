@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -62,7 +63,24 @@ type RefundObligation struct {
 	WaiveReason        string
 	CreatedAt          time.Time
 	Version            int64
+	// CustomerID là khách của đơn (ord.orders_v); nil khi không đọc được đơn.
+	CustomerID *uuid.UUID
 }
+
+// RefundAccount là ảnh chụp tài khoản khách đã nhận tiền của một phiếu chi hoàn bằng chuyển khoản: mã dòng tài khoản bên
+// customer (số đầy đủ nằm ở đó, đã mã hóa), ngân hàng, chủ tài khoản, 4 số cuối. Ghi log chỉ ra mã dòng.
+type RefundAccount struct {
+	AccountID                        uuid.UUID
+	BankBIN, BankName, Holder, Last4 string
+}
+
+// LogValue chỉ để lại mã dòng tài khoản.
+func (r RefundAccount) LogValue() slog.Value {
+	return slog.StringValue("refund_account:" + r.AccountID.String())
+}
+
+// String che giá trị để không lọt vào lỗi.
+func (r RefundAccount) String() string { return "refund_account:" + r.AccountID.String() }
 
 // lockObligation khóa đơn của nghĩa vụ id (nhóm 7) rồi nghĩa vụ (nhóm 9), trả nghĩa vụ và trạng thái đơn dưới
 // khóa. Không có → ErrObligationNotFound.
@@ -106,6 +124,37 @@ func lockObligation(ctx context.Context, tx pgx.Tx, id uuid.UUID,
 func (s *Service) PayRefund(ctx context.Context, tx pgx.Tx, tenantID, obligationID uuid.UUID, amount int64, reference string,
 	a Actor,
 ) (RefundObligation, error) {
+	return s.payRefund(ctx, tx, tenantID, obligationID, amount, reference, nil, a)
+}
+
+// PayRefundTo là PayRefund cho lần chi bằng chuyển khoản tới tài khoản to của khách: ảnh chụp to ghi vào phiếu chi trong
+// cùng câu INSERT, nên khách đổi tài khoản sau đó thì phiếu vẫn giữ tài khoản đã chuyển. Bên gọi đã khóa khách (ADR-46
+// nhóm 5) trước khi vào đây. to thiếu trường → ErrInvalidInput.
+func (s *Service) PayRefundTo(ctx context.Context, tx pgx.Tx, tenantID, obligationID uuid.UUID, amount int64, reference string,
+	to RefundAccount, a Actor,
+) (RefundObligation, error) {
+	if to.AccountID == uuid.Nil || to.BankBIN == "" || to.BankName == "" || to.Holder == "" || to.Last4 == "" {
+		return RefundObligation{}, fmt.Errorf("%w: thiếu tài khoản nhận tiền hoàn", ErrInvalidInput)
+	}
+	return s.payRefund(ctx, tx, tenantID, obligationID, amount, reference, &to, a)
+}
+
+// RefundCustomer trả khách của đơn của nghĩa vụ obligationID (không khóa gì), để bên gọi khóa khách trước khi chi. Không
+// có nghĩa vụ (hay của tenant khác) → ErrObligationNotFound.
+func (*Service) RefundCustomer(ctx context.Context, tx pgx.Tx, obligationID uuid.UUID) (uuid.UUID, error) {
+	id, err := store.New(tx).RefundObligationCustomer(ctx, obligationID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.Nil, ErrObligationNotFound
+	}
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("đọc khách của nghĩa vụ hoàn: %w", err)
+	}
+	return id, nil
+}
+
+func (s *Service) payRefund(ctx context.Context, tx pgx.Tx, tenantID, obligationID uuid.UUID, amount int64, reference string,
+	to *RefundAccount, a Actor,
+) (RefundObligation, error) {
 	switch {
 	case amount <= 0 || amount > maxMoney:
 		return RefundObligation{}, fmt.Errorf("%w: số chi %d", ErrInvalidInput, amount)
@@ -130,10 +179,17 @@ func (s *Service) PayRefund(ctx context.Context, tx pgx.Tx, tenantID, obligation
 	if err != nil {
 		return RefundObligation{}, fmt.Errorf("ghi số đã chi của nghĩa vụ: %w", err)
 	}
-	if _, err := q.InsertPayment(ctx, store.InsertPaymentParams{
+	pay := store.InsertPaymentParams{
 		OrderID: ob.OrderID, Method: MethodRefund, Amount: -amount, Reference: reference, ReceivedAt: now,
 		RefundObligationID: pgtype.UUID{Bytes: obligationID, Valid: true}, ActorType: a.Type, ActorID: paymentActorID(a),
-	}); err != nil {
+	}
+	if to != nil {
+		pay.RefundAccountID = pgtype.UUID{Bytes: to.AccountID, Valid: true}
+		text := func(v string) pgtype.Text { return pgtype.Text{String: v, Valid: true} }
+		pay.RefundBankBin, pay.RefundBankName = text(to.BankBIN), text(to.BankName)
+		pay.RefundAccountHolder, pay.RefundAccountLast4 = text(to.Holder), text(to.Last4)
+	}
+	if _, err := q.InsertPayment(ctx, pay); err != nil {
 		return RefundObligation{}, fmt.Errorf("ghi phiếu chi hoàn: %w", err)
 	}
 	closed := status == order.StatusCancelled || status == order.StatusReturned
@@ -352,6 +408,10 @@ func obligationView(r store.GetRefundObligationRow) RefundObligation {
 	if r.ReturnID.Valid {
 		id := uuid.UUID(r.ReturnID.Bytes)
 		v.ReturnID = &id
+	}
+	if r.CustomerID.Valid {
+		id := uuid.UUID(r.CustomerID.Bytes)
+		v.CustomerID = &id
 	}
 	return v
 }

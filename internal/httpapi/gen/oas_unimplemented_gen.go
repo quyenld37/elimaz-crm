@@ -4437,7 +4437,10 @@ func (UnimplementedHandler) PageBackToReadOnly(ctx context.Context, req *PageBac
 
 // PayRefundObligation implements payRefundObligation operation.
 //
-// Ghi một lần hoàn tiền cho khách; vượt số còn phải hoàn → 409 (Task M3-30).
+// Method transfer và khách của đơn đang có tài khoản nhận tiền hoàn → phiếu chi
+// giữ ảnh chụp tài khoản đó (ngân hàng, chủ tài khoản, 4 số cuối, mã dòng tài
+// khoản); khách đổi tài khoản sau đó thì phiếu không đổi. Không gửi method,
+// method cash, hay khách chưa có tài khoản → ghi như trước, không có ảnh chụp.
 //
 // POST /api/v1/refund-obligations/{id}/payments
 func (UnimplementedHandler) PayRefundObligation(ctx context.Context, req *PayRefundObligationRequest, params PayRefundObligationParams) (r PayRefundObligationRes, _ error) {
@@ -4627,6 +4630,18 @@ func (UnimplementedHandler) PutCarrierCredentials(ctx context.Context, req *PutC
 	return r, ht.ErrNotImplemented
 }
 
+// PutCustomerBankAccount implements putCustomerBankAccount operation.
+//
+// Mỗi khách một tài khoản, lưu ở hồ sơ gốc. Số tài khoản mã hóa khi lưu, câu
+// trả lời chỉ có 4 số cuối. Chủ tài khoản không buộc trùng tên khách. Hồ sơ
+// đã xóa hay hồ sơ "Khách lẻ" dùng chung → 404. Máy chủ chưa có khóa mã hóa →
+// 503 keys_missing.
+//
+// PUT /api/v1/customers/{id}/bank-account
+func (UnimplementedHandler) PutCustomerBankAccount(ctx context.Context, req *CustomerBankAccountInput, params PutCustomerBankAccountParams) (r PutCustomerBankAccountRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // PutCustomerTagRule implements putCustomerTagRule operation.
 //
 // Đặt quy tắc tự gắn nhãn (điều kiện nối bằng VÀ); sai trường hay phép → 422
@@ -4716,6 +4731,16 @@ func (UnimplementedHandler) PutPaymentAccountCredentials(ctx context.Context, re
 //
 // PUT /api/v1/settings/payment
 func (UnimplementedHandler) PutPaymentSettings(ctx context.Context, req *PutPaymentSettingsRequest, params PutPaymentSettingsParams) (r PutPaymentSettingsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// PutRefundCustomerBankAccount implements putRefundCustomerBankAccount operation.
+//
+// Người ghi hoàn tiền lưu tài khoản nhận tiền hoàn của khách (cùng việc với
+// putCustomerBankAccount, quyền khác).
+//
+// PUT /api/v1/refund-obligations/customers/{id}/bank-account
+func (UnimplementedHandler) PutRefundCustomerBankAccount(ctx context.Context, req *CustomerBankAccountInput, params PutRefundCustomerBankAccountParams) (r PutRefundCustomerBankAccountRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -5336,6 +5361,16 @@ func (UnimplementedHandler) RetryJob(ctx context.Context, params RetryJobParams)
 //
 // POST /api/v1/affiliates/{id}/payout-profile/reveal
 func (UnimplementedHandler) RevealAffiliatePayoutProfile(ctx context.Context, params RevealAffiliatePayoutProfileParams) (r RevealAffiliatePayoutProfileRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RevealCustomerBankAccount implements revealCustomerBankAccount operation.
+//
+// Xem số tài khoản đầy đủ của khách một lần để chuyển tiền hoàn (ghi nhật
+// ký).
+//
+// POST /api/v1/customers/{id}/bank-account/reveal
+func (UnimplementedHandler) RevealCustomerBankAccount(ctx context.Context, params RevealCustomerBankAccountParams) (r RevealCustomerBankAccountRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

@@ -42,7 +42,7 @@ func (q *Queries) CloseReopenedRefund(ctx context.Context, arg CloseReopenedRefu
 }
 
 const getRefundObligation = `-- name: GetRefundObligation :one
-SELECT r.id, r.tenant_id, r.order_id, r.return_id, r.source, r.amount, r.paid_amount, r.status, r.waive_reason, r.created_at, r.updated_at, r.version, r.reopened_at, r.reopened_paid, coalesce(o.code, '')::text AS order_code
+SELECT r.id, r.tenant_id, r.order_id, r.return_id, r.source, r.amount, r.paid_amount, r.status, r.waive_reason, r.created_at, r.updated_at, r.version, r.reopened_at, r.reopened_paid, coalesce(o.code, '')::text AS order_code, o.customer_id
 FROM cash.refund_obligations r
 LEFT JOIN ord.orders_v o ON o.id = r.order_id
 WHERE r.id = $1
@@ -64,9 +64,10 @@ type GetRefundObligationRow struct {
 	ReopenedAt   pgtype.Timestamptz
 	ReopenedPaid int64
 	OrderCode    string
+	CustomerID   pgtype.UUID
 }
 
-// Nghĩa vụ kèm mã đơn (view công bố của ord).
+// Nghĩa vụ kèm mã đơn và mã khách của đơn (view công bố của ord).
 func (q *Queries) GetRefundObligation(ctx context.Context, id uuid.UUID) (GetRefundObligationRow, error) {
 	row := q.db.QueryRow(ctx, getRefundObligation, id)
 	var i GetRefundObligationRow
@@ -86,6 +87,7 @@ func (q *Queries) GetRefundObligation(ctx context.Context, id uuid.UUID) (GetRef
 		&i.ReopenedAt,
 		&i.ReopenedPaid,
 		&i.OrderCode,
+		&i.CustomerID,
 	)
 	return i, err
 }
@@ -130,7 +132,7 @@ func (q *Queries) InsertRefundObligation(ctx context.Context, arg InsertRefundOb
 }
 
 const listRefundObligations = `-- name: ListRefundObligations :many
-SELECT r.id, r.tenant_id, r.order_id, r.return_id, r.source, r.amount, r.paid_amount, r.status, r.waive_reason, r.created_at, r.updated_at, r.version, r.reopened_at, r.reopened_paid, coalesce(o.code, '')::text AS order_code
+SELECT r.id, r.tenant_id, r.order_id, r.return_id, r.source, r.amount, r.paid_amount, r.status, r.waive_reason, r.created_at, r.updated_at, r.version, r.reopened_at, r.reopened_paid, coalesce(o.code, '')::text AS order_code, o.customer_id
 FROM cash.refund_obligations r
 LEFT JOIN ord.orders_v o ON o.id = r.order_id
 WHERE (SELECT so.seller_id FROM ord.orders_v so WHERE so.id = r.order_id) = $1
@@ -170,6 +172,7 @@ type ListRefundObligationsRow struct {
 	ReopenedAt   pgtype.Timestamptz
 	ReopenedPaid int64
 	OrderCode    string
+	CustomerID   pgtype.UUID
 }
 
 // Nghĩa vụ mới nhất trước (mã uuidv7 giảm dần), lọc theo trạng thái (NULL: mọi trạng thái) và đơn (NULL: mọi đơn;
@@ -206,6 +209,7 @@ func (q *Queries) ListRefundObligations(ctx context.Context, arg ListRefundOblig
 			&i.ReopenedAt,
 			&i.ReopenedPaid,
 			&i.OrderCode,
+			&i.CustomerID,
 		); err != nil {
 			return nil, err
 		}
@@ -404,6 +408,21 @@ func (q *Queries) RefundObligationCounts(ctx context.Context, sellerID uuid.UUID
 		&i.OpenRemaining,
 	)
 	return i, err
+}
+
+const refundObligationCustomer = `-- name: RefundObligationCustomer :one
+SELECT o.customer_id
+FROM cash.refund_obligations r
+JOIN ord.orders_v o ON o.id = r.order_id
+WHERE r.id = $1
+`
+
+// Khách của đơn của nghĩa vụ (không khóa): bên gọi khóa khách (nhóm 5) trước khi chi (đơn nhóm 7, nghĩa vụ nhóm 9).
+func (q *Queries) RefundObligationCustomer(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, refundObligationCustomer, id)
+	var customer_id uuid.UUID
+	err := row.Scan(&customer_id)
+	return customer_id, err
 }
 
 const refundObligationOrder = `-- name: RefundObligationOrder :one

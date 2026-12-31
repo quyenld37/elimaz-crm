@@ -7692,6 +7692,41 @@ export type RefundObligation = {
     waiveReason?: string;
     createdAt: string;
     version: number;
+    /**
+     * Hồ sơ gốc của khách của đơn, dùng để lưu và xem tài khoản nhận tiền hoàn. Chỉ có ở danh sách, khi hồ sơ còn lưu được tài khoản (chưa xóa, không phải "Khách lẻ")
+     */
+    customerId?: string;
+    bankAccount?: CustomerBankAccount;
+};
+
+/**
+ * Tài khoản nhận tiền hoàn của khách, dạng che (không có số đầy đủ)
+ */
+export type CustomerBankAccount = {
+    bankBin: string;
+    bankName: string;
+    bankLast4: string;
+    accountHolder: string;
+    savedAt: string;
+};
+
+export type CustomerBankAccountFull = {
+    bankBin: string;
+    bankName: string;
+    bankLast4: string;
+    accountHolder: string;
+    savedAt: string;
+    /**
+     * Số tài khoản đầy đủ. Không ghi log, không lưu ở màn hình
+     */
+    bankAccount: string;
+};
+
+export type CustomerBankAccountInput = {
+    bankBin: string;
+    bankName: string;
+    bankAccount: string;
+    accountHolder: string;
 };
 
 export type RefundObligationPage = {
@@ -7702,6 +7737,10 @@ export type RefundObligationPage = {
 export type PayRefundObligationRequest = {
     amount: Money;
     reference?: string;
+    /**
+     * Cách trả; transfer thì phiếu chi giữ ảnh chụp tài khoản nhận tiền hoàn đang lưu của khách (nếu có)
+     */
+    method?: 'transfer' | 'cash';
 };
 
 export type WaiveRefundObligationRequest = {
@@ -19259,6 +19298,72 @@ export type RemoveCustomerIdentityResponses = {
 
 export type RemoveCustomerIdentityResponse = RemoveCustomerIdentityResponses[keyof RemoveCustomerIdentityResponses];
 
+export type PutCustomerBankAccountData = {
+    body: CustomerBankAccountInput;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/customers/{id}/bank-account';
+};
+
+export type PutCustomerBankAccountErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type PutCustomerBankAccountError = PutCustomerBankAccountErrors[keyof PutCustomerBankAccountErrors];
+
+export type PutCustomerBankAccountResponses = {
+    /**
+     * Tài khoản dạng che
+     */
+    200: CustomerBankAccount;
+};
+
+export type PutCustomerBankAccountResponse = PutCustomerBankAccountResponses[keyof PutCustomerBankAccountResponses];
+
+export type RevealCustomerBankAccountData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/customers/{id}/bank-account/reveal';
+};
+
+export type RevealCustomerBankAccountErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type RevealCustomerBankAccountError = RevealCustomerBankAccountErrors[keyof RevealCustomerBankAccountErrors];
+
+export type RevealCustomerBankAccountResponses = {
+    /**
+     * Tài khoản kèm số đầy đủ
+     */
+    200: CustomerBankAccountFull;
+};
+
+export type RevealCustomerBankAccountResponse = RevealCustomerBankAccountResponses[keyof RevealCustomerBankAccountResponses];
+
 export type AddCustomerAddressData = {
     body: CustomerAddressInput;
     headers: {
@@ -24594,6 +24699,39 @@ export type CountRefundObligationsResponses = {
 };
 
 export type CountRefundObligationsResponse = CountRefundObligationsResponses[keyof CountRefundObligationsResponses];
+
+export type PutRefundCustomerBankAccountData = {
+    body: CustomerBankAccountInput;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/refund-obligations/customers/{id}/bank-account';
+};
+
+export type PutRefundCustomerBankAccountErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type PutRefundCustomerBankAccountError = PutRefundCustomerBankAccountErrors[keyof PutRefundCustomerBankAccountErrors];
+
+export type PutRefundCustomerBankAccountResponses = {
+    /**
+     * Tài khoản dạng che
+     */
+    200: CustomerBankAccount;
+};
+
+export type PutRefundCustomerBankAccountResponse = PutRefundCustomerBankAccountResponses[keyof PutRefundCustomerBankAccountResponses];
 
 export type PayRefundObligationData = {
     body: PayRefundObligationRequest;

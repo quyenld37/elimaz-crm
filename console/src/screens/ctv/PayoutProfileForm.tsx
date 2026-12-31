@@ -6,21 +6,20 @@ import { putAffiliatePayoutProfile, type AffiliateDetail, type PayoutProfileInpu
 import { unwrap } from "../../app/errors";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 import {
+  BankField,
   INPUT,
   LockedItems,
   Popup,
   PopupBody,
   PopupError,
   PopupFooter,
-  Suggest,
   TextField,
   useLeaveGuard,
 } from "../../shared/khung";
 import { useAct } from "./AffiliateActions";
-import { BANKS, bankOf, searchBanks } from "../../shared/nganHang";
+import { bankOf } from "../../shared/nganHang";
 
 interface Draft {
   idNumber: string;
@@ -154,35 +153,7 @@ export function PayoutProfileForm({ detail, onClose }: { detail: AffiliateDetail
               }}
             />
           </div>
-          <Field className="gap-1.5" data-invalid={shown.bankBin !== undefined}>
-            <FieldLabel htmlFor="ctv-ngan-hang">Ngân hàng *</FieldLabel>
-            <Suggest
-              id="ctv-ngan-hang"
-              look="select"
-              className={INPUT}
-              placeholder="Gõ tên hoặc mã, VD: VCB"
-              aria-invalid={shown.bankBin !== undefined}
-              disabled={busy}
-              value={draft.bankText}
-              onValue={(bankText) => {
-                set({ bankText, bankBin: "" });
-              }}
-              items={draft.bankBin === "" ? searchBanks(draft.bankText) : BANKS}
-              loading={false}
-              empty="Không có ngân hàng này"
-              itemKey={(b) => b.bin}
-              render={(b) => (
-                <span className="min-w-0">
-                  <span className="block font-semibold">{b.name}</span>
-                  <span className="block text-xs text-foreground-mid">{b.full}</span>
-                </span>
-              )}
-              onPick={(b) => {
-                set({ bankText: b.name, bankBin: b.bin });
-              }}
-            />
-            {shown.bankBin !== undefined && <FieldError>{shown.bankBin}</FieldError>}
-          </Field>
+          <BankField id="ctv-ngan-hang" value={draft} error={shown.bankBin} disabled={busy} onChange={set} />
           <Text
             id="ctv-stk"
             label="Số tài khoản *"
