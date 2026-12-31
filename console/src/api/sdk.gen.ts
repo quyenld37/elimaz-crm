@@ -3338,6 +3338,8 @@ export const restoreOrderFromTransaction = <ThrowOnError extends boolean = false
  * not_order_money: chỉ dòng unmatched, bắt buộc note 5 đến 300 ký tự (thiếu → 422 invalid_input). waiting_more: chỉ dòng
  * underpaid, đơn chưa hủy. duplicate: chỉ dòng possible_duplicate (là khoản trùng, không ghi tiền). acknowledged: chỉ
  * dòng old_code (tiền đã nằm trong đơn).
+ * Dòng underpaid mà đơn (chưa hủy) đã đủ tiền: waiting_more, refund_opened → 409 order_already_paid (dòng như vậy hệ
+ * thống tự đóng với resolution paid_later).
  * version là version của giao dịch người bấm đã đọc: giao dịch vừa đổi (người khác xử lý, hệ thống vừa tự ghi tiền) → 409
  * version_conflict; giao dịch không ở Cần xử lý hay lý do của nó không làm được việc này → 409 invalid_transition.
  *
@@ -3358,7 +3360,7 @@ export const resolveBankTransaction = <ThrowOnError extends boolean = false>(
  * Chuyển thiếu: thu phần còn lại khi giao (TT-7)
  *
  * Chỉ cho dòng underpaid, đơn chưa hủy. Lượt đang chờ của đơn bị hủy, đơn hết chờ chuyển khoản, thu hộ là phần còn phải
- * thu. Đơn đã gửi hãng → 409 cod_locked_by_shipment.
+ * thu. Đơn đã gửi hãng → 409 cod_locked_by_shipment. Đơn đã đủ tiền → 409 order_already_paid.
  * version là version của giao dịch người bấm đã đọc: giao dịch vừa đổi (người khác xử lý, hệ thống vừa tự ghi tiền) → 409
  * version_conflict; giao dịch không ở Cần xử lý hay lý do của nó không làm được việc này → 409 invalid_transition.
  *

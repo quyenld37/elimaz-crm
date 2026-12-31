@@ -15,7 +15,7 @@ import { remaining } from "../don/refundRules";
 import { useOrderAttempt } from "./attemptData";
 import { Line } from "./PayLine";
 import { convertRemainderToCOD, recordBankTransaction, resolveBankTransaction, type BankTxn } from "./txnApi";
-import { NOTE_MAX, refundDoneText, validateNote } from "./reviewRules";
+import { NOTE_MAX, paidLaterWhy, refundDoneText, validateNote } from "./reviewRules";
 import { OrderPart, TxnPopup, Warn, useTxnWrite, type JobProps } from "./TxnPopup";
 
 const LEAVES = "Dòng này rời tab Cần xử lý, vẫn xem được ở Tất cả thanh toán";
@@ -53,7 +53,7 @@ export function RefundDialog({ t, openOrder, onClose, excess = false }: JobProps
     refetchInterval: DEBT_REFRESH,
     queryFn: () => unwrap(listRefundObligations({ query: { orderId, status: "open", limit: 100 } })),
   });
-  const write = useTxnWrite(resolveBankTransaction, "Chưa ghi được khoản hoàn");
+  const write = useTxnWrite(resolveBankTransaction, "Chưa ghi được khoản hoàn", paidLaterWhy);
   const owed = debts.data?.items.reduce((n, d) => n + remaining(d), 0);
   const submit = async () => {
     const r = await write.run({ id: t.id, version: t.version, resolution: "refund_opened" });
@@ -94,7 +94,7 @@ export function RefundDialog({ t, openOrder, onClose, excess = false }: JobProps
 export function WaitDialog({ t, onClose }: JobProps) {
   const q = useOrder(t.orderId ?? "");
   const attempt = useOrderAttempt(t.orderId ?? "").data;
-  const write = useTxnWrite(resolveBankTransaction, "Chưa ghi được");
+  const write = useTxnWrite(resolveBankTransaction, "Chưa ghi được", paidLaterWhy);
   const closed = q.data?.label === "cancelled";
   const submit = async () => {
     const r = await write.run({ id: t.id, version: t.version, resolution: "waiting_more" });
@@ -158,7 +158,7 @@ const ShortOrder = ({ q, children }: { q: ReturnType<typeof useOrder>; children:
 /** Chuyển thiếu: phần còn lại thu khi giao. */
 export function RestToCodDialog({ t, onClose }: JobProps) {
   const q = useOrder(t.orderId ?? "");
-  const write = useTxnWrite(convertRemainderToCOD, "Chưa chuyển được sang COD");
+  const write = useTxnWrite(convertRemainderToCOD, "Chưa chuyển được sang COD", paidLaterWhy);
   const closed = q.data?.label === "cancelled";
   const submit = async () => {
     const r = await write.run({ id: t.id, version: t.version });

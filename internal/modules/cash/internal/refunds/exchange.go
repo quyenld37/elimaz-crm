@@ -276,5 +276,5 @@ func (c Consumer) applyCredit(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID
 		order.Actor{TenantID: tenantID, Type: systemActor}, now); err != nil {
 		return 0, fmt.Errorf("đẩy tổng đã thanh toán về đơn thay thế: %w", err)
 	}
-	return amount, nil
+	return amount, c.paid(ctx, tx, tenantID, orderID)
 }

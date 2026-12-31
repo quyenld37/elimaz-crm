@@ -122,3 +122,54 @@ func bankTxnAttachAndExport(t *testing.T, e *orderAPIEnv, bank *opsBank) {
 		t.Errorf("%d dòng audit xuất tệp, muốn 1", n)
 	}
 }
+
+// Chuyển thiếu rồi chuyển nốt: dòng thiếu tự đóng (paid_later, không có người xác nhận), rời Cần xử lý; audit của hệ thống chỉ có
+// mã, không nội dung chuyển khoản. Dòng thiếu còn treo trên đơn đã đủ tiền: chờ thêm, chuyển sang thu hộ → 409 order_already_paid.
+func TestBankTransactions_AutoCloseUnderpaid(t *testing.T) {
+	t.Parallel()
+	e, bank := newPayOpsEnv(t)
+	v := e.variant(e.shop.Seller, 250000, 5)
+	o := e.mustCreate("ac1", m2Body("confirmed", fullAddr, 0, m2Line(v, 2, 0)))
+	row := e.pulled(bank, "ac2", 200000, "tra truoc mot phan")
+	short := txnAction(e, opsCashier, "ac3", row["id"], "attach", fmt.Sprintf(`{"orderId":%q,"version":%v}`, o["id"], row["version"]))
+	if short["_status"] != float64(http.StatusOK) || short["state"] != "review" || short["reviewReason"] != "underpaid" {
+		t.Fatalf("gắn khoản thiếu: %v", short)
+	}
+	row = e.pulled(bank, "ac4", 300000, "tra not")
+	if got := txnAction(e, opsCashier, "ac5", row["id"], "attach", fmt.Sprintf(`{"orderId":%q,"version":%v}`, o["id"], row["version"])); got["_status"] != float64(http.StatusOK) || got["resolution"] != "attached" {
+		t.Fatalf("gắn phần còn lại: %v", got)
+	}
+	page := mustOK(t, "đọc dòng thiếu", serveAs(e.srv, e.keys, http.MethodGet, fmt.Sprintf("/api/v1/bank-transactions?tab=paid&q=%v", short["providerTxnId"]), opsCashier, "", ""), http.StatusOK)
+	items, _ := page["items"].([]any)
+	if len(items) != 1 {
+		t.Fatalf("tab Đã thanh toán không có dòng tự đóng: %v", page)
+	}
+	closed, _ := items[0].(map[string]any)
+	if _, by := closed["confirmedBy"]; closed["state"] != "resolved" || closed["resolution"] != "paid_later" || by {
+		t.Errorf("dòng thiếu sau khi đơn đủ tiền: %v", closed)
+	}
+	counts := mustOK(t, "số đếm", serveAs(e.srv, e.keys, http.MethodGet, "/api/v1/bank-transactions/counts", opsCashier, "", ""), http.StatusOK)
+	if counts["review"] != float64(0) || counts["paid"] != float64(2) {
+		t.Errorf("số đếm sau khi tự đóng: %v", counts)
+	}
+	if n := e.count(`SELECT count(*) FROM identity.audit_logs WHERE action = 'cash.bank_transaction.auto_close' AND entity_id = $1::text
+		AND actor_type = 'system' AND after ->> 'orderId' = $2::text AND strpos(audit_logs::text, 'tra truoc') = 0
+		AND strpos(audit_logs::text, $3) = 0`, short["id"], o["id"], payAccountNo); n != 1 {
+		t.Errorf("%d dòng audit tự đóng (có mã đơn, không nội dung), muốn 1", n)
+	}
+	if got := txnAction(e, opsCashier, "ac6", short["id"], "resolve", fmt.Sprintf(`{"resolution":"waiting_more","version":%v}`, short["version"])); got["_status"] != float64(http.StatusConflict) || got["error"] != "version_conflict" {
+		t.Errorf("chờ thêm với version cũ sau khi tự đóng: %v", got)
+	}
+
+	// Dòng treo của bản cũ: còn ở Cần xử lý trên đơn đã đủ tiền.
+	e.staff.ExecSQL(t, e.shop.Tenant, `UPDATE cash.bank_transactions SET state = 'review', resolution = NULL, resolved_at = NULL WHERE id = $1`, short["id"])
+	for key, call := range map[string][2]string{
+		"ac7": {"resolve", fmt.Sprintf(`{"resolution":"waiting_more","version":%v}`, closed["version"])},
+		"ac8": {"resolve", fmt.Sprintf(`{"resolution":"refund_opened","version":%v}`, closed["version"])},
+		"ac9": {"convert-to-cod", fmt.Sprintf(`{"version":%v}`, closed["version"])},
+	} {
+		if got := txnAction(e, opsCashier, key, short["id"], call[0], call[1]); got["_status"] != float64(http.StatusConflict) || got["error"] != "order_already_paid" {
+			t.Errorf("%s trên đơn đã đủ tiền: %v", call[0], got)
+		}
+	}
+}

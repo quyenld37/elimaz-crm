@@ -125,10 +125,25 @@ export const refundDoneText = (t: Pick<BankTxn, "resolution">): string | null =>
 /** Máy ghi khoản phải hoàn sau lệnh hủy vài giây: gặp lỗi này thì chờ rồi thử lại được. */
 export const isRefundNotOpen = (e: unknown) => e instanceof ApiError && e.code === "refund_not_open";
 
-export function reviewErrorText(e: unknown): string {
+const isOrderPaid = (e: unknown) => e instanceof ApiError && e.code === "order_already_paid";
+const PAID_LATER = "Đơn đã thu đủ tiền, giao dịch này không còn cần xử lý. Tải lại để xem.";
+
+/** Lệnh của dòng chuyển thiếu bị máy chủ từ chối vì đơn đã thu đủ (dòng đó tự đóng). null: lỗi khác. */
+export const paidLaterWhy = (e: unknown): string | null => (isOrderPaid(e) ? PAID_LATER : null);
+
+/** Dòng đang mở trong hộp đã cũ: chỉ còn tải lại. */
+export const isStale = (e: unknown, reason: ReviewReason | undefined) =>
+  isConflict(e) || (isOrderPaid(e) && reason === "underpaid");
+
+/** Đơn chưa hủy đã thu đủ tiền: dòng chuyển thiếu của nó không còn gì để chờ, thu khi giao hay hoàn. */
+export const orderPaid = (o: OrderMoney & Pick<Order, "label">) =>
+  o.label !== "cancelled" && (o.prepaidTotal ?? 0) >= o.grandTotal;
+
+/** `reason`: lý do của dòng đang xử lý; đơn đã trả đủ có câu riêng cho dòng chuyển thiếu. */
+export function reviewErrorText(e: unknown, reason?: ReviewReason): string {
   if (isConflict(e)) return "Người khác vừa xử lý giao dịch này. Tải lại để xem.";
   if (isRefundNotOpen(e)) return "Đơn chưa có khoản phải hoàn nào đang mở. Chờ vài giây rồi bấm lại";
-  if (e instanceof ApiError && e.code === "order_already_paid") return "Đơn đã trả đủ, không gắn thêm được";
+  if (isOrderPaid(e)) return reason === "underpaid" ? PAID_LATER : "Đơn đã trả đủ, không gắn thêm được";
   return errorMessage(e);
 }
 

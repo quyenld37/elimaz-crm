@@ -78,6 +78,43 @@ func (q *Queries) BankTxnVisibleToCaller(ctx context.Context, id uuid.UUID) (boo
 	return visible, err
 }
 
+const closeUnderpaidOfOrder = `-- name: CloseUnderpaidOfOrder :many
+UPDATE cash.bank_transactions
+SET state       = 'resolved',
+    resolution  = 'paid_later',
+    resolved_at = $1::timestamptz,
+    version     = version + 1
+WHERE order_id = $2::uuid AND state = 'review' AND review_reason = 'underpaid'
+RETURNING id
+`
+
+type CloseUnderpaidOfOrderParams struct {
+	Now     time.Time
+	OrderID uuid.UUID
+}
+
+// Đơn order_id vừa đủ tiền (bên gọi đang giữ khóa đơn, ADR-46 nhóm 7): mọi dòng chuyển thiếu còn ở Cần xử lý của đơn tự đóng
+// với paid_later, không có người đóng (hệ thống). version tăng để lệnh xử lý tay đang mở nhận 409. Index bank_transactions_order.
+func (q *Queries) CloseUnderpaidOfOrder(ctx context.Context, arg CloseUnderpaidOfOrderParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, closeUnderpaidOfOrder, arg.Now, arg.OrderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countBankTxnRows = `-- name: CountBankTxnRows :one
 WITH rows AS (
     SELECT b.id, b.occurred_at AS at, b.amount, b.state, COALESCE(b.resolution, '')::text AS resolution, b.order_id,
@@ -95,7 +132,8 @@ WITH rows AS (
 SELECT count(*)                                    AS total,
        count(*) FILTER (WHERE r.state = 'waiting') AS waiting,
        count(*) FILTER (WHERE r.state = 'matched' OR (r.state = 'resolved'
-                              AND r.resolution IN ('attached', 'order_restored', 'to_cod', 'acknowledged'))) AS paid,
+                              AND r.resolution IN ('attached', 'order_restored', 'to_cod', 'acknowledged',
+                                                   'paid_later'))) AS paid,
        count(*) FILTER (WHERE r.state = 'review')  AS review
 FROM rows AS r
 LEFT JOIN ord.orders_v AS o ON o.id = r.order_id
@@ -301,7 +339,7 @@ WITH rows AS (
     WHERE $12::text <> 'waiting'
       AND ($12::text <> 'review' OR b.state = 'review')
       AND ($12::text <> 'paid' OR b.state = 'matched'
-           OR (b.state = 'resolved' AND b.resolution IN ('attached', 'order_restored', 'to_cod', 'acknowledged')))
+           OR (b.state = 'resolved' AND b.resolution IN ('attached', 'order_restored', 'to_cod', 'acknowledged', 'paid_later')))
     UNION ALL
     SELECT p.id, p.created_at AS at, p.amount, 'attempt'::text AS kind, 'waiting'::text AS state, ''::text AS review_reason,
            ''::text AS resolution, p.order_id, ''::text AS provider_txn_id, ''::text AS content, ''::text AS payer_account,

@@ -26,7 +26,7 @@ func (m *Module) paymentsInbound() []webhooks.InboundHandler {
 
 // paymentsConsumers: consumer cash_refunds (mở nghĩa vụ hoàn theo sự kiện đơn, cấn trừ đổi hàng qua order.Writer).
 func (m *Module) paymentsConsumers() []events.Consumer {
-	return []events.Consumer{refunds.Consumer{Orders: m.Service.orderWriter(), Now: m.d.Now}}
+	return []events.Consumer{refunds.Consumer{Orders: m.Service.orderWriter(), Now: m.d.Now, Paid: m.Service.closeUnderpaidIfPaid}}
 }
 
 // paymentsSchedules: lịch cash.expire_attempts (30 giây) và cash.poll_bank (60 giây), theo tenant, khi có database.

@@ -107,6 +107,17 @@ SET state        = 'resolved',
 WHERE id = @id AND state = 'review'
 RETURNING *;
 
+-- name: CloseUnderpaidOfOrder :many
+-- Đơn order_id vừa đủ tiền (bên gọi đang giữ khóa đơn, ADR-46 nhóm 7): mọi dòng chuyển thiếu còn ở Cần xử lý của đơn tự đóng
+-- với paid_later, không có người đóng (hệ thống). version tăng để lệnh xử lý tay đang mở nhận 409. Index bank_transactions_order.
+UPDATE cash.bank_transactions
+SET state       = 'resolved',
+    resolution  = 'paid_later',
+    resolved_at = @now::timestamptz,
+    version     = version + 1
+WHERE order_id = @order_id::uuid AND state = 'review' AND review_reason = 'underpaid'
+RETURNING id;
+
 -- name: SetBankTransactionOrder :one
 -- Gắn dòng không khớp vào đơn sau khi đã ghi phiếu thu (đã khóa, đã kiểm version). state resolved thì resolution là attached;
 -- còn lệch thì ở lại Cần xử lý với lý do mới.
@@ -149,7 +160,7 @@ WITH rows AS (
     WHERE @tab::text <> 'waiting'
       AND (@tab::text <> 'review' OR b.state = 'review')
       AND (@tab::text <> 'paid' OR b.state = 'matched'
-           OR (b.state = 'resolved' AND b.resolution IN ('attached', 'order_restored', 'to_cod', 'acknowledged')))
+           OR (b.state = 'resolved' AND b.resolution IN ('attached', 'order_restored', 'to_cod', 'acknowledged', 'paid_later')))
     UNION ALL
     SELECT p.id, p.created_at AS at, p.amount, 'attempt'::text AS kind, 'waiting'::text AS state, ''::text AS review_reason,
            ''::text AS resolution, p.order_id, ''::text AS provider_txn_id, ''::text AS content, ''::text AS payer_account,
@@ -196,7 +207,8 @@ WITH rows AS (
 SELECT count(*)                                    AS total,
        count(*) FILTER (WHERE r.state = 'waiting') AS waiting,
        count(*) FILTER (WHERE r.state = 'matched' OR (r.state = 'resolved'
-                              AND r.resolution IN ('attached', 'order_restored', 'to_cod', 'acknowledged'))) AS paid,
+                              AND r.resolution IN ('attached', 'order_restored', 'to_cod', 'acknowledged',
+                                                   'paid_later'))) AS paid,
        count(*) FILTER (WHERE r.state = 'review')  AS review
 FROM rows AS r
 LEFT JOIN ord.orders_v AS o ON o.id = r.order_id

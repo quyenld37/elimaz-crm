@@ -40,8 +40,9 @@ type refundKey struct {
 	source string
 }
 
-// resync tính lại ba khoản order_excess, partial_delivery, exchange của đơn id theo tình trạng hiện tại. Gọi lại bao nhiêu lần cũng ra
-// cùng kết quả, nên sự kiện tới muộn hay giao lại không sao.
+// resync tính lại ba khoản order_excess, partial_delivery, exchange của đơn id theo tình trạng hiện tại, rồi báo Paid (đơn vừa
+// đổi tổng hay tiền: đủ tiền thì dòng chuyển thiếu của nó tự đóng). Gọi lại bao nhiêu lần cũng ra cùng kết quả, nên sự kiện tới
+// muộn hay giao lại không sao.
 func (c Consumer) resync(ctx context.Context, tx pgx.Tx, tenantID, id uuid.UUID) error {
 	q := store.New(tx)
 	snap, err := lockOrder(ctx, tx, q, id)
@@ -57,7 +58,10 @@ func (c Consumer) resync(ctx context.Context, tx pgx.Tx, tenantID, id uuid.UUID)
 	if err := syncPartial(ctx, q, snap, c.now()); err != nil {
 		return err
 	}
-	return syncExchange(ctx, q, snap, c.now())
+	if err := syncExchange(ctx, q, snap, c.now()); err != nil {
+		return err
+	}
+	return c.paid(ctx, tx, tenantID, id)
 }
 
 // applyLatePaid đẩy về đơn snap (đã khóa) số tiền về lúc đơn đang ở hãng, khi vận đơn đã gỡ mà đơn vẫn đi tiếp: lúc tiền về thu

@@ -13,7 +13,7 @@ import { useOrder } from "../don/orderData";
 import { ReasonDialog } from "../don/ReasonDialog";
 import { resolveBankTransaction, type BankTxn } from "./txnApi";
 import { RefundDialog, refundToast } from "./ResolveDialog";
-import { isRefundNotOpen, reviewErrorText } from "./reviewRules";
+import { isRefundNotOpen, orderPaid, reviewErrorText } from "./reviewRules";
 import { OrderPart, TxnPopup, Warn, reloadTxn, type JobProps } from "./TxnPopup";
 
 const TRIES = 5;
@@ -26,7 +26,9 @@ export function CancelRefundDialog(p: JobProps) {
   if (opened === undefined && q.data !== undefined) setOpened(q.data);
   // Đơn đã hủy sẵn (quá hạn, hay lần trước mới xong một nửa): chỉ còn phần hoàn tiền.
   if (opened?.label === "cancelled") return <RefundDialog {...p} />;
-  if (opened !== undefined && opened.currentShipmentId === undefined) {
+  // Đơn vừa thu đủ ở chỗ khác (khách chuyển nốt): không hủy đơn theo một dòng đã cũ.
+  const paid = q.data !== undefined && orderPaid(q.data);
+  if (opened !== undefined && opened.currentShipmentId === undefined && !paid) {
     // Đơn vừa đổi ở chỗ khác thì lấy version mới; đơn đã hủy (do chính hộp này) thì không cần nữa.
     return <CancelForm {...p} o={q.data === undefined || q.data.label === "cancelled" ? opened : q.data} />;
   }
@@ -45,7 +47,13 @@ export function CancelRefundDialog(p: JobProps) {
       onConfirm={p.onClose}
     >
       <OrderPart q={q}>
-        {() => <Warn>Đơn đã gửi hãng. Mở đơn, báo hãng hủy trước, rồi quay lại hoàn tiền.</Warn>}
+        {() => (
+          <Warn>
+            {paid
+              ? "Đơn đã thu đủ tiền, giao dịch này không còn cần xử lý. Đóng hộp rồi tải lại danh sách."
+              : "Đơn đã gửi hãng. Mở đơn, báo hãng hủy trước, rồi quay lại hoàn tiền."}
+          </Warn>
+        )}
       </OrderPart>
     </TxnPopup>
   );
@@ -72,7 +80,7 @@ function CancelForm({ t, o, openOrder, onClose }: JobProps & { o: Order }) {
     for (let i = 1; ; i++) {
       const r = await resolve.run({ id: t.id, version: t.version, resolution: "refund_opened" });
       if (r.ok) return r.data;
-      if (!isRefundNotOpen(r.error) || i === TRIES) return `Đơn đã hủy. ${reviewErrorText(r.error)}`;
+      if (!isRefundNotOpen(r.error) || i === TRIES) return `Đơn đã hủy. ${reviewErrorText(r.error, t.reviewReason)}`;
       await new Promise((done) => setTimeout(done, WAIT_MS));
       if (abort.current.signal.aborted) return "";
     }

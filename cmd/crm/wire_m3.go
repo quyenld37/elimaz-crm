@@ -82,6 +82,7 @@ func wireM3(role config.Role, cfg config.Config, d m3Deps) (m3Parts, error) {
 			cash.ProviderSePay: sepay.NewClient(sepay.ClientOptions{BaseURL: cfg.SePayAPIBaseURL, Logger: d.Logger}),
 		},
 		HooksBaseURL: cfg.HooksPublicBaseURL, Alerter: d.Alerter,
+		Audit: httpapi.RecordCashAudit, // tự đóng dòng chuyển thiếu khi đơn đủ tiền
 	})
 	ful := fulfillment.New(fulfillment.Deps{
 		DB: d.DB, Queue: queue.NewQueue(), Bus: d.Bus, Events: d.Events, Carriers: reg, Keys: keys, Metrics: d.Metrics,

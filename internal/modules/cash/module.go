@@ -38,6 +38,8 @@ type Deps struct {
 	// HooksBaseURL là gốc công khai của /hooks (HOOKS_PUBLIC_BASE_URL, không có "/" cuối) để dựng địa chỉ webhook của tài
 	// khoản nhà cung cấp; rỗng: chỉ trả đường dẫn.
 	HooksBaseURL string
+	// Audit ghi dòng audit cho việc hệ thống tự làm trong transaction của bên gọi (tự đóng dòng chuyển thiếu); nil: không ghi.
+	Audit AuditFunc
 	// Now là đồng hồ (nil: time.Now).
 	Now func() time.Time
 }
