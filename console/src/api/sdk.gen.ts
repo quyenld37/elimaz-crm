@@ -8986,7 +8986,7 @@ export const renderReplyTemplate = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Hội thoại cần nhắn lại: nhân viên nói sau cùng, khách im quá afterHours, cửa sổ 24 giờ còn ít nhất 5 phút (Task 168)
+ * Hội thoại cần nhắn lại: nhân viên nói sau cùng, khách im quá afterHours, cửa sổ gửi của trang (Facebook 24 giờ, Zalo OA 48 giờ) còn ít nhất 5 phút, chưa lên đơn, không có đơn nháp hay nhắc việc (Task 168)
  */
 export const listFollowUps = <ThrowOnError extends boolean = false>(
   options?: Options<ListFollowUpsData, ThrowOnError>,

@@ -2,21 +2,21 @@
 
 -- name: InsertReplyTemplate :one
 INSERT INTO conversation.reply_templates (tenant_id, channel_account_id, shortcut, title, body, attachment_file_id,
-                                          quick_replies, created_by)
+                                          quick_replies, image_file_ids, created_by)
 VALUES (current_setting('app.tenant_id')::uuid, sqlc.narg(channel_account_id), @shortcut, @title, @body,
-        sqlc.narg(attachment_file_id), @quick_replies, @created_by)
-RETURNING id, channel_account_id, shortcut, title, body, attachment_file_id, quick_replies, version, created_at;
+        sqlc.narg(attachment_file_id), @quick_replies, @image_file_ids::uuid[], @created_by)
+RETURNING id, channel_account_id, shortcut, title, body, attachment_file_id, quick_replies, image_file_ids, version, created_at;
 
 -- name: GetReplyTemplate :one
 -- Mẫu còn sống id (không khóa).
-SELECT id, channel_account_id, shortcut, title, body, attachment_file_id, quick_replies, version, created_at
+SELECT id, channel_account_id, shortcut, title, body, attachment_file_id, quick_replies, image_file_ids, version, created_at
 FROM conversation.reply_templates
 WHERE id = @id
   AND deleted_at IS NULL;
 
 -- name: LockReplyTemplate :one
 -- Khóa mẫu còn sống id trước khi sửa, xóa (so version ở Go).
-SELECT id, channel_account_id, shortcut, title, body, attachment_file_id, quick_replies, version, created_at
+SELECT id, channel_account_id, shortcut, title, body, attachment_file_id, quick_replies, image_file_ids, version, created_at
 FROM conversation.reply_templates
 WHERE id = @id
   AND deleted_at IS NULL
@@ -25,10 +25,10 @@ FOR UPDATE;
 -- name: UpdateReplyTemplate :one
 UPDATE conversation.reply_templates
 SET channel_account_id = sqlc.narg(channel_account_id), shortcut = @shortcut, title = @title, body = @body,
-    attachment_file_id = sqlc.narg(attachment_file_id), quick_replies = @quick_replies, version = version + 1,
-    updated_at = now()
+    attachment_file_id = sqlc.narg(attachment_file_id), quick_replies = @quick_replies,
+    image_file_ids = @image_file_ids::uuid[], version = version + 1, updated_at = now()
 WHERE id = @id
-RETURNING id, channel_account_id, shortcut, title, body, attachment_file_id, quick_replies, version, created_at;
+RETURNING id, channel_account_id, shortcut, title, body, attachment_file_id, quick_replies, image_file_ids, version, created_at;
 
 -- name: SoftDeleteReplyTemplate :execrows
 UPDATE conversation.reply_templates
@@ -39,7 +39,7 @@ WHERE id = @id
 -- name: ListReplyTemplates :many
 -- Mẫu còn sống dùng được ở các Page @pages (mẫu chung luôn có; @all_pages: mọi mẫu của Page), phím tắt hay tiêu đề
 -- bắt đầu bằng @prefix (rỗng = mọi mẫu, không phân biệt hoa thường), theo phím tắt.
-SELECT id, channel_account_id, shortcut, title, body, attachment_file_id, quick_replies, version, created_at
+SELECT id, channel_account_id, shortcut, title, body, attachment_file_id, quick_replies, image_file_ids, version, created_at
 FROM conversation.reply_templates
 WHERE deleted_at IS NULL
   AND (channel_account_id IS NULL OR @all_pages::boolean OR channel_account_id = ANY(@pages::uuid[]))

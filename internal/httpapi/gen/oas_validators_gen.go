@@ -16152,6 +16152,25 @@ func (s *CreateReplyTemplateRequest) Validate() error {
 		})
 	}
 	if err := func() error {
+		if s.ImageFileIds == nil {
+			return nil // optional
+		}
+		if err := (validate.Array{
+			MinLength:    0,
+			MinLengthSet: false,
+			MaxLength:    5,
+			MaxLengthSet: true,
+		}).ValidateLength(len(s.ImageFileIds)); err != nil {
+			return errors.Wrap(err, "array")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "imageFileIds",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if s.QuickReplies == nil {
 			return nil // optional
 		}
@@ -50534,6 +50553,25 @@ func (s *UpdateReplyTemplateRequest) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "body",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.ImageFileIds == nil {
+			return nil // optional
+		}
+		if err := (validate.Array{
+			MinLength:    0,
+			MinLengthSet: false,
+			MaxLength:    5,
+			MaxLengthSet: true,
+		}).ValidateLength(len(s.ImageFileIds)); err != nil {
+			return errors.Wrap(err, "array")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "imageFileIds",
 			Error: err,
 		})
 	}

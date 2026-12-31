@@ -2,6 +2,7 @@ package channel_test
 
 import (
 	"testing"
+	"time"
 
 	"elimaz.com.vn/crm/internal/modules/channel"
 )
@@ -29,6 +30,18 @@ func TestPlatformOf(t *testing.T) {
 	} {
 		if got := channel.PlatformOf(c.key, c.id); got != c.want {
 			t.Errorf("PlatformOf(%q, %q) = %q, muốn %q", c.key, c.id, got, c.want)
+		}
+	}
+}
+
+// Cửa sổ gửi: Zalo OA 48 giờ, nền tảng khác 24 giờ.
+func TestMessageWindow(t *testing.T) {
+	t.Parallel()
+	for p, want := range map[channel.Platform]time.Duration{
+		channel.PlatformZalo: 48 * time.Hour, channel.PlatformFacebook: 24 * time.Hour, channel.PlatformOther: 24 * time.Hour,
+	} {
+		if got := channel.MessageWindow(p); got != want {
+			t.Errorf("MessageWindow(%s) = %v, muốn %v", p, got, want)
 		}
 	}
 }

@@ -15,6 +15,7 @@ import {
 } from "../../../api";
 import { ApiError, unwrap } from "../../../app/errors";
 import { outcomeUnknown, useWriteAction } from "../../../app/idempotency";
+import { queryKey } from "../../../app/queryClient";
 import { drafts, type Outgoing } from "./drafts";
 import {
   idem,
@@ -36,6 +37,7 @@ async function post(_key: string, o: Outgoing): Promise<ChatMessage> {
     const { mediaId } = await unwrap(uploadConversationMedia({ path, body: o.media.blob, headers }));
     return unwrap(sendMessage({ path, body: { mediaId }, headers: idem(o.media.sendKey) }));
   }
+  if (o.image !== undefined) return unwrap(sendMessage({ path, body: { attachmentFileId: o.image.fileId }, headers }));
   if (o.box === "note") return unwrap(addConversationNote({ path, body: { text: o.text }, headers }));
   if (o.commentId === undefined) return unwrap(sendMessage({ path, body: { text: o.text }, headers }));
   const body = { commentMessageId: o.commentId, text: o.text };
@@ -61,7 +63,8 @@ function Sender({ conversationId }: { conversationId: string }) {
   useEffect(() => {
     if (next === undefined) return;
     const deliver = async () => {
-      const { key, media } = next;
+      const { key } = next;
+      const picture = next.media !== undefined || next.image !== undefined;
       drafts.mark(key, { phase: "sending" });
       const r = await run(next);
       if (r.ok) {
@@ -83,14 +86,17 @@ function Sender({ conversationId }: { conversationId: string }) {
             },
           });
         }
-        if (media !== undefined && next.text !== "") drafts.mark(key, { phase: "waiting", messageId: r.data.id });
-        else drafts.done(key);
+        if (picture && (next.text !== "" || next.batch !== undefined))
+          drafts.mark(key, { phase: "waiting", messageId: r.data.id });
+        else drafts.sent(key);
       } else {
         const refused = r.error instanceof ApiError && !outcomeUnknown(r.error);
         drafts.mark(key, refused ? { phase: "failed", why: sendErrorText(r.error) } : { phase: "unknown" });
         drafts.releaseText(key);
       }
       refreshConversation(qc, conversationId);
+      // Vừa nhắn thì khách này không còn là "chưa trả lời" nữa.
+      if (r.ok && next.box === "reply") void qc.invalidateQueries({ queryKey: queryKey("conversation.followups") });
     };
     // Chờ một nhịp: StrictMode gắn, gỡ, gắn lại thì chỉ lần cuối gửi.
     const t = setTimeout(() => void deliver(), 0);
@@ -99,7 +105,7 @@ function Sender({ conversationId }: { conversationId: string }) {
     };
   }, [next, run, qc, conversationId, navigate]);
 
-  // Có chữ đi kèm ảnh: chờ ảnh tới khách rồi mới gửi chữ (máy chủ không giữ thứ tự hai tin).
+  // Còn ảnh hay chữ đi sau: chờ ảnh này tới khách rồi mới gửi tiếp (máy chủ không giữ thứ tự hai tin).
   const page = useQuery({
     ...latestMessagesQuery(conversationId),
     enabled: waiting !== undefined,

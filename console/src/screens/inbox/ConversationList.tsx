@@ -11,10 +11,12 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { EmptyBlock, ErrorBlock, LockedItems, usePerms } from "../../shared/khung";
+import { EmptyBlock, ErrorBlock, usePerms } from "../../shared/khung";
 import { useRealtimeState } from "../../shell/realtimeState";
 import { ConversationRow } from "./ConversationRow";
 import { FilterChips, FilterButton } from "./FilterPanel";
+import { FollowUps, useFollowUps } from "./FollowUps";
+import { FOLLOW_UP_LIMIT } from "./followUpRules";
 import type { InboxFilterState } from "./InboxScreen";
 import {
   DEFAULT_FILTERS,
@@ -46,6 +48,10 @@ export interface ListProps {
 
 export function ConversationList({ state, platform, accounts, selected }: ListProps) {
   const { filters, set } = state;
+  const [quiet, setQuiet] = useState(false);
+  const pageIds = filters.page === "" ? pagesOf(accounts ?? [], platform) : [filters.page];
+  const followUps = useFollowUps(filters.page, quiet);
+  const count = followUps.list.data?.items.filter((i) => pageIds.includes(i.pageId)).length;
   return (
     <>
       <div className="flex flex-col gap-2 border-b p-3">
@@ -56,9 +62,30 @@ export function ConversationList({ state, platform, accounts, selected }: ListPr
         </div>
         <FilterChips filters={filters} accounts={accounts ?? []} onChange={set} />
         <QuickTabs filters={filters} onChange={set} />
-        <LockedItems items={["Khách chưa trả lời"]} />
+        <Button
+          size="sm"
+          variant={quiet ? "default" : "outline"}
+          className="self-start max-md:h-11"
+          aria-pressed={quiet}
+          onClick={() => {
+            setQuiet(!quiet);
+          }}
+        >
+          Khách chưa trả lời{" "}
+          {count !== undefined && (
+            <span className="tabular-nums">
+              {count}
+              {/* Máy chủ cắt ở mức này trên mọi trang: có thể còn nữa. */}
+              {followUps.list.data?.items.length === FOLLOW_UP_LIMIT && "+"}
+            </span>
+          )}
+        </Button>
       </div>
-      <Rows state={state} platform={platform} accounts={accounts} selected={selected} />
+      {quiet ? (
+        <FollowUps state={followUps} accounts={accounts ?? []} pageIds={pageIds} search={state.search} />
+      ) : (
+        <Rows state={state} platform={platform} accounts={accounts} selected={selected} />
+      )}
     </>
   );
 }

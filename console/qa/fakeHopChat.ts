@@ -2,7 +2,13 @@
 // /api/v1/gia/hop-chat đổi số hội thoại (0, 5, 200), bơm tin mới, làm hỏng page, cắt kênh realtime, đổi kiểu gửi tin, cho
 // đồng nghiệp cùng mở. Nội dung tin: fakeTinNhan.ts. Chỉ dev server nạp tệp này, bản dựng không có.
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { ChannelAccount, ChatPostRef, ConversationSummary, ConversationTag } from "../src/api/index.ts";
+import type {
+  ChannelAccount,
+  ChatPostRef,
+  ConversationSummary,
+  ConversationTag,
+  FollowUpItem,
+} from "../src/api/index.ts";
 import { platformOf } from "../src/screens/inbox/platform.ts";
 import { BIG_CUSTOMER, NEW_CUSTOMER, TAKEN_PHONE, createSidePanel } from "./fakeKhungPhai.ts";
 import { createChannels } from "./fakeKenh.ts";
@@ -186,6 +192,7 @@ const messages = createMessages({
   caseOf: (cid) => state.rows.findIndex((r) => r.c.id === cid),
   page: (pid) => PAGES.find((p) => p.id === pid),
   signal,
+  photo: (fileId) => templates.photo(fileId),
   lacks: (p) => without.includes(p),
   hasMedia: (pid) => PAGES.find((p) => p.id === pid)?.features?.mediaUpload === true,
   inboxOf: (c) => {
@@ -511,6 +518,34 @@ function list(q: URLSearchParams) {
   return from + limit < all.length ? { items, nextCursor: String(from + limit) } : { items };
 }
 
+/** Khách im sau tin cuối của shop, còn trong hạn gửi (Zalo 48 giờ, còn lại 24 giờ), sắp hết hạn trước. */
+function followUps(q: URLSearchParams): FollowUpItem[] {
+  const now = Date.now();
+  const hour = 3_600_000;
+  const quietAfter = Number(q.get("afterHours") ?? "3") * hour;
+  return state.rows
+    .flatMap(({ c }): FollowUpItem[] => {
+      if (c.kind !== "inbox" || c.status === "done" || c.lastDirection !== "out") return [];
+      if (q.has("pageId") && q.get("pageId") !== c.pageId) return [];
+      const page = PAGES.find((p) => p.id === c.pageId);
+      const staff = Date.parse(c.lastMessageAt);
+      const ends = staff - 10 * 60_000 + (page !== undefined && platformOf(page) === "zalo" ? 48 : 24) * hour;
+      if (now - staff < quietAfter || ends - now < 5 * 60_000) return [];
+      return [
+        {
+          conversationId: c.id,
+          pageId: c.pageId,
+          customer: c.customer,
+          lastStaffMessageAt: c.lastMessageAt,
+          lastStaffSnippet: c.lastSnippet ?? "",
+          windowEndsAt: new Date(ends).toISOString(),
+        },
+      ];
+    })
+    .sort((a, b) => a.windowEndsAt.localeCompare(b.windowEndsAt))
+    .slice(0, Number(q.get("limit") ?? "50"));
+}
+
 function read(url: URL): unknown {
   const pages = state.noPages
     ? []
@@ -529,6 +564,7 @@ function read(url: URL): unknown {
       unassigned: open.filter((c) => c.assignee === undefined).length,
     };
   }
+  if (path === "/api/v1/follow-ups") return { items: followUps(url.searchParams) };
   if (path === "/api/v1/channels") return { items: pages };
   if (/^\/api\/v1\/channels\/[^/]+\/assignable-users$/u.test(path)) return { items: ASSIGNABLE };
   return undefined;

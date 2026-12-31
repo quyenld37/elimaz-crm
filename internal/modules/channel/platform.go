@@ -1,6 +1,9 @@
 package channel
 
-import "strings"
+import (
+	"strings"
+	"time"
+)
 
 // Platform là nền tảng gốc của một tài khoản kênh (một page Pancake có thể là Facebook, Zalo, TikTok…).
 type Platform string
@@ -54,6 +57,24 @@ func PlatformOf(channelKey, externalID string) Platform {
 		}
 	}
 	return PlatformOther
+}
+
+// Cửa sổ gửi sau tin cuối của khách. Facebook (Pancake gửi tiếp qua Graph API nên luật Meta vẫn áp) và nền tảng chưa thử
+// riêng: 24 giờ. Zalo OA: 48 giờ, phần miễn phí của tin Tư vấn (chủ shop chốt 31/12/2026); Zalo còn cho gửi tới 7 ngày
+// nhưng trừ hạn mức gói rồi tính phí nên CRM không mở.
+const (
+	StandardWindow = 24 * time.Hour
+	ZaloWindow     = 48 * time.Hour
+)
+
+// MessageWindow trả cửa sổ gửi tin thường của nền tảng p.
+func MessageWindow(p Platform) time.Duration {
+	switch p {
+	case PlatformZalo:
+		return ZaloWindow
+	default:
+		return StandardWindow
+	}
 }
 
 // ZaloUser trả mã OA và mã khách của OA cho người nhắn userID của tài khoản Zalo OA, để khách tới qua Pancake và qua

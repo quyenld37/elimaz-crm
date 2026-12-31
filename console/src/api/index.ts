@@ -3963,6 +3963,7 @@ export type {
   ReplyOrderRequestResponses,
   ReplyTemplate,
   ReplyTemplateId,
+  ReplyTemplateImage,
   ReplyTemplateList,
   ReplyToCommentData,
   ReplyToCommentError,
