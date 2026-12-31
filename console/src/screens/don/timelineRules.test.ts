@@ -121,10 +121,10 @@ it("đơn web chuyển khoản, giao xong: có mục gửi hãng, tên người 
   ]);
 });
 
-it("gửi hãng: hãng chưa nhận thì chưa có trạng thái; shop tự giao không ghi là gửi hãng", () => {
+it("gửi hãng: hãng chưa nhận thì nói rõ; shop tự giao không ghi là gửi hãng", () => {
   expect(one("shipment", { shipmentCode: "E1", step: "created", carrierKey: "spx" })).toMatchObject({
     action: "Gửi đơn sang HVC",
-    change: null,
+    change: "Hãng chưa nhận",
   });
   expect(
     one("shipment", { shipmentCode: "E1", step: "created", carrierKey: "self", status: "awaiting_pickup" }),
@@ -132,7 +132,9 @@ it("gửi hãng: hãng chưa nhận thì chưa có trạng thái; shop tự giao
 });
 
 it("hành trình: bắt đầu từ lúc gửi sang hãng; hãng chưa nhận thì chưa có", () => {
-  const ship = { id: "s1", createdAt: at, createState: "created" as const };
+  const ship = { id: "s1", createdAt: at, createState: "created" as const, carrierKey: "spx" };
   expect(journeySteps([], ship)).toEqual([{ key: "s1", at, text: "Đã gửi sang hãng" }]);
+  expect(journeySteps([], { ...ship, createState: "manual" })).toHaveLength(1);
+  expect(journeySteps([], { ...ship, createState: "manual", carrierKey: "self" })).toEqual([]);
   expect(journeySteps([], { ...ship, createState: "pending" })).toEqual([]);
 });

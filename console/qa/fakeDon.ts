@@ -1925,7 +1925,9 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
       case "events": {
         // Chỉ chặng của vận đơn này: đơn gửi lại lần hai không lẫn chặng của vận đơn cũ.
         const all = r.timeline
-          .filter((t) => t.kind === "shipment" && obj(t.summary).shipmentCode === s.code)
+          .filter(
+            (t) => t.kind === "shipment" && obj(t.summary).shipmentCode === s.code && obj(t.summary).step !== "created",
+          )
           .map((t) => ({
             id: t.refId,
             occurredAt: t.at,

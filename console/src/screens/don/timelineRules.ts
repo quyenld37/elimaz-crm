@@ -67,7 +67,7 @@ function rowOf(t: TimelineItem, before: string | undefined, manyShipments: boole
       const code = manyShipments && s.shipmentCode !== undefined ? `Vận đơn ${s.shipmentCode}` : "";
       return {
         action: own ? "Shop tự giao" : "Gửi đơn sang HVC",
-        change: status === "" ? null : status,
+        change: status === "" ? "Hãng chưa nhận" : status,
         detail: [own ? "" : carrier, code].filter((x) => x !== "").join(" · ") || null,
       };
     }
@@ -159,7 +159,7 @@ export interface JourneyStep {
  */
 export function journeySteps(
   events: readonly ShipmentEvent[],
-  shipment?: Pick<Shipment, "id" | "createdAt" | "createState">,
+  shipment?: Pick<Shipment, "id" | "createdAt" | "createState" | "carrierKey">,
 ): JourneyStep[] {
   const steps = events
     .flatMap((e) =>
@@ -168,7 +168,10 @@ export function journeySteps(
         : [{ key: e.id ?? `${e.occurredAt}-${e.status}`, at: e.occurredAt, text: SHIP_TEXT[e.status] }],
     )
     .sort((x, y) => y.at.localeCompare(x.at));
-  return shipment?.createState === "created"
+  // Vận đơn nhập mã tay cũng là đã gửi hãng; shop tự giao thì không.
+  const sent =
+    shipment?.createState === "created" || (shipment?.createState === "manual" && shipment.carrierKey !== "self");
+  return shipment !== undefined && sent
     ? [...steps, { key: shipment.id, at: shipment.createdAt, text: "Đã gửi sang hãng" }]
     : steps;
 }
