@@ -92,7 +92,7 @@ func OnInboxMessage(ctx context.Context, tx pgx.Tx, d deps.Deps, msgID uuid.UUID
 	_, err = Run(ctx, tx, d, rule, t, func(ctx context.Context, tx pgx.Tx) (uuid.UUID, error) {
 		if strings.Contains(c.Text, "{"+templates.VarCustomerName+"}") {
 			id, _, err := d.Queue.Enqueue(ctx, tx, greetKind(), queue.NewJob{
-				TenantID: &t.Account.TenantID, Payload: greetPayload{ConversationID: t.ConversationID},
+				TenantID: &t.Account.TenantID, Payload: preparePayload{ConversationID: t.ConversationID},
 				DedupeKey: t.ConversationID.String(), RunAt: d.Clock()().Add(greetNameWait),
 			})
 			return id, err //nolint:wrapcheck // queue đã bọc
@@ -121,11 +121,6 @@ const KindPrepareGreeting = "task.conversation.greeting"
 // ngay thì khách mới luôn chỉ có tên tạm. Quá giờ chưa có tên → gọi là "bạn".
 const greetNameWait = 10 * time.Second
 
-// greetPayload là payload của việc hẹn: chỉ mã hội thoại (không nội dung).
-type greetPayload struct {
-	ConversationID uuid.UUID `json:"conversationId"`
-}
-
 func greetKind() queue.Kind { return prepareKindOf(KindPrepareGreeting) }
 
 // greetHandler là việc hẹn gửi tin chào: đọc lại quy tắc (vừa tắt hay sửa hỏng → dropped), điền biến, ghi tin và lệnh gửi qua
@@ -136,11 +131,7 @@ func (greetHandler) Kind() queue.Kind { return greetKind() }
 
 // Handle chạy việc hẹn j (xem greetHandler).
 func (h greetHandler) Handle(ctx context.Context, j queue.Job, tx pgx.Tx) (json.RawMessage, error) {
-	var p greetPayload
-	if err := json.Unmarshal(j.Payload, &p); err != nil || p.ConversationID == uuid.Nil {
-		return nil, fmt.Errorf("%w: payload việc hẹn gửi tin chào", queue.ErrPermanent)
-	}
-	return nil, continueRun(ctx, tx, j.ID, func() (Outcome, uuid.UUID, error) { return h.queue(ctx, tx, p.ConversationID) })
+	return nil, continueRun(ctx, tx, j, func(p preparePayload) (Outcome, uuid.UUID, error) { return h.queue(ctx, tx, p.ConversationID) })
 }
 
 // queue ghi tin chào vào hội thoại conv; trả kết quả lượt và mã lệnh (enqueued) hay kết quả bỏ.

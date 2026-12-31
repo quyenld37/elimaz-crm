@@ -206,9 +206,11 @@ func skipRefusal(id uuid.UUID, err error) (uuid.UUID, error) {
 	return id, nil
 }
 
-// preparePayload là payload của việc chuẩn bị: chỉ mã comment (không nội dung).
+// preparePayload là payload của việc chuẩn bị tin tự động, chỉ mang mã (không nội dung): comment của tin riêng, hay hội thoại
+// của tin chào.
 type preparePayload struct {
-	MessageID uuid.UUID `json:"messageId"`
+	MessageID      uuid.UUID `json:"messageId,omitzero"`
+	ConversationID uuid.UUID `json:"conversationId,omitzero"`
 }
 
 func prepareKind() queue.Kind { return prepareKindOf(KindPrepareAutoPrivate) }
@@ -230,18 +232,18 @@ func (prepareHandler) Kind() queue.Kind { return prepareKind() }
 
 // Handle chạy việc chuẩn bị j (xem prepareHandler).
 func (h prepareHandler) Handle(ctx context.Context, j queue.Job, tx pgx.Tx) (json.RawMessage, error) {
-	var p preparePayload
-	if err := json.Unmarshal(j.Payload, &p); err != nil || p.MessageID == uuid.Nil {
-		return nil, fmt.Errorf("%w: payload việc chuẩn bị tin riêng tự động", queue.ErrPermanent)
-	}
-	return nil, continueRun(ctx, tx, j.ID, func() (Outcome, uuid.UUID, error) { return h.queue(ctx, tx, p.MessageID) })
+	return nil, continueRun(ctx, tx, j, func(p preparePayload) (Outcome, uuid.UUID, error) { return h.queue(ctx, tx, p.MessageID) })
 }
 
-// continueRun chạy act cho lượt đang gắn việc chuẩn bị jobID rồi gắn mã lệnh gửi (hay kết quả bỏ) act trả vào lượt; lượt đã
+// continueRun chạy act cho lượt đang gắn việc chuẩn bị j rồi gắn mã lệnh gửi (hay kết quả bỏ) act trả vào lượt; lượt đã
 // đổi lệnh hay đã có kết quả (việc chạy lại) → không làm gì.
-func continueRun(ctx context.Context, tx pgx.Tx, jobID uuid.UUID, act func() (Outcome, uuid.UUID, error)) error {
+func continueRun(ctx context.Context, tx pgx.Tx, j queue.Job, act func(p preparePayload) (Outcome, uuid.UUID, error)) error {
+	var p preparePayload
+	if err := json.Unmarshal(j.Payload, &p); err != nil || p == (preparePayload{}) {
+		return fmt.Errorf("%w: payload việc chuẩn bị tin tự động", queue.ErrPermanent)
+	}
 	q := store.New(tx)
-	run, err := q.GetAutomationRunByJob(ctx, pgtype.UUID{Bytes: jobID, Valid: true})
+	run, err := q.GetAutomationRunByJob(ctx, pgtype.UUID{Bytes: j.ID, Valid: true})
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return nil
@@ -250,7 +252,7 @@ func continueRun(ctx context.Context, tx pgx.Tx, jobID uuid.UUID, act func() (Ou
 	case run.Outcome != string(OutcomeEnqueued):
 		return nil
 	}
-	out, sendJob, err := act()
+	out, sendJob, err := act(p)
 	if err != nil {
 		return err
 	}
