@@ -31,34 +31,33 @@ WHERE account_id = @account_id AND (provider_txn_id = @txn_id::text OR twin_txn_
 ORDER BY id
 LIMIT 1;
 
--- name: MatchBankTransactionTwin :one
--- Ghép mã twin_txn_id (của đường đang ghi) vào dòng cùng khoản tiền do đường kia ghi trước: cùng tài khoản, cùng số tiền, chưa
--- ghép mã nào; cùng mã tham chiếu ngân hàng và giờ trong khoảng [from_at, to_at], hoặc đúng giờ occurred_at và đúng nội dung
--- (kể cả khi hai mã tham chiếu khác nhau: nhà cung cấp có thể đặt mã tham chiếu khác nhau ở hai đường). Nhiều dòng khớp: ưu
--- tiên dòng cùng mã tham chiếu, rồi dòng cũ nhất. Không có → 0 dòng. Index bank_transactions_match.
+-- name: TwinCandidate :one
+-- Dòng cùng khoản tiền do đường kia ghi trước (đọc, không khóa; bên gọi đang giữ khóa tư vấn LockBankTxnMatch): cùng tài khoản,
+-- cùng số tiền, chưa ghép mã nào; cùng mã tham chiếu ngân hàng (so sau khi bỏ dấu cách hai đầu, không phân biệt hoa thường; bên
+-- gọi chuẩn hóa bank_ref) và giờ trong khoảng [from_at, to_at], hoặc đúng giờ occurred_at và đúng nội dung (kể cả khi hai mã
+-- tham chiếu khác nhau). Nhiều dòng khớp: ưu tiên dòng cùng mã tham chiếu, rồi dòng cũ nhất. Index bank_transactions_match.
+SELECT b.id, b.provider_txn_id, b.state, b.review_reason, b.payment_id
+FROM cash.bank_transactions AS b
+WHERE b.account_id = @account_id AND b.amount = @amount AND b.twin_txn_id IS NULL
+  AND (b.source = 'webhook') <> (@from_webhook::boolean)
+  AND ((@bank_ref::text <> '' AND upper(btrim(b.bank_ref)) = @bank_ref::text
+        AND b.occurred_at BETWEEN @from_at::timestamptz AND @to_at::timestamptz)
+    OR (b.occurred_at = @occurred_at::timestamptz AND b.content = @content::text))
+ORDER BY (@bank_ref::text <> '' AND upper(btrim(b.bank_ref)) = @bank_ref::text) DESC, b.occurred_at, b.id
+LIMIT 1;
+
+-- name: SetBankTransactionTwin :one
+-- Ghi mã của đường kia vào dòng id (TwinCandidate); dòng đã có mã ghép → 0 dòng.
 UPDATE cash.bank_transactions
 SET twin_txn_id = @twin_txn_id::text
-WHERE id = (
-    SELECT b.id
-    FROM cash.bank_transactions AS b
-    WHERE b.account_id = @account_id AND b.amount = @amount AND b.twin_txn_id IS NULL
-      AND (b.source = 'webhook') <> (@from_webhook::boolean)
-      AND ((@bank_ref::text <> '' AND b.bank_ref = @bank_ref::text
-            AND b.occurred_at BETWEEN @from_at::timestamptz AND @to_at::timestamptz)
-        OR (b.occurred_at = @occurred_at::timestamptz AND b.content = @content::text))
-    ORDER BY (@bank_ref::text <> '' AND b.bank_ref = @bank_ref::text) DESC, b.occurred_at, b.id
-    LIMIT 1
-    FOR UPDATE
-)
+WHERE id = @id AND twin_txn_id IS NULL
 RETURNING *;
 
 -- name: PossibleBankTransactionTwin :one
 -- Còn dòng do đường kia ghi, chưa ghép mã nào, cùng tài khoản, cùng số tiền, giờ trong [from_at, to_at], mang cùng mã chuyển
--- khoản hay cùng nội dung, mà MatchBankTransactionTwin không ghép được (mã tham chiếu và giờ đều lệch)? Có: không biết đây là
--- khoản tiền đó tới lần hai hay khách chuyển thêm, nên giao dịch đang ghi không được tự vào đơn (possible_duplicate).
--- Chỉ nghi khi hai dòng còn có thể là một khoản tiền: một bên không có mã tham chiếu, hoặc giờ lệch không quá 2 phút, hoặc
--- lệch đúng 7 giờ ± 2 phút (đọc sai múi giờ Việt Nam). Hai mã tham chiếu khác nhau và giờ lệch kiểu khác là hai lần chuyển thật
--- (khách trả làm hai lần, lần đầu chỉ tới qua hỏi lại): ghi tiền như thường.
+-- khoản hay cùng nội dung, mà TwinCandidate không ghép được? Có: chưa chứng minh được đây là khoản tiền khác, nên giao dịch
+-- đang ghi không được tự vào đơn (possible_duplicate). Hướng an toàn cho tiền: thà giữ lại một khoản thật còn hơn ghi một
+-- khoản hai lần. Dòng bị giữ được ghi tiền khi đường kia báo đúng giao dịch đó với một mã riêng (Ingest, releaseHeld).
 SELECT EXISTS (
     SELECT 1
     FROM cash.bank_transactions AS b
@@ -66,9 +65,6 @@ SELECT EXISTS (
       AND (b.source = 'webhook') <> (@from_webhook::boolean)
       AND b.occurred_at BETWEEN @from_at::timestamptz AND @to_at::timestamptz
       AND (b.transfer_code = sqlc.narg(transfer_code)::text OR b.content = @content::text)
-      AND (@bank_ref::text = '' OR b.bank_ref = ''
-        OR abs(extract(epoch FROM b.occurred_at - @occurred_at::timestamptz)) <= 120
-        OR abs(abs(extract(epoch FROM b.occurred_at - @occurred_at::timestamptz)) - 25200) <= 120)
 ) AS found;
 
 -- name: SetBankTransactionVerdict :one

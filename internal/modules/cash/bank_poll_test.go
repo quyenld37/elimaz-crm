@@ -182,6 +182,7 @@ func TestPoll_SameTxnAsWebhook(t *testing.T) {
 	first := e.mustIngest(at.AccountID, hook)
 	api := apiTxn(hook)
 	api.OccurredAt = hook.OccurredAt.Add(time.Second)
+	api.BankRef = " " + strings.ToLower(hook.BankRef) + " " // mã tham chiếu khác dạng (hoa thường, dấu cách) vẫn là một mã
 	e.bank.set(nil, api)
 	e.waiting() // còn một lượt chờ để kỳ hỏi chạy
 	for range 3 {
@@ -317,22 +318,33 @@ func TestPoll_DifferentRef_NoDoubleMoney(t *testing.T) {
 }
 
 // Khách trả làm hai lần cùng số tiền, cùng mã: lần đầu chỉ tới qua hỏi lại (webhook mất), lần hai tới qua webhook 10 phút
-// sau với mã tham chiếu khác. Hai khoản tiền thật: lần hai phải được ghi vào đơn, không bị coi là nghi trùng.
+// sau với mã tham chiếu khác. Lúc webhook tới chưa chứng minh được là hai khoản tiền: giữ ở Cần xử lý, chưa ghi tiền. Kỳ hỏi
+// sau nhà cung cấp liệt kê CẢ HAI giao dịch (hai mã riêng): đó là bằng chứng, lần hai được ghi vào đơn, đơn đủ tiền.
 func TestPoll_SecondRealTransferOtherPath(t *testing.T) {
 	t.Parallel()
 	e := newAttemptEnv(t)
 	o, at := e.waiting()
-	e.bank.set(nil, apiTxn(e.transfer("70001", at.TransferCode, 315000)))
+	first := apiTxn(e.transfer("70001", at.TransferCode, 315000))
+	e.bank.set(nil, first)
 	if res := e.poll(); res.Added != 1 || e.paymentsTotal(o.ID) != 315000 {
 		t.Fatalf("lần đầu qua hỏi lại: %+v, %d đồng", res, e.paymentsTotal(o.ID))
 	}
 	e.now = e.now.Add(10 * time.Minute)
-	second := e.mustIngest(at.AccountID, e.transfer("70002", at.TransferCode, 315000))
-	if second.State != cash.TxnMatched || second.PaymentID == nil || e.paymentsTotal(o.ID) != 630000 {
-		t.Errorf("lần chuyển thứ hai: %s/%s, đơn ghi %d đồng", second.State, second.ReviewReason, e.paymentsTotal(o.ID))
+	hook := e.transfer("70002", at.TransferCode, 315000)
+	held := e.mustIngest(at.AccountID, hook)
+	if held.ReviewReason != cash.ReviewPossibleDuplicate || held.PaymentID != nil || e.paymentsTotal(o.ID) != 315000 {
+		t.Fatalf("chưa có bằng chứng mà đã ghi: %s/%s, %d đồng", held.State, held.ReviewReason, e.paymentsTotal(o.ID))
 	}
-	if got := e.get(o.ID); got.PendingReason == order.PendingAwaitingPayment {
-		t.Error("đơn đã đủ tiền mà còn chờ chuyển khoản")
+	e.bank.set(nil, first, apiTxn(hook))
+	for range 2 { // hỏi thêm lần nữa không ghi thêm
+		e.poll()
+	}
+	if got := e.get(o.ID); e.paymentsTotal(o.ID) != 630000 || got.PendingReason == order.PendingAwaitingPayment {
+		t.Errorf("hai khoản thật mà đơn ghi %d đồng, chờ %q", e.paymentsTotal(o.ID), got.PendingReason)
+	}
+	if n := e.count(`SELECT count(*) FROM cash.bank_transactions WHERE id = $1 AND state = 'matched' AND payment_id IS NOT NULL
+		AND order_id = $2 AND twin_txn_id IS NOT NULL`, held.ID, o.ID); n != 1 || e.txnCount() != 2 {
+		t.Errorf("dòng giữ lại chưa được ghi vào đơn (%d), %d dòng giao dịch", n, e.txnCount())
 	}
 }
 

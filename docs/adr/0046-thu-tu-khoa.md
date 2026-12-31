@@ -153,11 +153,14 @@ trước (sự kiện vận đơn đổi đơn và tồn) khóa dòng nhóm trư
   (tài khoản nhận, số tiền) (`queries/cash/bank_transactions.sql` `LockBankTxnMatch`, khóa
   `cash.bank_txn:<tài khoản>:<số tiền>`) **trước mọi khóa dòng**, mỗi transaction đúng một khóa (mỗi transaction chỉ ghi
   một giao dịch). Webhook và lần hỏi lại của cùng một khoản tiền mang hai mã khác nhau nên phải lần lượt đi qua bước ghép.
-  Sau khóa: đọc dòng đã mang mã → không có thì `MatchBankTransactionTwin` khóa `FOR UPDATE` đúng một dòng
-  `cash.bank_transactions` của đường kia và ghi `twin_txn_id`; ghép được thì **dừng, không khóa gì thêm** (không tới đơn,
-  lượt). Không ghép được: đọc không khóa xem còn dòng của đường kia có thể là cùng khoản tiền không
-  (`PossibleBankTransactionTwin`), chèn dòng mới; nghi trùng thì dừng (lý do `possible_duplicate`, không khóa đơn, lượt),
-  không nghi mới khóa đơn (nhóm 7), lượt như TT-5. Lệnh xử lý giao dịch có sẵn (TT-7) khóa
+  Sau khóa: đọc dòng đã mang mã → không có thì đọc **không khóa** dòng của đường kia cùng khoản tiền (`TwinCandidate`) và
+  ghi `twin_txn_id` lên nó (`SetBankTransactionTwin`, khóa đúng một dòng `cash.bank_transactions`); ghép được thì **dừng,
+  không khóa gì thêm**. Riêng dòng đang bị giữ vì nghi trùng (`possible_duplicate`, chưa có phiếu thu) nay được đường kia
+  báo với một mã riêng: khóa đơn (nhóm 7) → lượt → ghi phiếu thu → **rồi mới** ghi lên dòng giao dịch, đúng thứ tự đơn trước
+  giao dịch. Không ghép được: đọc không khóa xem đường kia còn dòng chưa ghép cùng mã chuyển khoản không
+  (`PossibleBankTransactionTwin`), chèn dòng mới; có thì dừng (lý do `possible_duplicate`, không khóa đơn, lượt), không có
+  mới khóa đơn (nhóm 7), lượt như TT-5. Đường xử lý tay một dòng `possible_duplicate` (TT-7) phải lấy khóa tư vấn này trước,
+  để không gắn tay cùng lúc với lần tự ghi. Lệnh xử lý giao dịch có sẵn (TT-7) khóa
   đơn, lượt rồi mới khóa giao dịch và không lấy khóa tư vấn này: bước ghép có thể chờ nó ở dòng giao dịch, nhưng lúc đó
   bước ghép chỉ giữ khóa tư vấn mà TT-7 không cần, nên không thành vòng. Lịch `cash.poll_bank`, hỏi trước khi đóng lượt
   quá hạn, Kiểm tra lại, Tải giao dịch đều gọi nhà cung cấp **ngoài** transaction rồi ghi từng giao dịch trong transaction

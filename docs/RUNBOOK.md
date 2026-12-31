@@ -1257,10 +1257,11 @@ COMMIT;
 ```
 
 Hai dòng cùng số tiền, cùng mã chuyển khoản, một dòng `webhook` một dòng `poll`/`pull`, cả hai `twin_txn_id` rỗng, dòng sau
-`review_reason = possible_duplicate`: CRM không ghép chắc được (mã tham chiếu khác, giờ lệch tới 2 phút hoặc đúng 7 giờ) nên
-dòng sau **không ghi tiền vào đơn** (`payment_id`, `order_id` rỗng). Đối chiếu sao kê ngân hàng: chỉ có một khoản thì dòng sau là bản lặp, đóng lại là
-"không phải tiền đơn"; có hai khoản thật thì gắn dòng sau vào đơn. Lặp lại nhiều lần là giả định ghép sai (xem
-`docs/carriers/sepay.md`): báo người làm máy chủ kèm hai `bank_ref`.
+`review_reason = possible_duplicate`: CRM chưa chứng minh được đây là khoản tiền khác với dòng đường kia đã ghi, nên dòng sau
+**không ghi tiền vào đơn** (`payment_id`, `order_id` rỗng). Khách chuyển hai lần thật thì kỳ hỏi kế (60 giây) SePay liệt kê cả
+hai giao dịch, CRM tự ghi dòng bị giữ vào đơn (dòng đó thành `matched`, có `twin_txn_id`). Dòng còn nằm lại sau vài phút: đối
+chiếu sao kê ngân hàng; chỉ có một khoản thì nó là bản lặp, có hai khoản thật thì gắn vào đơn. Lặp lại nhiều lần là giả định
+ghép sai (xem `docs/carriers/sepay.md`): báo người làm máy chủ kèm hai `bank_ref`.
 
 ## Hóa đơn điện tử: đặt ca lỗi của Hãng thử (máy chủ thử, HD-7)
 

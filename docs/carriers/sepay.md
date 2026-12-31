@@ -63,7 +63,7 @@ Webhook kiểu HMAC-SHA256, định dạng JSON, một giao dịch giả lập 1
 | `transfer_type=in` lọc tiền vào; dòng có `transfer_type`, `amount_in` | chỉ lấy tiền vào | tham số bị bỏ qua thì vẫn lọc lại theo từng dòng |
 | `timestamp_format=iso8601` làm `transaction_date` kèm múi giờ (`2026-03-18T09:00:00+07:00`) | giờ giao dịch | không kèm múi giờ thì đọc là giờ Việt Nam |
 | Trường của một giao dịch: `id` (UUID), `transaction_date`, `account_number`, `amount_in`, `transaction_content`, `reference_number`, `code` | `cash.Incoming` | thiếu `id`, giờ hay số tiền vào: dòng bị bỏ, log cảnh báo "sepay: bỏ giao dịch không đọc được" kèm số dòng. **Không đọc được dòng nào** thì cả lần hỏi là lỗi `bad_shape` (`last_error = poll_bank_failed`), đơn quá hạn chưa bị hủy ngay |
-| `reference_number` của API bằng `referenceCode` của webhook cho cùng khoản tiền | ghép hai mã của một khoản tiền | không bằng: vẫn ghép khi giờ và nội dung trùng khít. Giờ lệch tới 2 phút, hoặc lệch đúng 7 giờ ± 2 phút: một khoản tiền thành **hai dòng**, dòng sau vào Cần xử lý với lý do `possible_duplicate` và **không ghi tiền vào đơn**. **Còn hở:** mã tham chiếu khác **và** giờ lệch kiểu khác thì CRM coi là hai lần chuyển thật và ghi tiền hai lần; phải đối chiếu bằng khóa Test mode trước khi dùng thật |
+| `reference_number` của API bằng `referenceCode` của webhook cho cùng khoản tiền | ghép hai mã của một khoản tiền | không bằng (đã bỏ dấu cách hai đầu, không phân biệt hoa thường): vẫn ghép khi giờ và nội dung trùng khít. Lệch cả giờ: một khoản tiền thành **hai dòng**, dòng sau vào Cần xử lý với lý do `possible_duplicate` và **không ghi tiền vào đơn**, nên không ghi tiền hai lần. Dòng bị giữ chỉ được ghi tiền khi đường kia báo đúng nó với một mã riêng (bằng chứng là hai khoản tiền) |
 | `transaction_content` của API bằng `content` của webhook | ghép khi thiếu mã tham chiếu; tách mã chuyển khoản | như trên |
 | Số tiền là số nguyên (đọc được cả chuỗi `"45000.00"`) | số tiền | phần lẻ khác 0: dòng bị bỏ như dòng không đọc được |
 | Không lọc được theo số tài khoản (chỉ có `bank_account_id` là UUID của SePay): CRM lấy mọi tài khoản của công ty rồi lọc theo `account_number` từng dòng | giao dịch của đúng tài khoản | dòng không có `account_number` vẫn được nhận (thà dư việc Cần xử lý) |
@@ -72,6 +72,6 @@ Webhook kiểu HMAC-SHA256, định dạng JSON, một giao dịch giả lập 1
 | 429 kèm `Retry-After` hoặc `x-sepay-userapi-retry-after` (giây) | chờ rồi hỏi lại, tối đa 2 lần, mỗi lần tối đa 5 giây | không có header: chờ 1 giây |
 
 **Việc phải làm khi có khóa Test mode:** bấm Kiểm tra kết nối; chuyển thử một khoản, chờ webhook, rồi bấm Kiểm tra lại
-trên đơn và xem `cash.bank_transactions` còn **một** dòng có `twin_txn_id`. Hai dòng (dòng sau `possible_duplicate`) là giả
-định về `reference_number` hay giờ sai: sửa `api_shape.go` trước khi dùng thật. Xem log worker có dòng "sepay: bỏ giao dịch không
-đọc được" không.
+trên đơn và xem `cash.bank_transactions` còn **một** dòng có `twin_txn_id`. Hai dòng (dòng sau `possible_duplicate`, không có phiếu
+thu) là giả định về `reference_number` hay giờ sai: tiền không bị ghi hai lần, nhưng sửa `api_shape.go` trước khi dùng thật. Xem
+log worker có dòng "sepay: bỏ giao dịch không đọc được" không.
