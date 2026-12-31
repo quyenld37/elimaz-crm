@@ -89,9 +89,22 @@ type apiTransaction struct {
 	Code            flexString `json:"code"`
 }
 
-// apiBankAccount là một phần tử của GET /bank-accounts (chỉ các trường lớp nối dùng).
+// apiBankAccount là một phần tử của GET /bank-accounts (chỉ các trường lớp nối dùng). active theo tài liệu là 1|0: kết nối
+// ngân hàng (API/SMS) của tài khoản có đang bật không. CHƯA KIỂM VỚI API THẬT (tên trường, kiểu giá trị).
 type apiBankAccount struct {
-	AccountNumber flexString `json:"account_number"`
+	AccountNumber flexString  `json:"account_number"`
+	Off           flexOffFlag `json:"active"`
+}
+
+// flexOffFlag là true chỉ khi trường ghi rõ đang tắt: 0, "0", false, "false". Thiếu trường, null, giá trị lạ đều là false
+// (coi như đang bật): không báo động giả vì một trường vắng hay đổi kiểu.
+type flexOffFlag bool
+
+// UnmarshalJSON không bao giờ trả lỗi.
+func (f *flexOffFlag) UnmarshalJSON(b []byte) error {
+	s := strings.ToLower(strings.Trim(strings.TrimSpace(string(b)), `"`))
+	*f = s == "0" || s == "false"
+	return nil
 }
 
 // transactionQuery là tham số hỏi giao dịch tiền vào trong [from, to], trang page. Không lọc theo tài khoản ở đây: v2 chỉ lọc

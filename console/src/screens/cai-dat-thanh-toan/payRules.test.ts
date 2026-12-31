@@ -100,6 +100,9 @@ describe("checkText", () => {
     expect(checkText(account({ lastCheckResult: "sepay_account_missing" }))).toBe(
       "Khóa đúng nhưng SePay không có tài khoản ngân hàng này",
     );
+    expect(checkText(account({ lastCheckResult: "sepay_bank_inactive" }))).toBe(
+      "Tài khoản ngân hàng đang mất kết nối bên SePay, vào SePay nối lại tài khoản",
+    );
     expect(checkText(account({ lastCheckResult: "sepay_unavailable" }))).toBe(
       "Chưa gọi được SePay, bấm Kiểm tra kết nối lại sau ít phút",
     );

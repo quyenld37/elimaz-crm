@@ -55,6 +55,8 @@ export function checkText(a: PaymentAccount): string | null {
   if (a.lastCheckResult === "ok") return "Đã kết nối";
   if (keyRejected(a)) return "SePay không nhận khóa này";
   if (a.lastCheckResult === "sepay_account_missing") return "Khóa đúng nhưng SePay không có tài khoản ngân hàng này";
+  if (a.lastCheckResult === "sepay_bank_inactive")
+    return "Tài khoản ngân hàng đang mất kết nối bên SePay, vào SePay nối lại tài khoản";
   if (a.lastCheckResult === "sepay_unavailable") return "Chưa gọi được SePay, bấm Kiểm tra kết nối lại sau ít phút";
   return `Chưa kiểm được với SePay (mã ${a.lastCheckResult})`;
 }

@@ -14,14 +14,19 @@ import (
 	"elimaz.com.vn/crm/internal/platform/queue"
 )
 
-// stubAlerter trả err và ghi key, mức của lần gửi cuối (fakeAlerter của postings_test.go không trả lỗi được).
+// stubAlerter trả err và ghi key, mức của lần gửi cuối (fakeAlerter của postings_test.go không trả lỗi được); sent là
+// "key|mức|nội dung" của mọi lần gửi được.
 type stubAlerter struct {
 	err           error
 	key, severity string
+	sent          []string
 }
 
-func (a *stubAlerter) Notify(_ context.Context, key, severity, _ string) error {
+func (a *stubAlerter) Notify(_ context.Context, key, severity, text string) error {
 	a.key, a.severity = key, severity
+	if a.err == nil {
+		a.sent = append(a.sent, key+"|"+severity+"|"+text)
+	}
 	return a.err
 }
 

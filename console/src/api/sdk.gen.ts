@@ -3192,7 +3192,8 @@ export const putPaymentAccountCredentials = <ThrowOnError extends boolean = fals
  *
  * Kết quả ghi vào lastCheckAt, lastCheckResult của tài khoản: ok; sepay_credentials (nhà cung cấp không nhận khóa);
  * sepay_account_missing (khóa đúng nhưng nhà cung cấp không có tài khoản ngân hàng mang số tài khoản này);
- * sepay_unavailable (chưa gọi được, thử lại sau). Tài khoản đổi trong lúc kiểm thì kết quả bị bỏ. Chưa lưu khóa API →
+ * sepay_unavailable (chưa gọi được, thử lại sau); sepay_bank_inactive (thấy tài khoản nhưng kết nối ngân hàng của nó
+ * đang tắt bên nhà cung cấp). Lịch tự kiểm 2 phút một lần cũng ghi hai ô này. Tài khoản đổi trong lúc kiểm thì kết quả bị bỏ. Chưa lưu khóa API →
  * 409 payment_account_not_ready.
  *
  */
@@ -3390,8 +3391,10 @@ export const convertRemainderToCod = <ThrowOnError extends boolean = false>(
 /**
  * Có đang mất kết nối với nhà cung cấp thanh toán không, cho băng đầu màn Xác nhận thanh toán (TT-7)
  *
- * Mất kết nối khi tài khoản nhận tiền đang dùng có lần Kiểm tra kết nối gần nhất báo lỗi. Không trả số tài khoản, khóa
- * hay tên nhà cung cấp: ai mở được màn cũng đọc được.
+ * Hệ thống tự kiểm kết nối 2 phút một lần. Mất kết nối khi tài khoản nhận tiền đang dùng có 3 lần tự kiểm liên tiếp
+ * không hỏi được nhà cung cấp, hoặc một lần kiểm (tự động hay bấm Kiểm tra kết nối) nhận câu trả lời hỏng rõ (khóa sai,
+ * không có tài khoản, ngân hàng mất kết nối), hoặc một lần bấm Kiểm tra kết nối báo lỗi; một lần kiểm đạt là hết.
+ * Không trả số tài khoản, khóa hay tên nhà cung cấp: ai mở được màn cũng đọc được.
  *
  */
 export const getPaymentConnectionStatus = <ThrowOnError extends boolean = false>(

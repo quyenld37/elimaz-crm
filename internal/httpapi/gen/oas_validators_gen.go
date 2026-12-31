@@ -30943,6 +30943,51 @@ func (s PaymentAttemptStatus) Validate() error {
 	}
 }
 
+func (s *PaymentConnectionStatus) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Cause.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "cause",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s PaymentConnectionStatusCause) Validate() error {
+	switch s {
+	case "unavailable":
+		return nil
+	case "credentials":
+		return nil
+	case "account_missing":
+		return nil
+	case "bank_inactive":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s PaymentMethod) Validate() error {
 	switch s {
 	case "bank_transfer":

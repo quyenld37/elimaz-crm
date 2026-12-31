@@ -65,7 +65,8 @@ function shownAccount(thu: readonly string[]): PaymentAccount | null {
 function connectionStatus(thu: readonly string[]): Reply {
   const a = shownAccount(thu);
   const lost = a?.status === "active" && a.lastCheckResult !== undefined && a.lastCheckResult !== "ok";
-  return ok({ connected: !lost, ...(lost ? { since: a.lastCheckAt ?? LOST_SINCE } : {}) });
+  const cause = a?.lastCheckResult?.replace(/^sepay_/u, "");
+  return ok({ connected: !lost, ...(lost ? { since: a.lastCheckAt ?? LOST_SINCE, cause } : {}) });
 }
 
 const ready = () => account !== null && account.status === "active" && account.hasApiKey && account.hasWebhookKey;

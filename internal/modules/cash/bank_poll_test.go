@@ -21,23 +21,34 @@ import (
 	"elimaz.com.vn/crm/internal/platform/queue"
 )
 
-// fakeBank là nhà cung cấp giả: trả txns nằm trong khoảng hỏi, hay err; đếm số lần bị gọi và giữ khóa đã nhận.
+// fakeBank là nhà cung cấp giả: trả txns nằm trong khoảng hỏi, hay err; đếm số lần bị gọi và giữ khóa đã nhận. listErr: chỉ
+// ListIncoming lỗi (Ping vẫn đạt); lists là số lần ListIncoming bị gọi, firstFrom là đầu khoảng của lần gọi đầu tiên.
 type fakeBank struct {
-	mu       sync.Mutex
-	txns     []cash.Incoming
-	err      error
-	seen     bool
-	calls    int
-	from, to time.Time
-	cred     cash.Credentials
+	mu        sync.Mutex
+	txns      []cash.Incoming
+	err       error
+	listErr   error
+	onList    func(lists int) // gọi trong ListIncoming với số thứ tự lần gọi (nil: không)
+	lists     int
+	firstFrom time.Time
+	seen      bool
+	calls     int
+	from, to  time.Time
+	cred      cash.Credentials
 }
 
 func (b *fakeBank) ListIncoming(_ context.Context, cred cash.Credentials, from, to time.Time) ([]cash.Incoming, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.calls, b.from, b.to, b.cred = b.calls+1, from, to, cred
-	if b.err != nil {
-		return nil, b.err
+	if b.lists++; b.lists == 1 {
+		b.firstFrom = from
+	}
+	if b.onList != nil {
+		b.onList(b.lists)
+	}
+	if err := errors.Join(b.err, b.listErr); err != nil {
+		return nil, err
 	}
 	var out []cash.Incoming
 	for _, t := range b.txns {
@@ -525,6 +536,19 @@ func TestPull_Twice_NoDup(t *testing.T) {
 	}
 }
 
+// command là lệnh mang tên name của module.
+//
+//nolint:ireturn // lệnh của module chỉ lộ ra qua interface commands.Handler
+func (e *attemptEnv) command(name string) commands.Handler {
+	t := e.t
+	t.Helper()
+	i := slices.IndexFunc(e.mod.CommandHandlers(), func(h commands.Handler) bool { return h.Kind().Name == name })
+	if i < 0 {
+		t.Fatalf("module chưa có lệnh %s", name)
+	}
+	return e.mod.CommandHandlers()[i]
+}
+
 // checkOnce ghi lệnh kiểm kết nối tài khoản id, chạy lệnh rồi OnDone; stale: tài khoản đổi giữa hai bước. Trả last_check_result.
 func (e *attemptEnv) checkOnce(cmd commands.Handler, id uuid.UUID, stale bool) string {
 	e.t.Helper()
@@ -565,11 +589,7 @@ func TestCheckAccount_BadKey(t *testing.T) {
 	t.Parallel()
 	e := newAttemptEnv(t)
 	id := e.latestAccount()
-	i := slices.IndexFunc(e.mod.CommandHandlers(), func(h commands.Handler) bool { return h.Kind().Name == cash.CheckProviderKind })
-	if i < 0 {
-		t.Fatal("module chưa có lệnh kiểm kết nối")
-	}
-	cmd := e.mod.CommandHandlers()[i]
+	cmd := e.command(cash.CheckProviderKind)
 	for _, c := range []struct {
 		err  error
 		seen bool
