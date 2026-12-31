@@ -14,17 +14,22 @@ type ChipInput = Omit<Parameters<typeof chipText>[0], "label"> & {
 
 export const orderHue = (o: ChipInput): Hue => ORDER_HUE[shownLabel({ ...o, label: o.label ?? "new" })];
 
-export function OrderStatusBadge({ o }: { o: ChipInput }) {
+/**
+ * inline: dùng trong hàng tiêu đề (flex-wrap), dòng chữ nhỏ đứng cạnh nhãn, điện thoại thì nằm riêng hàng cuối. Mặc
+ * định đứng dưới nhãn (ô của bảng).
+ */
+export function OrderStatusBadge({ o, inline = false }: { o: ChipInput; inline?: boolean }) {
   const full = { ...o, label: o.label ?? "new" };
   const note = chipNote(full);
   const badge = <StatusBadge hue={orderHue(o)}>{chipText(full)}</StatusBadge>;
   if (note === null) return badge;
   return (
-    <span className="inline-flex min-w-0 flex-col items-start gap-0.5">
+    <span className={inline ? "contents" : "inline-flex min-w-0 flex-col items-start gap-0.5"}>
       {badge}
       <span
         className={cn(
           "text-left text-xs whitespace-normal",
+          inline && "max-md:order-last max-md:basis-full",
           o.needsReview === true ? "text-st-red-fg" : "text-foreground-mid",
         )}
       >
