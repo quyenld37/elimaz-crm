@@ -386,7 +386,8 @@ export function OrderForm({
   const filledFor = useRef(was?.filledFor ?? order?.customerId ?? draft?.customerId ?? "");
   useEffect(() => {
     const c = profile.data;
-    if (c?.id !== pickedId || filledFor.current === c.id) return;
+    // Cột Hộp chat dựng form mới ngay sau khi lưu: chờ hồ sơ tải lại, vì đơn đầu vừa ghi SĐT, địa chỉ vào đó.
+    if (c?.id !== pickedId || filledFor.current === c.id || (narrow && profile.isFetching)) return;
     filledFor.current = c.id;
     // Không có mặc định: địa chỉ thêm gần nhất, như danh sách khách (máy chủ trả cũ trước).
     // Hồ sơ đã gộp có thể có hai mặc định: của hồ sơ gốc đứng trước, đúng thứ tự máy chủ lấy SĐT.
@@ -404,7 +405,7 @@ export function OrderForm({
       const area = now.line === "" && now.provinceCode === "" && now.oldArea === undefined ? next : now;
       return { ...area, name, phone: own ? now.phone : next.phone };
     });
-  }, [profile.data, pickedId, narrow, initial]);
+  }, [profile.data, profile.isFetching, pickedId, narrow, initial]);
 
   const warehouse = useOrderWarehouse(order);
   // Tồn của các món đang có trong đơn: tìm theo mã; số bán được gồm cả phần đơn này đang giữ.
@@ -802,6 +803,8 @@ export function OrderForm({
     if (pointsPatch.pointsRedeemed !== undefined) {
       void qc.invalidateQueries({ queryKey: queryKey("customer.changed") });
       reloadLoyalty(qc);
+    } else if (pickedId !== "") {
+      void qc.invalidateQueries({ queryKey: queryKey("customer.changed", "detail", pickedId) });
     }
     let saved = main.order;
     keepParcel({ ...saved, shippingDraft: order?.shippingDraft }, rawParcel);
