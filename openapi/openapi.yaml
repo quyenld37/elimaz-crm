@@ -1173,7 +1173,7 @@ paths:
         - name: q
           in: query
           required: false
-          description: Lọc theo tên chứa q, không phân biệt hoa thường, có phân biệt dấu
+          description: Lọc theo tên chứa q, không phân biệt hoa thường và dấu
           schema: {type: string, maxLength: 200}
         - name: active
           in: query

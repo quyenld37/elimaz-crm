@@ -43,7 +43,7 @@ func (n Name) AuditFields() map[string]any {
 	return map[string]any{"name": n.Name, "active": n.Active, "version": n.Version}
 }
 
-// NameFilter lọc danh sách tên. Q: tên chứa Q (không phân biệt hoa thường, có phân biệt dấu). Active, Matched nil: không lọc. Cursor:
+// NameFilter lọc danh sách tên. Q: tên chứa Q (không phân biệt hoa thường và dấu). Active, Matched nil: không lọc. Cursor:
 // mã tên cuối của trang trước. Limit 0 → 50, còn lại kẹp vào 1..MaxPage.
 type NameFilter struct {
 	Q               string

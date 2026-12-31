@@ -201,8 +201,8 @@ Khác plan, theo mã (migration 0898, 0901):
   chỉ nhắc schema của mình); có thêm index `(tenant_id, name_id)`.
 - `name_fold` phân biệt dấu (chủ shop chốt 30/12/2026): là `foldName` của tên trong module `invoice` (đưa về NFC, viết
   thường, gộp khoảng trắng, giữ dấu), không phải `textnorm.Fold`. "Váy bò" và "Váy bó" là hai tên; "váy  BÒ" trùng
-  "Váy bò". Ô tìm tên xuất hóa đơn (`q` của `listInvoiceNames`) vì thế cũng phân biệt dấu; ô tìm sản phẩm
-  (`listInvoiceVariants`) vẫn không phân biệt dấu vì so với `name_search` của sản phẩm.
+  "Váy bò". Ô tìm tên xuất hóa đơn (`q` của `listInvoiceNames`) không phân biệt dấu (chủ shop 31/12/2026: bỏ dấu `name_fold`
+  bằng `translate` lúc so); ô tìm sản phẩm (`listInvoiceVariants`) cũng không phân biệt dấu (`name_search`).
 - Đơn vị tính: tối đa 50 ký tự, rỗng là chưa có (để luật chặn "chưa có đơn vị tính" của HD-3 có nghĩa). Ghi qua
   `createProduct`, `updateProduct` (ô `unit`, cần `catalog.update` như tên); `Product.unit` luôn có trong câu trả lời.
   Mẫu tạo không gửi `unit`, mẫu nhập từ tệp nhận mặc định "Chiếc" của cột.
