@@ -145,11 +145,7 @@ func TestListBatchStats_UsedOrders(t *testing.T) {
 	if _, err := e.redeem(b.codes[1], ord, in); err != nil {
 		t.Fatal(err)
 	}
-	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
-		_, err := tx.Exec(t.Context(), `UPDATE promotion.coupons SET valid_from = now() - interval '2 day',
-			valid_to = now() - interval '1 day' WHERE code = ANY($1)`, b.codes[4:6])
-		return err //nolint:wrapcheck // test
-	})
+	at := e.expireCodes(b.codes[4:6])
 	var stats map[uuid.UUID]promotion.BatchStats
 	var one promotion.BatchStats
 	var used map[uuid.UUID]uuid.UUID
@@ -157,10 +153,10 @@ func TestListBatchStats_UsedOrders(t *testing.T) {
 	if err := e.app(func(tx pgx.Tx) error {
 		var err error
 		if stats, err = promotion.ListBatchStats(t.Context(), tx, []uuid.UUID{b.batch.ID, quiet.batch.ID, uuid.New()},
-			time.Now()); err != nil {
+			at); err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		if one, err = promotion.GetBatchStats(t.Context(), tx, b.batch.ID, time.Now()); err != nil {
+		if one, err = promotion.GetBatchStats(t.Context(), tx, b.batch.ID, at); err != nil {
 			return err //nolint:wrapcheck // test
 		}
 		for _, code := range b.codes[:3] {
