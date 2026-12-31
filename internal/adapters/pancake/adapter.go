@@ -6,6 +6,7 @@ package pancake
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -71,7 +72,7 @@ func (c *Channel) HealthCheck(ctx context.Context, acc channel.ChannelAccount, c
 	q := url.Values{"fields": {"id,last_sent_by"}}
 	var out struct {
 		Conversations []struct {
-			LastSentBy party `json:"last_sent_by"`
+			LastSentBy json.RawMessage `json:"last_sent_by"`
 		} `json:"conversations"`
 	}
 	err := c.client.Do(ctx, http.MethodGet, convListPath(acc.ExternalID), cred.AccessToken, q, nil, &out)
@@ -79,8 +80,9 @@ func (c *Channel) HealthCheck(ctx context.Context, acc channel.ChannelAccount, c
 	case err == nil:
 		h := channel.Health{TokenValid: true, PermissionsOK: true, WebhookSubscribed: true}
 		for _, cv := range out.Conversations {
-			if cv.LastSentBy.ID == acc.ExternalID && cv.LastSentBy.Name != "" {
-				h.PageName = cv.LastSentBy.Name
+			var by party // tên chỉ là gợi ý: dữ liệu lạ thì bỏ qua, không làm hỏng lần kiểm
+			if json.Unmarshal(cv.LastSentBy, &by) == nil && by.ID == acc.ExternalID && by.Name != "" {
+				h.PageName = by.Name
 				break
 			}
 		}

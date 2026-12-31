@@ -520,7 +520,7 @@ func TestBackfill(t *testing.T) {
 		t.Errorf("trang chưa nhắn ai mà tên = %q", h.PageName)
 	}
 	f.routes["/public_api/v2/pages/"+page+"/conversations"] = `{"success":true,"conversations":[
-		{"id":"1","last_sent_by":{"id":"` + psid + `","name":"Quyền"}},{"id":"2","last_sent_by":null},
+		{"id":"1","last_sent_by":{"id":"` + psid + `","name":"Quyền"}},{"id":"2","last_sent_by":null},{"id":"4","last_sent_by":{"id":7}},{"id":"5"},
 		{"id":"3","last_sent_by":{"id":"` + page + `","name":"Nàng thử"}}]}`
 	if h, err = a.HealthCheck(t.Context(), acc, cred); err != nil || h.PageName != "Nàng thử" {
 		t.Errorf("tên trang = %q, %v; muốn tên của trang, không phải tên khách", h.PageName, err)

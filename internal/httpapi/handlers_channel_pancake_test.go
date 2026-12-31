@@ -8,8 +8,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"elimaz.com.vn/crm/internal/modules/channel"
 	"elimaz.com.vn/crm/internal/modules/channel/channeltest"
+	"elimaz.com.vn/crm/internal/platform/tenancy"
 )
 
 const (
@@ -57,8 +60,8 @@ func TestPancakePage_Check(t *testing.T) {
 	}
 }
 
-// Nối trang: chỉ xem, không token trong câu trả lời hay audit, một lệnh kéo tin; nối lại cùng trang không thêm tài khoản,
-// không kéo hai lần; mã sai → không lưu gì.
+// Nối trang: chỉ xem, không token trong câu trả lời hay audit; nối lại cùng trang không thêm tài khoản, vẫn kéo lại tin
+// (trang có thể đã mất kết nối từ lần trước); mã sai → không lưu gì.
 func TestPancakePage_Connect(t *testing.T) {
 	t.Parallel()
 	e := newPancakeEnv(t)
@@ -89,8 +92,35 @@ func TestPancakePage_Connect(t *testing.T) {
 	}
 	backfills := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM platform.jobs WHERE kind = $1`, channel.BackfillKind)
 	leaked := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM identity.audit_logs a WHERE a::text LIKE '%' || $1 || '%'`, pkToken)
-	if backfills != 1 || leaked != 0 {
-		t.Errorf("lệnh kéo tin = %d (muốn 1), dòng audit có mã truy cập = %d (muốn 0)", backfills, leaked)
+	if backfills != 2 || leaked != 0 {
+		t.Errorf("lệnh kéo tin = %d (muốn 2), dòng audit có mã truy cập = %d (muốn 0)", backfills, leaked)
+	}
+}
+
+// Trang đang gửi thật thay mã: vẫn gửi thật. Trang của shop khác → 409, không thêm tài khoản.
+func TestPancakePage_Reconnect(t *testing.T) {
+	t.Parallel()
+	e := newPancakeEnv(t)
+	const path = "/api/v1/channels/pancake/pages"
+	e.staff.ChannelAccount(t, e.tenant, channel.ChannelPancake, pkPage, "Nàng thử")
+	e.staff.ExecSQL(t, e.tenant, `UPDATE channel.channel_accounts SET send_mode = 'enabled', status = 'degraded' WHERE external_id = $1`, pkPage)
+	rec := e.post(ccOwner, path, `{"pageId":"`+pkPage+`","token":"`+pkToken+`","name":"Nàng thử"}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("nối lại: %d %s", rec.Code, rec.Body.String())
+	}
+	if b := decodeJSON(t, rec); b["sendMode"] != "enabled" || b["status"] != "active" {
+		t.Errorf("sau khi thay mã: %v", b)
+	}
+	other := e.staff.Tenant(t, "B")
+	if err := tenancy.WithTenant(t.Context(), e.staff.App, other, func(tx pgx.Tx) error {
+		return tenancy.PutRoute(t.Context(), tx, "pancake_page", "2000")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, "trang của shop khác", e.post(ccOwner, path, `{"pageId":"2000","token":"`+pkToken+`","name":"A"}`),
+		http.StatusConflict, "page_connected_elsewhere")
+	if n := e.pancakeAccounts(); n != 1 {
+		t.Errorf("có %d tài khoản kênh, muốn 1", n)
 	}
 }
 

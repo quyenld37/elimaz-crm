@@ -84,7 +84,7 @@ export function addPageError(e: unknown): string {
 export function afterConnect(old: ChannelAccount | undefined): string[] {
   const pull = "Tin 7 ngày gần nhất kéo về hộp chat";
   if (old?.sendMode === "enabled")
-    return ["Trang này đã nối, chỉ thay mã truy cập. Trang vẫn đang gửi thật như trước", pull];
+    return ["Trang này đã nối, CRM thay mã truy cập mới. Trang vẫn đang gửi thật như trước", pull];
   const readOnly = "Trang ở chế độ Chỉ xem, khách chưa nhận gì từ CRM. Muốn trả lời thì bấm Bật gửi thật";
   return old === undefined ? [pull, readOnly] : ["Trang này đã có, tin cũ vẫn giữ", pull, readOnly];
 }

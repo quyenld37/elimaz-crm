@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
@@ -84,8 +84,9 @@ func (h *handler) ConnectPancakePage(ctx context.Context, req *gen.ConnectPancak
 		if err != nil {
 			return channel.ChannelAccount{}, err //nolint:wrapcheck // channel đã bọc
 		}
-		// Cùng khóa chống trùng với lệnh crm pancake-connect: nối lại trong ngày không kéo hai lần.
-		dedupe := "pancake-connect:" + acc.ID.String() + ":" + since.Format(time.DateOnly)
+		// Mỗi lần nối một lệnh kéo: trang mất kết nối rồi nối lại trong ngày vẫn phải lấy đủ tin đã lỡ (tin trùng bị bỏ theo
+		// mã tin).
+		dedupe := "pancake-connect:" + acc.ID.String() + ":" + uuid.NewString()
 		if err := channel.EnqueueBackfill(ctx, tx, acc, since, dedupe); err != nil {
 			return channel.ChannelAccount{}, err //nolint:wrapcheck // channel đã bọc
 		}

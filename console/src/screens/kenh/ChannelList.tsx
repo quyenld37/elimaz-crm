@@ -251,7 +251,11 @@ export function ChannelList() {
           <EmptyBlock
             icon={Cable}
             title="Chưa nối trang nào"
-            text="Bấm Thêm trang để nối một trang đang có trong Pancake."
+            text={
+              canAdd
+                ? "Bấm Thêm trang để nối một trang đang có trong Pancake."
+                : "Người có quyền quản lý kênh sẽ nối trang ở đây."
+            }
           />
         ) : phone ? (
           <ul className="divide-y divide-input">
