@@ -275,6 +275,7 @@ func TestRestore_ClosesRefund(t *testing.T) {
 	v := e.mustIngest(at.AccountID, e.transfer("1", at.TransferCode, 630000))
 	e.moneyIn(v)
 	e.wantRefund(o.ID, cash.RefundOrderCancel, 630000)
+	e.fullAddress(o.ID)
 	_, got, err := e.restore(v)
 	if err != nil {
 		t.Fatal(err)
@@ -302,6 +303,7 @@ func TestRestore_Underpaid_RemainderBecomesCOD(t *testing.T) {
 	}
 	e.cancel(o.ID)
 	e.mustDeliver(e.orderEvent(o.ID, "order.cancelled"))
+	e.fullAddress(o.ID)
 	_, got, err := e.restore(v)
 	if err != nil {
 		t.Fatal(err)
@@ -325,7 +327,9 @@ func TestRestore_OutOfStock(t *testing.T) {
 	e.cancel(o.ID)
 	e.mustDeliver(e.orderEvent(o.ID, "order.cancelled"))
 	v := e.mustIngest(at.AccountID, e.transfer("1", at.TransferCode, 630000))
-	e.wantRefund(o.ID, "order_cancel", 630000)
+	e.moneyIn(v)
+	e.wantRefund(o.ID, cash.RefundOrderCancel, 630000)
+	e.fullAddress(o.ID)
 	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
 		_, err := tx.Exec(t.Context(), `UPDATE inventory.stock_balances SET on_hand = 0 WHERE variant_id = $1`, o.Items[0].VariantID)
 		return err //nolint:wrapcheck // test
