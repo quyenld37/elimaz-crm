@@ -59,6 +59,14 @@ func TestBankTransactions_HTTP(t *testing.T) {
 	if counts["all"] != float64(1) || counts["review"] != float64(1) || counts["paid"] != float64(0) || counts["waiting"] != float64(0) {
 		t.Errorf("số đếm: %v", counts)
 	}
+	bankTxnResolveCases(t, e, row)
+	bankTxnAttachAndExport(t, e, bank)
+}
+
+// bankTxnResolveCases: đóng dòng không khớp row qua HTTP: cấm, thiếu ghi chú, version cũ, cách đóng sai lý do, id lạ, rồi đóng
+// được; audit không có nội dung chuyển khoản, ghi chú, số tài khoản.
+func bankTxnResolveCases(t *testing.T, e *orderAPIEnv, row map[string]any) {
+	t.Helper()
 	id, version := row["id"], row["version"]
 	expect(t, "không quyền", serveAs(e.srv, e.keys, http.MethodPost, fmt.Sprintf("/api/v1/bank-transactions/%v/resolve", id), opsOwner, "bt2",
 		fmt.Sprintf(`{"resolution":"not_order_money","note":"tien nha chuyen nham","version":%v}`, version)), http.StatusForbidden, "forbidden")
@@ -83,11 +91,15 @@ func TestBankTransactions_HTTP(t *testing.T) {
 		AND strpos(audit_logs::text, $2) = 0`, id, payAccountNo); n != 1 {
 		t.Errorf("%d dòng audit đóng giao dịch (không nội dung, không ghi chú), muốn 1", n)
 	}
+}
 
-	// Gắn vào đơn: đủ tiền thì đơn hết thu hộ, dòng đóng với tên người làm.
+// bankTxnAttachAndExport: gắn vào đơn (đủ tiền thì đơn hết thu hộ, dòng đóng), đơn đã trả đủ thì từ chối; tệp xuất đủ dòng, audit
+// chỉ có số dòng.
+func bankTxnAttachAndExport(t *testing.T, e *orderAPIEnv, bank *opsBank) {
+	t.Helper()
 	v := e.variant(e.shop.Seller, 250000, 5)
 	o := e.mustCreate("bt8", m2Body("confirmed", fullAddr, 0, m2Line(v, 2, 0)))
-	row = e.pulled(bank, "bt9", 500000, "tra tien ao")
+	row := e.pulled(bank, "bt9", 500000, "tra tien ao")
 	got := txnAction(e, opsCashier, "bt10", row["id"], "attach", fmt.Sprintf(`{"orderId":%q,"version":%v}`, o["id"], row["version"]))
 	if got["_status"] != float64(http.StatusOK) || got["state"] != "resolved" || got["resolution"] != "attached" || got["orderId"] != o["id"] {
 		t.Fatalf("gắn vào đơn: %v", got)

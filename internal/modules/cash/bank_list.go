@@ -77,10 +77,11 @@ func nullTime(t *time.Time) pgtype.Timestamptz {
 }
 
 func nullInt(n *int64) pgtype.Int8 {
-	if n == nil {
-		return pgtype.Int8{}
+	var v int64
+	if n != nil {
+		v = *n
 	}
-	return pgtype.Int8{Int64: *n, Valid: true}
+	return pgtype.Int8{Int64: v, Valid: n != nil}
 }
 
 func bankTxnItem(r store.ListBankTxnRowsRow) BankTxnItem {

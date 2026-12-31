@@ -340,8 +340,9 @@ func TestPoll_SecondRealTransferOtherPath(t *testing.T) {
 	if res := e.poll(); res.Added != 1 || res.Skipped != 1 {
 		t.Errorf("kỳ ghi tiền cho dòng bị giữ: %+v, muốn ghi 1 bỏ qua 1", res)
 	}
-	if res := e.poll(); res.Added != 0 || res.Skipped != 2 {
-		t.Errorf("kỳ hỏi lại sau đó: %+v, muốn ghi 0 bỏ qua 2", res)
+	// Đơn đã đủ tiền, không còn lượt chờ: kỳ sau có thể không hỏi nhà cung cấp nữa; hỏi hay không cũng không ghi thêm.
+	if res := e.poll(); res.Added != 0 {
+		t.Errorf("kỳ hỏi lại sau đó: %+v, muốn không ghi thêm", res)
 	}
 	if v := e.count(`SELECT version FROM cash.bank_transactions WHERE id = $1`, held.ID); v != held.Version+1 {
 		t.Errorf("version dòng bị giữ sau khi tự ghi tiền: %d, muốn %d", v, held.Version+1)

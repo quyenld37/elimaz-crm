@@ -66,6 +66,40 @@ func (e *attemptEnv) restore(v cash.BankTxnView) (out cash.BankTxnView, o order.
 	return out, o, err
 }
 
+// paidAfterCancel: đơn chờ chuyển khoản bị hủy (hàng đã nhả), rồi khách chuyển đủ 630.000. refund: giao luôn payment.received
+// cho bộ tính khoản hoàn và đòi khoản order_cancel 630.000 đang mở.
+func (e *attemptEnv) paidAfterCancel(refund bool) (order.Order, cash.BankTxnView) {
+	e.t.Helper()
+	o, at := e.waiting()
+	e.cancel(o.ID)
+	e.mustDeliver(e.orderEvent(o.ID, "order.cancelled"))
+	v := e.mustIngest(at.AccountID, e.transfer("1", at.TransferCode, 630000))
+	if refund {
+		e.moneyIn(v)
+		e.wantRefund(o.ID, cash.RefundOrderCancel, 630000)
+	}
+	return o, v
+}
+
+// underpaid: đơn chờ chuyển khoản 630.000, khách chuyển 600.000.
+func (e *attemptEnv) underpaid() (order.Order, cash.BankTxnView) {
+	e.t.Helper()
+	o, at := e.waiting()
+	return o, e.mustIngest(at.AccountID, e.transfer("1", at.TransferCode, 600000))
+}
+
+// mustRestore bổ sung địa chỉ cho đơn mẫu rồi khôi phục đơn từ giao dịch v; đòi giao dịch đóng với order_restored.
+func (e *attemptEnv) mustRestore(o order.Order, v cash.BankTxnView) order.Order {
+	e.t.Helper()
+	e.fullAddress(o.ID)
+	_, got, err := e.restore(v)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	e.wantClosed(v.ID, cash.ResolutionOrderRestored)
+	return got
+}
+
 // wantClosed kiểm dòng id đã đóng với cách đóng resolution và tên người làm.
 func (e *attemptEnv) wantClosed(id uuid.UUID, resolution string) {
 	e.t.Helper()
@@ -204,10 +238,7 @@ func TestResolve_NoteRequired(t *testing.T) {
 func TestResolve_RefundNeedsOpenObligation(t *testing.T) {
 	t.Parallel()
 	e := newAttemptEnv(t)
-	o, at := e.waiting()
-	e.cancel(o.ID)
-	e.mustDeliver(e.orderEvent(o.ID, "order.cancelled"))
-	v := e.mustIngest(at.AccountID, e.transfer("1", at.TransferCode, 630000))
+	o, v := e.paidAfterCancel(false)
 	if _, err := e.resolve(v, cash.ResolutionRefundOpened, ""); !errors.Is(err, cash.ErrRefundNotOpen) {
 		t.Fatalf("chưa có khoản hoàn: %v", err)
 	}
@@ -223,11 +254,7 @@ func TestResolve_RefundNeedsOpenObligation(t *testing.T) {
 func TestResolveRefund_AlreadyPaid_ClosesTxn(t *testing.T) {
 	t.Parallel()
 	e := newAttemptEnv(t)
-	o, at := e.waiting()
-	e.cancel(o.ID)
-	e.mustDeliver(e.orderEvent(o.ID, "order.cancelled"))
-	v := e.mustIngest(at.AccountID, e.transfer("1", at.TransferCode, 630000))
-	e.moneyIn(v)
+	o, v := e.paidAfterCancel(true)
 	if _, err := e.pay(e.oneObligation(o.ID).ID, 630000); err != nil {
 		t.Fatal(err)
 	}
@@ -269,18 +296,8 @@ func TestConvertRemainderToCOD(t *testing.T) {
 func TestRestore_ClosesRefund(t *testing.T) {
 	t.Parallel()
 	e := newAttemptEnv(t)
-	o, at := e.waiting()
-	e.cancel(o.ID)
-	e.mustDeliver(e.orderEvent(o.ID, "order.cancelled"))
-	v := e.mustIngest(at.AccountID, e.transfer("1", at.TransferCode, 630000))
-	e.moneyIn(v)
-	e.wantRefund(o.ID, cash.RefundOrderCancel, 630000)
-	e.fullAddress(o.ID)
-	_, got, err := e.restore(v)
-	if err != nil {
-		t.Fatal(err)
-	}
-	e.wantClosed(v.ID, cash.ResolutionOrderRestored)
+	o, v := e.paidAfterCancel(true)
+	got := e.mustRestore(o, v)
 	if got.Status == order.StatusCancelled || got.PrepaidTotal != 630000 || got.CODAmount != 0 || e.held(o) != 2 {
 		t.Errorf("đơn sau khôi phục: %s đã trả %d thu hộ %d, giữ %d", got.Status, got.PrepaidTotal, got.CODAmount, e.held(o))
 	}
@@ -296,19 +313,13 @@ func TestRestore_ClosesRefund(t *testing.T) {
 func TestRestore_Underpaid_RemainderBecomesCOD(t *testing.T) {
 	t.Parallel()
 	e := newAttemptEnv(t)
-	o, at := e.waiting()
-	v := e.mustIngest(at.AccountID, e.transfer("1", at.TransferCode, 600000))
+	o, v := e.underpaid()
 	if _, _, err := e.restore(v); !errors.Is(err, cash.ErrBankTxnState) {
 		t.Errorf("đơn chưa hủy mà khôi phục: %v", err)
 	}
 	e.cancel(o.ID)
 	e.mustDeliver(e.orderEvent(o.ID, "order.cancelled"))
-	e.fullAddress(o.ID)
-	_, got, err := e.restore(v)
-	if err != nil {
-		t.Fatal(err)
-	}
-	e.wantClosed(v.ID, cash.ResolutionOrderRestored)
+	got := e.mustRestore(o, v)
 	if got.Status == order.StatusCancelled || got.PrepaidTotal != 600000 || got.CODAmount != 30000 {
 		t.Errorf("đơn sau khôi phục: %s đã trả %d thu hộ %d", got.Status, got.PrepaidTotal, got.CODAmount)
 	}
@@ -318,22 +329,11 @@ func TestRestore_Underpaid_RemainderBecomesCOD(t *testing.T) {
 func TestRestore_OutOfStock(t *testing.T) {
 	t.Parallel()
 	e := newAttemptEnv(t)
-	o, at := e.waiting()
-	// Đơn web không được bán âm (đơn nhân viên lên thì được): chỉ đơn web mới bị từ chối khi hết hàng.
-	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
-		_, err := tx.Exec(t.Context(), `UPDATE ord.orders SET channel = 'web' WHERE id = $1`, o.ID)
-		return err //nolint:wrapcheck // test
-	})
-	e.cancel(o.ID)
-	e.mustDeliver(e.orderEvent(o.ID, "order.cancelled"))
-	v := e.mustIngest(at.AccountID, e.transfer("1", at.TransferCode, 630000))
-	e.moneyIn(v)
-	e.wantRefund(o.ID, cash.RefundOrderCancel, 630000)
+	o, v := e.paidAfterCancel(true)
 	e.fullAddress(o.ID)
-	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
-		_, err := tx.Exec(t.Context(), `UPDATE inventory.stock_balances SET on_hand = 0 WHERE variant_id = $1`, o.Items[0].VariantID)
-		return err //nolint:wrapcheck // test
-	})
+	// Đơn web không được bán âm (đơn nhân viên lên thì được): chỉ đơn web mới bị từ chối khi hết hàng.
+	e.staff.ExecSQL(t, e.tenant, `UPDATE ord.orders SET channel = 'web' WHERE id = $1`, o.ID)
+	e.staff.ExecSQL(t, e.tenant, `UPDATE inventory.stock_balances SET on_hand = 0 WHERE variant_id = $1`, o.Items[0].VariantID)
 	_, _, err := e.restore(v)
 	if _, ok := errors.AsType[*order.OutOfStockError](err); !ok {
 		t.Fatalf("hết hàng: %v", err)
@@ -351,10 +351,7 @@ func TestRestore_OutOfStock(t *testing.T) {
 func TestResolve_AcknowledgeReopenedOrder(t *testing.T) {
 	t.Parallel()
 	e := newAttemptEnv(t)
-	o, at := e.waiting()
-	e.cancel(o.ID)
-	e.mustDeliver(e.orderEvent(o.ID, "order.cancelled"))
-	v := e.mustIngest(at.AccountID, e.transfer("1", at.TransferCode, 630000))
+	o, v := e.paidAfterCancel(false)
 	if v.ReviewReason != cash.ReviewOrderCancelled {
 		t.Fatalf("lý do %s", v.ReviewReason)
 	}
@@ -372,6 +369,28 @@ func TestResolve_AcknowledgeReopenedOrder(t *testing.T) {
 	}
 }
 
+// txnCommands là các lệnh xử lý một giao dịch có sẵn (không tính gắn vào đơn), chạy với ctx của người gọi.
+func (e *attemptEnv) txnCommands(ctx context.Context) map[string]func(tx pgx.Tx, v cash.BankTxnView) error {
+	return map[string]func(tx pgx.Tx, v cash.BankTxnView) error{
+		"record": func(tx pgx.Tx, v cash.BankTxnView) error {
+			_, err := e.svc.RecordHeldBankTxn(ctx, tx, e.tenant, ref(v), e.actor())
+			return err //nolint:wrapcheck // test
+		},
+		"resolve": func(tx pgx.Tx, v cash.BankTxnView) error {
+			_, err := e.svc.ResolveBankTxn(ctx, tx, e.tenant, ref(v), cash.ResolutionDuplicate, "", e.actor())
+			return err //nolint:wrapcheck // test
+		},
+		"restore": func(tx pgx.Tx, v cash.BankTxnView) error {
+			_, _, err := e.svc.RestoreOrderFromBankTxn(ctx, tx, e.tenant, ref(v), e.actor())
+			return err //nolint:wrapcheck // test
+		},
+		"to_cod": func(tx pgx.Tx, v cash.BankTxnView) error {
+			_, err := e.svc.ConvertBankTxnToCOD(ctx, tx, e.tenant, ref(v), e.actor())
+			return err //nolint:wrapcheck // test
+		},
+	}
+}
+
 // Người bị giới hạn xem đơn (PQ-5): dòng của đơn ngoài phạm vi, kể cả dòng nghi trùng chưa có đơn nhưng mã chuyển khoản dẫn
 // tới đơn đó, không hiện, không đếm, không xử lý được (như không có). Dòng thật sự không dẫn tới đơn nào thì vẫn thấy.
 func TestBankTxn_OrderViewScope(t *testing.T) {
@@ -386,7 +405,7 @@ func TestBankTxn_OrderViewScope(t *testing.T) {
 	}
 	ctx := tenancy.WithSetting(t.Context(), db.Setting{Name: queries.OrderViewSetting, Value: value})
 	scoped := func(fn func(tx pgx.Tx) error) error {
-		return tenancy.WithTenant(ctx, e.staff.App, e.tenant, fn) //nolint:wrapcheck // test
+		return tenancy.WithTenant(ctx, e.staff.App, e.tenant, fn)
 	}
 	all := e.countTxns(cash.BankTxnFilter{})
 	if err := scoped(func(tx pgx.Tx) error {
@@ -414,27 +433,10 @@ func TestBankTxn_OrderViewScope(t *testing.T) {
 	}
 	var first cash.BankTxnView
 	e.must(func(ctx context.Context, tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT id, version FROM cash.bank_transactions WHERE order_id = $1 LIMIT 1`, o.ID).Scan(&first.ID, &first.Version) //nolint:wrapcheck // test
+		return tx.QueryRow(ctx, `SELECT id, version FROM cash.bank_transactions WHERE order_id = $1 LIMIT 1`, o.ID).Scan(&first.ID, &first.Version)
 	})
 	paid := e.paymentsTotal(o.ID)
-	cmds := map[string]func(tx pgx.Tx, v cash.BankTxnView) error{
-		"record": func(tx pgx.Tx, v cash.BankTxnView) error {
-			_, err := e.svc.RecordHeldBankTxn(ctx, tx, e.tenant, ref(v), e.actor())
-			return err //nolint:wrapcheck // test
-		},
-		"resolve": func(tx pgx.Tx, v cash.BankTxnView) error {
-			_, err := e.svc.ResolveBankTxn(ctx, tx, e.tenant, ref(v), cash.ResolutionDuplicate, "", e.actor())
-			return err //nolint:wrapcheck // test
-		},
-		"restore": func(tx pgx.Tx, v cash.BankTxnView) error {
-			_, _, err := e.svc.RestoreOrderFromBankTxn(ctx, tx, e.tenant, ref(v), e.actor())
-			return err //nolint:wrapcheck // test
-		},
-		"to_cod": func(tx pgx.Tx, v cash.BankTxnView) error {
-			_, err := e.svc.ConvertBankTxnToCOD(ctx, tx, e.tenant, ref(v), e.actor())
-			return err //nolint:wrapcheck // test
-		},
-	}
+	cmds := e.txnCommands(ctx)
 	for name, cmd := range cmds {
 		for _, v := range []cash.BankTxnView{held, first} {
 			if err := scoped(func(tx pgx.Tx) error { return cmd(tx, v) }); !errors.Is(err, cash.ErrBankTxnNotFound) {
