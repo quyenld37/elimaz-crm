@@ -537,6 +537,8 @@ func TestPull_Twice_NoDup(t *testing.T) {
 }
 
 // command là lệnh mang tên name của module.
+//
+//nolint:ireturn // lệnh của module chỉ lộ ra qua interface commands.Handler
 func (e *attemptEnv) command(name string) commands.Handler {
 	t := e.t
 	t.Helper()
