@@ -21,19 +21,16 @@ import (
 	"elimaz.com.vn/crm/internal/platform/webhooks"
 )
 
-// sourceFacebook, sourceZalo là khóa nguồn (và cột channel_accounts.channel) của kênh Facebook, Zalo OA: echo của CRM
-// mang app_id = META_APP_ID, ZALO_APP_ID. Nguồn khác (kênh giả fakechat, chỉ ngoài production) không có app id: echo
-// của CRM mang app id là chính khóa nguồn (tệp task-153, Quyết định 3).
-const (
-	sourceFacebook = "facebook"
-	sourceZalo     = "zalo"
-)
+// sourceFacebook là khóa nguồn (và cột channel_accounts.channel) của kênh Facebook: echo của CRM mang app_id =
+// META_APP_ID. Nguồn khác (Pancake, kênh giả fakechat) không có app id: echo của CRM mang app id là chính khóa nguồn
+// (tệp task-153, Quyết định 3).
+const sourceFacebook = "facebook"
 
 // placeholderZalo là tên tạm của khách Zalo OA mới.
 const placeholderZalo = "Khách Zalo"
 
-// channelIdentity là danh tính và tên tạm của người nhắn user trên tài khoản acc: Zalo OA (nối thẳng hay qua Pancake)
-// → zalo_uid theo mã OA, cùng một khách ở hai đường; kênh khác dùng của Facebook (kể cả kênh giả).
+// channelIdentity là danh tính và tên tạm của người nhắn user trên tài khoản acc: Zalo OA (qua Pancake, hay tài
+// khoản nối thẳng cũ) → zalo_uid theo mã OA, cùng một khách ở hai đường; kênh khác dùng của Facebook (kể cả kênh giả).
 func channelIdentity(acc channel.ChannelAccount, user string) (in customer.ChannelIdentity, placeholder string) {
 	if oa, uid, ok := channel.ZaloUser(acc.Channel, acc.ExternalID, user); ok {
 		return customer.ChannelIdentity{Kind: string(customer.IdentityZaloUID), Scope: oa, Value: uid}, placeholderZalo
@@ -67,11 +64,8 @@ type handler struct {
 // hàm; loại chưa xử lý → chỉ số inbound_ignored (nhãn loại), xong việc. Data hỏng → queue.ErrPermanent.
 func NewHandler(d deps.Deps, source string) webhooks.InboundHandler { //nolint:ireturn // handler vào là interface của nền tảng
 	own := source
-	switch source {
-	case sourceFacebook:
+	if source == sourceFacebook {
 		own = d.Config.Meta.AppID
-	case sourceZalo:
-		own = d.Config.Zalo.AppID
 	}
 	return &handler{d: d, source: source, ownAppID: own, now: d.Clock()}
 }

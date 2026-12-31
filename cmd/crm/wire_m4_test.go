@@ -63,7 +63,7 @@ func TestWireM4_Frame(t *testing.T) {
 func wantM4Commands(facebook bool) []string {
 	want := []string{
 		channel.SubscribePageKind, channel.UnsubscribePageKind, channel.HealthCheckKind, channel.BackfillKind,
-		channel.CommentPollKind, channel.TokenRefreshKind, // Task 673: làm mới token OA Zalo
+		channel.CommentPollKind,
 		"command.fb.fetch_attachment", "command.fb.fetch_profile", // Task 155: tệp đính kèm, hồ sơ khách
 	}
 	want = append(want, "command.fb.fetch_post", // Task 154: đọc bài của comment; Pancake luôn bật và đọc được bài (HC-4)
@@ -110,7 +110,6 @@ func checkM4Schedules(t *testing.T, env string, facebook bool, p m4Parts) {
 	want := []string{
 		channel.HealthSchedule, channel.SilenceSchedule, channel.BackfillSchedule, channel.PancakePollSchedule,
 		channel.GraphVersionSchedule,
-		channel.TokenRefreshSchedule, // Task 673
 		conversation.SendRevealSchedule, conversation.MediaCleanupSchedule, conversation.FollowUpSchedule,
 	}
 	if facebook {

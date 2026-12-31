@@ -280,9 +280,10 @@ Xóa code ở vùng có dữ liệu khách. **Chưa xóa gì khi chủ shop chư
 |---|---|---|
 | **Giữ** | `internal/modules/conversation`, `internal/modules/channel`, `internal/adapters/pancake`, `cmd/crm/pancake_connect.go`, `migrations/0754_channel_pancake.sql` | Nền của plan này |
 | **Giữ** | Dữ liệu hội thoại, tin, nhãn, mẫu đã có trong database | Plan không xóa dữ liệu; "Ngắt kết nối → tin cũ vẫn giữ" (việc 7) |
-| **Ứng viên xóa** | `internal/adapters/facebook`, `internal/adapters/zalo`; chỗ đăng ký ở `cmd/crm/wire_m4.go`, `cmd/crm/main.go` | Đường nối thẳng |
-| **Ứng viên xóa** | 5 operation: `startFacebookOAuth`, `exchangeFacebookOAuth`, `connectFacebookPage`, `startZaloOAuth`, `connectZaloOA` | Sửa `openapi/openapi.yaml` rồi `make gen` |
-| **Ứng viên xóa** | Màn cũ `console/src/screens/inbox`, `console/src/screens/kenh` | Sau khi màn mới được chốt |
+| ✅ **Đã gỡ 01/01/2027** | `internal/adapters/zalo`, trang xác thực tên miền và callback OA ở ingest, `startZaloOAuth`, `connectZaloOA`, lịch làm mới token Zalo, biến `ZALO_*` | Chủ shop: "Chốt, gỡ Zalo". Dữ liệu và cột token cũ trong database giữ nguyên |
+| **Để lại** | `internal/adapters/facebook`; chỗ đăng ký ở `cmd/crm/wire_m4.go`, `cmd/crm/main.go` | Chờ module Live AI chốt đường đọc bình luận live (01/01/2027) |
+| **Để lại** | 3 operation: `startFacebookOAuth`, `exchangeFacebookOAuth`, `connectFacebookPage` | Cùng adapter Facebook. Khi gỡ: sửa `openapi/openapi.yaml` rồi `make gen` |
+| **Giữ** | `console/src/screens/inbox`, `console/src/screens/kenh` | Là màn mới đang dùng |
 | **Phải xử lý trước khi xóa** | `cmd/crm/datadeletion.go` dùng `facebook.ParseSignedRequest` | Callback xóa dữ liệu của Meta: bỏ hay dời chỗ |
 | **Phải xử lý trước khi xóa** | Phần Live nằm trong adapter Facebook (`live_detect.go`, `live_poll.go`, `live_stream.go`) | Live chỉ khóa, chưa bỏ (`live.md`) |
 | **Phải xử lý trước khi xóa** | `tests/arch/m4contract_test.go` ghim 3 operation Facebook | Sửa cùng lúc với OpenAPI |

@@ -282,8 +282,6 @@ type Config struct {
 
 	Meta MetaConfig
 
-	Zalo ZaloConfig
-
 	ConversationRetentionMonths int
 
 	Report ReportConfig
@@ -339,23 +337,6 @@ type SPXConfig struct {
 	AddressFile string
 
 	InstantEnabled bool
-}
-type ZaloConfig struct {
-	Enabled bool
-
-	AppID string
-
-	AppSecret logging.Secret
-
-	OASecretKey logging.Secret
-
-	OAuthRedirectURL string
-
-	OAuthConsoleURL string
-
-	OpenAPIBaseURL, OAuthBaseURL string
-
-	SiteVerification string
 }
 ```
 
@@ -1014,7 +995,7 @@ type ValkeyHealth struct{ Cache, Gate cache.Health }
 
 ## `internal/platform/outcall` (gói `outcall`)
 
-Package outcall là phần chung của các adapter gọi API ngoài qua HTTP (adapter kênh Facebook, Zalo OA): gửi một yêu cầu có hạn, đọc thân trả lời có trần, và cho biết lỗi mạng xảy ra trước hay sau khi yêu cầu đã ghi trọn lên kết nối ("chắc chắn chưa gửi" hay "có thể đã gửi" — nền của not_sent/in_doubt, 04 mục 5.3); kèm vài việc nhỏ cùng mục đích (dựng yêu cầu JSON, che bí mật trong câu lỗi, nhãn lỗi cho chỉ số).
+Package outcall là phần chung của các adapter gọi API ngoài qua HTTP (adapter kênh Facebook, Pancake, SePay): gửi một yêu cầu có hạn, đọc thân trả lời có trần, và cho biết lỗi mạng xảy ra trước hay sau khi yêu cầu đã ghi trọn lên kết nối ("chắc chắn chưa gửi" hay "có thể đã gửi" — nền của not_sent/in_doubt, 04 mục 5.3); kèm vài việc nhỏ cùng mục đích (dựng yêu cầu JSON, che bí mật trong câu lỗi, nhãn lỗi cho chỉ số).
 
 **Khi nào không dùng:** Không dùng cho adapter hãng vận chuyển (lỗi theo lớp của fulfillment) và không để tải tệp từ máy chủ ngoài (cần chặn SSRF, theo bộ tải của adapter Facebook). Không đặt thử lại hay đọc vỏ trả lời của bên nào ở đây: Exchange chỉ gửi một lần và báo đã ghi yêu cầu hay chưa; adapter tự đổi mã lỗi, tự quyết not_sent/in_doubt.
 
