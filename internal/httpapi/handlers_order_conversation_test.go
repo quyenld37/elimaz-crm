@@ -21,6 +21,16 @@ func (e *liveClaimAPIEnv) orderCount() (n int) {
 	return n
 }
 
+// chatOrder tạo khách và hội thoại của Page, trả hội thoại kèm thân yêu cầu lên đơn một món từ hội thoại đó.
+func (e *liveClaimAPIEnv) chatOrder(key string) (conversation uuid.UUID, body string) {
+	e.t.Helper()
+	v := e.variant(5)
+	cust := livetest.Customer(e.t, e.staff, e.tenant, "Lan")
+	cm := livetest.LiveComment(e.t, e.staff, e.tenant, e.page, cust, "lv-"+key, "u-"+key, "cm-"+key, "chốt", time.Now())
+	return cm.Conversation, fmt.Sprintf(`{"customerId":%q,"conversationId":%q,"intent":"new","shippingFee":0,"channel":"manual",
+		"items":[{"variantId":%q,"qty":1}]}`, cust, cm.Conversation, v)
+}
+
 // [Task 176, 01 mục 6] Lên đơn trong khung chat: createOrder có conversationId → đơn lưu hội thoại, Page của hội thoại,
 // kênh facebook (kể cả khi form gửi manual), người bán của Page; người không xem được hội thoại (Page khác) → 404
 // not_found, không tạo đơn; Page đổi sang người bán khác → hàng của người bán cũ bị từ chối như M2 (422 mixed_sellers),
@@ -28,11 +38,7 @@ func (e *liveClaimAPIEnv) orderCount() (n int) {
 func TestCreateOrder_FromConversation(t *testing.T) {
 	t.Parallel()
 	e := newLiveClaimAPIEnv(t)
-	v := e.variant(5)
-	cust := livetest.Customer(t, e.staff, e.tenant, "Lan")
-	cm := livetest.LiveComment(t, e.staff, e.tenant, e.page, cust, "lv-http", "u-176", "cm-176", "chốt", time.Now())
-	body := fmt.Sprintf(`{"customerId":%q,"conversationId":%q,"intent":"new","shippingFee":0,"channel":"manual",
-		"items":[{"variantId":%q,"qty":1}]}`, cust, cm.Conversation, v)
+	conversation, body := e.chatOrder("176")
 
 	w := e.send(http.MethodPost, "/api/v1/orders", liveOp, body)
 	b := decodeJSON(t, w)
@@ -46,7 +52,7 @@ func TestCreateOrder_FromConversation(t *testing.T) {
 		return tx.QueryRow(t.Context(), `SELECT conversation_id, channel_account_id, channel, seller_id FROM ord.orders
 			WHERE id = $1`, id).Scan(&conv, &page, &channel, &seller)
 	})
-	if conv != cm.Conversation || page != e.page || channel != "facebook" || seller != e.shop.Seller {
+	if conv != conversation || page != e.page || channel != "facebook" || seller != e.shop.Seller {
 		t.Fatalf("đơn lưu hội thoại: conv=%s page=%s channel=%s seller=%s", conv, page, channel, seller)
 	}
 
@@ -67,12 +73,9 @@ func TestCreateOrder_FromConversation(t *testing.T) {
 func TestCreateOrder_FromZaloConversation(t *testing.T) {
 	t.Parallel()
 	e := newLiveClaimAPIEnv(t)
-	v := e.variant(5)
-	cust := livetest.Customer(t, e.staff, e.tenant, "Lan")
-	cm := livetest.LiveComment(t, e.staff, e.tenant, e.page, cust, "lv-zalo", "u-zalo", "cm-zalo", "chốt", time.Now())
+	_, body := e.chatOrder("zalo")
 	e.exec(`UPDATE channel.channel_accounts SET channel = 'pancake', external_id = 'zl_123' WHERE id = $1`, e.page)
-	w := e.send(http.MethodPost, "/api/v1/orders", liveOp, fmt.Sprintf(`{"customerId":%q,"conversationId":%q,"intent":"new",
-		"shippingFee":0,"channel":"manual","items":[{"variantId":%q,"qty":1}]}`, cust, cm.Conversation, v))
+	w := e.send(http.MethodPost, "/api/v1/orders", liveOp, body)
 	if b := decodeJSON(t, w); w.Code != http.StatusCreated || b["channel"] != "zalo" {
 		t.Fatalf("tạo đơn từ hội thoại Zalo: %d %s", w.Code, w.Body)
 	}
