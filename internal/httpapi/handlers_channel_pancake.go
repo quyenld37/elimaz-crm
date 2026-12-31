@@ -76,7 +76,7 @@ func (h *handler) ConnectPancakePage(ctx context.Context, req *gen.ConnectPancak
 			Channel: channel.ChannelPancake, PageID: req.PageId, Name: name, Token: token, TokenKind: channel.TokenPancakePage,
 		})
 		if err != nil {
-			return channel.ChannelAccount{}, err //nolint:wrapcheck // channel đã bọc
+			return channel.ChannelAccount{}, err
 		}
 		// Mỗi lần nối một lệnh kéo: trang mất kết nối rồi nối lại trong ngày vẫn phải lấy đủ tin đã lỡ (tin trùng bị bỏ theo
 		// mã tin).
