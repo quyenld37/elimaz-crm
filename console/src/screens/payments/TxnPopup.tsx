@@ -18,14 +18,13 @@ import {
   PopupFooter,
   PopupReload,
   formatDateTime,
-  isConflict,
   type PopupTone,
 } from "../../shared/khung";
 import { failToast } from "../don/orderActions";
 import { ORDER_TOPIC, useOrder } from "../don/orderData";
 import { OrderBrief } from "../don/OrderBrief";
 import type { BankTxn } from "./txnApi";
-import { reviewErrorText } from "./reviewRules";
+import { isStale, paidLaterWhy, reviewErrorText } from "./reviewRules";
 import { TXN_TOPIC } from "./txnRules";
 
 export interface JobProps {
@@ -52,7 +51,11 @@ export function useTxnWrite<B, R>(
   const run = async (body: B): Promise<WriteResult<R>> => {
     const r = await write.run(body);
     if (r.ok) reloadTxn(qc);
-    else failToast(failed, r.error instanceof DOMException ? r.error : (why(r.error) ?? reviewErrorText(r.error)));
+    else {
+      // Đơn đã thu đủ: dòng đang xem đã cũ, tải lại danh sách ngay.
+      if (paidLaterWhy(r.error) !== null) reloadTxn(qc);
+      failToast(failed, r.error instanceof DOMException ? r.error : (why(r.error) ?? reviewErrorText(r.error)));
+    }
     return r;
   };
   return { run, pending: write.pending, error: write.error };
@@ -96,7 +99,7 @@ export function TxnPopup({
   children?: ReactNode;
 }) {
   const qc = useQueryClient();
-  const conflict = isConflict(error);
+  const conflict = isStale(error, t.reviewReason);
   return (
     <Popup icon={icon} {...(tone && { tone })} title={title} text={text} busy={busy} dirty={dirty} onClose={onClose}>
       <PopupBody>
@@ -112,7 +115,7 @@ export function TxnPopup({
             </ul>
           </div>
         )}
-        {error !== null && <PopupError>{errorText ?? reviewErrorText(error)}</PopupError>}
+        {error !== null && <PopupError>{errorText ?? reviewErrorText(error, t.reviewReason)}</PopupError>}
         {way}
         {conflict && (
           <PopupReload

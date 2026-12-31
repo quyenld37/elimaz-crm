@@ -232,7 +232,8 @@ func (s *Service) record(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, in 
 }
 
 // applyTotals đẩy tổng đã thanh toán paid về đơn snap (ApplyPaymentTotals); order.ErrLockedByShipment →
-// ErrCODLockedByShipment.
+// ErrCODLockedByShipment. Mọi đường ghi tiền vào đơn đi qua đây, nên đơn (chưa hủy) vừa đủ tiền thì dòng chuyển thiếu còn ở Cần
+// xử lý của nó tự đóng ngay tại đây (closeUnderpaid).
 func (s *Service) applyTotals(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, snap order.Snapshot, paid int64, a Actor,
 	now time.Time,
 ) error {
@@ -243,7 +244,10 @@ func (s *Service) applyTotals(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID
 	if err != nil {
 		return fmt.Errorf("đẩy tổng đã thanh toán về đơn: %w", err)
 	}
-	return nil
+	if snap.Status == order.StatusCancelled || paid < snap.GrandTotal {
+		return nil
+	}
+	return s.closeUnderpaid(ctx, tx, tenantID, snap.ID, now)
 }
 
 // paymentActorID là actor_id của phiếu do a ghi: hệ thống (ID uuid.Nil) → NULL. Staff thiếu ID hay system có ID bị ràng buộc

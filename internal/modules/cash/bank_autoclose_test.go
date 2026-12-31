@@ -1,0 +1,255 @@
+package cash_test
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"elimaz.com.vn/crm/internal/modules/cash"
+	"elimaz.com.vn/crm/internal/modules/order"
+	"elimaz.com.vn/crm/migrations"
+)
+
+// Dòng chuyển thiếu tự đóng khi đơn đã đủ tiền (chủ shop 31/12/2026).
+
+// auditSink giữ các dòng audit module nhờ bên gọi ghi.
+type auditSink struct {
+	mu   sync.Mutex
+	rows []cash.AuditRecord
+}
+
+func (a *auditSink) record(_ context.Context, _ pgx.Tx, r cash.AuditRecord) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.rows = append(a.rows, r)
+	return nil
+}
+
+// of là các dòng audit của thực thể id.
+func (a *auditSink) of(id uuid.UUID) []cash.AuditRecord {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	var out []cash.AuditRecord
+	for _, r := range a.rows {
+		if r.EntityID == id {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// short: đơn chờ chuyển khoản 630.000, khách chuyển amount (thiếu) theo mã giao dịch id.
+func (e *attemptEnv) short(id string, amount int64) (order.Order, cash.AttemptView, cash.BankTxnView) {
+	e.t.Helper()
+	o, at := e.waiting()
+	v := e.mustIngest(at.AccountID, e.transfer(id, at.TransferCode, amount))
+	if v.State != cash.TxnReview || v.ReviewReason != cash.ReviewUnderpaid {
+		e.t.Fatalf("lần chuyển thiếu: %s/%s", v.State, v.ReviewReason)
+	}
+	return o, at, v
+}
+
+// wantAutoClosed đòi dòng v (bản đọc lúc còn ở Cần xử lý) đã tự đóng: paid_later, không có người đóng, version tăng, đúng một
+// dòng audit chỉ mang mã đơn và cách đóng, có báo màn hình.
+func (e *attemptEnv) wantAutoClosed(v cash.BankTxnView, o order.Order) {
+	e.t.Helper()
+	if n := e.count(`SELECT count(*) FROM cash.bank_transactions WHERE id = $1 AND state = 'resolved' AND resolution = 'paid_later'
+		AND review_reason = 'underpaid' AND resolved_by IS NULL AND resolved_at IS NOT NULL AND version = $2`, v.ID, v.Version+1); n != 1 {
+		e.t.Errorf("dòng chuyển thiếu chưa tự đóng với paid_later")
+	}
+	rows := e.audits.of(v.ID)
+	if len(rows) != 1 || rows[0].Action != cash.AuditBankTxnAutoClose || rows[0].TenantID != e.tenant ||
+		rows[0].EntityType != "cash.bank_transaction" || rows[0].After["orderId"] != o.ID.String() ||
+		rows[0].After["resolution"] != cash.ResolutionPaidLater || len(rows[0].After) != 3 {
+		e.t.Errorf("audit của lần tự đóng: %+v", rows)
+	}
+	if e.signals(v.ID) < 2 {
+		e.t.Error("tự đóng mà không báo màn hình")
+	}
+}
+
+// wantStillOpen đòi dòng id còn ở Cần xử lý với lý do reason, chưa có audit tự đóng.
+func (e *attemptEnv) wantStillOpen(id uuid.UUID, reason string) {
+	e.t.Helper()
+	if n := e.count(`SELECT count(*) FROM cash.bank_transactions WHERE id = $1 AND state = 'review' AND review_reason = $2
+		AND resolution IS NULL`, id, reason); n != 1 || len(e.audits.of(id)) != 0 {
+		e.t.Errorf("dòng %s không còn ở Cần xử lý, hay đã có audit tự đóng", reason)
+	}
+}
+
+// Chuyển thiếu rồi chuyển nốt: dòng thiếu tự đóng, rời Cần xử lý, vẫn đếm ở Đã thanh toán. Lệnh xử lý tay còn giữ version cũ → 409.
+func TestAutoClose_UnderpaidThenRest(t *testing.T) {
+	t.Parallel()
+	e := newAttemptEnv(t)
+	o, at, first := e.short("1", 600000)
+	if c := e.countTxns(cash.BankTxnFilter{}); c.Review != 1 || c.Paid != 0 {
+		t.Fatalf("sau lần thiếu: %+v", c)
+	}
+	rest := e.mustIngest(at.AccountID, e.transfer("2", at.TransferCode, 30000))
+	e.wantTxn(rest, o, cash.TxnMatched, "")
+	e.wantAutoClosed(first, o)
+	if c := e.countTxns(cash.BankTxnFilter{}); c.Review != 0 || c.Paid != 2 || c.All != 2 {
+		t.Errorf("sau lần nốt: %+v, muốn Cần xử lý 0, Đã thanh toán 2", c)
+	}
+	if items, _ := e.listTxns("review", cash.BankTxnFilter{}, nil, 10); len(items) != 0 {
+		t.Errorf("tab Cần xử lý còn %d dòng", len(items))
+	}
+	items, _ := e.listTxns("paid", cash.BankTxnFilter{}, nil, 10)
+	found := false
+	for _, it := range items {
+		found = found || (it.ID == first.ID && it.Resolution == cash.ResolutionPaidLater && it.ResolvedBy == nil)
+	}
+	if !found {
+		t.Errorf("tab Đã thanh toán thiếu dòng tự đóng: %+v", items)
+	}
+	if _, err := e.resolve(first, cash.ResolutionWaitingMore, ""); !errors.Is(err, cash.ErrBankTxnChanged) {
+		t.Errorf("chờ khách chuyển thêm với version cũ: %v", err)
+	}
+}
+
+// Chuyển thiếu rồi chuyển thừa: dòng thiếu tự đóng, dòng thừa ở lại Cần xử lý.
+func TestAutoClose_UnderpaidThenOver(t *testing.T) {
+	t.Parallel()
+	e := newAttemptEnv(t)
+	o, at, first := e.short("1", 600000)
+	over := e.mustIngest(at.AccountID, e.transfer("2", at.TransferCode, 100000))
+	e.wantTxn(over, o, cash.TxnReview, cash.ReviewOverpaid)
+	e.wantAutoClosed(first, o)
+	e.wantStillOpen(over.ID, cash.ReviewOverpaid)
+	if c := e.countTxns(cash.BankTxnFilter{}); c.Review != 1 {
+		t.Errorf("số đếm Cần xử lý: %+v, muốn 1 (dòng thừa)", c)
+	}
+}
+
+// Thiếu hai lần mà chưa đủ: cả hai còn ở Cần xử lý. Lần thứ ba đủ: cả hai tự đóng.
+func TestAutoClose_TwoShortStayOpen(t *testing.T) {
+	t.Parallel()
+	e := newAttemptEnv(t)
+	o, at, first := e.short("1", 100000)
+	second := e.mustIngest(at.AccountID, e.transfer("2", at.TransferCode, 200000))
+	e.wantStillOpen(first.ID, cash.ReviewUnderpaid)
+	e.wantStillOpen(second.ID, cash.ReviewUnderpaid)
+	if c := e.countTxns(cash.BankTxnFilter{}); c.Review != 2 {
+		t.Fatalf("hai lần thiếu: %+v", c)
+	}
+	e.wantTxn(e.mustIngest(at.AccountID, e.transfer("3", at.TransferCode, 330000)), o, cash.TxnMatched, "")
+	e.wantAutoClosed(first, o)
+	e.wantAutoClosed(second, o)
+}
+
+// Phần còn lại được thu tay (ghi phiếu thu ở đơn), hay tới qua một giao dịch gắn tay: dòng thiếu cũng tự đóng.
+func TestAutoClose_ManualPaymentAndAttach(t *testing.T) {
+	t.Parallel()
+	e := newAttemptEnv(t)
+	o, _, first := e.short("1", 600000)
+	e.mustRecord(o.ID, cash.MethodCash, 30000)
+	e.wantAutoClosed(first, o)
+
+	o2, _, short := e.short("2", 600000)
+	loose := e.unmatched("3", 30000)
+	if got, err := e.attach(loose, o2.ID); err != nil || got.State != cash.TxnResolved {
+		t.Fatalf("gắn phần còn lại: %+v %v", got, err)
+	}
+	e.wantAutoClosed(short, o2)
+}
+
+// Đơn đã hủy nhận nốt tiền: dòng thiếu không tự đóng (còn phải khôi phục đơn hay hoàn). Khôi phục đơn từ dòng tới sau: đơn
+// đủ tiền, dòng thiếu tự đóng.
+func TestAutoClose_CancelledOrderWaitsForRestore(t *testing.T) {
+	t.Parallel()
+	e := newAttemptEnv(t)
+	o, at, first := e.short("1", 600000)
+	e.cancel(o.ID)
+	e.mustDeliver(e.orderEvent(o.ID, "order.cancelled"))
+	late := e.mustIngest(at.AccountID, e.transfer("2", at.TransferCode, 30000))
+	if late.ReviewReason != cash.ReviewOrderCancelled {
+		t.Fatalf("tiền về sau khi hủy: %s/%s", late.State, late.ReviewReason)
+	}
+	e.wantStillOpen(first.ID, cash.ReviewUnderpaid)
+	got := e.mustRestore(o, late)
+	if got.PrepaidTotal != 630000 || got.CODAmount != 0 {
+		t.Errorf("đơn sau khôi phục: đã trả %d thu hộ %d", got.PrepaidTotal, got.CODAmount)
+	}
+	e.wantAutoClosed(first, o)
+}
+
+// stuck đưa dòng v đã tự đóng về lại Cần xử lý như dòng treo của bản cũ; trả bản đang có trong database.
+func (e *attemptEnv) stuck(v cash.BankTxnView) cash.BankTxnView {
+	e.t.Helper()
+	e.staff.ExecSQL(e.t, e.tenant, `UPDATE cash.bank_transactions SET state = 'review', resolution = NULL, resolved_at = NULL
+		WHERE id = $1`, v.ID)
+	e.must(func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT version FROM cash.bank_transactions WHERE id = $1`, v.ID).Scan(&v.Version)
+	})
+	return v
+}
+
+// Dòng chuyển thiếu còn treo trên đơn đã đủ tiền (dòng của bản cũ, hay chạy đua): chờ thêm, hoàn tiền, chuyển sang thu hộ đều
+// bị từ chối, dòng và tiền của đơn không đổi.
+func TestUnderpaidCommands_RefusedWhenOrderPaid(t *testing.T) {
+	t.Parallel()
+	e := newAttemptEnv(t)
+	o, at, first := e.short("1", 600000)
+	e.mustIngest(at.AccountID, e.transfer("2", at.TransferCode, 30000))
+	old := e.stuck(first)
+	before := e.get(o.ID)
+	for name, run := range map[string]func() error{
+		"chờ khách chuyển thêm": func() error { _, err := e.resolve(old, cash.ResolutionWaitingMore, ""); return err },
+		"hoàn tiền khách":       func() error { _, err := e.resolve(old, cash.ResolutionRefundOpened, ""); return err },
+		"chuyển sang thu hộ": func() error {
+			return e.app(func(tx pgx.Tx) error {
+				_, err := e.svc.ConvertBankTxnToCOD(t.Context(), tx, e.tenant, ref(old), e.actor())
+				return err //nolint:wrapcheck // test
+			})
+		},
+	} {
+		if err := run(); !errors.Is(err, cash.ErrOrderAlreadyPaid) {
+			t.Errorf("%s trên đơn đã đủ tiền: %v", name, err)
+		}
+	}
+	if n := e.count(`SELECT count(*) FROM cash.bank_transactions WHERE id = $1 AND state = 'review' AND version = $2`, old.ID, old.Version); n != 1 {
+		t.Error("lệnh bị từ chối mà dòng đổi")
+	}
+	if got := e.get(o.ID); got.Version != before.Version || got.CODAmount != 0 || e.status(at.TransferCode) != cash.AttemptPaid {
+		t.Errorf("lệnh bị từ chối mà đơn hay lượt đổi: version %d → %d, thu hộ %d", before.Version, got.Version, got.CODAmount)
+	}
+}
+
+// Câu điền dữ liệu của migration 0912 trên dòng treo của bản cũ: đơn đã đủ tiền thì dòng thiếu đóng với paid_later; đơn chưa
+// đủ, đơn đã hủy thì giữ nguyên.
+func TestMigration0912_BackfillClosesPaidOrders(t *testing.T) {
+	t.Parallel()
+	e := newAttemptEnv(t)
+	_, at, paid := e.short("1", 600000)
+	e.mustIngest(at.AccountID, e.transfer("2", at.TransferCode, 30000))
+	paid = e.stuck(paid)
+	_, _, open := e.short("3", 600000)
+	gone, _, cancelled := e.short("4", 600000)
+	e.cancel(gone.ID)
+	e.staff.ExecSQL(t, e.tenant, `UPDATE ord.orders SET prepaid_total = grand_total, cod_amount = 0, payment_status = 'paid' WHERE id = $1`, gone.ID)
+
+	sql, err := fs.ReadFile(migrations.FS, "0912_cash_bank_txn_paid_later.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, block, ok := strings.Cut(string(sql), "-- +goose StatementBegin")
+	block, _, ok2 := strings.Cut(block, "-- +goose StatementEnd")
+	if !ok || !ok2 {
+		t.Fatal("migration 0912 không có khối điền dữ liệu")
+	}
+	if _, err := e.staff.Owner.Pool.Exec(t.Context(), block); err != nil {
+		t.Fatalf("chạy khối điền dữ liệu: %v", err)
+	}
+	if n := e.count(`SELECT count(*) FROM cash.bank_transactions WHERE id = $1 AND state = 'resolved' AND resolution = 'paid_later'
+		AND resolved_by IS NULL AND resolved_at IS NOT NULL AND version = $2`, paid.ID, paid.Version+1); n != 1 {
+		t.Error("dòng treo của đơn đã đủ tiền chưa được đóng")
+	}
+	e.wantStillOpen(open.ID, cash.ReviewUnderpaid)
+	e.wantStillOpen(cancelled.ID, cash.ReviewUnderpaid)
+}

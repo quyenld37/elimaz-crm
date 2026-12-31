@@ -5267,6 +5267,8 @@ func (s BankTransactionResolution) Validate() error {
 		return nil
 	case "acknowledged":
 		return nil
+	case "paid_later":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}

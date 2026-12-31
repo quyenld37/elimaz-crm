@@ -165,7 +165,14 @@ trước (sự kiện vận đơn đổi đơn và tồn) khóa dòng nhóm trư
   đơn (nhóm 7), rồi **dòng giao dịch** để kiểm lại `version`, `state`, `payment_id`, sau đó mới tới lượt, phiếu thu, khoản
   phải hoàn. Dòng giao dịch vì thế bị khóa sớm hơn chỗ của nó trong bảng nhóm 9; không thành vòng vì mọi đường chạm một dòng
   giao dịch (`Ingest`, các lệnh này) đã xếp hàng ở khóa tư vấn cùng (tài khoản, số tiền), và mọi đường chạm lượt, phiếu thu,
-  khoản phải hoàn của một đơn đã xếp hàng ở khóa đơn. Lịch `cash.poll_bank`, hỏi trước khi đóng lượt
+  khoản phải hoàn của một đơn đã xếp hàng ở khóa đơn. Tự đóng dòng chuyển thiếu khi đơn đủ tiền (migration 0912,
+  `internal/modules/cash/bank_autoclose.go` `closeUnderpaid`, gọi từ `applyTotals` và `ReopenOrder`): mọi đường ghi tiền vào
+  đơn (báo có, gắn tay, ghi dòng nghi trùng, phiếu thu tay, sửa tiền trả trước, chi hoàn, mở lại đơn) đang giữ khóa đơn (nhóm
+  7) thì `UPDATE` các dòng `review/underpaid` **của chính đơn đó** (`CloseUnderpaidOfOrder`). Có đường tới đây sau khi đã khóa
+  lượt, phiếu thu, mã giảm giá, tồn (nhóm 9, 10, 11), tức dòng giao dịch bị khóa trễ hơn chỗ của nó; không thành vòng vì dòng
+  chuyển thiếu luôn có `order_id`, mọi lệnh xử lý tay chạm nó đều đã giữ khóa đúng đơn đó trước, còn `SetBankTransactionTwin`
+  giữ dòng mà không chờ khóa nào khác. Đường này không lấy khóa tư vấn của dòng bị đóng (khác số tiền với giao dịch đang ghi):
+  lệnh xử lý tay tới sau thấy `version` đã tăng → `ErrBankTxnChanged`. Lịch `cash.poll_bank`, hỏi trước khi đóng lượt
   quá hạn, Kiểm tra lại, Tải giao dịch đều gọi nhà cung cấp **ngoài** transaction rồi ghi từng giao dịch trong transaction
   riêng qua `Ingest`. Lệnh kiểm kết nối `cash.check_provider`: bấm kiểm khóa dòng `payment_provider_accounts` `FOR UPDATE`
   rồi ghi lệnh vào `platform.jobs` (nhóm 13); kết quả ghi bằng một câu `UPDATE` có điều kiện `version`, trong transaction

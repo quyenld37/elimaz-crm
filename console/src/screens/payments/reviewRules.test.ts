@@ -6,7 +6,10 @@ import type { BankTxn, ReviewReason } from "./txnApi";
 import {
   actionsFor,
   attachOutcome,
+  isStale,
   moneyAfter,
+  orderPaid,
+  paidLaterWhy,
   refundDoneText,
   restoreErrorText,
   restoreMoney,
@@ -153,6 +156,20 @@ describe("câu lỗi", () => {
   it("người khác vừa xử lý, đơn đã trả đủ có câu riêng", () => {
     expect(reviewErrorText(fail("version_conflict"))).toBe("Người khác vừa xử lý giao dịch này. Tải lại để xem.");
     expect(reviewErrorText(fail("order_already_paid"))).toBe("Đơn đã trả đủ, không gắn thêm được");
+  });
+  it("dòng chuyển thiếu mà đơn đã thu đủ: câu riêng, coi như dòng đã cũ để tải lại", () => {
+    const paid = fail("order_already_paid");
+    const text = "Đơn đã thu đủ tiền, giao dịch này không còn cần xử lý. Tải lại để xem.";
+    expect(reviewErrorText(paid, "underpaid")).toBe(text);
+    expect(paidLaterWhy(paid)).toBe(text);
+    expect(paidLaterWhy(fail("refund_not_open"))).toBeNull();
+    expect(isStale(paid, "underpaid")).toBe(true);
+    expect(isStale(paid, "unmatched")).toBe(false);
+    expect(isStale(fail("version_conflict"), "unmatched")).toBe(true);
+    expect(isStale(fail("refund_not_open"), "underpaid")).toBe(false);
+    expect(orderPaid({ grandTotal: 359000, prepaidTotal: 359000, label: "new" })).toBe(true);
+    expect(orderPaid({ grandTotal: 359000, prepaidTotal: 100000, label: "new" })).toBe(false);
+    expect(orderPaid({ grandTotal: 359000, prepaidTotal: 359000, label: "cancelled" })).toBe(false);
   });
 });
 

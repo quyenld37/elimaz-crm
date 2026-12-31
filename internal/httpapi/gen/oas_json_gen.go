@@ -18980,6 +18980,8 @@ func (s *BankTransactionResolution) Decode(d *jx.Decoder) error {
 		*s = BankTransactionResolutionDuplicate
 	case BankTransactionResolutionAcknowledged:
 		*s = BankTransactionResolutionAcknowledged
+	case BankTransactionResolutionPaidLater:
+		*s = BankTransactionResolutionPaidLater
 	default:
 		*s = BankTransactionResolution(v)
 	}

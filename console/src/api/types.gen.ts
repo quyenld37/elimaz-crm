@@ -6451,9 +6451,12 @@ export type BankTransaction = {
      * Đơn của dòng đang ở đã hủy (chuyển thiếu rồi quá hạn: đổi sang Khôi phục đơn)
      */
     orderCancelled?: boolean;
-    resolution?: 'attached' | 'order_restored' | 'refund_opened' | 'refunded_manually' | 'not_order_money' | 'waiting_more' | 'to_cod' | 'refunded' | 'duplicate' | 'acknowledged';
     /**
-     * Tên nhân viên đã xử lý; hệ thống tự khớp thì vắng
+     * paid_later: dòng chuyển thiếu, hệ thống tự đóng khi đơn đã đủ tiền (không có confirmedBy)
+     */
+    resolution?: 'attached' | 'order_restored' | 'refund_opened' | 'refunded_manually' | 'not_order_money' | 'waiting_more' | 'to_cod' | 'refunded' | 'duplicate' | 'acknowledged' | 'paid_later';
+    /**
+     * Tên nhân viên đã xử lý; hệ thống tự khớp hay tự đóng thì vắng
      */
     confirmedBy?: string;
     /**

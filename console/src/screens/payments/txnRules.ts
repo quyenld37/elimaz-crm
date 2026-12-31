@@ -74,7 +74,8 @@ export function rowTone(t: BankTxn): { hue: Hue; text: string } | null {
     case "review":
       return { hue: "red", text: "Cần xử lý" };
     case "resolved":
-      return { hue: "gray", text: "Đã xử lý" };
+      // Chuyển thiếu rồi đơn đủ tiền: máy chủ tự đóng dòng, không ai bấm.
+      return { hue: "gray", text: t.resolution === "paid_later" ? "Khách đã chuyển đủ sau đó" : "Đã xử lý" };
     case "matched":
       return null;
   }

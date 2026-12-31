@@ -239,6 +239,15 @@ func bankTxnCSV(items []cash.BankTxnItem, names map[uuid.UUID]string) (string, e
 	return buf.String(), nil
 }
 
+// RecordCashAudit ghi một dòng audit do cash dựng cho việc hệ thống tự làm (tự đóng dòng chuyển thiếu khi đơn đủ tiền; chạy cả
+// ở worker, webhook; cash không nhập identity). cmd/crm truyền hàm này vào cash.Deps.Audit.
+func RecordCashAudit(ctx context.Context, tx pgx.Tx, r cash.AuditRecord) error {
+	return recordAudit(ctx, tx, identity.AuditEntry{
+		TenantID: r.TenantID, ActorType: "system", ActorID: "cash", Action: r.Action, EntityType: r.EntityType,
+		EntityID: r.EntityID.String(), After: r.After, RequestID: RequestID(ctx),
+	})
+}
+
 // isBankTxnRefusal: lỗi nghiệp vụ của lệnh xử lý giao dịch (cả lỗi của đơn khi khôi phục), không lưu theo khóa chống trùng.
 func isBankTxnRefusal(err error) bool { return isCashRefusal(err) || isOrderEditRefusal(err) }
 

@@ -83,6 +83,12 @@ describe("dòng giao dịch", () => {
       { hue: "gray", text: "Đã xử lý" },
     ]);
   });
+  it("dòng chuyển thiếu tự đóng khi đơn đủ tiền: người xác nhận là Hệ thống, nhãn nói rõ vì sao đóng", () => {
+    const closed = txn({ state: "resolved", reviewReason: "underpaid", resolution: "paid_later" });
+    expect(confirmedByText(closed)).toBe("Hệ thống");
+    expect(rowTone(closed)).toEqual({ hue: "gray", text: "Khách đã chuyển đủ sau đó" });
+    expect(rowTone(txn({ state: "resolved", resolution: "to_cod" }))).toEqual({ hue: "gray", text: "Đã xử lý" });
+  });
   it("năm câu của cột Vì sao", () => {
     expect(
       (["order_cancelled", "underpaid", "overpaid", "unmatched", "order_shipped"] as const).map((r) => reasonText(r)),

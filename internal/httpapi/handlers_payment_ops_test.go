@@ -54,7 +54,7 @@ func newPayOpsEnv(t *testing.T) (*orderAPIEnv, *opsBank) {
 	d := testServerDeps(t, e.staff, e.keys, 0)
 	d.Cash = cash.New(cash.Deps{
 		DB: e.staff.App, Keys: payKeys(t), Queue: queue.NewQueue(), Events: events.NewRegistry(),
-		Providers: map[string]cash.Provider{cash.ProviderSePay: bank},
+		Providers: map[string]cash.Provider{cash.ProviderSePay: bank}, Audit: RecordCashAudit,
 	}).Service
 	e.srv = NewServer(d)
 	return e, bank

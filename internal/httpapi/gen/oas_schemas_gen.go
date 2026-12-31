@@ -7734,9 +7734,11 @@ type BankTransaction struct {
 	ReviewReason OptBankTransactionReviewReason `json:"reviewReason"`
 	// Đơn của dòng đang ở đã hủy (chuyển thiếu rồi quá hạn: đổi sang Khôi phục
 	// đơn).
-	OrderCancelled OptBool                      `json:"orderCancelled"`
-	Resolution     OptBankTransactionResolution `json:"resolution"`
-	// Tên nhân viên đã xử lý; hệ thống tự khớp thì vắng.
+	OrderCancelled OptBool `json:"orderCancelled"`
+	// Paid_later: dòng chuyển thiếu, hệ thống tự đóng khi đơn đã đủ tiền (không có
+	// confirmedBy).
+	Resolution OptBankTransactionResolution `json:"resolution"`
+	// Tên nhân viên đã xử lý; hệ thống tự khớp hay tự đóng thì vắng.
 	ConfirmedBy OptString `json:"confirmedBy"`
 	// Hạn của lượt đang chờ.
 	ExpiresAt OptDateTime `json:"expiresAt"`
@@ -8183,6 +8185,8 @@ func (s *BankTransactionPage) SetNextCursor(val OptString) {
 
 func (*BankTransactionPage) listBankTransactionsRes() {}
 
+// Paid_later: dòng chuyển thiếu, hệ thống tự đóng khi đơn đã đủ tiền (không có
+// confirmedBy).
 type BankTransactionResolution string
 
 const (
@@ -8196,6 +8200,7 @@ const (
 	BankTransactionResolutionRefunded         BankTransactionResolution = "refunded"
 	BankTransactionResolutionDuplicate        BankTransactionResolution = "duplicate"
 	BankTransactionResolutionAcknowledged     BankTransactionResolution = "acknowledged"
+	BankTransactionResolutionPaidLater        BankTransactionResolution = "paid_later"
 )
 
 // AllValues returns all BankTransactionResolution values.
@@ -8211,6 +8216,7 @@ func (BankTransactionResolution) AllValues() []BankTransactionResolution {
 		BankTransactionResolutionRefunded,
 		BankTransactionResolutionDuplicate,
 		BankTransactionResolutionAcknowledged,
+		BankTransactionResolutionPaidLater,
 	}
 }
 
@@ -8236,6 +8242,8 @@ func (s BankTransactionResolution) MarshalText() ([]byte, error) {
 	case BankTransactionResolutionDuplicate:
 		return []byte(s), nil
 	case BankTransactionResolutionAcknowledged:
+		return []byte(s), nil
+	case BankTransactionResolutionPaidLater:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -8274,6 +8282,9 @@ func (s *BankTransactionResolution) UnmarshalText(data []byte) error {
 		return nil
 	case BankTransactionResolutionAcknowledged:
 		*s = BankTransactionResolutionAcknowledged
+		return nil
+	case BankTransactionResolutionPaidLater:
+		*s = BankTransactionResolutionPaidLater
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

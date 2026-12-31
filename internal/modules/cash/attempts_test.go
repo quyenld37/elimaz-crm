@@ -31,13 +31,15 @@ type attemptEnv struct {
 	bank    *fakeBank
 	metrics *metrics.Registry
 	alerts  *stubAlerter
+	// audits nhận dòng audit của việc hệ thống tự làm (tự đóng dòng chuyển thiếu).
+	audits *auditSink
 }
 
 func newAttemptEnv(t *testing.T) *attemptEnv {
 	t.Helper()
 	e := &attemptEnv{
 		payEnv: &payEnv{codEnv: newCODEnv(t)}, bus: &realtimetest.RecordingBus{}, now: time.Now().UTC().Truncate(time.Second),
-		bank: &fakeBank{seen: true}, metrics: metrics.NewRegistry(), alerts: &stubAlerter{},
+		bank: &fakeBank{seen: true}, metrics: metrics.NewRegistry(), alerts: &stubAlerter{}, audits: &auditSink{},
 	}
 	keys, err := fieldcrypt.ParseKeyring("k1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
 	if err != nil {
@@ -47,6 +49,7 @@ func newAttemptEnv(t *testing.T) *attemptEnv {
 	e.mod = cash.New(cash.Deps{
 		DB: e.staff.App, Queue: queue.NewQueue(), Events: reg, Bus: e.bus, Keys: keys, Now: func() time.Time { return e.now },
 		Providers: map[string]cash.Provider{cash.ProviderSePay: e.bank}, Metrics: e.metrics, Alerter: e.alerts,
+		Audit: e.audits.record,
 	})
 	e.svc = e.mod.Service
 	for _, c := range e.mod.Consumers() {

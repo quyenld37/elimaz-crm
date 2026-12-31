@@ -194,7 +194,8 @@ function filtered(waiting: readonly Waiting[], sp: URLSearchParams): BankTxn[] {
     .map(({ t }) => t);
 }
 const STATE_OF: Readonly<Record<string, BankTxn["state"]>> = { waiting: "waiting", paid: "matched", review: "review" };
-const inTab = (list: BankTxn[], tab: string) => list.filter((t) => tab === "all" || t.state === STATE_OF[tab]);
+const inTab = (list: BankTxn[], tab: string) =>
+  list.filter((t) => tab === "all" || t.state === STATE_OF[tab] || (tab === "paid" && t.resolution === "paid_later"));
 
 const csvCell = (v: string | number | undefined) => `"${String(v ?? "").replaceAll('"', '""')}"`;
 function csv(list: readonly BankTxn[]): Reply {
@@ -243,6 +244,14 @@ function pull(waiting: readonly Waiting[], body: Obj): Reply {
   return ok({ added: fresh.length, skipped });
 }
 
+/** Đơn vừa đủ tiền: dòng chuyển thiếu còn ở Cần xử lý của đơn tự đóng, không có người xác nhận (Hệ thống). */
+function closeUnderpaid(orderId: string) {
+  for (const t of [...early, ...(rows ?? [])]) {
+    if (t.orderId === orderId && t.state === "review" && t.reviewReason === "underpaid")
+      Object.assign(t, { state: "resolved", resolution: "paid_later", version: t.version + 1 });
+  }
+}
+
 /** Gắn giao dịch vào đơn rồi xét lại như lúc tiền vừa về. */
 function attach(t: BankTxn, orderId: string, onPaid: (t: BankTxn) => void): Reply {
   const o = payFacts().find((x) => x.id === orderId);
@@ -256,7 +265,10 @@ function attach(t: BankTxn, orderId: string, onPaid: (t: BankTxn) => void): Repl
     return ok(Object.assign(t, { reviewReason: gone ? "order_cancelled" : "order_shipped" }));
   }
   const due = applyPay(orderId, t.amount);
-  if (t.amount >= due) onPaid(t);
+  if (t.amount >= due) {
+    onPaid(t);
+    closeUnderpaid(orderId);
+  }
   if (t.amount !== due)
     return ok(Object.assign(t, { expected: due, reviewReason: t.amount < due ? "underpaid" : "overpaid" }));
   delete t.reviewReason;
@@ -273,7 +285,11 @@ function resolve(t: BankTxn, act: string, body: Obj, thu: readonly string[], onP
   }
   if (t.state !== "review" || body.version !== t.version) return err(409, "version_conflict");
   const orderId = t.orderId ?? "";
-  const cancelled = payFacts().find((x) => x.id === orderId)?.label === "cancelled";
+  const fact = payFacts().find((x) => x.id === orderId);
+  const cancelled = fact?.label === "cancelled";
+  // Dòng chuyển thiếu còn treo trên đơn đã thu đủ: máy chủ từ chối chờ thêm, thu khi giao, hoàn.
+  if (t.reviewReason === "underpaid" && fact !== undefined && !cancelled && fact.due <= 0 && act !== "restore-order")
+    return err(409, "order_already_paid");
   switch (act) {
     case "attach":
       return attach(t, String(body.orderId), onPaid);

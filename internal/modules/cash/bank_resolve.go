@@ -25,7 +25,7 @@ import (
 // hai đường đi lần lượt, nhờ kiểm lại mà không ghi tiền hai lần. Ghi chú của nhân viên có thể chứa tên, số tài khoản khách:
 // chỉ nằm ở resolve_note, không vào log, audit.
 
-// Cách đóng một giao dịch (CHECK resolution, migration 0908, 0911).
+// Cách đóng một giao dịch (CHECK resolution, migration 0908, 0911, 0912).
 const (
 	ResolutionAttached        = "attached"
 	ResolutionOrderRestored   = "order_restored"
@@ -37,6 +37,7 @@ const (
 	ResolutionRefunded        = "refunded"     // khoản hoàn của đơn đã được ghi trả từ trước
 	ResolutionDuplicate       = "duplicate"    // dòng nghi trùng đúng là khoản trùng
 	ResolutionAcknowledged    = "acknowledged" // trả theo mã cũ, nhân viên đã xem
+	ResolutionPaidLater       = "paid_later"   // chuyển thiếu, sau đó đơn đủ tiền: hệ thống tự đóng (migration 0912)
 	resolveNoteMin            = 5
 	resolveNoteMax            = 300
 	noteRefundedBefore        = "đã hoàn trước đó"
@@ -51,7 +52,8 @@ var (
 	ErrBankTxnChanged = errors.New("cash: giao dịch ngân hàng vừa đổi")
 	// ErrBankTxnState: giao dịch không ở Cần xử lý, hay lý do của nó không làm được việc này.
 	ErrBankTxnState = errors.New("cash: giao dịch không làm được việc này")
-	// ErrOrderAlreadyPaid: đơn đã trả đủ, không gắn thêm giao dịch.
+	// ErrOrderAlreadyPaid: đơn đã trả đủ, không gắn thêm giao dịch; dòng chuyển thiếu của nó không chờ thêm, không chuyển sang
+	// thu hộ, không hoàn (dòng như vậy tự đóng, closeUnderpaid).
 	ErrOrderAlreadyPaid = errors.New("cash: đơn đã trả đủ")
 	// ErrRefundNotOpen: đơn của giao dịch chưa có khoản phải hoàn đang mở (bộ tính chạy sau vài giây: thử lại được).
 	ErrRefundNotOpen = errors.New("cash: đơn chưa có khoản phải hoàn đang mở")
@@ -278,7 +280,8 @@ func resolveRules() map[string]resolveRule {
 //     theo mã cũ; hay dòng "đơn đã hủy" mà đơn đã được mở lại ở chỗ khác: tiền đã nằm trong đơn, không còn gì để khôi phục
 //     hay hoàn, không cho đóng kiểu này khi đơn còn hủy).
 //
-// Lỗi khác: ErrInvalidInput (cách đóng lạ), ErrBankTxnNotFound, ErrBankTxnChanged, ErrBankTxnState.
+// Dòng chuyển thiếu mà đơn (chưa hủy) đã đủ tiền → ErrOrderAlreadyPaid: không chờ thêm, không hoàn (dòng cũ, hay chạy đua
+// với lần tự đóng). Lỗi khác: ErrInvalidInput (cách đóng lạ), ErrBankTxnNotFound, ErrBankTxnChanged, ErrBankTxnState.
 func (s *Service) ResolveBankTxn(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, ref BankTxnRef, resolution, note string, a Actor) (BankTxnView, error) {
 	rule, ok := resolveRules()[resolution]
 	if !ok {
@@ -294,6 +297,9 @@ func (s *Service) ResolveBankTxn(ctx context.Context, tx pgx.Tx, tenantID uuid.U
 	q, now, cur, snap, err := s.reviewTxn(ctx, tx, ref, uuid.Nil, rule.reasons...)
 	if err != nil {
 		return BankTxnView{}, err
+	}
+	if cur.ReviewReason.String == ReviewUnderpaid && orderPaid(snap) {
+		return BankTxnView{}, ErrOrderAlreadyPaid
 	}
 	if resolution, note, err = resolveCheck(ctx, q, cur, snap, resolution, note); err != nil {
 		return BankTxnView{}, err
@@ -334,7 +340,8 @@ func resolveCheck(ctx context.Context, q *store.Queries, cur store.CashBankTrans
 
 // ConvertBankTxnToCOD đóng giao dịch chuyển thiếu ref bằng cách thu phần còn lại khi giao: lượt đang chờ của đơn bị hủy (mã QR
 // thôi nhận tiền), đơn hết chờ chuyển khoản, thu hộ là phần còn phải thu (đã tính lúc tiền về). Lỗi: ErrBankTxnNotFound,
-// ErrBankTxnChanged, ErrBankTxnState (không phải chuyển thiếu, đơn đã hủy), ErrCODLockedByShipment.
+// ErrBankTxnChanged, ErrBankTxnState (không phải chuyển thiếu, đơn đã hủy), ErrOrderAlreadyPaid (đơn đã đủ tiền),
+// ErrCODLockedByShipment.
 func (s *Service) ConvertBankTxnToCOD(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, ref BankTxnRef, a Actor) (BankTxnView, error) {
 	q, now, cur, snap, err := s.reviewTxn(ctx, tx, ref, uuid.Nil, ReviewUnderpaid)
 	switch {
@@ -342,6 +349,8 @@ func (s *Service) ConvertBankTxnToCOD(ctx context.Context, tx pgx.Tx, tenantID u
 		return BankTxnView{}, err
 	case snap == nil || snap.Status == order.StatusCancelled:
 		return BankTxnView{}, fmt.Errorf("%w: đơn đã hủy", ErrBankTxnState)
+	case orderPaid(snap):
+		return BankTxnView{}, ErrOrderAlreadyPaid
 	case snap.CurrentShipmentID != nil:
 		return BankTxnView{}, ErrCODLockedByShipment
 	}
@@ -378,10 +387,15 @@ func (s *Service) RestoreOrderFromBankTxn(ctx context.Context, tx pgx.Tx, tenant
 	case snap == nil || snap.Status != order.StatusCancelled:
 		return BankTxnView{}, order.Order{}, fmt.Errorf("%w: đơn không ở đã hủy", ErrBankTxnState)
 	}
+	// Đóng dòng trước khi mở lại đơn: đơn mở lại mà đủ tiền thì ReopenOrder tự đóng mọi dòng chuyển thiếu còn mở của nó, kể cả
+	// dòng này. Mở lại hỏng thì bên gọi lùi cả transaction.
+	v, err := s.closeTxn(ctx, tx, q, tenantID, cur.ID, ResolutionOrderRestored, "", a, now)
+	if err != nil {
+		return BankTxnView{}, order.Order{}, err
+	}
 	o, err := s.ReopenOrder(ctx, tx, snap.SellerID, snap.ID, order.ReopenInput{Version: snap.Version, KeepCoupon: true}, orderActor(tenantID, a))
 	if err != nil {
 		return BankTxnView{}, order.Order{}, err
 	}
-	v, err := s.closeTxn(ctx, tx, q, tenantID, cur.ID, ResolutionOrderRestored, "", a, now)
-	return v, o, err
+	return v, o, nil
 }
