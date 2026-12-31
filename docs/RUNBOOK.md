@@ -1287,6 +1287,17 @@ Bản chỉ đổi màn hình trên nền bản đang chạy (31/12/2026, `fda5e
 Sau đó cùng ngày lên `bc08dc3d3` = `fda5e5821` + PR 418 (nhánh `deploy/fda5e5821-thong-bao`): `deploy-3112-bc08dc3d3.sh`
 (ngừng 40 giây, không migration), lùi `lui-3112-bc08dc3d3.sh` về `fda5e5821` (chưa chạy thử, giữ database).
 
+31/12/2026 khoảng 16:05 giờ VN lên đầu `main` `322190143` (PR 424 tìm tên không dấu và tải tệp theo quyền danh sách, PR 426
+TT-6 SePay, PR 427 Zalo 48 giờ): `dung-322190143.sh`, `dien-tap-322190143.sh` (0909, 0910 trên bản sao: 2 giây, số đơn,
+khách, thanh toán giữ nguyên), `deploy-3112-322190143.sh` (ngừng 44 giây, `applied` 0909, 0910, ba dịch vụ healthy). CI sau
+gộp đủ nhóm và xanh (run 52932979637). Lùi `lui-3112-322190143.sh` về `5a364fd4f`, giữ database (chưa chạy thử).
+
+Biến mới của TT-6 trên máy chủ thử: tệp `sepay.env` có `SEPAY_API_BASE_URL=https://userapi-sandbox.sepay.vn/v2`, nối vào
+`env_file` của `crm-api` và `crm-worker` trong `compose.thu.yml` (khóa SePay đang lưu là khóa Test mode; bỏ trống biến là
+gọi Live). Bản compose trước: `sao-luu/compose.thu.yml.truoc-sepay-3112`; lùi riêng phần này: chép bản đó về rồi
+`./dc.sh up -d --no-build --no-deps --force-recreate crm-api crm-worker`. Kiểm sau deploy: `./dc.sh config --format json`
+thấy biến ở hai dịch vụ; log worker không có lỗi `cash.poll_bank`.
+
 ## Đổi khóa mã hóa trường (`FIELD_ENC_KEYS`, Task M2-33)
 
 Bí mật lưu trong database (khóa API hãng của M3, token Page của M4) được mã hóa bằng gói `fieldcrypt`, khóa đọc từ một
