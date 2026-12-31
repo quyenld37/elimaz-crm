@@ -30,6 +30,19 @@ func (e *orderAPIEnv) pulled(bank *opsBank, key string, amount int64, content st
 	return row
 }
 
+// paidRow đọc tab Đã thanh toán bằng người user, lọc theo mã giao dịch providerTxnID; đòi đúng một dòng và trả dòng đó.
+func (e *orderAPIEnv) paidRow(user string, providerTxnID any) map[string]any {
+	e.t.Helper()
+	page := mustOK(e.t, "đọc tab Đã thanh toán", serveAs(e.srv, e.keys, http.MethodGet,
+		fmt.Sprintf("/api/v1/bank-transactions?tab=paid&q=%v", providerTxnID), user, "", ""), http.StatusOK)
+	items, _ := page["items"].([]any)
+	if len(items) != 1 {
+		e.t.Fatalf("tab Đã thanh toán không có đúng một dòng: %v", page)
+	}
+	row, _ := items[0].(map[string]any)
+	return row
+}
+
 func txnAction(e *orderAPIEnv, email, key string, id any, action, body string) map[string]any {
 	rec := serveAs(e.srv, e.keys, http.MethodPost, fmt.Sprintf("/api/v1/bank-transactions/%v/%s", id, action), email, key, body)
 	out := decodeJSON(e.t, rec)
@@ -139,12 +152,7 @@ func TestBankTransactions_AutoCloseUnderpaid(t *testing.T) {
 	if got := txnAction(e, opsCashier, "ac5", row["id"], "attach", fmt.Sprintf(`{"orderId":%q,"version":%v}`, o["id"], row["version"])); got["_status"] != float64(http.StatusOK) || got["resolution"] != "attached" {
 		t.Fatalf("gắn phần còn lại: %v", got)
 	}
-	page := mustOK(t, "đọc dòng thiếu", serveAs(e.srv, e.keys, http.MethodGet, fmt.Sprintf("/api/v1/bank-transactions?tab=paid&q=%v", short["providerTxnId"]), opsCashier, "", ""), http.StatusOK)
-	items, _ := page["items"].([]any)
-	if len(items) != 1 {
-		t.Fatalf("tab Đã thanh toán không có dòng tự đóng: %v", page)
-	}
-	closed, _ := items[0].(map[string]any)
+	closed := e.paidRow(opsCashier, short["providerTxnId"])
 	if _, by := closed["confirmedBy"]; closed["state"] != "resolved" || closed["resolution"] != "paid_later" || by {
 		t.Errorf("dòng thiếu sau khi đơn đủ tiền: %v", closed)
 	}

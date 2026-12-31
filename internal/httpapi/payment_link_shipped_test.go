@@ -153,12 +153,7 @@ func TestShip_ClosesUnderpaidRow(t *testing.T) {
 	if code, b := e.post("/api/v1/orders/"+id+"/shipments", "gui", fmt.Sprintf(`{"carrierAccountId":"%s"}`, e.accounts[0])); code != http.StatusAccepted {
 		t.Fatalf("gửi hãng: %d %v", code, b)
 	}
-	page := mustOK(t, "đọc dòng thiếu", serveAs(e.srv, e.keys, http.MethodGet, "/api/v1/bank-transactions?tab=paid&q=gh1", cashier, "", ""), http.StatusOK)
-	items, _ := page["items"].([]any)
-	if len(items) != 1 {
-		t.Fatalf("tab Đã thanh toán không có dòng tự đóng: %v", page)
-	}
-	closed, _ := items[0].(map[string]any)
+	closed := e.paidRow(cashier, "gh1")
 	if _, by := closed["confirmedBy"]; closed["id"] != txn.String() || closed["state"] != "resolved" || closed["resolution"] != "to_cod" || by {
 		t.Errorf("dòng thiếu sau khi đơn gửi hãng: %v", closed)
 	}

@@ -227,6 +227,19 @@ func (e *attemptEnv) stuck(v cash.BankTxnView) cash.BankTxnView {
 	return v
 }
 
+// detachShipment gỡ vận đơn hiện hành khỏi đơn id (vận đơn bị hủy, đơn đi tiếp).
+func (e *attemptEnv) detachShipment(id uuid.UUID) {
+	e.t.Helper()
+	e.must(func(ctx context.Context, tx pgx.Tx) error {
+		snap, err := order.LockSnapshot(ctx, tx, e.seller, id)
+		if err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		_, err = e.w.DetachShipment(ctx, tx, e.seller, id, *snap.CurrentShipmentID, e.orderActor(), e.now)
+		return err //nolint:wrapcheck // test
+	})
+}
+
 // closeShipped chạy phần cash của móc gửi hãng (fulfillment.Deps.OnShipped) cho đơn id, trong transaction riêng.
 func (e *attemptEnv) closeShipped(id uuid.UUID) {
 	e.t.Helper()
@@ -288,14 +301,7 @@ func TestAutoClose_ShippedUnderpaidBecomesCOD(t *testing.T) {
 		t.Errorf("chuyển sang thu hộ với version cũ: %v", err)
 	}
 
-	e.must(func(ctx context.Context, tx pgx.Tx) error {
-		snap, err := order.LockSnapshot(ctx, tx, e.seller, o.ID)
-		if err != nil {
-			return err //nolint:wrapcheck // test
-		}
-		_, err = e.w.DetachShipment(ctx, tx, e.seller, o.ID, *snap.CurrentShipmentID, e.orderActor(), e.now)
-		return err //nolint:wrapcheck // test
-	})
+	e.detachShipment(o.ID)
 	e.mustDeliver(e.orderEvent(o.ID, order.TopicOrderUpdated))
 	if n := e.count(`SELECT count(*) FROM cash.bank_transactions WHERE id = $1 AND state = 'resolved' AND resolution = 'to_cod'`, open.ID); n != 1 {
 		t.Error("gỡ vận đơn mà dòng đã tự đóng mở lại")
