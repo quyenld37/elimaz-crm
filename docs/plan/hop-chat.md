@@ -226,11 +226,13 @@ Nút Thao tác của khối Khách: Gọi điện, Ghi kết quả cuộc gọi,
 2. **Bật gửi thật** → hỏi lại, ghi rõ tên trang và "Khách sẽ nhận tin từ CRM" → bật. Tắt lại lúc nào cũng được.
 3. Ngắt kết nối → hỏi lại → tin cũ vẫn giữ.
 
-**Khóa gì:** nút **Thêm trang** (nối bằng lệnh `crm pancake-connect` ở máy chủ, chưa có màn; làm màn hay giữ khóa: mục Rà 24/12 ở cuối tệp). **Bỏ, không hiện:** mục nối thẳng Facebook, Zalo OA (chủ shop 23/12: luồng cũ xóa hết; gỡ ở việc 9b).
+4. **Thêm trang** (chủ shop chốt mockup 01/01/2027) → popup dán Mã trang, Mã truy cập → Kiểm tra → hiện tên, nền tảng, "Mã đúng" → Nối trang. Trang mới ở chế độ Chỉ xem, tin 7 ngày kéo về. Trang đã có thì chỉ thay mã. Pancake không cho biết tên trang thì có ô gõ tên.
+
+**Khóa gì:** không. **Bỏ, không hiện:** mục nối thẳng Facebook, Zalo OA (chủ shop 23/12: luồng cũ xóa hết; gỡ ở việc 9b).
 
 **Khi lỗi:** mã kết nối hết hạn → ghi rõ và cách làm lại. Bật gửi thật khi Pancake còn đang tự trả lời → nhắc tắt bên Pancake trước, vì khách sẽ nhận hai tin.
 
-**API và cách kiểm:** `listChannelAccounts`, `setChannelSendMode`, `runChannelHealthCheck`, `disconnectChannel` đã có. Nối trang Pancake từ màn: chưa có ở máy chủ, để sau, chờ chủ shop. Quyền: `channel.manage` (theo `phan-quyen.md`).
+**API và cách kiểm:** `listChannelAccounts`, `setChannelSendMode`, `runChannelHealthCheck`, `disconnectChannel` đã có. Nối trang từ màn: `checkPancakePage` (chỉ đọc thử), `connectPancakePage`; mã truy cập lưu mã hóa, không trả lại, không vào nhật ký. Test: `TestPancakePage_Check`, `TestPancakePage_Connect`, `channelRules.test.ts`. Quyền: `channel.manage` (theo `phan-quyen.md`).
 
 ## Việc 8. Tự kiểm trọn luồng
 

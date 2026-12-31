@@ -62,16 +62,29 @@ func (*Channel) Lookup(context.Context, channel.ChannelAccount, channel.Credenti
 }
 
 // HealthCheck đọc một hội thoại của page: được → token còn dùng được. Token hỏng (lớp auth) → mọi mục sai, lỗi nil;
-// lỗi khác → lỗi để bên gọi thử lại. Webhook của Pancake đặt trong trang cài đặt page, không có API đọc: theo token.
+// lỗi khác → lỗi để bên gọi thử lại. Token page không đọc được tên page; PageName lấy từ hội thoại mà page là bên nhắn
+// sau cùng, không có thì rỗng. Webhook của Pancake đặt trong trang cài đặt page, không có API đọc: theo token.
 func (c *Channel) HealthCheck(ctx context.Context, acc channel.ChannelAccount, cred channel.Credentials) (channel.Health, error) {
 	if cred.AccessToken == "" {
 		return channel.Health{}, nil
 	}
-	q := url.Values{"fields": {"id"}}
-	err := c.client.Do(ctx, http.MethodGet, convListPath(acc.ExternalID), cred.AccessToken, q, nil, nil)
+	q := url.Values{"fields": {"id,last_sent_by"}}
+	var out struct {
+		Conversations []struct {
+			LastSentBy party `json:"last_sent_by"`
+		} `json:"conversations"`
+	}
+	err := c.client.Do(ctx, http.MethodGet, convListPath(acc.ExternalID), cred.AccessToken, q, nil, &out)
 	switch {
 	case err == nil:
-		return channel.Health{TokenValid: true, PermissionsOK: true, WebhookSubscribed: true}, nil
+		h := channel.Health{TokenValid: true, PermissionsOK: true, WebhookSubscribed: true}
+		for _, cv := range out.Conversations {
+			if cv.LastSentBy.ID == acc.ExternalID && cv.LastSentBy.Name != "" {
+				h.PageName = cv.LastSentBy.Name
+				break
+			}
+		}
+		return h, nil
 	case Classify(err) == channel.ErrorAuth:
 		return channel.Health{}, nil
 	}

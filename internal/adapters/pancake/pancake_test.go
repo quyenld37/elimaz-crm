@@ -516,6 +516,15 @@ func TestBackfill(t *testing.T) {
 	if err != nil || !h.TokenValid {
 		t.Errorf("health = %+v, %v", h, err)
 	}
+	if h.PageName != "" {
+		t.Errorf("trang chưa nhắn ai mà tên = %q", h.PageName)
+	}
+	f.routes["/public_api/v2/pages/"+page+"/conversations"] = `{"success":true,"conversations":[
+		{"id":"1","last_sent_by":{"id":"` + psid + `","name":"Quyền"}},{"id":"2","last_sent_by":null},
+		{"id":"3","last_sent_by":{"id":"` + page + `","name":"Nàng thử"}}]}`
+	if h, err = a.HealthCheck(t.Context(), acc, cred); err != nil || h.PageName != "Nàng thử" {
+		t.Errorf("tên trang = %q, %v; muốn tên của trang, không phải tên khách", h.PageName, err)
+	}
 	h, err = a.HealthCheck(t.Context(), acc, channel.Credentials{AccessToken: "sai"})
 	if err != nil || h.TokenValid {
 		t.Errorf("token sai: health = %+v, %v; muốn TokenValid = false, lỗi nil", h, err)

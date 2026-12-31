@@ -1,5 +1,6 @@
 // Luật của màn Kênh kết nối (docs/plan/hop-chat.md, việc 7): trạng thái, chế độ gửi ra chữ; nút nào hiện khi nào; câu nhắc.
 import type { ChannelAccount, Grant } from "../../api";
+import { ApiError, errorMessage, NetworkError } from "../../app/errors";
 import type { Hue } from "../../shared/khung";
 
 export function statusChip(status: ChannelAccount["status"]): { label: string; hue: Hue } {
@@ -44,7 +45,7 @@ export function actionsOf(a: ChannelAccount, grants: readonly Grant[]): ChannelA
 }
 
 const RECONNECT =
-  "Lấy mã kết nối mới của trang trong Pancake, rồi nhờ người quản lý máy chủ nối lại bằng lệnh crm pancake-connect. Tin cũ vẫn giữ.";
+  "Lấy mã truy cập mới của trang trong Pancake, rồi bấm Thêm trang và dán vào để nối lại. Tin cũ vẫn giữ.";
 
 /** Điều nhân viên cần biết về trang và cách làm tiếp; trang đang tốt thì null. */
 export function problemOf(a: ChannelAccount): { text: string; fix: string } | null {
@@ -61,6 +62,31 @@ export function problemOf(a: ChannelAccount): { text: string; fix: string } | nu
     text: "CRM đang không kết nối được với trang.",
     fix: "Bấm Kiểm tra kết nối. Vẫn hỏng thì báo người quản lý máy chủ.",
   };
+}
+
+/** Mã trang Pancake: chữ, số, gạch; bắt lỗi dán nhầm cả đường dẫn. */
+export const pageIdError = (id: string): string | undefined =>
+  id === "" || /^[A-Za-z0-9_-]{1,64}$/.test(id)
+    ? undefined
+    : "Mã trang chỉ có chữ, số và dấu gạch. Chép lại ở Pancake.";
+
+/** Câu lỗi của popup Thêm trang. */
+export function addPageError(e: unknown): string {
+  if (e instanceof ApiError && e.code === "page_not_accessible")
+    return "Pancake không nhận mã này. Kiểm lại Mã trang và Mã truy cập có cùng một trang không.";
+  if (e instanceof ApiError && e.code === "retry_later")
+    return "Chưa hỏi được Pancake, trang chưa nối. Thử lại sau ít giây.";
+  if (e instanceof NetworkError) return "Mất mạng, chưa rõ kết quả. Bấm lại, trang không bị nối hai lần.";
+  return errorMessage(e);
+}
+
+/** Điều xảy ra sau khi nối; `old` là trang này nếu đã có trong danh sách. */
+export function afterConnect(old: ChannelAccount | undefined): string[] {
+  const pull = "Tin 7 ngày gần nhất kéo về hộp chat";
+  if (old?.sendMode === "enabled")
+    return ["Trang này đã nối, chỉ thay mã truy cập. Trang vẫn đang gửi thật như trước", pull];
+  const readOnly = "Trang ở chế độ Chỉ xem, khách chưa nhận gì từ CRM. Muốn trả lời thì bấm Bật gửi thật";
+  return old === undefined ? [pull, readOnly] : ["Trang này đã có, tin cũ vẫn giữ", pull, readOnly];
 }
 
 /** Kết quả lệnh kiểm về sau: mốc kiểm đổi so với lúc bấm thì mới có kết quả. */

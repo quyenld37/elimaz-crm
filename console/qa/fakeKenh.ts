@@ -105,6 +105,31 @@ export function createChannels(w: {
     },
     /** Đường ghi của kênh; đường khác thì undefined. */
     answer(method: string, path: string, b: Record<string, unknown>, key: string): Reply | undefined {
+      // Mã truy cập giả: "sai" bị từ chối, "ban" là Pancake bận, "vo-danh" là không biết tên; mã khác thì đúng.
+      if (method === "POST" && /^\/api\/v1\/channels\/pancake\/(check|pages)$/u.test(path)) {
+        if (w.lacks("channel.manage")) return no(403, "forbidden");
+        if (b.token === "sai") return { ...no(422, "page_not_accessible"), wait: 600 };
+        if (b.token === "ban") return { ...no(503, "retry_later"), wait: 300 };
+        const ext = String(b.pageId);
+        const platform = ext.startsWith("zl_") ? "zalo" : "facebook";
+        if (path.endsWith("/check"))
+          return {
+            status: 200,
+            wait: 600,
+            body: { platform, ...(b.token === "vo-danh" ? {} : { name: "ELIMAZ Official" }) },
+          };
+        const again = done.get(key);
+        if (again !== undefined) return again;
+        const old = items.find((a) => a.externalId === ext);
+        const fresh = { ...w.page(60 + items.length, String(b.name), ext), sendMode: "read_only" as const };
+        delete fresh.tokenCheckedAt;
+        if (old === undefined) items = [...items, fresh];
+        const body =
+          old === undefined ? fresh : patch(old.id, { status: "active", statusReason: "", name: String(b.name) });
+        const reply: Reply = { status: 200, body, wait: 600 };
+        done.set(key, reply);
+        return reply;
+      }
       const m = /^\/api\/v1\/channels\/([^/]+)\/(health-check|go-live|send-mode|disconnect)$/u.exec(path);
       if (m === null || method === "GET") return undefined;
       const [, id = "", op = ""] = m;

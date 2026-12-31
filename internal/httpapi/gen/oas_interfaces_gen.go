@@ -177,6 +177,10 @@ type CheckOrderDuplicatesRes interface {
 	checkOrderDuplicatesRes()
 }
 
+type CheckPancakePageRes interface {
+	checkPancakePageRes()
+}
+
 type CheckPaymentAccountRes interface {
 	checkPaymentAccountRes()
 }
@@ -247,6 +251,10 @@ type ConfirmOrderRes interface {
 
 type ConnectFacebookPageRes interface {
 	connectFacebookPageRes()
+}
+
+type ConnectPancakePageRes interface {
+	connectPancakePageRes()
 }
 
 type ConnectZaloOARes interface {

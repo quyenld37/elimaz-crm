@@ -187,6 +187,8 @@ var Routes = []Route{
 	{Method: "POST", Pattern: "POST /api/v1/channels/facebook/oauth/exchange", OperationID: "exchangeFacebookOAuth", Permission: "channel.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/channels/facebook/oauth/start", OperationID: "startFacebookOAuth", Permission: "channel.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/channels/facebook/pages", OperationID: "connectFacebookPage", Permission: "channel.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
+	{Method: "POST", Pattern: "POST /api/v1/channels/pancake/check", OperationID: "checkPancakePage", Permission: "channel.manage", Write: true, IdempotencyMode: "exempt", IdempotencyReason: "Chỉ đọc thử ở Pancake, không ghi dữ liệu", Auth: "access"},
+	{Method: "POST", Pattern: "POST /api/v1/channels/pancake/pages", OperationID: "connectPancakePage", Permission: "channel.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/channels/zalo/oauth/connect", OperationID: "connectZaloOA", Permission: "channel.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/channels/zalo/oauth/start", OperationID: "startZaloOAuth", Permission: "channel.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/channels/{id}/assignable-users", OperationID: "listAssignableUsers", Permission: "conversation.read", Auth: "access"},
