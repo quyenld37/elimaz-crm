@@ -71,9 +71,12 @@ const TOTAL: Col = {
   cell: (b) => (
     <>
       <Money value={b.grandTotal} className="font-semibold" />
-      {b.orderDiscount + b.couponDiscount > 0 && (
+      {b.orderDiscount > 0 && (
+        <div className="text-xs text-foreground-mid tabular-nums">Giảm hóa đơn {formatMoney(b.orderDiscount)}</div>
+      )}
+      {b.couponDiscount > 0 && (
         <div className="text-xs text-foreground-mid tabular-nums">
-          Giảm hóa đơn {formatMoney(b.orderDiscount + b.couponDiscount)}
+          Coupon {b.couponCode ?? ""} {formatMoney(b.couponDiscount)}
         </div>
       )}
     </>

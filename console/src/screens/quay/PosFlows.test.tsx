@@ -92,6 +92,8 @@ interface Fake extends WriteQueue {
   /** Ca đang mở lúc này. */
   shiftId: string;
   returned: number;
+  /** Hóa đơn danh sách Bán lẻ trả về. */
+  listed: PosBill[];
 }
 
 function api(over: Partial<Fake> = {}): Fake {
@@ -102,6 +104,7 @@ function api(over: Partial<Fake> = {}): Fake {
       openedAt: NOW,
       shiftId: "s1",
       returned: 1,
+      listed: [BILL],
       ...over,
     },
     (fake, path) => {
@@ -111,7 +114,7 @@ function api(over: Partial<Fake> = {}): Fake {
       if (path === "/api/v1/pos/shifts/s1") return reply({ shift, totals: TOTALS, expenses: [] });
       if (path === "/api/v1/pos/sales/b1")
         return reply({ ...BILL, lines: BILL.lines.map((l) => ({ ...l, returnedQty: fake.returned })) });
-      if (path === "/api/v1/pos/sales") return reply({ items: [BILL] });
+      if (path === "/api/v1/pos/sales") return reply({ items: fake.listed });
       return reply({ items: [] });
     },
     (_fake, path, body) => {
@@ -202,6 +205,13 @@ it("hóa đơn đổi hàng: lệnh bán mang khoản trừ tiền trả hàng, 
     payment: { cash: 420_000, bankTransfer: 0 },
     returnCredit: { returnId: "r1", amount: 780_000 },
   });
+});
+
+it("danh sách Bán lẻ: giảm tay và coupon hiện hai dòng riêng, coupon kèm tên mã", async () => {
+  api({ listed: [{ ...BILL, orderDiscount: 20_000, couponCode: "QUAY3112", couponDiscount: 30_000 }] });
+  renderScreens(screens, "/kenh-ban/ban-le");
+  await screen.findByText(/Coupon QUAY3112 30\.000/u);
+  expect(screen.getByText(/Giảm hóa đơn 20\.000/u)).toBeTruthy();
 });
 
 it("thiếu quyền trả hàng: xem được hóa đơn nhưng không có nút Tạo phiếu trả hàng", async () => {
