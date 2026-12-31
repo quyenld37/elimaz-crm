@@ -35,9 +35,6 @@ var (
 	ErrConnectRequestInvalid = errors.New("channel: kênh báo yêu cầu kết nối sai (lỗi tích hợp)")
 )
 
-// channelZalo là khóa kênh Zalo OA (cột channel_accounts.channel; Task 671).
-const channelZalo = "zalo"
-
 // ChannelPancake là khóa kênh Pancake (cột channel_accounts.channel; chủ shop 15/12/2026). Page Pancake không đăng ký
 // webhook qua API (đặt trong trang cài đặt page của Pancake) nên không có lệnh đăng ký hay hủy.
 const ChannelPancake = "pancake"
@@ -47,8 +44,6 @@ func routeKind(channel string) (string, bool) {
 	switch channel {
 	case "facebook":
 		return "fb_page", true
-	case channelZalo:
-		return "zalo_oa", true
 	case ChannelPancake:
 		return "pancake_page", true
 	}
@@ -57,22 +52,16 @@ func routeKind(channel string) (string, bool) {
 
 // connector trả adapter khóa key có Connector; không có → ErrNoConnector.
 func connector(reg *Registry, key string) (MessagingAdapter, Connector, error) { //nolint:ireturn // adapter là interface của kênh
-	return adapterWith[Connector](reg, key)
-}
-
-// adapterWith trả adapter khóa key của reg cùng phần T (Connector, OAConnector) của nó; không có → ErrNoConnector.
-func adapterWith[T any](reg *Registry, key string) (MessagingAdapter, T, error) { //nolint:ireturn // adapter là interface của kênh
-	var zero T
 	if reg == nil {
-		return nil, zero, ErrNoConnector
+		return nil, nil, ErrNoConnector
 	}
 	a, ok := reg.Get(key)
 	if !ok {
-		return nil, zero, ErrNoConnector
+		return nil, nil, ErrNoConnector
 	}
-	c, ok := a.(T)
+	c, ok := a.(Connector)
 	if !ok {
-		return nil, zero, ErrNoConnector
+		return nil, nil, ErrNoConnector
 	}
 	return a, c, nil
 }
@@ -275,9 +264,8 @@ func putRoute(ctx context.Context, tx pgx.Tx, kind, key string) error {
 
 // Disconnect ngắt Page id trong tx của bên gọi: khóa dòng, đang gửi thật thì về chỉ xem (SwitchSendMode, có audit; nối
 // lại không tự gửi thật), status = disconnected (giữ tuyến: tin tới sau vẫn được
-// lưu), audit channel.disconnected, báo hiệu, ghi lệnh unsubscribe_page; token chỉ bị xóa khi lệnh đó kết thúc (OA
-// Zalo: xóa ngay, không lệnh). Đã
-// disconnected → trả tài khoản, không ghi gì. Không có → ErrAccountNotFound.
+// lưu), audit channel.disconnected, báo hiệu, ghi lệnh unsubscribe_page; token chỉ bị xóa khi lệnh đó kết thúc
+// (Pancake: xóa ngay, không lệnh). Đã disconnected → trả tài khoản, không ghi gì. Không có → ErrAccountNotFound.
 func (w Writer) Disconnect(ctx context.Context, tx pgx.Tx, id uuid.UUID, actor identity.AuthUser) (ChannelAccount, error) {
 	r, err := store.New(tx).LockAccount(ctx, id)
 	if err != nil {
@@ -296,8 +284,8 @@ func (w Writer) Disconnect(ctx context.Context, tx pgx.Tx, id uuid.UUID, actor i
 		return ChannelAccount{}, err
 	}
 	kind := UnsubscribePageKind
-	if cur.Channel == channelZalo || cur.Channel == ChannelPancake {
-		// Zalo, Pancake không có API hủy webhook: xóa token ngay, không lệnh (Task 673).
+	if cur.Channel == ChannelPancake {
+		// Pancake không có API hủy webhook: xóa token ngay, không lệnh.
 		if err := ClearCredentials(ctx, tx, id); err != nil {
 			return ChannelAccount{}, err
 		}

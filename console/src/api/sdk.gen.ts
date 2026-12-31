@@ -202,9 +202,6 @@ import type {
   ConnectPancakePageData,
   ConnectPancakePageErrors,
   ConnectPancakePageResponses,
-  ConnectZaloOaData,
-  ConnectZaloOaErrors,
-  ConnectZaloOaResponses,
   ConvertRemainderToCodData,
   ConvertRemainderToCodErrors,
   ConvertRemainderToCodResponses,
@@ -1719,9 +1716,6 @@ import type {
   StartStocktakeData,
   StartStocktakeErrors,
   StartStocktakeResponses,
-  StartZaloOAuthData,
-  StartZaloOAuthErrors,
-  StartZaloOAuthResponses,
   StreamData,
   StreamErrors,
   StreamResponse,
@@ -8427,37 +8421,6 @@ export const connectFacebookPage = <ThrowOnError extends boolean = false>(
 ): RequestResult<ConnectFacebookPageResponses, ConnectFacebookPageErrors, ThrowOnError> =>
   (options.client ?? client).post<ConnectFacebookPageResponses, ConnectFacebookPageErrors, ThrowOnError>({
     url: "/api/v1/channels/facebook/pages",
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
-
-/**
- * Bắt đầu kết nối Zalo OA (OAuth v4 + PKCE, mở trong cùng tab); trả địa chỉ xin quyền có state hạn 15 phút (Task 673)
- */
-export const startZaloOAuth = <ThrowOnError extends boolean = false>(
-  options: Options<StartZaloOAuthData, ThrowOnError>,
-): RequestResult<StartZaloOAuthResponses, StartZaloOAuthErrors, ThrowOnError> =>
-  (options.client ?? client).post<StartZaloOAuthResponses, StartZaloOAuthErrors, ThrowOnError>({
-    url: "/api/v1/channels/zalo/oauth/start",
-    ...options,
-  });
-
-/**
- * Đổi mã Zalo lấy cặp token và nối OA; OA mới luôn ở chế độ chỉ xem (Task 673)
- *
- * state sai, hết hạn, đã dùng hay Zalo từ chối mã → 400 oauth_state_invalid; OA của token khác oaId Zalo gửi về
- * → 422 page_not_accessible; OA đã nối với shop khác → 409 page_connected_elsewhere; Zalo lỗi tạm → 503
- * retry_later (chưa lưu gì). Token không bao giờ có trong câu trả lời.
- *
- */
-export const connectZaloOa = <ThrowOnError extends boolean = false>(
-  options: Options<ConnectZaloOaData, ThrowOnError>,
-): RequestResult<ConnectZaloOaResponses, ConnectZaloOaErrors, ThrowOnError> =>
-  (options.client ?? client).post<ConnectZaloOaResponses, ConnectZaloOaErrors, ThrowOnError>({
-    url: "/api/v1/channels/zalo/oauth/connect",
     ...options,
     headers: {
       "Content-Type": "application/json",

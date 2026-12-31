@@ -16,12 +16,11 @@ import { ApiError, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { VN_TIME_ZONE } from "../../app/time";
 import { useNow } from "../../app/useNow";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "cn";
 import { EmptyBlock, ErrorBlock, LoadingLines, LockedItems, PickField, failToast, usePerms } from "../../shared/khung";
-import { PlatformIcon } from "../../shared/PlatformIcon";
+import { CustomerAvatar } from "./CustomerAvatar";
 import { canOnPage } from "./conversation/conversationRules";
 import { drafts } from "./conversation/drafts";
 import { useRenderTemplate } from "./conversation/messageWrites";
@@ -36,8 +35,6 @@ import {
   rowState,
   usableTemplates,
 } from "./followUpRules";
-import { initial } from "./inboxRules";
-import { platformOf } from "./platform";
 
 const HM = new Intl.DateTimeFormat("en-GB", {
   timeZone: VN_TIME_ZONE,
@@ -280,15 +277,7 @@ function Row({
   return (
     <li className="flex items-center gap-3 border-b px-3 py-2.5">
       <Link to={to} className="flex min-w-0 flex-1 items-center gap-3">
-        <span className="relative shrink-0">
-          <Avatar size="lg">
-            {item.customer.avatarUrl !== undefined && <AvatarImage src={item.customer.avatarUrl} alt="" />}
-            <AvatarFallback className="font-semibold">{initial(item.customer.name)}</AvatarFallback>
-          </Avatar>
-          {page !== undefined && (
-            <PlatformIcon platform={platformOf(page)} className="absolute -right-1 -bottom-1 ring-2 ring-background" />
-          )}
-        </span>
+        <CustomerAvatar customer={item.customer} page={page} />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold">{item.customer.name}</span>
           <span className="block truncate text-small text-foreground-mid">

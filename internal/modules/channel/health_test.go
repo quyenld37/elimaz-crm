@@ -343,17 +343,17 @@ func TestSilence(t *testing.T) {
 			silenceCase(t, c.now, c.ago, c.alert)
 		})
 	}
-	// Task 671: OA Zalo vắng tin hàng giờ là thường, Zalo không có API đăng ký lại hay hỏi bù → không canh im lặng.
-	t.Run("Zalo OA, 20:00, 40 phút", func(t *testing.T) {
+	// Page Pancake nhận tin bằng hỏi định kỳ, vắng tin hàng giờ là thường → không canh im lặng.
+	t.Run("Pancake, 20:00, 40 phút", func(t *testing.T) {
 		t.Parallel()
 		e := newConnEnv(t)
-		id := e.staff.ChannelAccount(t, e.tenant, "zalo", "388613280878808645", "Elimaz fashion")
+		id := e.staff.ChannelAccount(t, e.tenant, channel.ChannelPancake, "zl_388613280878808645", "Elimaz fashion")
 		last := at.Add(-40 * time.Minute)
 		e.setLast(id, &last, nil)
 		e.clock.Set(at)
 		e.runSchedule(channel.SilenceSchedule)
 		if n := len(e.payloads(channel.SilenceAlertKind)) + len(e.payloads(channel.BackfillKind)); n != 0 {
-			t.Fatalf("OA Zalo: %d cảnh báo/hỏi bù, mong 0", n)
+			t.Fatalf("Pancake: %d cảnh báo/hỏi bù, mong 0", n)
 		}
 	})
 	t.Run("degraded, chưa có webhook", func(t *testing.T) {
