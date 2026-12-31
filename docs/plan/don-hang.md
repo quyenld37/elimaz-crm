@@ -67,7 +67,7 @@ Tên theo Nhanh. Cột "Của CRM" là khóa backend trả về.
 | Tình huống của máy chủ | Khi nào | Hiện trên màn | Tab |
 |---|---|---|---|
 | Trạng thái `draft` của máy chủ (đơn lưu dở) | CRM **không có trạng thái Nháp** (chủ shop 23/12, 24/12). Không màn nào tạo ra; đơn nhân viên tạo luôn là Mới. Nếu máy chủ còn sót đơn loại này thì hiện là Mới | Mới | Xác nhận |
-| Đang gửi hãng | Vài giây chờ SPX trả lời, hoặc chưa rõ kết quả | Trạng thái trước khi gửi (Đã xác nhận…), dòng nhỏ "Đang gửi hãng" hoặc "Chưa rõ hãng đã nhận" | Đang chuyển |
+| Đang gửi hãng | Vài giây chờ SPX trả lời, chưa rõ kết quả, hoặc chưa gửi được | Trạng thái trước khi gửi (Đã xác nhận…), dòng nhỏ "Đang gửi hãng", "Chưa rõ hãng đã nhận" hoặc "Chưa gửi được hãng" (chờ bấm Gửi lại hãng) | Đang chuyển |
 | Đang yêu cầu hủy | Đã báo hãng hủy, chờ hãng trả lời | Trạng thái đang có (Chờ thu gom, Đang chuyển), dòng nhỏ "Đã báo hãng hủy" | Cần xử lý, tab con Cần xử lý |
 
 Bản trước còn hai tên "Nháp" và "Chờ duyệt giảm giá": **đã bỏ cả hai** (chủ shop 23/12 tối: đơn nhân viên tạo là Mới; không bắt duyệt giảm giá). Máy chủ đang mặc định bắt duyệt khi giảm quá 10%: sửa ở việc 9.
