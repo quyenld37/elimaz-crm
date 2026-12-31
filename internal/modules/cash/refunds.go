@@ -141,11 +141,7 @@ func (s *Service) PayRefund(ctx context.Context, tx pgx.Tx, tenantID, obligation
 	case ob.Source == RefundOrderCancel || closed:
 		err = s.settleClosed(ctx, tx, tenantID, ob.OrderID, paid.Status == RefundPaid, a, now)
 	case ob.Source == RefundOrderExcess:
-		// Đơn đang ở hãng, hoàn một phần tiền về sau khi gửi (TT-5): thu hộ không đổi được và không cần đổi; vận đơn bị gỡ thì
-		// consumer cash_refunds đẩy số còn lại về đơn.
-		if err = s.pushPaid(ctx, tx, tenantID, ob.OrderID, a, now); errors.Is(err, ErrCODLockedByShipment) {
-			err = nil
-		}
+		err = s.pushPaid(ctx, tx, tenantID, ob.OrderID, a, now)
 	}
 	if err == nil && ob.Source == RefundExchange {
 		err = s.pushReplacement(ctx, tx, tenantID, ob, a, now)
@@ -184,7 +180,10 @@ func (s *Service) PayReturnNow(ctx context.Context, tx pgx.Tx, tenantID, orderID
 }
 
 // pushPaid đẩy tiền khách còn trả cho đơn orderID (đang thu tiền) về đơn sau khi chi hoàn phần trả thừa. Đơn đã giao mà lần
-// đẩy làm COD đổi (đơn thay thế giao một phần, hoàn tiền món cũ chưa dùng) → giữ nguyên tiền của đơn, hãng đã thu xong.
+// đẩy làm COD đổi (đơn thay thế giao một phần, hoàn tiền món cũ chưa dùng) → giữ nguyên tiền của đơn, hãng đã thu xong. Đơn
+// đang ở hãng: thu hộ không sửa được nên chỉ cho chi khi tiền còn lại cộng thu hộ vẫn đủ tổng đơn (hoàn phần chuyển khoản về
+// sau khi gửi, TT-5; vận đơn bị gỡ thì consumer cash_refunds đẩy số còn lại về đơn); không đủ là khoản hoàn đã cũ (đơn sửa đắt
+// lên rồi gửi) → ErrCODLockedByShipment, cả lần chi lùi.
 func (s *Service) pushPaid(ctx context.Context, tx pgx.Tx, tenantID, orderID uuid.UUID, a Actor, now time.Time) error {
 	sums, err := store.New(tx).OrderTotals(ctx, orderID)
 	if err != nil {
@@ -195,7 +194,8 @@ func (s *Service) pushPaid(ctx context.Context, tx pgx.Tx, tenantID, orderID uui
 		return err
 	}
 	err = s.applyTotals(ctx, tx, tenantID, snap, max(sums.Paid, 0), a, now)
-	if errors.Is(err, ErrCODLockedByShipment) && snap.Status == order.StatusDelivered {
+	if errors.Is(err, ErrCODLockedByShipment) &&
+		(snap.Status == order.StatusDelivered || sums.Paid+snap.CODAmount >= snap.GrandTotal) {
 		return nil
 	}
 	return err
