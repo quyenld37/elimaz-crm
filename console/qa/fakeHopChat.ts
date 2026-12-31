@@ -12,6 +12,7 @@ import type {
 import { platformOf } from "../src/screens/inbox/platform.ts";
 import { BIG_CUSTOMER, NEW_CUSTOMER, TAKEN_PHONE, createSidePanel } from "./fakeKhungPhai.ts";
 import { createChannels } from "./fakeKenh.ts";
+import { createAutomation } from "./fakeTuDong.ts";
 import { createTemplates } from "./fakeMau.ts";
 import { CASES, WRITES, createMessages, type Reply } from "./fakeTinNhan.ts";
 
@@ -62,7 +63,11 @@ const ASSIGNABLE = [
   ...PEOPLE,
   ..."Dung,Giang,Hà,Khánh,Lan,Mai,Nga,Oanh,Phương Thảo (nhân viên bán hàng ca tối cửa hàng Cầu Giấy)"
     .split(",")
-    .map((name, i) => ({ id: id(82, 10 + i), name })),
+    .map((name, i) => ({
+      id: id(82, 10 + i),
+      name,
+      ...(i % 4 === 3 ? {} : { roleName: i % 3 === 1 ? "Chăm sóc khách hàng" : "Nhân viên bán hàng" }),
+    })),
 ];
 
 const TAGS: ConversationTag[] = [
@@ -221,6 +226,10 @@ const side = createSidePanel({
   lacks: (p) => without.includes(p),
 });
 const channels = createChannels({ pages: PAGES, page, lacks: (p) => without.includes(p) });
+const automation = createAutomation({
+  page: (id) => channels.all().find((p) => p.id === id),
+  lacks: (p) => without.includes(p),
+});
 /** Quyền cài đặt hộp chat chỉ ở một trang (null: cả shop). */
 let settingsPage: string | undefined;
 const caseOf = (cid: string) => state.rows.findIndex((r) => r.c.id === cid);
@@ -588,6 +597,7 @@ export function hopChatGia(req: IncomingMessage, res: ServerResponse, url: URL):
   if (url.pathname === "/api/v1/gia/hop-chat") {
     ACTIONS[url.search.slice(1)]?.();
     channels.control(url.search.slice(1));
+    automation.control(url.search.slice(1));
     const [key = "", value = ""] = url.search.slice(1).split("=");
     side.control(key, value);
     if (key === "dem") {
@@ -622,6 +632,12 @@ export function hopChatGia(req: IncomingMessage, res: ServerResponse, url: URL):
   if (/^\/api\/v1\/(reply-templates|conversation-tags)/u.test(url.pathname)) {
     readJson(req, (b) => {
       send(templates.answer(method, url, b, idem) ?? { status: 404, body: { error: "not_found", request_id: "gia" } });
+    });
+    return true;
+  }
+  if (/^\/api\/v1\/channels\/[^/]+\/(automation-rules|page-settings|posts)/u.test(url.pathname)) {
+    readJson(req, (b) => {
+      send(automation.answer(method, url, b) ?? { status: 404, body: { error: "not_found", request_id: "gia" } });
     });
     return true;
   }

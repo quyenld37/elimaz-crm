@@ -41,7 +41,7 @@ Phần B:
 **Khóa, để sau:**
 
 - [x] 10. Khách chưa trả lời, ảnh trong mẫu trả lời ✅ dựng và nối API 01/01/2027 theo mockup chủ shop chốt; trang thật chờ deploy
-- [ ] 11. Tự động: tin chào, tự trả lời bình luận, tự ẩn bình luận, tự nhắn lại, chia hội thoại
+- [x] 11. Tự động: tin chào, tự trả lời bình luận, tự nhắn lại, chia hội thoại ✅ dựng và nối API 01/01/2027 theo mockup chủ shop chốt; tự ẩn bình luận giữ khóa; trang thật chờ deploy
 
 ## Điều cần biết trước
 
@@ -319,17 +319,24 @@ Xóa code ở vùng có dữ liệu khách. **Chưa xóa gì khi chủ shop chư
 
 **API và cách kiểm:** `listFollowUps`, `renderReplyTemplate`, `sendMessage`. Test: `TestFollowUps_*`, `TestTemplateImages`, `TestReplyTemplatesAPI_Images`, `followUpRules.test.ts`, `FollowUps.test.tsx`, `drafts.test.ts`.
 
-## Việc 11 (khóa, để sau). Tự động
+## Việc 11. Tự động
 
-**Mở từ đâu:** Cài đặt → Hộp chat → tab Tự động, chọn trang.
+**Mở từ đâu:** Cài đặt → Hộp chat → tab Tự động (`/settings/automation`), chọn trang.
 
-**Hiện gì:** mỗi việc một dòng, công tắc bật tắt và một câu tóm tắt; bấm dòng mở popup sửa: Tin chào khách mới, Tự trả lời bình luận, Tự ẩn bình luận (tắt, chỉ bình luận có SĐT, tất cả), Tự nhắn lại khách im lặng, Chia đều hội thoại cho nhân viên.
+**Hiện gì:** mỗi việc một dòng: công tắc, câu tóm tắt, nút Sửa. Băng vàng nhắc tắt việc đó bên Pancake trước, không thì khách nhận hai tin.
 
-**Bấm từng bước:** bật công tắc → popup hỏi phần còn thiếu → Lưu → câu tóm tắt đổi theo.
+- Tin chào khách mới: gửi một lần khi khách nhắn lần đầu, điền được `{ten_khach}`, `{ten_page}`.
+- Tự trả lời bình luận: tối đa 5 câu thay phiên, nhắn riêng kèm theo, mọi bài hay chỉ bài đã chọn; mỗi khách một lần trên một bài.
+- Tự nhắn lại khách im lặng: sau số giờ đã chọn thì gửi một mẫu, ảnh trước, chữ sau; mỗi lần khách im nhắc một lần. Vừa bật thì khách đang im sẵn cũng được nhắn.
+- Chia đều hội thoại: chia lần lượt cho người đã chọn, chỉ người đang mở CRM hay tất cả. Đang mở CRM là có dùng trong 10 phút vừa rồi. Khách cũ về đúng người đang phụ trách.
 
-**Khóa gì:** cả tab. Trong lúc này các câu tự động vẫn đặt ở Pancake. **Khi lỗi:** chưa đủ phần bắt buộc thì không cho bật.
+**Bấm từng bước:** gạt công tắc → chưa đặt lần nào hay thiếu phần thì mở popup, đủ rồi thì bật luôn → Lưu → câu tóm tắt đổi theo.
 
-**API và cách kiểm:** `listAutomationRules`, `updateAutomationRule` đã có, nhưng phần nối Pancake chưa chạy các việc này. Không bật song song hai nơi, khách sẽ nhận hai tin.
+**Khóa gì:** tự ẩn bình luận (Pancake chưa có lệnh); tự trả lời bình luận ở trang không có bình luận (Zalo OA); bật ba việc gửi tin ở trang Chỉ xem.
+
+**Khi lỗi:** người khác vừa sửa → báo, tải lại. Không ai mở CRM thì hội thoại chờ nhân viên bấm Nhận xử lý. Một ảnh gửi hỏng thì các tin sau của lần nhắc đó bỏ, không gửi lại.
+
+**API và cách kiểm:** `listAutomationRules`, `updateAutomationRule`, `getPageSettings`, `updatePageSettings`, `listAssignableUsers`, `listPagePosts`. Test: `TestGreeting_FillsVariables`, `TestFollowUps_TemplateImages`, `TestFollowUps_TemplateImageFails`, `TestRoundRobin_OnlineOnly`, `TestRoundRobin_ReturningCustomer`, `autoRules.test.ts`.
 
 ## Đối chiếu, không bỏ mục nào
 
@@ -345,7 +352,8 @@ Xóa code ở vùng có dữ liệu khách. **Chưa xóa gì khi chủ shop chư
 | Ẩn bình luận | **Khóa**, chờ Pancake có lệnh | Việc 5 |
 | Mẫu trả lời, nhãn | Làm | Việc 6 |
 | Khách chưa trả lời | Làm, trừ Gửi tất cả | Việc 10 |
-| Tin chào, tự trả lời, tự ẩn, tự nhắn lại, chia hội thoại | **Khóa** | Việc 11 |
+| Tin chào, tự trả lời, tự nhắn lại, chia hội thoại | Làm | Việc 11 |
+| Tự ẩn bình luận | **Khóa**, chờ Pancake có lệnh | Việc 11 |
 | Comment live, chốt đơn live | Module Live | `docs/plan/live.md` |
 | Chatbot nhiều bước, gửi hàng loạt, báo cáo tốc độ trả lời | Chưa làm, chưa hẹn | |
 

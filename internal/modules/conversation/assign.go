@@ -71,7 +71,7 @@ func ListAssignments(ctx context.Context, tx pgx.Tx, actor identity.AuthUser, id
 
 // AssignableUsers trả nhân viên active có conversation.read trên Page pageID (danh sách "Giao cho…"); người gọi cần
 // conversation.read trên Page; Page không có → channel.ErrAccountNotFound.
-func AssignableUsers(ctx context.Context, tx pgx.Tx, actor identity.AuthUser, pageID uuid.UUID) ([]identity.User, error) {
+func AssignableUsers(ctx context.Context, tx pgx.Tx, actor identity.AuthUser, pageID uuid.UUID) ([]identity.StaffRow, error) {
 	if err := access.Require(actor, assign.PermRead, pageID); err != nil {
 		return nil, err //nolint:wrapcheck // sentinel của module
 	}

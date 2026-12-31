@@ -32380,7 +32380,7 @@ components:
       enum: [auto, "on", "off"]
     PageSettings:
       type: object
-      required: [channelAccountId, roundRobinEnabled, roundRobinUserIds, liveSlots, commentPollMode, automationMaxAgeMinutes, version]
+      required: [channelAccountId, roundRobinEnabled, roundRobinUserIds, roundRobinOnlineOnly, liveSlots, commentPollMode, automationMaxAgeMinutes, version]
       properties:
         channelAccountId:
           type: string
@@ -32392,6 +32392,9 @@ components:
           items:
             type: string
             format: uuid
+        roundRobinOnlineOnly:
+          type: boolean
+          description: 'true: chỉ chia cho người đang mở CRM; không ai đang mở thì hội thoại chờ nhân viên nhận'
         askAddressTemplateId:
           type: string
           format: uuid
@@ -32425,6 +32428,10 @@ components:
           items:
             type: string
             format: uuid
+        roundRobinOnlineOnly:
+          type: boolean
+          default: false
+          description: 'true: chỉ chia cho người đang mở CRM'
         askAddressTemplateId:
           type: string
           format: uuid
@@ -32463,6 +32470,9 @@ components:
           format: uuid
         name:
           type: string
+        roleName:
+          type: string
+          description: Tên nhóm quyền; vắng khi chưa thuộc nhóm nào
     AssignableUserList:
       type: object
       required: [items]
@@ -32725,7 +32735,8 @@ components:
           type: integer
           format: int32
           minimum: 1
-          maximum: 72
+          maximum: 8760
+          description: Mỗi khách trên một bài được trả lời lại sau số giờ này; 8760 (một năm) là coi như một lần
     GreetingConfig:
       type: object
       required: [kind, text, quickReplies]

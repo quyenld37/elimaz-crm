@@ -9961,6 +9961,10 @@ export type PageSettings = {
     channelAccountId: string;
     roundRobinEnabled: boolean;
     roundRobinUserIds: Array<string>;
+    /**
+     * true: chỉ chia cho người đang mở CRM; không ai đang mở thì hội thoại chờ nhân viên nhận
+     */
+    roundRobinOnlineOnly: boolean;
     askAddressTemplateId?: string;
     inboxTrafficSourceId?: string;
     commentTrafficSourceId?: string;
@@ -9973,6 +9977,10 @@ export type PageSettings = {
 export type UpdatePageSettingsRequest = {
     roundRobinEnabled: boolean;
     roundRobinUserIds: Array<string>;
+    /**
+     * true: chỉ chia cho người đang mở CRM
+     */
+    roundRobinOnlineOnly?: boolean;
     askAddressTemplateId?: string | null;
     inboxTrafficSourceId?: string | null;
     commentTrafficSourceId?: string | null;
@@ -9988,6 +9996,10 @@ export type UpdatePageSettingsRequest = {
 export type AssignableUser = {
     id: string;
     name: string;
+    /**
+     * Tên nhóm quyền; vắng khi chưa thuộc nhóm nào
+     */
+    roleName?: string;
 };
 
 export type AssignableUserList = {
@@ -10110,6 +10122,9 @@ export type AutoReplyCommentConfig = {
     postIds: Array<string>;
     exceptPostIds: Array<string>;
     includeLive: boolean;
+    /**
+     * Mỗi khách trên một bài được trả lời lại sau số giờ này; 8760 (một năm) là coi như một lần
+     */
     perUserPerPostHours: number;
 };
 

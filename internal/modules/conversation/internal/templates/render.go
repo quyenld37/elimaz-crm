@@ -95,6 +95,34 @@ func Fill(s string, value func(name string) (string, error)) (string, error) {
 	return out, nil
 }
 
+// AutoTextOK cho biết chữ của tin tự động chỉ dùng biến điền được cho mọi khách: {ten_khach}, {ten_page}.
+func AutoTextOK(s string) bool {
+	for _, m := range varPattern.FindAllStringSubmatch(s, -1) {
+		if m[1] != VarCustomerName && m[1] != VarPageName {
+			return false
+		}
+	}
+	return true
+}
+
+// RenderText điền biến của chữ text (tin chào, trả lời bình luận, nhắn riêng tự động) cho hội thoại conversationID, trong
+// tx tenant của bên gọi; không kiểm quyền. Lỗi như Render.
+func RenderText(ctx context.Context, tx pgx.Tx, conversationID uuid.UUID, text string) (string, error) {
+	if !varPattern.MatchString(text) {
+		return text, nil
+	}
+	q := store.New(tx)
+	conv, err := q.ReminderConversation(ctx, conversationID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	if err != nil {
+		return "", fmt.Errorf("đọc hội thoại của tin tự động: %w", err)
+	}
+	v := &values{tx: tx, q: q, conv: conv, in: RenderInput{ConversationID: conversationID}, cache: map[string]string{}}
+	return Fill(text, func(name string) (string, error) { return v.get(ctx, name) })
+}
+
 // RenderInput là hội thoại cần điền mẫu, đơn chỉ định cho {ma_don} (nil = đơn chưa hủy mới nhất của nhóm khách) và người
 // gửi (nil = tin tự động: không kiểm quyền, {nhan_vien} là tên Page).
 type RenderInput struct {

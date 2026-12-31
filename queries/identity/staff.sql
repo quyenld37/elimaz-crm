@@ -92,8 +92,11 @@ SELECT id, customized FROM identity.roles WHERE key = @key FOR SHARE;
 -- name: ListStaffWithPermissionAt :many
 -- Nhân viên active có quyền hiệu lực @permission trên đích scope_id (Task 160: người được giao hội thoại của một Page);
 -- by_page, by_warehouse: quyền kiểm theo Page hay theo kho (không cái nào: đích bỏ qua). Sắp theo tên hiển thị.
-SELECT DISTINCT u.id, coalesce(u.email::text, '')::text AS email, u.display_name, u.status, u.version, u.created_at
+SELECT DISTINCT u.id, coalesce(u.email::text, '')::text AS email, u.display_name, u.status, u.version, u.created_at,
+       coalesce(r.name, '')::text AS role_name
 FROM identity.users AS u
+LEFT JOIN identity.staff_access AS a ON a.tenant_id = u.tenant_id AND a.user_id = u.id
+LEFT JOIN identity.roles AS r ON r.tenant_id = a.tenant_id AND r.id = a.role_id
 JOIN identity.staff_permissions_v AS p ON p.user_id = u.id
 WHERE u.status = 'active'
   AND p.permission = @permission

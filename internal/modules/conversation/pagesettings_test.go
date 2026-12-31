@@ -16,7 +16,7 @@ import (
 
 func validSettings(src uuid.UUID, users ...uuid.UUID) conversation.PageSettingsInput {
 	return conversation.PageSettingsInput{
-		RoundRobinEnabled: true, RoundRobinUserIDs: users, InboxTrafficSourceID: &src,
+		RoundRobinEnabled: true, RoundRobinUserIDs: users, RoundRobinOnlineOnly: true, InboxTrafficSourceID: &src,
 		LiveSlots: []conversation.LiveSlot{
 			{From: "11:00", To: "14:00", TrafficSourceID: src}, {From: "14:00", To: "15:30", TrafficSourceID: src},
 		},
@@ -80,7 +80,7 @@ func TestPageSettings(t *testing.T) {
 		}
 	}
 	got, err := put(validSettings(src, u1), 0)
-	if err != nil || got.Version != 1 || !got.RoundRobinEnabled || len(got.LiveSlots) != 2 || *got.InboxTrafficSourceID != src {
+	if err != nil || got.Version != 1 || !got.RoundRobinEnabled || !got.RoundRobinOnlineOnly || len(got.LiveSlots) != 2 || *got.InboxTrafficSourceID != src {
 		t.Fatalf("lưu lần đầu: %+v %v", got, err)
 	}
 	if _, err := put(validSettings(src, u1), 0); !errors.Is(err, conversation.ErrVersionConflict) {

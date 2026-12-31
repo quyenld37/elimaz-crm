@@ -43,7 +43,7 @@ const (
 	maxPrivateRunes = 2000
 	maxPosts        = 200
 	minPerUserHours = 1
-	maxPerUserHours = 72
+	maxPerUserHours = 8760
 	prepareAttempts = 5
 	prepareExpires  = 5 * time.Minute
 	prepareTimeout  = 30 * time.Second
@@ -80,7 +80,7 @@ func ReplyIndex(commentID string, n int) int {
 }
 
 // validReplyConfig kiểm cấu hình auto_reply_comment của Page pageID (ErrInvalidRule): 1–5 câu không rỗng ≤ 500 ký tự,
-// tối đa 200 bài mỗi danh sách, 1–72 giờ; tin riêng có mẫu thì mẫu còn và dùng được trên Page, không thì chữ 1–2 000
+// tối đa 200 bài mỗi danh sách, 1–8 760 giờ; biến chỉ {ten_khach}, {ten_page}; tin riêng có mẫu thì mẫu còn và dùng được trên Page, không thì chữ 1–2 000
 // ký tự.
 func validReplyConfig(ctx context.Context, tx pgx.Tx, pageID uuid.UUID, raw json.RawMessage) error {
 	var c ReplyConfig
@@ -90,7 +90,7 @@ func validReplyConfig(ctx context.Context, tx pgx.Tx, pageID uuid.UUID, raw json
 		return ErrInvalidRule
 	}
 	for _, r := range c.Replies {
-		if !validText(r, maxReplyRunes) {
+		if !validText(r, maxReplyRunes) || !templates.AutoTextOK(r) {
 			return ErrInvalidRule
 		}
 	}
@@ -99,7 +99,7 @@ func validReplyConfig(ctx context.Context, tx pgx.Tx, pageID uuid.UUID, raw json
 	case pm == nil:
 		return nil
 	case pm.TemplateID == nil:
-		if !validText(pm.Text, maxPrivateRunes) {
+		if !validText(pm.Text, maxPrivateRunes) || !templates.AutoTextOK(pm.Text) {
 			return ErrInvalidRule
 		}
 		return nil
@@ -138,7 +138,10 @@ func autoReply(ctx context.Context, tx pgx.Tx, d deps.Deps, msgID uuid.UUID, t T
 		if err := c.limit(ctx, tx, rule.ID, pub, refReply); err != nil {
 			return uuid.Nil, err
 		}
-		text := c.Replies[ReplyIndex(t.CommentExternalID, len(c.Replies))]
+		text, err := autoText(ctx, tx, t.ConversationID, c.Replies[ReplyIndex(t.CommentExternalID, len(c.Replies))])
+		if err != nil {
+			return uuid.Nil, err
+		}
 		return skipRefusal(send.QueueAutoCommentReply(ctx, tx, env, msgID, text, now))
 	}); err != nil {
 		return err
@@ -178,7 +181,7 @@ func (c ReplyConfig) limit(ctx context.Context, tx pgx.Tx, ruleID uuid.UUID, t T
 	}
 	n, err := store.New(tx).CountRecentAutomationRuns(ctx, store.CountRecentAutomationRunsParams{
 		RuleID: ruleID, SubjectRef: t.SubjectRef, Prefix: prefix, ExternalRef: t.ExternalRef,
-		Hours: int32(c.PerUserPerPostHours), //nolint:gosec // 1–72, đã kiểm khi lưu
+		Hours: int32(c.PerUserPerPostHours), //nolint:gosec // 1–8 760, đã kiểm khi lưu
 	})
 	if err != nil {
 		return fmt.Errorf("đếm lượt tự trả lời gần đây: %w", err)
@@ -267,17 +270,9 @@ func (h prepareHandler) queue(ctx context.Context, tx pgx.Tx, msgID uuid.UUID) (
 	if !rule.Enabled || json.Unmarshal(rule.Config, &c) != nil || c.PrivateMessage == nil {
 		return OutcomeDropped, uuid.Nil, nil
 	}
-	text := c.PrivateMessage.Text
-	if id := c.PrivateMessage.TemplateID; id != nil {
-		r, err := templates.Render(ctx, tx, *id, templates.RenderInput{ConversationID: cm.ConversationID})
-		var missing *templates.VariableMissingError
-		switch {
-		case errors.Is(err, templates.ErrNotFound), errors.As(err, &missing):
-			return OutcomeFailed, uuid.Nil, nil
-		case err != nil:
-			return OutcomeNone, uuid.Nil, err //nolint:wrapcheck // templates đã bọc việc đang làm
-		}
-		text = r.Text
+	text, err := h.privateText(ctx, tx, cm.ConversationID, *c.PrivateMessage)
+	if err != nil {
+		return OutcomeNone, uuid.Nil, err
 	}
 	if !validText(text, maxPrivateRunes) {
 		return OutcomeFailed, uuid.Nil, nil
@@ -291,6 +286,23 @@ func (h prepareHandler) queue(ctx context.Context, tx pgx.Tx, msgID uuid.UUID) (
 		return OutcomeNone, uuid.Nil, err
 	}
 	return OutcomeEnqueued, jobID, nil
+}
+
+// privateText là chữ tin riêng của hội thoại comment conv: mẫu hay chữ, đã điền biến; mẫu không còn, thiếu giá trị → rỗng.
+func (prepareHandler) privateText(ctx context.Context, tx pgx.Tx, conv uuid.UUID, pm PrivateMessageConfig) (string, error) {
+	text := ""
+	var err error
+	if pm.TemplateID != nil {
+		var r templates.Rendered
+		r, err = templates.Render(ctx, tx, *pm.TemplateID, templates.RenderInput{ConversationID: conv})
+		text = r.Text
+	} else {
+		text, err = templates.RenderText(ctx, tx, conv, pm.Text)
+	}
+	if _, missing := errors.AsType[*templates.VariableMissingError](err); missing || errors.Is(err, templates.ErrNotFound) {
+		return "", nil
+	}
+	return text, err //nolint:wrapcheck // templates đã bọc việc đang làm
 }
 
 // OnTerminal: việc chuẩn bị chết (hết lượt) → lượt failed; quá hạn → dropped.

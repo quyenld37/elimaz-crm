@@ -1,4 +1,4 @@
-// Cài đặt → Hộp chat (plan docs/plan/hop-chat.md, việc 6): hai tab Mẫu trả lời, Nhãn hội thoại. Tab nằm trên đường link.
+// Cài đặt → Hộp chat (plan docs/plan/hop-chat.md, việc 6, 11): ba tab Mẫu trả lời, Nhãn hội thoại, Tự động. Tab nằm trên đường link.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Plus } from "lucide-react";
@@ -9,6 +9,7 @@ import { queryKey } from "../../app/queryClient";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader } from "../../shared/khung";
+import { AutomationTab } from "./AutomationTab";
 import { TagTable } from "./TagTable";
 import { TemplateDialog } from "./TemplateDialog";
 import { TemplateTable } from "./TemplateTable";
@@ -17,7 +18,8 @@ import { canManageTemplate, hasAll } from "./kenhRules";
 const TAB = "flex-none px-3 max-md:h-11";
 
 export function InboxSettings() {
-  const tab = useLocation().pathname === "/settings/tags" ? "tags" : "templates";
+  const path = useLocation().pathname;
+  const tab = path === "/settings/tags" ? "tags" : path === "/settings/automation" ? "automation" : "templates";
   const navigate = useNavigate();
   const grants = useQuery({ queryKey: queryKey("identity.me"), queryFn: () => unwrap(getMe()) }).data?.grants ?? [];
   const manageTags = hasAll(grants, "conversation.settings");
@@ -25,7 +27,7 @@ export function InboxSettings() {
   const addTemplate = grants.some((g) => g.permission === "conversation.settings");
   const [editing, setEditing] = useState<{ template: ReplyTemplate | undefined }>();
   const [addingTag, setAddingTag] = useState(false);
-  const canAdd = tab === "tags" ? manageTags : addTemplate;
+  const canAdd = tab === "tags" ? manageTags : tab === "templates" && addTemplate;
   const add = () => {
     if (tab === "tags") setAddingTag(true);
     else setEditing({ template: undefined });
@@ -35,7 +37,7 @@ export function InboxSettings() {
     <div className="flex flex-col gap-4 p-4 md:px-6 md:pt-5">
       <PageHeader
         title="Cài đặt hộp chat"
-        sub="Mẫu trả lời và nhãn dùng trong hộp chat"
+        sub="Mẫu trả lời, nhãn và việc tự động"
         actions={
           canAdd && (
             <Button size="lg" className="max-md:h-11" onClick={add}>
@@ -48,7 +50,7 @@ export function InboxSettings() {
         value={tab}
         className="gap-4"
         onValueChange={(v) => {
-          void navigate(v === "tags" ? "/settings/tags" : "/settings/templates", { replace: true });
+          void navigate(`/settings/${v}`, { replace: true });
         }}
       >
         <div className="border-b">
@@ -58,6 +60,9 @@ export function InboxSettings() {
             </TabsTrigger>
             <TabsTrigger value="tags" className={TAB}>
               Nhãn hội thoại
+            </TabsTrigger>
+            <TabsTrigger value="automation" className={TAB}>
+              Tự động
             </TabsTrigger>
           </TabsList>
         </div>
@@ -82,6 +87,9 @@ export function InboxSettings() {
               setAddingTag(false);
             }}
           />
+        </TabsContent>
+        <TabsContent value="automation">
+          <AutomationTab grants={grants} />
         </TabsContent>
       </Tabs>
       {editing !== undefined && (

@@ -12,6 +12,7 @@ import (
 
 	"elimaz.com.vn/crm/internal/modules/conversation/internal/access"
 	"elimaz.com.vn/crm/internal/modules/conversation/internal/store"
+	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/identity"
 )
 
@@ -24,7 +25,9 @@ type RoundRobin struct {
 
 // OnNewConversation giao hội thoại id cho người kế tiếp của danh sách xoay vòng Page (ứng viên: trong danh sách, active,
 // có conversation.read trên Page), sau người vừa được giao; không bật, không ai → không giao. Hội thoại đã có người
-// phụ trách → không đổi gì.
+// phụ trách → không đổi gì. Khách cũ: về người trong danh sách đang phụ trách hội thoại khác mới nhất của khách (dù người
+// đó không mở CRM, như khi khách nhắn tiếp hội thoại cũ), không tính là một lượt xoay. RoundRobinOnlineOnly: lượt xoay chỉ
+// tính người đang mở CRM; không ai đang mở → không giao, hội thoại chờ nhân viên nhận.
 func (r RoundRobin) OnNewConversation(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
 	q := store.New(tx)
 	c, err := lockConversation(ctx, q, id)
@@ -52,7 +55,20 @@ func (r RoundRobin) OnNewConversation(ctx context.Context, tx pgx.Tx, id uuid.UU
 	for _, u := range staff {
 		ok[u.ID] = true
 	}
-	next, found := NextInRotation(s.RoundRobinUserIds, PtrUUID(s.RoundRobinLastUserID), func(u uuid.UUID) bool { return ok[u] })
+	if old, found, err := lastAssignee(ctx, tx, c, s.RoundRobinUserIds); err != nil {
+		return err
+	} else if found && ok[old] {
+		return r.W.change(ctx, tx, c, &old, nil, ReasonRoundRobin)
+	}
+	online := ok
+	if s.RoundRobinOnlineOnly {
+		if online, err = identity.OnlineStaff(ctx, tx); err != nil {
+			return err //nolint:wrapcheck // identity đã bọc việc đang làm
+		}
+	}
+	next, found := NextInRotation(s.RoundRobinUserIds, PtrUUID(s.RoundRobinLastUserID), func(u uuid.UUID) bool {
+		return ok[u] && online[u]
+	})
 	if !found {
 		return nil
 	}
@@ -62,6 +78,29 @@ func (r RoundRobin) OnNewConversation(ctx context.Context, tx pgx.Tx, id uuid.UU
 		return fmt.Errorf("ghi con trỏ xoay vòng: %w", err)
 	}
 	return r.W.change(ctx, tx, c, &next, nil, ReasonRoundRobin)
+}
+
+// lastAssignee trả người trong users đang phụ trách hội thoại khác mới nhất của khách (cả nhóm hồ sơ đã gộp) của hội thoại c.
+func lastAssignee(ctx context.Context, tx pgx.Tx, c store.LockConversationForAssignRow, users []uuid.UUID,
+) (uuid.UUID, bool, error) {
+	root, err := customer.RootOf(ctx, tx, c.CustomerID)
+	if err != nil {
+		return uuid.Nil, false, fmt.Errorf("đọc gốc khách của hội thoại mới: %w", err)
+	}
+	members, err := customer.GroupMembers(ctx, tx, root)
+	if err != nil {
+		return uuid.Nil, false, fmt.Errorf("đọc nhóm khách của hội thoại mới: %w", err)
+	}
+	id, err := store.New(tx).LastAssigneeOfCustomer(ctx, store.LastAssigneeOfCustomerParams{
+		Customers: members, ID: c.ID, Users: users,
+	})
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return uuid.Nil, false, nil
+	case err != nil:
+		return uuid.Nil, false, fmt.Errorf("đọc người phụ trách cũ của khách: %w", err)
+	}
+	return id, true, nil
 }
 
 // NextInRotation trả người đầu tiên thỏa eligible trong users, bắt đầu ngay sau last (last nil hay không còn trong

@@ -26,11 +26,11 @@ RETURNING id;
 
 -- name: InsertAutomatedMessage :one
 -- Tin do quy tắc tự động gửi (tin chào Task 167, nhắn lại Task 168), chờ lệnh command.fb.auto_send (queued); không có
--- người gửi; quick_replies NULL khi không có nút.
+-- người gửi; quick_replies NULL khi không có nút; body NULL khi tin là ảnh.
 INSERT INTO conversation.messages (tenant_id, conversation_id, channel_account_id, client_ref, direction, kind, origin,
                                    body, attachments, quick_replies, send_status, sent_at)
 VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, @conversation_id, @channel_account_id, @client_ref,
-        'out', 'message', 'automation', @body::text, '[]', sqlc.narg(quick_replies)::jsonb, 'queued', @sent_at)
+        'out', 'message', 'automation', sqlc.narg(body)::text, @attachments::jsonb, sqlc.narg(quick_replies)::jsonb, 'queued', @sent_at)
 RETURNING id;
 
 -- name: BumpConversationAutomated :exec

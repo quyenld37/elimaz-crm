@@ -59,6 +59,14 @@ func (s *SalesOrdersReport) setDefaults() {
 }
 
 // setDefaults set default value of fields.
+func (s *UpdatePageSettingsRequest) setDefaults() {
+	{
+		val := bool(false)
+		s.RoundRobinOnlineOnly.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *WebCampaignInput) setDefaults() {
 	{
 		val := bool(false)

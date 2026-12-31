@@ -456,7 +456,7 @@ func TestMutM4_AutomatedQueuesCommand(t *testing.T) {
 	e := newEnv(t)
 	const text = "Dạ shop nhắn lại chị ạ"
 	job, err := inTx(e, func(tx pgx.Tx) (uuid.UUID, error) {
-		return send.Automated(t.Context(), tx, e.d, e.fakeConv, text, e.clock.Now())
+		return send.Automated(t.Context(), tx, e.d, e.fakeConv, send.AutoInput{Text: text}, e.clock.Now())
 	})
 	if err != nil || job == uuid.Nil || e.jobExists(job, send.KindAutoSend) != 1 {
 		t.Fatalf("Automated = %s, %v; muốn mã lệnh auto_send", job, err)

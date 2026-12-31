@@ -74,7 +74,7 @@ func TestMutationM4_ReplyConfigLimits(t *testing.T) {
 		{"200 bài", func(c *automation.ReplyConfig) { c.PostIDs = posts(200) }, true},
 		{"200 bài ngoại lệ", func(c *automation.ReplyConfig) { c.ExceptPostIDs = posts(200) }, true},
 		{"1 giờ", func(c *automation.ReplyConfig) { c.PerUserPerPostHours = 1 }, true},
-		{"72 giờ", func(c *automation.ReplyConfig) { c.PerUserPerPostHours = 72 }, true},
+		{"8760 giờ", func(c *automation.ReplyConfig) { c.PerUserPerPostHours = 8760 }, true},
 		{"tin riêng 2000 ký tự", func(c *automation.ReplyConfig) {
 			c.PrivateMessage = &automation.PrivateMessageConfig{Text: strings.Repeat("ữ", 2000)}
 		}, true},
@@ -84,7 +84,15 @@ func TestMutationM4_ReplyConfigLimits(t *testing.T) {
 		{"201 bài", func(c *automation.ReplyConfig) { c.PostIDs = posts(201) }, false},
 		{"201 bài ngoại lệ", func(c *automation.ReplyConfig) { c.ExceptPostIDs = posts(201) }, false},
 		{"0 giờ", func(c *automation.ReplyConfig) { c.PerUserPerPostHours = 0 }, false},
-		{"73 giờ", func(c *automation.ReplyConfig) { c.PerUserPerPostHours = 73 }, false},
+		{"8761 giờ", func(c *automation.ReplyConfig) { c.PerUserPerPostHours = 8761 }, false},
+		{"tên khách, tên trang", func(c *automation.ReplyConfig) {
+			c.Replies = []string{"Dạ {ten_khach} ơi"}
+			c.PrivateMessage = &automation.PrivateMessageConfig{Text: "{ten_page} chào {ten_khach}"}
+		}, true},
+		{"câu dùng biến lạ", func(c *automation.ReplyConfig) { c.Replies = []string{"giá {gia}"} }, false},
+		{"tin riêng dùng biến lạ", func(c *automation.ReplyConfig) {
+			c.PrivateMessage = &automation.PrivateMessageConfig{Text: "đơn {ma_don}"}
+		}, false},
 	}
 	for _, c := range cases {
 		cfg := replyCfg()

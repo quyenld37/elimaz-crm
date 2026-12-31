@@ -237,8 +237,8 @@ func dueFollowUps(ctx context.Context, tx pgx.Tx, now time.Time) ([]dueFollowUp,
 	return due, nil
 }
 
-// sendFollowUp điền mẫu templateID cho hội thoại conv (tin tự động: {nhan_vien} là tên Page) và ghi tin tự động; mẫu
-// không có, đã xóa, của Page khác, thiếu biến, chữ rỗng; Page chỉ xem, kênh không cho gửi → Skip(skipped_policy).
+// sendFollowUp điền mẫu templateID cho hội thoại conv (tin tự động: {nhan_vien} là tên Page) và ghi tin tự động, ảnh của mẫu đi trước; mẫu
+// không có, đã xóa, của Page khác, thiếu biến, chữ rỗng; ảnh không còn gửi được; Page chỉ xem, kênh không cho gửi → Skip(skipped_policy).
 func sendFollowUp(ctx context.Context, tx pgx.Tx, d deps.Deps, templateID, conv uuid.UUID, now time.Time) (uuid.UUID, error) {
 	r, err := templates.Render(ctx, tx, templateID, templates.RenderInput{ConversationID: conv})
 	_, missing := errors.AsType[*templates.VariableMissingError](err)
@@ -250,10 +250,11 @@ func sendFollowUp(ctx context.Context, tx pgx.Tx, d deps.Deps, templateID, conv 
 	case strings.TrimSpace(r.Text) == "":
 		return uuid.Nil, Skip(OutcomeSkippedPolicy)
 	}
-	jobID, err := send.Automated(ctx, tx, d, conv, r.Text, now)
+	jobID, err := send.Automated(ctx, tx, d, conv, send.AutoInput{Text: r.Text, Images: r.ImageFileIDs}, now)
 	_, denied := errors.AsType[*send.NotAllowedError](err)
 	switch {
-	case denied, errors.Is(err, send.ErrReadOnly), errors.Is(err, send.ErrInvalidInput):
+	case denied, errors.Is(err, send.ErrReadOnly), errors.Is(err, send.ErrInvalidInput), errors.Is(err, access.ErrNotFound),
+		errors.Is(err, send.ErrAttachmentRejected), errors.Is(err, send.ErrAttachmentNotReady):
 		return uuid.Nil, Skip(OutcomeSkippedPolicy)
 	case err != nil:
 		return uuid.Nil, err //nolint:wrapcheck // send đã bọc việc đang làm

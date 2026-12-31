@@ -200,8 +200,8 @@ func StaffHas(ctx context.Context, tx pgx.Tx, userID uuid.UUID, p Permission) (b
 
 // StaffWithPermissionAt trả nhân viên đang hoạt động của tenant trong tx có quyền hiệu lực p trên đúng target, sắp theo
 // tên hiển thị (Task 160: người được giao hội thoại của một Page). Đọc trong tx nên khóa tài khoản, đổi nhóm có hiệu lực
-// ngay.
-func StaffWithPermissionAt(ctx context.Context, tx pgx.Tx, p Permission, target Scope) ([]User, error) {
+// ngay. Chỉ điền User và RoleName.
+func StaffWithPermissionAt(ctx context.Context, tx pgx.Tx, p Permission, target Scope) ([]StaffRow, error) {
 	rows, err := store.New(tx).ListStaffWithPermissionAt(ctx, store.ListStaffWithPermissionAtParams{
 		Permission: string(p), ScopeID: target.ID,
 		ByPage: targetType(p) == ScopePage, ByWarehouse: targetType(p) == ScopeWarehouse,
@@ -209,9 +209,28 @@ func StaffWithPermissionAt(ctx context.Context, tx pgx.Tx, p Permission, target 
 	if err != nil {
 		return nil, fmt.Errorf("liệt kê nhân viên có quyền %s: %w", p, err)
 	}
-	out := make([]User, 0, len(rows))
+	out := make([]StaffRow, 0, len(rows))
 	for _, u := range rows {
-		out = append(out, User{ID: u.ID, Email: u.Email, DisplayName: u.DisplayName, Status: u.Status, Version: u.Version, CreatedAt: u.CreatedAt})
+		out = append(out, StaffRow{RoleName: u.RoleName, User: User{
+			ID: u.ID, Email: u.Email, DisplayName: u.DisplayName, Status: u.Status, Version: u.Version, CreatedAt: u.CreatedAt,
+		}})
+	}
+	return out, nil
+}
+
+// onlineMinutes: phiên dùng trong khoảng này coi là đang mở CRM; gấp đôi nhịp ghi lần dùng phiên (touchEvery) để tab đang mở
+// không bị coi là đã đóng giữa hai nhịp.
+const onlineMinutes = int32(2 * touchEvery / time.Minute)
+
+// OnlineStaff trả mã những người đang mở CRM của tenant trong tx: có phiên còn sống vừa dùng.
+func OnlineStaff(ctx context.Context, tx pgx.Tx) (map[uuid.UUID]bool, error) {
+	ids, err := store.New(tx).ListOnlineStaff(ctx, onlineMinutes)
+	if err != nil {
+		return nil, fmt.Errorf("đọc người đang mở CRM: %w", err)
+	}
+	out := make(map[uuid.UUID]bool, len(ids))
+	for _, id := range ids {
+		out[id] = true
 	}
 	return out, nil
 }

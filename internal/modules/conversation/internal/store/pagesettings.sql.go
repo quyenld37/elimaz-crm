@@ -14,7 +14,7 @@ import (
 
 const getPageSettings = `-- name: GetPageSettings :one
 
-SELECT channel_account_id, round_robin_enabled, round_robin_user_ids, round_robin_last_user_id, ask_address_template_id,
+SELECT channel_account_id, round_robin_enabled, round_robin_user_ids, round_robin_last_user_id, round_robin_online_only, ask_address_template_id,
        inbox_traffic_source_id, comment_traffic_source_id, live_slots, comment_poll_mode, automation_max_age_minutes,
        version
 FROM conversation.page_settings
@@ -26,6 +26,7 @@ type GetPageSettingsRow struct {
 	RoundRobinEnabled       bool
 	RoundRobinUserIds       []uuid.UUID
 	RoundRobinLastUserID    pgtype.UUID
+	RoundRobinOnlineOnly    bool
 	AskAddressTemplateID    pgtype.UUID
 	InboxTrafficSourceID    pgtype.UUID
 	CommentTrafficSourceID  pgtype.UUID
@@ -44,6 +45,7 @@ func (q *Queries) GetPageSettings(ctx context.Context, channelAccountID uuid.UUI
 		&i.RoundRobinEnabled,
 		&i.RoundRobinUserIds,
 		&i.RoundRobinLastUserID,
+		&i.RoundRobinOnlineOnly,
 		&i.AskAddressTemplateID,
 		&i.InboxTrafficSourceID,
 		&i.CommentTrafficSourceID,
@@ -56,7 +58,7 @@ func (q *Queries) GetPageSettings(ctx context.Context, channelAccountID uuid.UUI
 }
 
 const lockPageSettings = `-- name: LockPageSettings :one
-SELECT channel_account_id, round_robin_enabled, round_robin_user_ids, round_robin_last_user_id, ask_address_template_id,
+SELECT channel_account_id, round_robin_enabled, round_robin_user_ids, round_robin_last_user_id, round_robin_online_only, ask_address_template_id,
        inbox_traffic_source_id, comment_traffic_source_id, live_slots, comment_poll_mode, automation_max_age_minutes,
        version
 FROM conversation.page_settings
@@ -69,6 +71,7 @@ type LockPageSettingsRow struct {
 	RoundRobinEnabled       bool
 	RoundRobinUserIds       []uuid.UUID
 	RoundRobinLastUserID    pgtype.UUID
+	RoundRobinOnlineOnly    bool
 	AskAddressTemplateID    pgtype.UUID
 	InboxTrafficSourceID    pgtype.UUID
 	CommentTrafficSourceID  pgtype.UUID
@@ -86,6 +89,7 @@ func (q *Queries) LockPageSettings(ctx context.Context, channelAccountID uuid.UU
 		&i.RoundRobinEnabled,
 		&i.RoundRobinUserIds,
 		&i.RoundRobinLastUserID,
+		&i.RoundRobinOnlineOnly,
 		&i.AskAddressTemplateID,
 		&i.InboxTrafficSourceID,
 		&i.CommentTrafficSourceID,
@@ -99,15 +103,16 @@ func (q *Queries) LockPageSettings(ctx context.Context, channelAccountID uuid.UU
 
 const savePageSettings = `-- name: SavePageSettings :execrows
 INSERT INTO conversation.page_settings (tenant_id, channel_account_id, round_robin_enabled, round_robin_user_ids,
-                                        ask_address_template_id, inbox_traffic_source_id, comment_traffic_source_id,
+                                        round_robin_online_only, ask_address_template_id, inbox_traffic_source_id, comment_traffic_source_id,
                                         live_slots, comment_poll_mode, automation_max_age_minutes)
 VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2,
-        $3::uuid[], $4::uuid,
-        $5::uuid, $6::uuid, $7::jsonb,
-        $8, $9)
+        $3::uuid[], $4, $5::uuid,
+        $6::uuid, $7::uuid, $8::jsonb,
+        $9, $10)
 ON CONFLICT (tenant_id, channel_account_id) DO UPDATE
 SET round_robin_enabled        = EXCLUDED.round_robin_enabled,
     round_robin_user_ids       = EXCLUDED.round_robin_user_ids,
+    round_robin_online_only    = EXCLUDED.round_robin_online_only,
     ask_address_template_id    = EXCLUDED.ask_address_template_id,
     inbox_traffic_source_id    = EXCLUDED.inbox_traffic_source_id,
     comment_traffic_source_id  = EXCLUDED.comment_traffic_source_id,
@@ -116,13 +121,14 @@ SET round_robin_enabled        = EXCLUDED.round_robin_enabled,
     automation_max_age_minutes = EXCLUDED.automation_max_age_minutes,
     version                    = conversation.page_settings.version + 1,
     updated_at                 = now()
-WHERE conversation.page_settings.version = $10::int
+WHERE conversation.page_settings.version = $11::int
 `
 
 type SavePageSettingsParams struct {
 	ChannelAccountID        uuid.UUID
 	RoundRobinEnabled       bool
 	RoundRobinUserIds       []uuid.UUID
+	RoundRobinOnlineOnly    bool
 	AskAddressTemplateID    pgtype.UUID
 	InboxTrafficSourceID    pgtype.UUID
 	CommentTrafficSourceID  pgtype.UUID
@@ -139,6 +145,7 @@ func (q *Queries) SavePageSettings(ctx context.Context, arg SavePageSettingsPara
 		arg.ChannelAccountID,
 		arg.RoundRobinEnabled,
 		arg.RoundRobinUserIds,
+		arg.RoundRobinOnlineOnly,
 		arg.AskAddressTemplateID,
 		arg.InboxTrafficSourceID,
 		arg.CommentTrafficSourceID,

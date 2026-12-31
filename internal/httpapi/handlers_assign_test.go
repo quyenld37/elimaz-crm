@@ -142,6 +142,9 @@ func TestAssignAPI_CH06(t *testing.T) {
 	if code != http.StatusOK || len(users) != 4 { // An, Bình, quản lý, cvPageOnly
 		t.Fatalf("người được giao: %d %v", code, d)
 	}
+	if u0, _ := users[0].(map[string]any); u0["roleName"] == "" {
+		t.Fatalf("tên nhóm rỗng thay vì vắng: %v", u0)
+	}
 	expect(t, "người được giao Page không có", serveAs(e.srv, e.keys, http.MethodGet,
 		"/api/v1/channels/"+uuid.NewString()+"/assignable-users", cvManager, "", ""), http.StatusNotFound, "not_found")
 	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM platform.domain_events WHERE topic = 'conversation.assigned'

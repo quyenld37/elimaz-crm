@@ -38,6 +38,7 @@ func (h *handler) UpdatePageSettings(ctx context.Context, req *gen.UpdatePageSet
 ) (gen.UpdatePageSettingsRes, error) {
 	in := conversation.PageSettingsInput{
 		RoundRobinEnabled: req.RoundRobinEnabled, RoundRobinUserIDs: req.RoundRobinUserIds,
+		RoundRobinOnlineOnly: req.RoundRobinOnlineOnly.Or(false),
 		AskAddressTemplateID: optNilUUID(req.AskAddressTemplateId), InboxTrafficSourceID: optNilUUID(req.InboxTrafficSourceId),
 		CommentTrafficSourceID: optNilUUID(req.CommentTrafficSourceId), CommentPollMode: string(req.CommentPollMode),
 		AutomationMaxAgeMinutes: req.AutomationMaxAgeMinutes, LiveSlots: make([]conversation.LiveSlot, 0, len(req.LiveSlots)),
@@ -75,6 +76,7 @@ func optUUIDOut(id *uuid.UUID) gen.OptUUID {
 func pageSettingsOut(s conversation.PageSettings) *gen.PageSettings {
 	o := &gen.PageSettings{
 		ChannelAccountId: s.PageID, RoundRobinEnabled: s.RoundRobinEnabled, RoundRobinUserIds: s.RoundRobinUserIDs,
+		RoundRobinOnlineOnly: s.RoundRobinOnlineOnly,
 		AskAddressTemplateId: optUUIDOut(s.AskAddressTemplateID), InboxTrafficSourceId: optUUIDOut(s.InboxTrafficSourceID),
 		CommentTrafficSourceId: optUUIDOut(s.CommentTrafficSourceID), CommentPollMode: gen.CommentPollMode(s.CommentPollMode),
 		AutomationMaxAgeMinutes: s.AutomationMaxAgeMinutes, Version: s.Version,

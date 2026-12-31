@@ -30,10 +30,12 @@ func AutoCommandKind() queue.Kind {
 	return commands.CommandKind(KindAutoSend, autoExpiresAfter, sendTimeout)
 }
 
-// AutoInput là tin tự động cần gửi: chữ (bên gọi đã kiểm độ dài theo cấu hình quy tắc) và nút trả lời nhanh (có thể rỗng).
+// AutoInput là tin tự động cần gửi: ảnh Images (tệp chat_outgoing, mỗi ảnh một tin, đi trước), rồi chữ (bên gọi đã kiểm độ
+// dài theo cấu hình quy tắc) và nút trả lời nhanh (có thể rỗng).
 type AutoInput struct {
 	Text         string
 	QuickReplies []channel.QuickReply
+	Images       []uuid.UUID
 }
 
 // quickReply là dạng lưu của một nút trong cột messages.quick_replies.
@@ -42,58 +44,104 @@ type quickReply struct {
 	Payload string `json:"payload"`
 }
 
-// EnqueueAuto chèn tin tự động in (origin automation, queued, không người gửi) vào hội thoại hộp thư convID của Page
-// acc lúc now, cập nhật mốc tin cuối của hội thoại (không đổi mốc tin nhân viên), ghi lệnh command.fb.auto_send (DedupeKey = mã tin), gắn lệnh vào tin, báo hiệu; trong
-// tx của bên gọi, sau khi hội thoại đã được khóa (đường vào: upsert hội thoại; ADR-46 nhóm 6). Trả mã lệnh.
+// EnqueueAuto chèn các tin tự động của in (origin automation, queued, không người gửi) vào hội thoại hộp thư convID của Page
+// acc lúc now, cập nhật mốc tin cuối của hội thoại (không đổi mốc tin nhân viên), ghi lệnh command.fb.auto_send của tin đầu,
+// báo hiệu; trong tx của bên gọi, sau khi hội thoại đã được khóa (đường vào: upsert hội thoại; ADR-46 nhóm 6). Tin sau chỉ có
+// lệnh khi tin trước đã gửi (AutoCommand.OnDone): khách nhận đúng thứ tự, một tin hỏng thì phần sau bỏ. Ảnh không dùng
+// được → access.ErrNotFound, ErrAttachmentRejected, ErrAttachmentNotReady. Trả mã lệnh đầu.
 func EnqueueAuto(ctx context.Context, tx pgx.Tx, d deps.Deps, acc channel.ChannelAccount, convID uuid.UUID, in AutoInput,
 	now time.Time,
 ) (uuid.UUID, error) {
 	now = now.UTC()
-	q := store.New(tx)
-	var qrs []byte
-	if len(in.QuickReplies) > 0 {
-		out := make([]quickReply, 0, len(in.QuickReplies))
-		for _, r := range in.QuickReplies {
-			out = append(out, quickReply(r))
+	qrs, err := encodeQuickReplies(in.QuickReplies)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	ids := make([]uuid.UUID, 0, len(in.Images)+1)
+	for _, img := range in.Images {
+		atts, err := outgoingAttachments(ctx, tx, &img)
+		if err != nil {
+			return uuid.Nil, err
 		}
-		var err error
-		if qrs, err = json.Marshal(out); err != nil {
-			return uuid.Nil, fmt.Errorf("mã hóa nút trả lời nhanh: %w", err)
+		id, err := insertAuto(ctx, tx, acc.ID, convID, "", atts, nil, now)
+		if err != nil {
+			return uuid.Nil, err
 		}
+		ids = append(ids, id)
+	}
+	id, err := insertAuto(ctx, tx, acc.ID, convID, in.Text, []Attachment{}, qrs, now)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	ids = append(ids, id)
+	snip := deps.Snippet(in.Text, false)
+	if err := store.New(tx).BumpConversationAutomated(ctx, store.BumpConversationAutomatedParams{
+		At: now, Snippet: pgtype.Text{String: snip, Valid: snip != ""}, ID: convID,
+	}); err != nil {
+		return uuid.Nil, fmt.Errorf("cập nhật hội thoại sau tin tự động: %w", err)
+	}
+	jobID, err := queueAutoSend(ctx, tx, d.Queue, acc.TenantID, payload{MessageID: ids[0], Next: ids[1:]})
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if err := publish(ctx, tx, d.Bus, acc.TenantID, acc.ID, convID); err != nil {
+		return uuid.Nil, err
+	}
+	return jobID, nil
+}
+
+// insertAuto chèn một tin tự động queued (chữ text hay ảnh atts), chưa có lệnh gửi.
+func insertAuto(ctx context.Context, tx pgx.Tx, accID, convID uuid.UUID, text string, atts []Attachment, qrs []byte,
+	now time.Time,
+) (uuid.UUID, error) {
+	raw, err := json.Marshal(atts)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("mã hóa ảnh của tin tự động: %w", err)
 	}
 	ref, err := uuid.NewV7()
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("tạo client_ref: %w", err)
 	}
-	id, err := q.InsertAutomatedMessage(ctx, store.InsertAutomatedMessageParams{
-		ConversationID: convID, ChannelAccountID: acc.ID, ClientRef: pgtype.UUID{Bytes: ref, Valid: true}, Body: in.Text,
-		QuickReplies: qrs, SentAt: now,
+	id, err := store.New(tx).InsertAutomatedMessage(ctx, store.InsertAutomatedMessageParams{
+		ConversationID: convID, ChannelAccountID: accID, ClientRef: pgtype.UUID{Bytes: ref, Valid: true},
+		Body: pgtype.Text{String: text, Valid: text != ""}, Attachments: raw, QuickReplies: qrs, SentAt: now,
 	})
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("ghi tin tự động: %w", err)
 	}
-	snip := deps.Snippet(in.Text, false)
-	if err := q.BumpConversationAutomated(ctx, store.BumpConversationAutomatedParams{
-		At: now, Snippet: pgtype.Text{String: snip, Valid: snip != ""}, ID: convID,
-	}); err != nil {
-		return uuid.Nil, fmt.Errorf("cập nhật hội thoại sau tin tự động: %w", err)
-	}
-	tenant := acc.TenantID
-	jobID, _, err := d.Queue.Enqueue(ctx, tx, AutoCommandKind(), queue.NewJob{
-		TenantID: &tenant, Payload: payload{MessageID: id}, DedupeKey: id.String(),
+	return id, nil
+}
+
+// queueAutoSend ghi lệnh gửi tin tự động p.MessageID (DedupeKey = mã tin) và gắn lệnh vào tin.
+func queueAutoSend(ctx context.Context, tx pgx.Tx, q queue.JobQueue, tenant uuid.UUID, p payload) (uuid.UUID, error) {
+	jobID, _, err := q.Enqueue(ctx, tx, AutoCommandKind(), queue.NewJob{
+		TenantID: &tenant, Payload: p, DedupeKey: p.MessageID.String(),
 	})
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("ghi lệnh gửi tin tự động: %w", err)
 	}
-	if err := q.SetMessageCommandJob(ctx, store.SetMessageCommandJobParams{
-		CommandJobID: pgtype.UUID{Bytes: jobID, Valid: true}, ID: id,
+	if err := store.New(tx).SetMessageCommandJob(ctx, store.SetMessageCommandJobParams{
+		CommandJobID: pgtype.UUID{Bytes: jobID, Valid: true}, ID: p.MessageID,
 	}); err != nil {
 		return uuid.Nil, fmt.Errorf("gắn lệnh gửi vào tin tự động: %w", err)
 	}
-	if err := publish(ctx, tx, d.Bus, tenant, acc.ID, convID); err != nil {
-		return uuid.Nil, err
-	}
 	return jobID, nil
+}
+
+// encodeQuickReplies đổi nút trả lời nhanh sang cột messages.quick_replies (không có nút → nil, NULL).
+func encodeQuickReplies(in []channel.QuickReply) ([]byte, error) {
+	if len(in) == 0 {
+		return nil, nil
+	}
+	out := make([]quickReply, 0, len(in))
+	for _, r := range in {
+		out = append(out, quickReply(r))
+	}
+	raw, err := json.Marshal(out)
+	if err != nil {
+		return nil, fmt.Errorf("mã hóa nút trả lời nhanh: %w", err)
+	}
+	return raw, nil
 }
 
 // quickReplies đọc cột messages.quick_replies (NULL → không có nút).
@@ -140,20 +188,69 @@ func (c AutoCommand) Execute(ctx context.Context, j queue.Job) (commands.Outcome
 	return c.base.Execute(ctx, j)
 }
 
-// OnDone đặt tin sent (như lệnh của nhân viên) rồi báo kết quả done.
+// OnDone đặt tin sent (như lệnh của nhân viên); còn tin chờ sau nó → ghi lệnh của tin kế tiếp, hết → báo kết quả done.
 func (c AutoCommand) OnDone(ctx context.Context, j queue.Job, raw json.RawMessage, tx pgx.Tx) error {
 	if err := c.base.OnDone(ctx, j, raw, tx); err != nil {
 		return err
 	}
-	return c.report(ctx, tx, j.ID, commands.StatusDone)
+	p, root := chain(j)
+	if len(p.Next) > 0 && j.TenantID != nil {
+		m, err := store.New(tx).GetOutgoingMessage(ctx, p.Next[0])
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("đọc tin tự động kế tiếp: %w", err)
+		}
+		if err == nil && m.SendStatus.String == statusQueued { // đã bỏ (lệnh này từng kết thúc không thành) thì dừng
+			_, err = queueAutoSend(ctx, tx, c.base.d.Queue, *j.TenantID, payload{MessageID: p.Next[0], Next: p.Next[1:], Root: root})
+			return err
+		}
+	}
+	return c.report(ctx, tx, root, commands.StatusDone)
 }
 
-// OnTerminal đổi tin khi lệnh kết thúc không thành: dead → failed; expired, in_doubt → tin discarded; rồi báo kết quả.
+// OnTerminal đổi tin khi lệnh kết thúc không thành: dead → failed; expired, in_doubt → tin discarded; các tin còn chờ sau
+// nó → discarded; rồi báo kết quả.
 func (c AutoCommand) OnTerminal(ctx context.Context, j queue.Job, status string, tx pgx.Tx) error {
 	if err := c.base.settle(ctx, j, status, tx, true); err != nil {
 		return err
 	}
-	return c.report(ctx, tx, j.ID, status)
+	p, root := chain(j)
+	for _, id := range p.Next {
+		if err := dropQueued(ctx, tx, id); err != nil {
+			return err
+		}
+	}
+	return c.report(ctx, tx, root, status)
+}
+
+// chain đọc payload của lệnh j và mã lệnh đầu của chuỗi (lượt chạy của quy tắc gắn với lệnh đầu).
+func chain(j queue.Job) (payload, uuid.UUID) {
+	var p payload
+	if json.Unmarshal(j.Payload, &p) != nil || p.Root == uuid.Nil {
+		return p, j.ID
+	}
+	return p, p.Root
+}
+
+// dropQueued bỏ tin tự động id còn chờ vì tin trước nó không gửi được (chưa từng gửi cho khách).
+func dropQueued(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
+	q := store.New(tx)
+	m, err := q.GetOutgoingMessage(ctx, id)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return nil
+	case err != nil:
+		return fmt.Errorf("đọc tin tự động còn chờ: %w", err)
+	}
+	if _, err := lock(ctx, tx, m); err != nil {
+		return err
+	}
+	if _, err := q.SettleOutgoingMessage(ctx, store.SettleOutgoingMessageParams{
+		SendStatus: pgtype.Text{String: statusDiscarded, Valid: true},
+		FailReason: pgtype.Text{String: reasonAutoDropped, Valid: true}, ID: id,
+	}); err != nil {
+		return fmt.Errorf("bỏ tin tự động còn chờ: %w", err)
+	}
+	return nil
 }
 
 func (c AutoCommand) report(ctx context.Context, tx pgx.Tx, jobID uuid.UUID, status string) error {
@@ -163,14 +260,14 @@ func (c AutoCommand) report(ctx context.Context, tx pgx.Tx, jobID uuid.UUID, sta
 	return c.settled(ctx, tx, jobID, status)
 }
 
-// Automated ghi tin nhắn lại tự động chữ text (Task 168) vào hội thoại hộp thư conversationID lúc now qua EnqueueAuto,
+// Automated ghi tin nhắn lại tự động in (chữ, ảnh của mẫu; Task 168) vào hội thoại hộp thư conversationID lúc now qua EnqueueAuto,
 // trong tx tenant của bên gọi; trả mã lệnh command.fb.auto_send. Khóa hội thoại (ADR-46 nhóm 6; bên gọi đã khóa thì
 // khóa lại không đổi gì); hội thoại không có → access.ErrNotFound; không phải hộp thư, chữ rỗng hay quá dài →
 // ErrInvalidInput; Page chỉ xem → ErrReadOnly; SendPolicy không cho tin tự động (hết cửa sổ, khách chặn, chỉ còn thẻ
 // nhân viên) → *NotAllowedError. Không kiểm quyền người: bên gọi là quy tắc tự động.
-func Automated(ctx context.Context, tx pgx.Tx, d deps.Deps, conversationID uuid.UUID, text string, now time.Time,
+func Automated(ctx context.Context, tx pgx.Tx, d deps.Deps, conversationID uuid.UUID, in AutoInput, now time.Time,
 ) (uuid.UUID, error) {
-	if err := (Input{Text: text}).validate(); err != nil {
+	if err := (Input{Text: in.Text}).validate(); err != nil {
 		return uuid.Nil, err
 	}
 	now = now.UTC()
@@ -194,5 +291,5 @@ func Automated(ctx context.Context, tx pgx.Tx, d deps.Deps, conversationID uuid.
 	if pol.Mode == channel.SendHumanAgent {
 		return uuid.Nil, &NotAllowedError{Reason: channel.DenyWindowClosed, Until: pol.Until}
 	}
-	return EnqueueAuto(ctx, tx, d, acc, c.ID, AutoInput{Text: text}, now)
+	return EnqueueAuto(ctx, tx, d, acc, c.ID, in, now)
 }

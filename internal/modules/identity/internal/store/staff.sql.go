@@ -272,8 +272,11 @@ func (q *Queries) ListStaffRows(ctx context.Context, userID pgtype.UUID) ([]List
 }
 
 const listStaffWithPermissionAt = `-- name: ListStaffWithPermissionAt :many
-SELECT DISTINCT u.id, coalesce(u.email::text, '')::text AS email, u.display_name, u.status, u.version, u.created_at
+SELECT DISTINCT u.id, coalesce(u.email::text, '')::text AS email, u.display_name, u.status, u.version, u.created_at,
+       coalesce(r.name, '')::text AS role_name
 FROM identity.users AS u
+LEFT JOIN identity.staff_access AS a ON a.tenant_id = u.tenant_id AND a.user_id = u.id
+LEFT JOIN identity.roles AS r ON r.tenant_id = a.tenant_id AND r.id = a.role_id
 JOIN identity.staff_permissions_v AS p ON p.user_id = u.id
 WHERE u.status = 'active'
   AND p.permission = $1
@@ -296,6 +299,7 @@ type ListStaffWithPermissionAtRow struct {
 	Status      string
 	Version     int64
 	CreatedAt   time.Time
+	RoleName    string
 }
 
 // Nhân viên active có quyền hiệu lực @permission trên đích scope_id (Task 160: người được giao hội thoại của một Page);
@@ -321,6 +325,7 @@ func (q *Queries) ListStaffWithPermissionAt(ctx context.Context, arg ListStaffWi
 			&i.Status,
 			&i.Version,
 			&i.CreatedAt,
+			&i.RoleName,
 		); err != nil {
 			return nil, err
 		}

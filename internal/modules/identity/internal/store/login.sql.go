@@ -414,6 +414,35 @@ func (q *Queries) ListLiveSessions(ctx context.Context, arg ListLiveSessionsPara
 	return items, nil
 }
 
+const listOnlineStaff = `-- name: ListOnlineStaff :many
+SELECT DISTINCT user_id
+FROM identity.user_sessions
+WHERE revoked_at IS NULL
+  AND expires_at > now()
+  AND last_seen_at > now() - make_interval(mins => $1::int)
+`
+
+// Người có phiên còn sống vừa dùng trong @minutes phút (chia hội thoại cho người đang mở CRM).
+func (q *Queries) ListOnlineStaff(ctx context.Context, minutes int32) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listOnlineStaff, minutes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockLoginUser = `-- name: LockLoginUser :one
 SELECT status FROM identity.users WHERE id = $1 FOR NO KEY UPDATE
 `

@@ -25,6 +25,9 @@ import (
 type payload struct {
 	MessageID uuid.UUID `json:"messageId"`
 	Hidden    *bool     `json:"hidden,omitempty"`
+	// Next: tin tự động còn chờ, gửi lần lượt sau khi MessageID đã gửi; Root: lệnh đầu của chuỗi (rỗng: chính lệnh này).
+	Next []uuid.UUID `json:"next,omitempty"`
+	Root uuid.UUID   `json:"root,omitzero"`
 }
 
 // Send gửi tin của nhân viên u vào hội thoại hộp thư conversationID lúc now, trong tx tenant của bên gọi (WriteTx).

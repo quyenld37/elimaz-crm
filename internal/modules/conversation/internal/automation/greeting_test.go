@@ -198,6 +198,30 @@ func TestGreeting_FirstMessageOnce(t *testing.T) {
 	}
 }
 
+// Chữ có {ten_khach}, {ten_page} → Meta nhận chữ đã điền, không còn dấu ngoặc nhọn.
+func TestGreeting_FillsVariables(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	cfg, err := json.Marshal(automation.GreetingConfig{
+		Kind: automation.KindGreeting, Text: "{ten_page} chào {ten_khach} ạ", QuickReplies: []automation.GreetingQuickReply{},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.storeRule(automation.KindGreeting, true, cfg); err != nil {
+		t.Fatal(err)
+	}
+	e.receive(inboxMessage(userA, "mid-v1", "shop ơi", time.Now().UTC().Add(-time.Minute)))
+	var name string
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), `SELECT k.display_name FROM conversation.conversations c
+			JOIN customer.customers k ON k.id = c.customer_id WHERE c.id = $1`, e.convOf(userA)).Scan(&name)
+	})
+	if sent := e.sentTo(userA); len(sent) != 1 || sent[0].Message.Text != "Shop thử chào "+name+" ạ" {
+		t.Fatalf("Meta nhận %+v, tên khách %q", sent, name)
+	}
+}
+
 // Khách đã có hội thoại hộp thư cũ (đã xong) nhắn lại → không chào; quy tắc tắt → không lượt nào.
 func TestGreeting_ReturningCustomerNotGreeted(t *testing.T) {
 	t.Parallel()
@@ -349,6 +373,8 @@ func TestGreeting_ConfigLimits(t *testing.T) {
 		{"tiêu đề rỗng", greetText, []automation.GreetingQuickReply{btn("")}, false},
 		{"payload rỗng", greetText, []automation.GreetingQuickReply{{Title: "A"}}, false},
 		{"payload 1001", greetText, []automation.GreetingQuickReply{{Title: "A", Payload: strings.Repeat("x", 1001)}}, false},
+		{"tên khách, tên trang", "{ten_page} chào {ten_khach}", nil, true},
+		{"biến lạ", "đơn {ma_don}", nil, false},
 		{"chữ rỗng", "  ", nil, false},
 		{"chữ 641 ký tự", strings.Repeat("ữ", 641), nil, false},
 	}

@@ -49,8 +49,10 @@ type LiveSlot struct {
 
 // PageSettingsInput là nội dung cài đặt nhân viên lưu.
 type PageSettingsInput struct {
-	RoundRobinEnabled       bool
-	RoundRobinUserIDs       []uuid.UUID
+	RoundRobinEnabled bool
+	RoundRobinUserIDs []uuid.UUID
+	// RoundRobinOnlineOnly: chỉ chia cho người đang mở CRM (identity.OnlineStaff).
+	RoundRobinOnlineOnly    bool
 	AskAddressTemplateID    *uuid.UUID
 	InboxTrafficSourceID    *uuid.UUID
 	CommentTrafficSourceID  *uuid.UUID
@@ -76,6 +78,7 @@ func defaultSettings(pageID uuid.UUID) PageSettings {
 func settingsFrom(r store.GetPageSettingsRow) (PageSettings, error) {
 	s := PageSettings{PageID: r.ChannelAccountID, Version: r.Version, PageSettingsInput: PageSettingsInput{
 		RoundRobinEnabled: r.RoundRobinEnabled, RoundRobinUserIDs: slices.Clone(r.RoundRobinUserIds),
+		RoundRobinOnlineOnly: r.RoundRobinOnlineOnly,
 		AskAddressTemplateID: assign.PtrUUID(r.AskAddressTemplateID), InboxTrafficSourceID: assign.PtrUUID(r.InboxTrafficSourceID),
 		CommentTrafficSourceID: assign.PtrUUID(r.CommentTrafficSourceID), CommentPollMode: r.CommentPollMode,
 		AutomationMaxAgeMinutes: r.AutomationMaxAgeMinutes,
@@ -180,6 +183,7 @@ func writeSettings(ctx context.Context, q *store.Queries, pageID uuid.UUID, in P
 	}
 	n, err := q.SavePageSettings(ctx, store.SavePageSettingsParams{
 		ChannelAccountID: pageID, RoundRobinEnabled: in.RoundRobinEnabled, RoundRobinUserIds: users,
+		RoundRobinOnlineOnly: in.RoundRobinOnlineOnly,
 		AskAddressTemplateID: db.NullUUID(in.AskAddressTemplateID), InboxTrafficSourceID: db.NullUUID(in.InboxTrafficSourceID),
 		CommentTrafficSourceID: db.NullUUID(in.CommentTrafficSourceID), LiveSlots: slots, CommentPollMode: in.CommentPollMode,
 		AutomationMaxAgeMinutes: in.AutomationMaxAgeMinutes, ExpectedVersion: expected,
@@ -280,6 +284,7 @@ func sources(s PageSettingsInput) []uuid.UUID {
 func settingsAudit(s PageSettingsInput) map[string]any {
 	return map[string]any{
 		"round_robin_enabled": s.RoundRobinEnabled, "round_robin_user_ids": s.RoundRobinUserIDs,
+		"round_robin_online_only":   s.RoundRobinOnlineOnly,
 		"ask_address_template_id":   assign.IDOrNil(s.AskAddressTemplateID),
 		"inbox_traffic_source_id":   assign.IDOrNil(s.InboxTrafficSourceID),
 		"comment_traffic_source_id": assign.IDOrNil(s.CommentTrafficSourceID), "live_slots": s.LiveSlots,

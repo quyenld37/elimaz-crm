@@ -133,6 +133,14 @@ WHERE token_hash = @token_hash AND revoked_at IS NULL
 UPDATE identity.user_sessions SET last_seen_at = @now::timestamptz
 WHERE id = @id AND revoked_at IS NULL AND last_seen_at <= @stale_before::timestamptz;
 
+-- name: ListOnlineStaff :many
+-- Người có phiên còn sống vừa dùng trong @minutes phút (chia hội thoại cho người đang mở CRM).
+SELECT DISTINCT user_id
+FROM identity.user_sessions
+WHERE revoked_at IS NULL
+  AND expires_at > now()
+  AND last_seen_at > now() - make_interval(mins => @minutes::int);
+
 -- name: ListLiveSessions :many
 SELECT id, coalesce(host(ip), '')::text AS ip, created_at, last_seen_at, expires_at
 FROM identity.user_sessions

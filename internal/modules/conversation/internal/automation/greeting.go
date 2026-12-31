@@ -3,6 +3,7 @@ package automation
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"unicode/utf8"
@@ -14,6 +15,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/conversation/internal/deps"
 	"elimaz.com.vn/crm/internal/modules/conversation/internal/send"
 	"elimaz.com.vn/crm/internal/modules/conversation/internal/store"
+	"elimaz.com.vn/crm/internal/modules/conversation/internal/templates"
 )
 
 // TriggerInboxMessage là Trigger.Kind của tin khách mới trong hộp thư.
@@ -34,7 +36,7 @@ type GreetingQuickReply struct {
 	Payload string `json:"payload"`
 }
 
-// GreetingConfig là cấu hình greeting: chữ (1–640 ký tự) và tối đa 13 nút (tiêu đề 1–20 ký tự, payload 1–1 000).
+// GreetingConfig là cấu hình greeting: chữ (1–640 ký tự, có thể có {ten_khach}, {ten_page}) và tối đa 13 nút (tiêu đề 1–20 ký tự, payload 1–1 000).
 type GreetingConfig struct {
 	Kind         string               `json:"kind"`
 	Text         string               `json:"text"`
@@ -43,7 +45,7 @@ type GreetingConfig struct {
 
 // valid kiểm giới hạn của cấu hình (hợp đồng đã chặn ở HTTP; đây chặn bên gọi khác).
 func (c GreetingConfig) valid() bool {
-	if strings.TrimSpace(c.Text) == "" || utf8.RuneCountInString(c.Text) > maxGreetingText || len(c.QuickReplies) > maxGreetButtons {
+	if strings.TrimSpace(c.Text) == "" || !templates.AutoTextOK(c.Text) || utf8.RuneCountInString(c.Text) > maxGreetingText || len(c.QuickReplies) > maxGreetButtons {
 		return false
 	}
 	for _, q := range c.QuickReplies {
@@ -89,7 +91,19 @@ func OnInboxMessage(ctx context.Context, tx pgx.Tx, d deps.Deps, msgID uuid.UUID
 		in.QuickReplies = append(in.QuickReplies, channel.QuickReply{Title: q.Title, Payload: q.Payload})
 	}
 	_, err = Run(ctx, tx, d, rule, t, func(ctx context.Context, tx pgx.Tx) (uuid.UUID, error) {
+		if in.Text, err = autoText(ctx, tx, t.ConversationID, c.Text); err != nil {
+			return uuid.Nil, err
+		}
 		return send.EnqueueAuto(ctx, tx, d, t.Account, t.ConversationID, in, d.Clock()())
 	})
 	return err
+}
+
+// autoText điền tên khách, tên trang vào chữ của tin tự động; không điền được (thiếu giá trị) → Skip(skipped_policy).
+func autoText(ctx context.Context, tx pgx.Tx, conv uuid.UUID, text string) (string, error) {
+	out, err := templates.RenderText(ctx, tx, conv, text)
+	if _, missing := errors.AsType[*templates.VariableMissingError](err); missing {
+		return "", Skip(OutcomeSkippedPolicy)
+	}
+	return out, err //nolint:wrapcheck // templates đã bọc việc đang làm
 }

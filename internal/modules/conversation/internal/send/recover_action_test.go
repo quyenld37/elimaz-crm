@@ -183,7 +183,7 @@ func TestAutomatedKeepsStaffMark(t *testing.T) {
 		if _, err := send.EnqueueAuto(t.Context(), tx, e.d, acc, e.fbConv, send.AutoInput{Text: "Chào chị"}, now); err != nil {
 			return uuid.Nil, err //nolint:wrapcheck // test
 		}
-		if _, err := send.Automated(t.Context(), tx, e.d, e.fbConv, "Shop nhắn lại chị ạ", now); err != nil {
+		if _, err := send.Automated(t.Context(), tx, e.d, e.fbConv, send.AutoInput{Text: "Shop nhắn lại chị ạ"}, now); err != nil {
 			return uuid.Nil, err //nolint:wrapcheck // test
 		}
 		if _, err := send.QueueAutoCommentReply(t.Context(), tx, e.env(), th.comment, "Dạ shop inbox chị ạ", now); err != nil {
