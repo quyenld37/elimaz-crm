@@ -45,6 +45,12 @@ type m3Env struct {
 
 func newM3Env(t *testing.T) *m3Env {
 	t.Helper()
+	return newM3EnvWith(t, nil)
+}
+
+// newM3EnvWith như newM3Env; more (không nil) sửa Deps trước khi dựng server (khóa mã hóa, sổ sự kiện của đường ghi khách).
+func newM3EnvWith(t *testing.T, more func(e *m3Env, d *Deps)) *m3Env {
+	t.Helper()
 	cash.RegisterFilePurposes()
 	fulfillment.RegisterFilePurposes()
 	e := &m3Env{t: t, staff: testkit.OpenStaff(t), keys: cfaccesstest.AccessKeyServer(t)}
@@ -62,13 +68,17 @@ func newM3Env(t *testing.T) *m3Env {
 			t.Fatal(err)
 		}
 	}
-	e.srv = NewServer(Deps{
+	d := Deps{
 		Config: config.Config{ConsoleOrigins: []string{testOrigin}}, DB: e.staff.App, Logger: discardLogger(t),
 		Access: authE.verifier(), Realtime: &realtimetest.RecordingBus{}, Files: e.files, Cash: e.cash.Service,
 		// TestM3Routes_PendingList gọi mọi route bằng một chủ shop trong vài giây: hơn ngưỡng mặc định 300/phút từ
 		// khi M7 thêm 32 route (Task 260). Ngưỡng của người dùng có test riêng (ratelimit_test.go).
 		RateLimit: RateLimit{Max: 10_000},
-	})
+	}
+	if more != nil {
+		more(e, &d)
+	}
+	e.srv = NewServer(d)
 	return e
 }
 

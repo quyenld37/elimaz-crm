@@ -65,18 +65,23 @@ type CashCodStatement struct {
 }
 
 type CashPayment struct {
-	ID                 uuid.UUID
-	TenantID           uuid.UUID
-	OrderID            uuid.UUID
-	Method             string
-	Amount             int64
-	Reference          string
-	ReceivedAt         time.Time
-	RefundObligationID pgtype.UUID
-	ActorID            pgtype.UUID
-	CreatedAt          time.Time
-	IsCorrection       bool
-	ActorType          string
+	ID                  uuid.UUID
+	TenantID            uuid.UUID
+	OrderID             uuid.UUID
+	Method              string
+	Amount              int64
+	Reference           string
+	ReceivedAt          time.Time
+	RefundObligationID  pgtype.UUID
+	ActorID             pgtype.UUID
+	CreatedAt           time.Time
+	IsCorrection        bool
+	ActorType           string
+	RefundAccountID     pgtype.UUID
+	RefundBankBin       pgtype.Text
+	RefundBankName      pgtype.Text
+	RefundAccountHolder pgtype.Text
+	RefundAccountLast4  pgtype.Text
 }
 
 type CashRefundObligation struct {

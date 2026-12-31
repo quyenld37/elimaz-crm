@@ -1684,6 +1684,8 @@ export { PeriodPicker } from "./PeriodPicker"; // Ô chọn khoảng ngày của
 export { addDays, parsePeriod, periodError, presetPeriod, vnToday, writePeriod } from "./period";
 export type { Period } from "./period";
 export { TextField } from "./TextField"; // Ô chữ có nhãn, câu chỉ dẫn (help) và lỗi dưới ô.
+export { BankField } from "./BankField"; // Ô chọn ngân hàng nhận tiền theo danh sách VietQR (hồ sơ CTV, tài khoản nhận hoàn của khách).
+export { RevealPopup } from "./RevealPopup"; // Hộp xem số đầy đủ có nhật ký: số hiện 60 giây rồi tự đóng, có thể kèm nút sao chép.
 export { PERM, allowed, isOwner, usePerms, visibleItems } from "./perms"; // Quyền của người xem: can("order.create").
 export type { Need } from "./perms";
 export { DeadEnd, NoAccess, TEXT_NO_ACCESS } from "./NoAccess"; // Trang cho đường dẫn không có quyền; DeadEnd: trang cụt có link về trang đầu.

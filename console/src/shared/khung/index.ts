@@ -108,6 +108,10 @@ export { addDays, parsePeriod, periodError, presetPeriod, vnToday, writePeriod }
 export type { Period } from "./period";
 /** Ô chữ có nhãn, câu chỉ dẫn (help) và lỗi dưới ô. */
 export { TextField } from "./TextField";
+/** Ô chọn ngân hàng nhận tiền theo danh sách VietQR (hồ sơ CTV, tài khoản nhận hoàn của khách). */
+export { BankField } from "./BankField";
+/** Hộp xem số đầy đủ có nhật ký: số hiện 60 giây rồi tự đóng, có thể kèm nút sao chép. */
+export { RevealPopup } from "./RevealPopup";
 /** Quyền của người xem: can("order.create"). */
 export { PERM, allowed, isOwner, usePerms, visibleItems } from "./perms";
 export type { Need } from "./perms";

@@ -126,8 +126,8 @@ WHERE id = @id
 RETURNING *;
 
 -- name: GetRefundObligation :one
--- Nghĩa vụ kèm mã đơn (view công bố của ord).
-SELECT r.*, coalesce(o.code, '')::text AS order_code
+-- Nghĩa vụ kèm mã đơn và mã khách của đơn (view công bố của ord).
+SELECT r.*, coalesce(o.code, '')::text AS order_code, o.customer_id
 FROM cash.refund_obligations r
 LEFT JOIN ord.orders_v o ON o.id = r.order_id
 WHERE r.id = @id;
@@ -136,7 +136,7 @@ WHERE r.id = @id;
 -- Nghĩa vụ mới nhất trước (mã uuidv7 giảm dần), lọc theo trạng thái (NULL: mọi trạng thái) và đơn (NULL: mọi đơn;
 -- đơn thay thế thấy cả khoản exchange của phiếu đổi đã tạo ra nó, dù khoản đó ghi ở đơn gốc); trang sau bắt đầu sau mã before. Chỉ nghĩa vụ của đơn của người bán
 -- @seller_id (ADR-29; câu con theo khóa chính của đơn), trong giới hạn xem đơn của người gọi (ord.order_visible, PQ-5).
-SELECT r.*, coalesce(o.code, '')::text AS order_code
+SELECT r.*, coalesce(o.code, '')::text AS order_code, o.customer_id
 FROM cash.refund_obligations r
 LEFT JOIN ord.orders_v o ON o.id = r.order_id
 WHERE (SELECT so.seller_id FROM ord.orders_v so WHERE so.id = r.order_id) = @seller_id
@@ -161,3 +161,10 @@ SELECT count(*) FILTER (WHERE r.status = 'open')::int AS open_count,
 FROM cash.refund_obligations r
 WHERE (SELECT so.seller_id FROM ord.orders_v so WHERE so.id = r.order_id) = @seller_id
   AND ord.order_visible(r.order_id);
+
+-- name: RefundObligationCustomer :one
+-- Khách của đơn của nghĩa vụ (không khóa): bên gọi khóa khách (nhóm 5) trước khi chi (đơn nhóm 7, nghĩa vụ nhóm 9).
+SELECT o.customer_id, r.status
+FROM cash.refund_obligations r
+JOIN ord.orders_v o ON o.id = r.order_id
+WHERE r.id = @id;
