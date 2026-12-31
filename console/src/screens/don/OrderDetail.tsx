@@ -301,6 +301,7 @@ function View({
       <TopBar {...p}>
         <h2 className="text-2xl font-bold tracking-tight tabular-nums">{o.code}</h2>
         <OrderStatusBadge
+          inline
           o={{
             ...o,
             backAtShop: shipment?.status === "returned",
