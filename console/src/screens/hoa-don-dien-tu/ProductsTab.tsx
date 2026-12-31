@@ -282,7 +282,7 @@ function NameList({ onMatched }: { onMatched: (nameId: string) => void }) {
           value={status}
           options={[
             { id: "matched", label: "Đã ghép sản phẩm" },
-            { id: "none", label: "Chưa ghép sản phẩm" },
+            { id: "unmatched", label: "Chưa ghép sản phẩm" },
           ]}
           onChange={setStatus}
         />

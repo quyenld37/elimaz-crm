@@ -1187,6 +1187,30 @@ COMMIT;
 Chỉ số cần để ý: `bank_txn_id_conflict` (SePay gửi hai giao dịch khác nhau cùng mã; bản sau không được ghi, đối chiếu tay ở
 sao kê), `inbound_skipped` nhãn `sepay:out` (tiền ra, bình thường).
 
+## Hóa đơn điện tử: đặt ca lỗi của Hãng thử (máy chủ thử, HD-7)
+
+Chỉ dùng trên máy chủ thử, khi `INVOICE_FAKE=1`. Hãng thử đọc ca lỗi từ cài đặt `invoice.fake_mode`; không có API
+hay màn để đặt, nên đặt bằng script trên máy chủ.
+
+```bash
+/opt/elimaz-crm-thu/hoa-don-ca-loi.sh reject               # hãng từ chối
+/opt/elimaz-crm-thu/hoa-don-ca-loi.sh timeout_after_send   # đã gửi, chưa rõ kết quả
+/opt/elimaz-crm-thu/hoa-don-ca-loi.sh ok                   # lùi: trả về bình thường
+```
+
+Các ca: `ok`, `reject`, `timeout_after_send`, `no_tax_code`, `auth_failed`, `fail_before_send`. Thử xong luôn chạy
+`ok`. Kết quả chạy thật 31/12/2026 trên `crm.elimaz.com.vn`, hóa đơn `DH43922947`:
+
+- `reject` → phát hành xong hóa đơn sang **Cần xử lý**, cột Lỗi ghi lý do của hãng. Phát hành lại ngay bị chặn: "Hóa
+  đơn còn lý do chặn, sửa rồi bấm Tạo lại trước khi phát hành".
+- Tạo lại, `timeout_after_send` → **Đang phát hành**, cột Lỗi "Chưa rõ kết quả…".
+- `ok`, bấm Thao tác → Cập nhật thông tin → **Đã phát hành** sau vài giây.
+
+Bản chỉ đổi màn hình trên nền bản đang chạy (31/12/2026, `fda5e5821` = `64e9737e5` + PR 415): `dung-fda5e5821.sh`,
+`deploy-3112-fda5e5821.sh` (ngừng 44 giây, không migration), lùi `lui-3112-fda5e5821.sh` (chưa chạy thử, giữ database).
+Sau đó cùng ngày lên `bc08dc3d3` = `fda5e5821` + PR 418 (nhánh `deploy/fda5e5821-thong-bao`): `deploy-3112-bc08dc3d3.sh`
+(ngừng 40 giây, không migration), lùi `lui-3112-bc08dc3d3.sh` về `fda5e5821` (chưa chạy thử, giữ database).
+
 ## Đổi khóa mã hóa trường (`FIELD_ENC_KEYS`, Task M2-33)
 
 Bí mật lưu trong database (khóa API hãng của M3, token Page của M4) được mã hóa bằng gói `fieldcrypt`, khóa đọc từ một
