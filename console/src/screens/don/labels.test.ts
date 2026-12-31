@@ -127,6 +127,7 @@ describe("labels", () => {
     expect(chipText({ label: "cancel_requested", cancelReason: "other" })).toBe("Đang chuyển");
     expect(chipNote({ label: "sending" })).toBe("Đang gửi hãng");
     expect(chipNote({ label: "sending", createState: "unknown" })).toBe("Chưa rõ hãng đã nhận");
+    expect(chipNote({ label: "sending", createState: "not_sent" })).toBe("Chưa gửi được hãng");
     expect(chipNote({ label: "cancel_requested" })).toBe("Đã báo hãng hủy");
     expect(chipNote({ label: "shipping" })).toBeNull();
     expect(chipNote({ label: "new", payNote: "Chờ chuyển khoản, còn 24 phút" })).toBe("Chờ chuyển khoản, còn 24 phút");

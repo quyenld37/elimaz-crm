@@ -368,6 +368,19 @@ func TestImportCoupons_Invalid(t *testing.T) {
 	}
 }
 
+// expireCodes cho các mã codes hết hạn từ một ngày trước mốc đếm, và trả mốc đếm: một lúc nằm trong hạn của mã mẫu
+// (template), không phải giờ thật, để số "hết hạn" không đổi khi lịch qua ngày cuối hạn của mã mẫu.
+func (e *env) expireCodes(codes []string) time.Time {
+	e.t.Helper()
+	at := template().ValidFrom.Add(72 * time.Hour)
+	e.staff.Exec(e.t, e.tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(e.t.Context(), `UPDATE promotion.coupons SET valid_from = $2::timestamptz - interval '2 day',
+			valid_to = $2::timestamptz - interval '1 day' WHERE code = ANY($1)`, codes, at)
+		return err //nolint:wrapcheck // test
+	})
+	return at
+}
+
 // Số đếm của lô: 10 mã, trao 4, dùng 3 (Redeem thật, một mã đã trao), 2 mã hết hạn chưa dùng → given 4, used 3,
 // expired 2.
 func TestBatchStats(t *testing.T) {
@@ -390,15 +403,11 @@ func TestBatchStats(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
-		_, err := tx.Exec(t.Context(), `UPDATE promotion.coupons SET valid_from = now() - interval '2 day',
-			valid_to = now() - interval '1 day' WHERE code = ANY($1)`, b.codes[8:10])
-		return err //nolint:wrapcheck // test
-	})
+	at := e.expireCodes(b.codes[8:10])
 	var st promotion.BatchStats
 	if err := e.app(func(tx pgx.Tx) error {
 		var err error
-		st, err = promotion.GetBatchStats(t.Context(), tx, b.batch.ID, time.Now())
+		st, err = promotion.GetBatchStats(t.Context(), tx, b.batch.ID, at)
 		return err //nolint:wrapcheck // test
 	}); err != nil {
 		t.Fatal(err)

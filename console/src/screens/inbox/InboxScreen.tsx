@@ -102,7 +102,7 @@ export function InboxScreen() {
       <h1 className="sr-only">Hộp chat</h1>
       <Outbox />
       <OpenOrder conversationId={conversationId} />
-      <div className="absolute inset-0 flex overflow-hidden bg-background">
+      <div className="absolute inset-0 flex overflow-clip bg-background">
         {/* Điện thoại: khung chat phủ lên; danh sách chỉ ẩn đi để giữ chỗ đang cuộn. */}
         <section
           aria-label="Danh sách hội thoại"

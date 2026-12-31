@@ -121,7 +121,9 @@ export function AddressFromMessage({
     // Đã sang hội thoại khác hay đóng khung: không điền, không lưu gì.
     if (signal.aborted) return;
     setReading(false);
-    if (latest.current.line.trim() !== "" || latest.current.provinceCode !== "") setAsking(read);
+    const { line, provinceCode, wardCode } = latest.current;
+    const same = line.trim() === read.line && provinceCode === read.provinceCode && wardCode === read.wardCode;
+    if (!same && (line.trim() !== "" || provinceCode !== "")) setAsking(read);
     else await apply(read);
   };
 

@@ -117,7 +117,7 @@ export interface MenuOrder { label: OrderLabel; cancelKind: OrderCancelKind; /**
 |---|---|---|
 | `draft`, `awaiting_discount_approval`, `new` | Mới | null |
 | `awaiting_customer` | Chờ xác nhận | null |
-| `sending` | chữ của `labelBefore`, thiếu thì "Đã xác nhận" | "Đang gửi hãng"; `createState === "unknown"` → "Chưa rõ hãng đã nhận" |
+| `sending` | chữ của `labelBefore`, thiếu thì "Đã xác nhận" | "Đang gửi hãng"; `createState === "unknown"` → "Chưa rõ hãng đã nhận"; `"not_sent"` → "Chưa gửi được hãng" |
 | `cancel_requested` | chữ của `labelBefore`, thiếu thì "Đang chuyển" | "Đã báo hãng hủy" |
 | `returning` + `backAtShop` | Xác nhận hoàn | null |
 | `cancelled` | theo loại hủy như đang có | null |

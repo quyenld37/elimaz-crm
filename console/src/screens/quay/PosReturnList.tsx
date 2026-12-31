@@ -68,7 +68,7 @@ const cols = (today: number, open: (billId: string) => void): DocCol<PosReturn, 
   },
   {
     id: "total",
-    label: "Tổng tiền",
+    label: "Tiền trả khách",
     className: `w-28 ${RIGHT}`,
     cell: (r) => (
       <>

@@ -24,18 +24,18 @@ Làm lần lượt từ việc 1. Phát sinh khác plan thì dừng và hỏi.
 
 Phần A, dữ liệu giả (luồng chính):
 
-- [ ] 1. Khung ba cột và danh sách hội thoại
-- [ ] 2. Đọc và trả lời tin nhắn
-- [ ] 3. Khung phải, tab Thông tin
-- [ ] 4. Khung phải, tab Tạo đơn
-- [ ] 5. Bình luận dưới bài viết
-- [ ] 6. Mẫu trả lời và nhãn
-- [ ] 7. Kênh kết nối
-- [ ] 8. Tự kiểm trọn luồng ở 1512 và 375 → gửi chủ shop chốt
+- [x] 1. Khung ba cột và danh sách hội thoại ✅
+- [x] 2. Đọc và trả lời tin nhắn ✅
+- [x] 3. Khung phải, tab Thông tin ✅
+- [x] 4. Khung phải, tab Tạo đơn ✅ thử trọn ca đơn từ Facebook, bình luận, Zalo OA trên trang thật 31/12/2026, bản 3c818fff4
+- [x] 5. Bình luận dưới bài viết ✅
+- [x] 6. Mẫu trả lời và nhãn ✅
+- [x] 7. Kênh kết nối ✅
+- [x] 8. Tự kiểm trọn luồng ở 1512 và 375 → gửi chủ shop chốt ✅
 
 Phần B:
 
-- [ ] 9. Nối API thật, mở gửi tin thật (cần OK riêng của chủ shop)
+- [x] 9. Nối API thật, mở gửi tin thật (cần OK riêng của chủ shop) ✅
 - [ ] 9b. Gỡ luồng cũ: màn Hộp chat cũ và phần nối thẳng Facebook, Zalo OA. Liệt kê trước những gì sẽ xóa cho chủ shop xem, được OK mới xóa
 
 **Khóa, để sau:**

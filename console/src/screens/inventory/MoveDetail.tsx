@@ -198,7 +198,7 @@ function Body({ move, canProduct }: { move: StockMoveDetail; canProduct: boolean
             </dd>
           </div>
           <div className="flex items-baseline justify-between gap-3">
-            <dt>Tổng tiền</dt>
+            <dt>Tổng tiền hàng</dt>
             <dd className="text-base font-semibold">
               <Price value={move.total} />
             </dd>
