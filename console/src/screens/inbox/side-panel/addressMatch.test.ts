@@ -93,6 +93,7 @@ describe("readAddress", () => {
       wardCode: "0",
       wardName: "Phường Bến Thành",
       missing: null,
+      manyPhones: true,
     });
   });
   it("sai xã: giữ nguyên chữ của khách, xã trống", async () => {

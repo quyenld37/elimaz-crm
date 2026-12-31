@@ -23,6 +23,7 @@ const LIMIT = 7;
 
 const CHANNEL_ICON: Partial<Readonly<Record<OrderChannel, typeof Globe>>> = {
   facebook: MessageCircle,
+  zalo: MessageCircle,
   web: Globe,
 };
 

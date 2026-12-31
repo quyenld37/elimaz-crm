@@ -13,6 +13,8 @@ export interface ReadAddress {
   wardName?: string;
   /** SĐT duy nhất trong tin, dạng 0xxxxxxxxx; tin không có, hay có nhiều số khác nhau thì không có khóa này. */
   phone?: string;
+  /** Tin có nhiều SĐT khác nhau: nhân viên tự chọn. */
+  manyPhones?: true;
   /** Phần chưa nhận ra; units: chưa tải được danh mục. */
   missing: "province" | "ward" | "units" | null;
 }
@@ -47,14 +49,14 @@ const PHONE_TEXT =
   /(?:(?<!\p{L})(?:số điện thoại|điện thoại|sđt|sdt|đt|dt)[ .:]*)?(?<!\d)(?:\+?84|0)[ .-]?[35789](?:[ .-]?\d){8}(?!\d)/giu;
 const localPhone = (s: string) => s.replace(/\D/gu, "").replace(/^84/u, "0");
 /** Khách hay ghi SĐT chung tin với địa chỉ: tách ra để số không nằm trong dòng số nhà, đường. */
-function splitPhone(text: string): { text: string; phone?: string } {
+function splitPhone(text: string): { text: string; phone?: string; manyPhones?: true } {
   const found = new Set<string>();
   const rest = text.normalize("NFC").replace(PHONE_TEXT, (m) => {
     found.add(localPhone(m));
     return ", ";
   });
   const [phone] = found;
-  return { text: rest, ...(phone === undefined || found.size > 1 ? {} : { phone }) };
+  return { text: rest, ...(phone === undefined ? {} : found.size > 1 ? { manyPhones: true } : { phone }) };
 }
 
 /** SĐT trong tin so với ô SĐT của đơn: "fill" ô đang trống, "differ" hai số khác nhau (giữ số của đơn). */

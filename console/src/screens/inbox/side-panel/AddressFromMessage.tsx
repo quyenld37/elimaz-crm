@@ -63,7 +63,7 @@ export function AddressFromMessage({
 
   const apply = async (read: ReadAddress) => {
     setAsking(null);
-    const { missing, phone: typed, ...area } = read;
+    const { missing, phone: typed, manyPhones, ...area } = read;
     const advice = phoneAdvice(latest.current.phone, typed);
     const filled = { ...area, ...(advice === "fill" && typed !== undefined ? { phone: typed } : {}) };
     fill(filled);
@@ -73,6 +73,7 @@ export function AddressFromMessage({
       missing === null
         ? `Đã điền địa chỉ${withPhone} vào đơn.`
         : `Đã điền số nhà${withPhone} vào đơn. ${MISSING[missing]}`,
+      ...(manyPhones === true ? ["Tin có nhiều SĐT, xem lại giúp."] : []),
       ...(advice === "differ" ? ["SĐT trong tin khác SĐT của đơn, xem lại giúp."] : []),
     ];
     const why = whyNotSaved(full, customerId, can(PERM.customerUpdate));

@@ -22948,10 +22948,10 @@ type CreateOrderRequest struct {
 	CareBy OptUUID `json:"careBy"`
 	// Lên đơn trong khung chat (M4, Task 176): đơn lưu hội thoại này; máy chủ tự lấy
 	// Page của hội thoại, người bán của Page (áp làm người bán của đơn, ADR-29) và
-	// kênh facebook (thay channel đã gửi). Cần conversation.read trên Page của hội thoại,
-	// không thì 404 not_found. Khách của đơn phải là customerId cùng nhóm hồ sơ với
-	// khách của hội thoại (Task 501); gửi customer (khách mới, tìm theo SĐT) hay customerId
-	// nhóm khác → 422 conversation_customer_mismatch.
+	// kênh theo nền tảng (facebook, zalo) (thay channel đã gửi). Cần conversation.read trên
+	// Page của hội thoại, không thì 404 not_found. Khách của đơn phải là customerId cùng
+	// nhóm hồ sơ với khách của hội thoại (Task 501); gửi customer (khách mới, tìm theo
+	// SĐT) hay customerId nhóm khác → 422 conversation_customer_mismatch.
 	ConversationId OptUUID         `json:"conversationId"`
 	Channel        OptOrderChannel `json:"channel"`
 	ExternalRef    OptString       `json:"externalRef"`
