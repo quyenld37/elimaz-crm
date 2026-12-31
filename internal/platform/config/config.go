@@ -359,7 +359,6 @@ func Load(role Role, getenv func(string) string) (Config, error) {
 		cfg.ImagePresetVersion = r.integer("IMAGE_PRESET_VERSION", 1, 1, 1000)
 		cfg.FieldEncKeys = r.fieldEncKeys()
 		r.valkey(&cfg)
-		r.sepay(&cfg)
 	case RoleMigrate:
 		cfg.Migrate = &MigrateConfig{OwnerURL: r.required("DATABASE_OWNER_URL")}
 	case RoleWorker:
@@ -380,7 +379,6 @@ func Load(role Role, getenv func(string) string) (Config, error) {
 		r.imagerEndpoint(&cfg)
 		cfg.FieldEncKeys = r.fieldEncKeys()
 		cfg.CarrierAppRouteKeys = r.carrierAppRouteKeys()
-		r.sepay(&cfg)
 	}
 	if role != RoleMigrate {
 		// Hãng giả ở ingest (nguồn webhook), worker (lệnh) và api ("Gửi hãng", báo phí kiểm khả năng của adapter ngay ở
@@ -391,6 +389,7 @@ func Load(role Role, getenv func(string) string) (Config, error) {
 		r.m4(&cfg)
 		r.zalo(&cfg)
 		r.report(&cfg)
+		r.sepay(&cfg)
 	}
 
 	if len(r.problems) > 0 {
@@ -422,6 +421,9 @@ const defaultSePayAPIBaseURL = "https://userapi.sepay.vn/v2"
 
 // sepay đọc gốc API SePay (api, worker) và, riêng api, gốc công khai của /hooks để ghép địa chỉ webhook đầy đủ.
 func (r *reader) sepay(cfg *Config) {
+	if cfg.Role != RoleAPI && cfg.Role != RoleWorker {
+		return
+	}
 	cfg.SePayAPIBaseURL = r.urlOrDefault("SEPAY_API_BASE_URL", defaultSePayAPIBaseURL)
 	if cfg.Role == RoleAPI {
 		cfg.HooksPublicBaseURL = strings.TrimSuffix(r.httpURL("HOOKS_PUBLIC_BASE_URL"), "/")
