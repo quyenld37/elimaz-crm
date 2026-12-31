@@ -369,6 +369,25 @@ func TestResolve_AcknowledgeReopenedOrder(t *testing.T) {
 	}
 }
 
+// seesOnly đòi người gọi của ctx chỉ thấy, chỉ đếm đúng một dòng only (đang ở Cần xử lý); all là số đếm của người thấy hết.
+func (e *attemptEnv) seesOnly(ctx context.Context, tx pgx.Tx, only uuid.UUID, all cash.BankTxnCounts) error {
+	items, _, err := e.svc.ListBankTxns(ctx, tx, cash.TxnTabAll, cash.BankTxnFilter{}, nil, 50)
+	if err != nil {
+		return err //nolint:wrapcheck // test
+	}
+	if len(items) != 1 || items[0].ID != only {
+		e.t.Errorf("người bị giới hạn thấy %d dòng, muốn đúng dòng không dẫn tới đơn nào", len(items))
+	}
+	c, err := e.svc.CountBankTxns(ctx, tx, cash.BankTxnFilter{})
+	if err != nil {
+		return err //nolint:wrapcheck // test
+	}
+	if c.All != 1 || c.Review != 1 || all.All <= c.All {
+		e.t.Errorf("số đếm của người bị giới hạn %+v, của người thấy hết %+v", c, all)
+	}
+	return nil
+}
+
 // txnCommands là các lệnh xử lý một giao dịch có sẵn (không tính gắn vào đơn), chạy với ctx của người gọi.
 func (e *attemptEnv) txnCommands(ctx context.Context) map[string]func(tx pgx.Tx, v cash.BankTxnView) error {
 	return map[string]func(tx pgx.Tx, v cash.BankTxnView) error{
@@ -408,23 +427,7 @@ func TestBankTxn_OrderViewScope(t *testing.T) {
 		return tenancy.WithTenant(ctx, e.staff.App, e.tenant, fn)
 	}
 	all := e.countTxns(cash.BankTxnFilter{})
-	if err := scoped(func(tx pgx.Tx) error {
-		items, _, err := e.svc.ListBankTxns(ctx, tx, cash.TxnTabAll, cash.BankTxnFilter{}, nil, 50)
-		if err != nil {
-			return err //nolint:wrapcheck // test
-		}
-		if len(items) != 1 || items[0].ID != loose.ID {
-			t.Errorf("người bị giới hạn thấy %d dòng, muốn đúng dòng không dẫn tới đơn nào", len(items))
-		}
-		c, err := e.svc.CountBankTxns(ctx, tx, cash.BankTxnFilter{})
-		if err != nil {
-			return err //nolint:wrapcheck // test
-		}
-		if c.All != 1 || c.Review != 1 || all.All <= c.All {
-			t.Errorf("số đếm của người bị giới hạn %+v, của người thấy hết %+v", c, all)
-		}
-		return nil
-	}); err != nil {
+	if err := scoped(func(tx pgx.Tx) error { return e.seesOnly(ctx, tx, loose.ID, all) }); err != nil {
 		t.Fatal(err)
 	}
 	matched := e.count(`SELECT count(*) FROM cash.bank_transactions WHERE order_id = $1`, o.ID)
