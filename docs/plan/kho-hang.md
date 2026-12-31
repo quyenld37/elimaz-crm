@@ -64,7 +64,7 @@ Không mục nào bị bỏ.
 - Tiêu đề, nút **Thêm mới ▾**: Nhập kho, Xuất kho, Nhập excel (khóa).
 - Tab: Phiếu xuất nhập kho; Sản phẩm xuất nhập kho (việc 9).
 - Bộ lọc: Kho hàng, ID, Loại (Nhập, Xuất), Kiểu, Ngày; nút Cột, Thao tác ▾.
-- Bảng: ID và ngày giờ, Kho hàng, Loại và kiểu, SP, SL, Tổng tiền thanh toán, Chiết khấu (khóa), Người tạo, Khách hàng, Đính kèm (khóa), Ghi chú, menu.
+- Bảng: ID và ngày giờ, Kho hàng, Loại và kiểu, SP, SL, Tiền hàng (Nhanh gọi "Tổng tiền thanh toán"; đổi tên 31/12 theo chủ shop, vì số này chưa trừ phí trả hàng), Chiết khấu (khóa), Người tạo, Khách hàng, Đính kèm (khóa), Ghi chú, menu.
 - **Nhập và Xuất phân biệt bằng chữ, biểu tượng mũi tên và dấu:** nhập +48, xuất −2.
 - Kiểu dùng chữ của Nhanh, chỉ hiện kiểu CRM có: Giao hàng (đơn gửi đi), Nhà cung cấp, Bù trừ kiểm kho, Khác. Các kiểu còn lại nằm trong ô lọc, có ổ khóa.
 - Phiếu do đơn hàng sinh ra: chỉ xem, có link mở đơn.
