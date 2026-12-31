@@ -61,10 +61,21 @@ const topicPaymentReceived = "payment.received"
 //
 // Sự kiện giao lại không mở thêm (unique (đơn, nguồn, phiếu)). Payload hỏng → queue.ErrPermanent.
 //
-// Orders đẩy tổng đã thanh toán về đơn thay thế (Events, Queue nối; Realtime nil được); Now nil → time.Now.
+// Orders đẩy tổng đã thanh toán về đơn thay thế (Events, Queue nối; Realtime nil được); Now nil → time.Now. Paid (nil: bỏ qua)
+// được gọi trong cùng tx sau mỗi lần consumer tính lại hay đẩy tiền vào một đơn, để cash đóng dòng chuyển thiếu của đơn đã đủ
+// tiền (đơn sửa rẻ đi, tiền về lúc ở hãng nay vào đơn, cấn trừ món trả).
 type Consumer struct {
 	Orders order.Writer
 	Now    func() time.Time
+	Paid   func(ctx context.Context, tx pgx.Tx, tenantID, orderID uuid.UUID) error
+}
+
+// paid gọi Paid cho đơn id (đang khóa trong tx).
+func (c Consumer) paid(ctx context.Context, tx pgx.Tx, tenantID, id uuid.UUID) error {
+	if c.Paid == nil {
+		return nil
+	}
+	return c.Paid(ctx, tx, tenantID, id)
 }
 
 // Name trả ConsumerName.

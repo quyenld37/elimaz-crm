@@ -166,9 +166,10 @@ trước (sự kiện vận đơn đổi đơn và tồn) khóa dòng nhóm trư
   phải hoàn. Dòng giao dịch vì thế bị khóa sớm hơn chỗ của nó trong bảng nhóm 9; không thành vòng vì mọi đường chạm một dòng
   giao dịch (`Ingest`, các lệnh này) đã xếp hàng ở khóa tư vấn cùng (tài khoản, số tiền), và mọi đường chạm lượt, phiếu thu,
   khoản phải hoàn của một đơn đã xếp hàng ở khóa đơn. Tự đóng dòng chuyển thiếu khi đơn đủ tiền (migration 0912,
-  `internal/modules/cash/bank_autoclose.go` `closeUnderpaid`, gọi từ `applyTotals` và `ReopenOrder`): mọi đường ghi tiền vào
-  đơn (báo có, gắn tay, ghi dòng nghi trùng, phiếu thu tay, sửa tiền trả trước, chi hoàn, mở lại đơn) đang giữ khóa đơn (nhóm
-  7) thì `UPDATE` các dòng `review/underpaid` **của chính đơn đó** (`CloseUnderpaidOfOrder`). Có đường tới đây sau khi đã khóa
+  `internal/modules/cash/bank_autoclose.go` `closeUnderpaid`, gọi từ `applyTotals`, `ReopenOrder`, `SyncAttempt` và consumer
+  `cash_refunds` qua `closeUnderpaidIfPaid`): đường làm đơn đủ tiền (báo có, gắn tay, ghi dòng nghi trùng, phiếu thu tay, sửa
+  tiền trả trước, chi hoàn, mở lại đơn, sửa đơn rẻ đi, consumer tính lại sau `order.updated`, `payment.received`) đang giữ khóa
+  đơn (nhóm 7) thì `UPDATE` các dòng `review/underpaid` **của chính đơn đó** (`CloseUnderpaidOfOrder`). Có đường tới đây sau khi đã khóa
   lượt, phiếu thu, mã giảm giá, tồn (nhóm 9, 10, 11), tức dòng giao dịch bị khóa trễ hơn chỗ của nó; không thành vòng vì dòng
   chuyển thiếu luôn có `order_id`, mọi lệnh xử lý tay chạm nó đều đã giữ khóa đúng đơn đó trước, còn `SetBankTransactionTwin`
   giữ dòng mà không chờ khóa nào khác. Đường này không lấy khóa tư vấn của dòng bị đóng (khác số tiền với giao dịch đang ghi):

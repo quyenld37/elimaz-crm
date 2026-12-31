@@ -179,6 +179,37 @@ func TestAutoClose_CancelledOrderWaitsForRestore(t *testing.T) {
 	e.wantAutoClosed(first, o)
 }
 
+// Sửa đơn rẻ đi tới đúng số khách đã chuyển (bỏ phí ship 30.000): đơn đủ tiền mà không có phiếu thu mới, dòng thiếu vẫn tự
+// đóng trong cùng lần sửa.
+func TestAutoClose_OrderEditedDownToPaid(t *testing.T) {
+	t.Parallel()
+	e := newAttemptEnv(t)
+	o, _, first := e.short("1", 600000)
+	if got := e.shipping(e.get(o.ID), 0); got.GrandTotal != 600000 || got.PrepaidTotal != 600000 || got.PendingReason != "" {
+		t.Fatalf("đơn sau khi bỏ phí ship: tổng %d đã trả %d chờ %q", got.GrandTotal, got.PrepaidTotal, got.PendingReason)
+	}
+	e.wantAutoClosed(first, o)
+}
+
+// Lưới cuối: dòng thiếu còn treo trên đơn đã đủ tiền (đường nào đó làm đơn đủ tiền mà không đóng) thì consumer cash_refunds
+// đóng khi nhận order.updated kế tiếp của đơn; giao lại sự kiện không đổi gì thêm. Đơn chưa đủ tiền thì không đụng.
+func TestAutoClose_ConsumerSweepsStuckRow(t *testing.T) {
+	t.Parallel()
+	e := newAttemptEnv(t)
+	o, at, first := e.short("1", 600000)
+	e.mustDeliver(e.orderEvent(o.ID, order.TopicOrderUpdated))
+	e.wantStillOpen(first.ID, cash.ReviewUnderpaid)
+	e.mustIngest(at.AccountID, e.transfer("2", at.TransferCode, 30000))
+	old := e.stuck(first)
+	ev := e.orderEvent(o.ID, order.TopicOrderUpdated)
+	e.mustDeliver(ev)
+	e.mustDeliver(ev)
+	if n := e.count(`SELECT count(*) FROM cash.bank_transactions WHERE id = $1 AND state = 'resolved' AND resolution = 'paid_later'
+		AND resolved_by IS NULL AND version = $2`, old.ID, old.Version+1); n != 1 {
+		t.Error("consumer không đóng dòng thiếu còn treo của đơn đã đủ tiền, hay đóng hai lần")
+	}
+}
+
 // stuck đưa dòng v đã tự đóng về lại Cần xử lý như dòng treo của bản cũ; trả bản đang có trong database.
 func (e *attemptEnv) stuck(v cash.BankTxnView) cash.BankTxnView {
 	e.t.Helper()

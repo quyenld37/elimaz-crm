@@ -196,17 +196,23 @@ func (s *Service) signalOrder(ctx context.Context, tx pgx.Tx, tenantID, orderID 
 // SyncAttempt khớp lượt đang chờ của đơn orderID sau khi đơn hay tiền đã trả vừa đổi trong cùng tx; before là số còn phải thu
 // trước lần đổi. Số không đổi, đơn không có lượt chờ → không làm gì. Đổi thì lượt cũ cancelled (tiền về theo mã cũ vào Cần
 // xử lý); lượt web của đơn còn chờ chuyển khoản được cấp lại với số mới, mã mới, giữ hạn cũ và tài khoản cũ (chủ shop chốt
-// 30/12/2026), không xét công tắc; không còn tiền phải thu thì gỡ chờ. Lượt của link chỉ hủy, nhân viên tạo lại.
+// 30/12/2026), không xét công tắc; không còn tiền phải thu thì gỡ chờ. Lượt của link chỉ hủy, nhân viên tạo lại. Đơn (chưa
+// hủy) đã đủ tiền thì dòng chuyển thiếu còn ở Cần xử lý của nó tự đóng (closeUnderpaid), kể cả khi số còn phải thu không đổi.
 func (s *Service) SyncAttempt(ctx context.Context, tx pgx.Tx, tenantID, orderID uuid.UUID, before int64, a Actor) error {
 	snap, err := lockPaymentOrder(ctx, tx, orderID)
 	if err != nil {
 		return err
 	}
+	q, now := store.New(tx), s.d.Now().UTC()
+	if orderPaid(&snap) { // đơn sửa rẻ đi tới đúng số khách đã trả: không qua applyTotals
+		if err := s.closeUnderpaid(ctx, tx, tenantID, orderID, now); err != nil {
+			return err
+		}
+	}
 	remaining := remainingOf(snap)
 	if remaining == before {
 		return nil
 	}
-	q, now := store.New(tx), s.d.Now().UTC()
 	cur, found, err := lockPending(ctx, q, orderID)
 	if err != nil || !found {
 		return err

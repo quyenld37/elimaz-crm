@@ -15,6 +15,10 @@ import (
 // Dòng chuyển thiếu tự đóng khi đơn đã đủ tiền (chủ shop 31/12/2026: "Sửa, tự đóng"): khách chuyển thiếu rồi chuyển nốt, chuyển
 // thừa, hay nhân viên thu tay phần còn lại thì dòng chuyển thiếu cũ không còn gì để xử lý. Nó rời Cần xử lý với
 // ResolutionPaidLater, không có người đóng (màn hình hiện "Hệ thống"), vẫn nằm ở Tất cả thanh toán và Đã thanh toán.
+//
+// Ba chỗ gọi, cùng transaction với việc làm đơn đủ tiền: applyTotals (mọi lần cash ghi tiền vào đơn), ReopenOrder (mở lại
+// đơn), SyncAttempt (sửa đơn rẻ đi tới số khách đã trả). Lưới cuối: consumer cash_refunds gọi closeUnderpaidIfPaid sau mỗi
+// order.updated, payment.received của đơn, nên đường nào đổi tổng hay tiền của đơn mà sót thì dòng vẫn đóng sau vài giây.
 
 // AuditBankTxnAutoClose là hành động audit của một lần tự đóng; auditEntityBankTxn là loại thực thể, trùng với loại lớp HTTP
 // ghi cho các lệnh xử lý tay.
@@ -38,6 +42,21 @@ type AuditFunc func(ctx context.Context, tx pgx.Tx, r AuditRecord) error
 // chờ, chuyển sang thu hộ hay hoàn.
 func orderPaid(snap *order.Snapshot) bool {
 	return snap != nil && snap.Status != order.StatusCancelled && snap.PrepaidTotal >= snap.GrandTotal
+}
+
+// closeUnderpaidIfPaid khóa đơn orderID (ADR-46 nhóm 7; đã khóa trong tx thì chỉ đọc lại) rồi, khi đơn chưa hủy đã đủ tiền,
+// đóng dòng chuyển thiếu còn mở của nó (closeUnderpaid). Dùng ở những chỗ đơn thành đủ tiền mà không qua applyTotals: sửa đơn
+// rẻ đi (SyncAttempt, cùng transaction với lần sửa) và consumer cash_refunds (mọi order.updated, payment.received; tiền về lúc
+// đơn ở hãng nay vào đơn; cấn trừ món trả). Lỗi: ErrOrderNotFound.
+func (s *Service) closeUnderpaidIfPaid(ctx context.Context, tx pgx.Tx, tenantID, orderID uuid.UUID) error {
+	snap, err := lockPaymentOrder(ctx, tx, orderID)
+	if err != nil {
+		return err
+	}
+	if !orderPaid(&snap) {
+		return nil
+	}
+	return s.closeUnderpaid(ctx, tx, tenantID, orderID, s.d.Now().UTC())
 }
 
 // closeUnderpaid đóng mọi dòng chuyển thiếu còn ở Cần xử lý của đơn orderID vừa đủ tiền, trong tx đang giữ khóa đơn (ADR-46

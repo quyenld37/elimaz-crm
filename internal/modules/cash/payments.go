@@ -232,8 +232,8 @@ func (s *Service) record(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, in 
 }
 
 // applyTotals đẩy tổng đã thanh toán paid về đơn snap (ApplyPaymentTotals); order.ErrLockedByShipment →
-// ErrCODLockedByShipment. Mọi đường ghi tiền vào đơn đi qua đây, nên đơn (chưa hủy) vừa đủ tiền thì dòng chuyển thiếu còn ở Cần
-// xử lý của nó tự đóng ngay tại đây (closeUnderpaid).
+// ErrCODLockedByShipment. Đơn (chưa hủy) vừa đủ tiền thì dòng chuyển thiếu còn ở Cần xử lý của nó tự đóng ngay tại đây
+// (closeUnderpaid); các chỗ làm đơn đủ tiền mà không qua đây: xem bank_autoclose.go.
 func (s *Service) applyTotals(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, snap order.Snapshot, paid int64, a Actor,
 	now time.Time,
 ) error {
