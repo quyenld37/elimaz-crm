@@ -58,7 +58,9 @@ func (c Consumer) resync(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
 }
 
 // syncExcess tính lại khoản order_excess của đơn snap (đã khóa): tiền khách đã trả trừ tổng đơn, hay trừ 0 khi hàng giao
-// hỏng đã về kho. Đơn đã hủy: khoản order_cancel lo phần còn lại, khoản đang có giữ nguyên.
+// hỏng đã về kho. Đơn đã hủy: khoản order_cancel lo phần còn lại, khoản đang có giữ nguyên. Tiền chuyển khoản về sau khi gửi
+// hãng không làm giảm thu hộ (TT-5), nên thu hộ hãng còn thu cũng tính là tiền khách trả; hãng bớt thu hộ thì khoản tự giảm.
+// Giao một phần: thu hộ thật đã nằm trong khoản partial_delivery.
 func syncExcess(ctx context.Context, q *store.Queries, snap order.Snapshot, now time.Time) error {
 	if snap.Status == order.StatusCancelled {
 		return nil
@@ -67,7 +69,15 @@ func syncExcess(ctx context.Context, q *store.Queries, snap order.Snapshot, now 
 	if err != nil {
 		return fmt.Errorf("đọc tiền đã trả của đơn: %w", err)
 	}
-	over := sums.Cash - snap.GrandTotal
+	d, err := q.PartialDelivery(ctx, snap.ID)
+	if err != nil {
+		return fmt.Errorf("đọc phần giao một phần của đơn: %w", err)
+	}
+	cod := snap.CODAmount
+	if d.Undelivered > 0 {
+		cod = 0
+	}
+	over := excessOf(sums.Cash, sums.Paid, cod, snap.GrandTotal)
 	if snap.Status == order.StatusReturned {
 		paid, err := q.PaidBeforeCancel(ctx, snap.ID)
 		if err != nil {
@@ -81,6 +91,12 @@ func syncExcess(ctx context.Context, q *store.Queries, snap order.Snapshot, now 
 	}
 	return syncRefund(ctx, q, refundKey{order: snap.ID, source: SourceOrderExcess},
 		func(paid int64) int64 { return paid + max(over, 0) }, now)
+}
+
+// excessOf là tiền khách trả thừa so với tổng đơn grand khi hãng còn thu hộ cod: cash là tiền khách trả thẳng, paid thêm tiền
+// món cũ cấn trừ. Phần cấn trừ thừa không tính: khoản exchange lo (syncExchange).
+func excessOf(cash, paid, cod, grand int64) int64 {
+	return max(cash-grand, 0) + max(paid+cod-grand, 0) - max(paid-grand, 0)
 }
 
 // syncPartial tính lại khoản partial_delivery của đơn snap (đã khóa) khi hãng giao một phần: tiền khách đã trả (trả trước,

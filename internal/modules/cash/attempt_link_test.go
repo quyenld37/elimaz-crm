@@ -60,29 +60,15 @@ func (e *attemptEnv) byLink(tenant uuid.UUID, url logging.Secret) (v cash.Attemp
 	return v, err //nolint:wrapcheck // test
 }
 
-// received ghi tiền của lượt mới nhất trong tx như khi ngân hàng báo có (TT-5): phiếu của hệ thống, đơn hết chờ, lượt paid.
+// received ghi tiền của lượt mới nhất trong tx bằng Ingest, như khi ngân hàng báo có.
 func (e *attemptEnv) received(ctx context.Context, tx pgx.Tx, o order.Order, amount int64) error {
-	snap, err := order.LockSnapshot(ctx, tx, e.seller, o.ID)
-	if err != nil {
+	var account uuid.UUID
+	var code string
+	if err := tx.QueryRow(ctx, `SELECT account_id, transfer_code FROM cash.payment_attempts WHERE order_id = $1
+		ORDER BY created_at DESC, id DESC LIMIT 1`, o.ID).Scan(&account, &code); err != nil {
 		return err //nolint:wrapcheck // test
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO cash.payments (tenant_id, order_id, method, amount, received_at, actor_type)
-		VALUES ($1, $2, 'bank_transfer', $3, now(), 'system')`, e.tenant, o.ID, amount); err != nil {
-		return err //nolint:wrapcheck // test
-	}
-	if err := e.w.ApplyPaymentTotals(ctx, tx, e.seller, o.ID, amount, e.orderActor(), e.now); err != nil {
-		return err //nolint:wrapcheck // test
-	}
-	if snap.PendingReason == order.PendingAwaitingPayment {
-		if snap, err = order.LockSnapshot(ctx, tx, e.seller, o.ID); err != nil {
-			return err //nolint:wrapcheck // test
-		}
-		if _, err := e.w.ClearPending(ctx, tx, e.seller, o.ID, snap.Version, e.orderActor(), e.now); err != nil {
-			return err //nolint:wrapcheck // test
-		}
-	}
-	_, err = tx.Exec(ctx, `UPDATE cash.payment_attempts SET status = 'paid', paid_at = $2, closed_at = $2, version = version + 1
-		WHERE order_id = $1 AND status = 'pending'`, o.ID, e.now)
+	_, err := e.svc.Ingest(ctx, tx, e.tenant, account, e.transfer(uuid.NewString(), code, amount), cash.TxnWebhook)
 	return err //nolint:wrapcheck // test
 }
 
@@ -256,6 +242,10 @@ func TestPaymentLink_PaidAfterCancel_GoesReview(t *testing.T) {
 	if err := e.cancelLink(o.ID, l.Attempt.Version+1); !errors.Is(err, cash.ErrPaymentNotAllowed) {
 		t.Errorf("hủy lần nữa: %v", err)
 	}
+	late := e.mustIngest(l.Attempt.AccountID, e.transfer("1", l.Attempt.TransferCode, 630000))
+	if late.State != cash.TxnReview || late.ReviewReason != cash.ReviewOldCode || e.get(o.ID).PrepaidTotal != 630000 {
+		t.Errorf("trả sau khi hủy link: %s/%s, đã ghi %d", late.State, late.ReviewReason, e.get(o.ID).PrepaidTotal)
+	}
 	web, v := e.waiting()
 	if err := e.cancelLink(web.ID, v.Version); !errors.Is(err, cash.ErrPaymentNotAllowed) || e.status(v.TransferCode) != cash.AttemptPending {
 		t.Errorf("hủy lượt của website: %v", err)
@@ -295,7 +285,7 @@ func TestSwitchToCOD(t *testing.T) {
 }
 
 // Tiền về đúng lúc bấm Chuyển sang COD: bên nào khóa đơn trước thì thắng. Tiền trước → ErrPaymentJustReceived, tiền còn nguyên
-// trên đơn. (Đường ghi tiền thật có ở TT-5; ở đây làm đúng các bước của nó.)
+// trên đơn.
 func TestSwitchToCOD_RaceWithIngest(t *testing.T) {
 	t.Parallel()
 	e := newAttemptEnv(t)

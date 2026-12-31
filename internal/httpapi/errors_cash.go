@@ -65,6 +65,7 @@ func paymentsError(err error) (status int, code string, ok bool) {
 		{cash.ErrObligationClosed, http.StatusConflict, codeInvalidTransition},
 		{cash.ErrPaymentExceedsTotal, http.StatusConflict, codePaymentExceedsTotal},
 		{cash.ErrPrepaidExceedsTotal, http.StatusUnprocessableEntity, codePaymentExceedsTotal},
+		{cash.ErrPrepaidBelowBankReceipts, http.StatusUnprocessableEntity, codePrepaidBelowReceipts},
 		{cash.ErrRefundExceedsRemaining, http.StatusConflict, codeRefundExceeds},
 		{cash.ErrReasonRequired, http.StatusUnprocessableEntity, codeInvalidInput},
 		{cash.ErrExchangeCreditPending, http.StatusConflict, codeExchangeCreditWait},

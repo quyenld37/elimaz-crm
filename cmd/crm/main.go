@@ -624,7 +624,7 @@ func wireStaffAuth(cfg config.Config, reg *metrics.Registry, deps *httpapi.Deps)
 // ingestHandler dựng các route của vai trò ingest: /hooks/{source} (GET xác minh, POST nhận), /health (số tệp tạm)
 // và /health/live, /health/ready. Không có route nào của api.
 func ingestHandler(cfg config.Config, d *db.DB, reg *metrics.Registry, logger *slog.Logger) (http.Handler, error) {
-	sources, err := ingestSources(cfg)
+	sources, err := ingestSources(cfg, d, reg)
 	if err != nil {
 		return nil, err
 	}
@@ -656,8 +656,9 @@ func ingestHandler(cfg config.Config, d *db.DB, reg *metrics.Registry, logger *s
 
 // ingestSources là các nguồn webhook của ingest: selftest, nguồn của M4 (adapter kênh nhắn tin, wireM4) và nguồn của M3 từ wireM3 (/hooks/<hãng>/<route_key> của hãng
 // có webhook, kèm bí mật; hãng giả chỉ khi carrier.FakeOn: production không bao giờ có /hooks/fake).
-func ingestSources(cfg config.Config) ([]webhooks.Source, error) {
-	m3, err := wireM3(config.RoleIngest, cfg, m3Deps{})
+// Nguồn sepay đọc khóa webhook trong database d để kiểm chữ ký.
+func ingestSources(cfg config.Config, d *db.DB, reg *metrics.Registry) ([]webhooks.Source, error) {
+	m3, err := wireM3(config.RoleIngest, cfg, m3Deps{DB: d, Metrics: reg})
 	if err != nil {
 		return nil, err
 	}

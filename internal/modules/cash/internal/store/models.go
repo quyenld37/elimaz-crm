@@ -11,6 +11,34 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type CashBankTransaction struct {
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	AccountID     uuid.UUID
+	Provider      string
+	ProviderTxnID string
+	Amount        int64
+	OccurredAt    time.Time
+	Content       string
+	PayerAccount  string
+	PayerName     string
+	BankRef       string
+	ProviderCode  string
+	TransferCode  pgtype.Text
+	AttemptID     pgtype.UUID
+	OrderID       pgtype.UUID
+	PaymentID     pgtype.UUID
+	State         string
+	ReviewReason  pgtype.Text
+	Resolution    pgtype.Text
+	ResolvedBy    pgtype.UUID
+	ResolvedAt    pgtype.Timestamptz
+	ResolveNote   string
+	Source        string
+	CreatedAt     time.Time
+	Version       int64
+}
+
 type CashCodStatement struct {
 	ID               uuid.UUID
 	TenantID         uuid.UUID

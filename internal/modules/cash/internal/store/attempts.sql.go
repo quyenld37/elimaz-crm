@@ -66,6 +66,25 @@ func (q *Queries) AttemptByLinkHash(ctx context.Context, hash []byte) (AttemptBy
 	return i, err
 }
 
+const attemptByTransferCode = `-- name: AttemptByTransferCode :one
+SELECT id, order_id
+FROM cash.payment_attempts
+WHERE transfer_code = $1
+`
+
+type AttemptByTransferCodeRow struct {
+	ID      uuid.UUID
+	OrderID uuid.UUID
+}
+
+// Lượt mang mã chuyển khoản, mọi tình trạng (mã cũ, link đã hủy cũng tra ra); không khóa.
+func (q *Queries) AttemptByTransferCode(ctx context.Context, transferCode string) (AttemptByTransferCodeRow, error) {
+	row := q.db.QueryRow(ctx, attemptByTransferCode, transferCode)
+	var i AttemptByTransferCodeRow
+	err := row.Scan(&i.ID, &i.OrderID)
+	return i, err
+}
+
 const attemptLinkHash = `-- name: AttemptLinkHash :one
 SELECT link_token_sha256 FROM cash.payment_attempts
 WHERE id = $1 AND origin = 'order_link' AND status = 'pending'
@@ -263,6 +282,21 @@ func (q *Queries) LatestAttempt(ctx context.Context, orderID uuid.UUID) (LatestA
 	return i, err
 }
 
+const lockAttempt = `-- name: LockAttempt :one
+SELECT status
+FROM cash.payment_attempts
+WHERE id = $1
+FOR UPDATE
+`
+
+// Khóa lượt id khi đơn của nó đã khóa.
+func (q *Queries) LockAttempt(ctx context.Context, id uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, lockAttempt, id)
+	var status string
+	err := row.Scan(&status)
+	return status, err
+}
+
 const lockDueAttempts = `-- name: LockDueAttempts :many
 SELECT id, order_id, origin
 FROM cash.payment_attempts
@@ -333,6 +367,24 @@ func (q *Queries) LockPendingAttempt(ctx context.Context, orderID uuid.UUID) (Lo
 		&i.Version,
 	)
 	return i, err
+}
+
+const markAttemptPaid = `-- name: MarkAttemptPaid :exec
+UPDATE cash.payment_attempts
+SET status = 'paid', paid_at = $1::timestamptz, closed_at = COALESCE(closed_at, $2::timestamptz), version = version + 1
+WHERE id = $3 AND status IN ('pending', 'expired')
+`
+
+type MarkAttemptPaidParams struct {
+	PaidAt time.Time
+	Now    time.Time
+	ID     uuid.UUID
+}
+
+// Lượt vừa nhận đủ tiền (đơn, lượt đã khóa); lượt hết hạn mà đơn còn nhận tiền cũng thành đã trả.
+func (q *Queries) MarkAttemptPaid(ctx context.Context, arg MarkAttemptPaidParams) error {
+	_, err := q.db.Exec(ctx, markAttemptPaid, arg.PaidAt, arg.Now, arg.ID)
+	return err
 }
 
 const paymentDeadlines = `-- name: PaymentDeadlines :many

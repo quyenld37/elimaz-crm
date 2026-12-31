@@ -9,13 +9,17 @@ import (
 )
 
 // Vùng payments (kế hoạch M3, Task M3-30): phiếu thu, cọc (payments.go), nghĩa vụ hoàn (refunds.go).
-// Lượt thanh toán chuyển khoản (attempts.go, attempt_expire.go; TT-4).
+// Lượt thanh toán chuyển khoản (attempts.go, attempt_expire.go; TT-4). Giao dịch ngân hàng (bank_txn.go, bank_ingest.go; TT-5).
 
 // paymentsHandlers: lệnh đóng lượt thanh toán quá hạn khi có database (cùng điều kiện với lịch).
 func (m *Module) paymentsHandlers() []commands.Handler {
 	return withDB(m.d.DB, commands.Handler(expireAttemptsCommand{s: m.Service}))
 }
-func (*Module) paymentsInbound() []webhooks.InboundHandler { return nil }
+
+// paymentsInbound: giao dịch báo có từ webhook SePay khi có database (cùng điều kiện với nguồn webhook ở cmd/crm).
+func (m *Module) paymentsInbound() []webhooks.InboundHandler {
+	return withDB(m.d.DB, webhooks.InboundHandler(bankInbound{s: m.Service, provider: ProviderSePay}))
+}
 
 // paymentsConsumers: consumer cash_refunds (mở nghĩa vụ hoàn theo sự kiện đơn, cấn trừ đổi hàng qua order.Writer).
 func (m *Module) paymentsConsumers() []events.Consumer {

@@ -205,7 +205,7 @@ func (q *Queries) PaidBeforeCancel(ctx context.Context, orderID uuid.UUID) (int6
 }
 
 const prepaidEntries = `-- name: PrepaidEntries :many
-SELECT p.method, p.amount
+SELECT p.method, p.amount, p.actor_type
 FROM cash.payments AS p
 LEFT JOIN cash.refund_obligations AS r ON r.id = p.refund_obligation_id
 WHERE p.order_id = $1
@@ -215,8 +215,9 @@ ORDER BY p.id
 `
 
 type PrepaidEntriesRow struct {
-	Method string
-	Amount int64
+	Method    string
+	Amount    int64
+	ActorType string
 }
 
 // Phiếu quyết định tiền đặt cọc, chuyển khoản đang còn của đơn, theo thứ tự ghi (mã uuidv7): cọc, chuyển khoản (kể cả phiếu
@@ -230,7 +231,7 @@ func (q *Queries) PrepaidEntries(ctx context.Context, orderID uuid.UUID) ([]Prep
 	items := []PrepaidEntriesRow{}
 	for rows.Next() {
 		var i PrepaidEntriesRow
-		if err := rows.Scan(&i.Method, &i.Amount); err != nil {
+		if err := rows.Scan(&i.Method, &i.Amount, &i.ActorType); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

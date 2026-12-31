@@ -50,3 +50,15 @@ SELECT EXISTS (
     SELECT FROM cash.payment_provider_accounts
     WHERE status = 'active' AND api_key_enc IS NOT NULL AND webhook_key_enc IS NOT NULL
 ) AS ready;
+
+-- name: ProviderAccountByRoute :one
+-- Tài khoản nhận webhook ở đường có khóa tuyến này, kể cả tài khoản đang tạm dừng (tiền vẫn là tiền thật).
+SELECT id, tenant_id, webhook_key_enc, webhook_key_kid
+FROM cash.payment_provider_accounts
+WHERE provider = @provider AND route_key = @route_key;
+
+-- name: TouchProviderWebhook :exec
+-- Lúc nhận webhook đúng chữ ký gần nhất; không tăng version (không phải người dùng sửa).
+UPDATE cash.payment_provider_accounts
+SET last_webhook_at = GREATEST(last_webhook_at, @now::timestamptz)
+WHERE id = @id;

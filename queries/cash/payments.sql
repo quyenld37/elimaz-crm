@@ -48,7 +48,7 @@ WHERE p.order_id = @order_id;
 -- name: PrepaidEntries :many
 -- Phiếu quyết định tiền đặt cọc, chuyển khoản đang còn của đơn, theo thứ tự ghi (mã uuidv7): cọc, chuyển khoản (kể cả phiếu
 -- giảm) và chi hoàn tiền khách trả cho đơn (không tính phiếu khách trả, phiếu đổi, giao một phần, như OrderTotals).
-SELECT p.method, p.amount
+SELECT p.method, p.amount, p.actor_type
 FROM cash.payments AS p
 LEFT JOIN cash.refund_obligations AS r ON r.id = p.refund_obligation_id
 WHERE p.order_id = @order_id
