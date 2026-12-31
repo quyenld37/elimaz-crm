@@ -85,6 +85,9 @@ import type {
   AssignConversationData,
   AssignConversationErrors,
   AssignConversationResponses,
+  AttachBankTransactionData,
+  AttachBankTransactionErrors,
+  AttachBankTransactionResponses,
   AttachProductImageData,
   AttachProductImageErrors,
   AttachProductImageResponses,
@@ -196,12 +199,18 @@ import type {
   ConnectZaloOaData,
   ConnectZaloOaErrors,
   ConnectZaloOaResponses,
+  ConvertRemainderToCodData,
+  ConvertRemainderToCodErrors,
+  ConvertRemainderToCodResponses,
   CountAuditLogsData,
   CountAuditLogsErrors,
   CountAuditLogsResponses,
   CountBalancesData,
   CountBalancesErrors,
   CountBalancesResponses,
+  CountBankTransactionsData,
+  CountBankTransactionsErrors,
+  CountBankTransactionsResponses,
   CountCareTasksData,
   CountCareTasksErrors,
   CountCareTasksResponses,
@@ -505,6 +514,9 @@ import type {
   ExportAffiliatePayoutRunData,
   ExportAffiliatePayoutRunErrors,
   ExportAffiliatePayoutRunResponses,
+  ExportBankTransactionsData,
+  ExportBankTransactionsErrors,
+  ExportBankTransactionsResponses,
   ExportBirthdayCustomersData,
   ExportBirthdayCustomersErrors,
   ExportBirthdayCustomersResponses,
@@ -727,6 +739,9 @@ import type {
   GetPageSettingsData,
   GetPageSettingsErrors,
   GetPageSettingsResponses,
+  GetPaymentConnectionStatusData,
+  GetPaymentConnectionStatusErrors,
+  GetPaymentConnectionStatusResponses,
   GetPaymentSettingsData,
   GetPaymentSettingsErrors,
   GetPaymentSettingsResponses,
@@ -942,6 +957,9 @@ import type {
   ListBalancesData,
   ListBalancesErrors,
   ListBalancesResponses,
+  ListBankTransactionsData,
+  ListBankTransactionsErrors,
+  ListBankTransactionsResponses,
   ListBirthdayCustomersData,
   ListBirthdayCustomersErrors,
   ListBirthdayCustomersResponses,
@@ -1407,6 +1425,9 @@ import type {
   RecordAffiliatePayoutPaidData,
   RecordAffiliatePayoutPaidErrors,
   RecordAffiliatePayoutPaidResponses,
+  RecordBankTransactionData,
+  RecordBankTransactionErrors,
+  RecordBankTransactionResponses,
   RecordCallbackOutcomeData,
   RecordCallbackOutcomeErrors,
   RecordCallbackOutcomeResponses,
@@ -1509,6 +1530,9 @@ import type {
   ResolveAddressChangeData,
   ResolveAddressChangeErrors,
   ResolveAddressChangeResponses,
+  ResolveBankTransactionData,
+  ResolveBankTransactionErrors,
+  ResolveBankTransactionResponses,
   ResolveOrderDuplicateData,
   ResolveOrderDuplicateErrors,
   ResolveOrderDuplicateResponses,
@@ -1524,6 +1548,9 @@ import type {
   RestoreCustomerData,
   RestoreCustomerErrors,
   RestoreCustomerResponses,
+  RestoreOrderFromTransactionData,
+  RestoreOrderFromTransactionErrors,
+  RestoreOrderFromTransactionResponses,
   RestoreProductData,
   RestoreProductErrors,
   RestoreProductImageData,
@@ -3187,6 +3214,180 @@ export const pullBankTransactions = <ThrowOnError extends boolean = false>(
       "Content-Type": "application/json",
       ...options.headers,
     },
+  });
+
+/**
+ * Giao dịch tiền vào và lượt đang chờ khách chuyển của màn Xác nhận thanh toán (TT-7)
+ *
+ * Mới nhất trước. Lượt đang chờ (state waiting) dùng cùng hình dòng, các ô của giao dịch vắng, có expiresAt. Đơn ngoài
+ * phạm vi xem của người gọi thì không có dòng. Nội dung chuyển khoản, người chuyển là dữ liệu cá nhân: không ghi log.
+ *
+ */
+export const listBankTransactions = <ThrowOnError extends boolean = false>(
+  options?: Options<ListBankTransactionsData, ThrowOnError>,
+): RequestResult<ListBankTransactionsResponses, ListBankTransactionsErrors, ThrowOnError> =>
+  (options?.client ?? client).get<ListBankTransactionsResponses, ListBankTransactionsErrors, ThrowOnError>({
+    url: "/api/v1/bank-transactions",
+    ...options,
+  });
+
+/**
+ * Số dòng của bốn tab Xác nhận thanh toán theo cùng bộ lọc (TT-7)
+ */
+export const countBankTransactions = <ThrowOnError extends boolean = false>(
+  options?: Options<CountBankTransactionsData, ThrowOnError>,
+): RequestResult<CountBankTransactionsResponses, CountBankTransactionsErrors, ThrowOnError> =>
+  (options?.client ?? client).get<CountBankTransactionsResponses, CountBankTransactionsErrors, ThrowOnError>({
+    url: "/api/v1/bank-transactions/counts",
+    ...options,
+  });
+
+/**
+ * Tệp CSV các dòng Xác nhận thanh toán theo bộ lọc, tối đa 10.000 dòng mới nhất; ghi nhật ký (TT-7)
+ *
+ * Nhật ký chỉ ghi số dòng và tab, không ghi bộ lọc hay nội dung. Tệp có nội dung chuyển khoản, người chuyển: thân trả lời
+ * không lưu theo khóa chống trùng, gửi lại cùng khóa → 409 already_processed.
+ *
+ */
+export const exportBankTransactions = <ThrowOnError extends boolean = false>(
+  options: Options<ExportBankTransactionsData, ThrowOnError>,
+): RequestResult<ExportBankTransactionsResponses, ExportBankTransactionsErrors, ThrowOnError> =>
+  (options.client ?? client).post<ExportBankTransactionsResponses, ExportBankTransactionsErrors, ThrowOnError>({
+    url: "/api/v1/bank-transactions/export",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Gắn giao dịch không khớp vào một đơn rồi xử như lúc tiền vừa về (TT-7)
+ *
+ * Chỉ cho dòng unmatched. Tiền được ghi vào lịch sử thanh toán của đơn; đủ thì giao dịch đóng (resolution attached), còn
+ * thiếu, thừa, đơn đã hủy hay đã gửi hãng thì ở lại Cần xử lý với lý do mới. Đơn đã trả đủ → 409 order_already_paid; đơn
+ * không có → 404; đơn trả hàng → 409 invalid_transition.
+ * version là version của giao dịch người bấm đã đọc: giao dịch vừa đổi (người khác xử lý, hệ thống vừa tự ghi tiền) → 409
+ * version_conflict; giao dịch không ở Cần xử lý hay lý do của nó không làm được việc này → 409 invalid_transition.
+ *
+ */
+export const attachBankTransaction = <ThrowOnError extends boolean = false>(
+  options: Options<AttachBankTransactionData, ThrowOnError>,
+): RequestResult<AttachBankTransactionResponses, AttachBankTransactionErrors, ThrowOnError> =>
+  (options.client ?? client).post<AttachBankTransactionResponses, AttachBankTransactionErrors, ThrowOnError>({
+    url: "/api/v1/bank-transactions/{id}/attach",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Ghi tiền của dòng nghi trùng vào đơn: nhân viên đã đối chiếu, đây là khoản riêng (TT-7)
+ *
+ * Chỉ cho dòng possible_duplicate. Xử theo mã chuyển khoản của dòng như lúc tiền vừa về; mã không tra ra đơn nào thì dòng
+ * thành unmatched, không ghi tiền. Hệ thống vừa tự ghi dòng này → 409 version_conflict, không ghi lần hai.
+ * version là version của giao dịch người bấm đã đọc: giao dịch vừa đổi (người khác xử lý, hệ thống vừa tự ghi tiền) → 409
+ * version_conflict; giao dịch không ở Cần xử lý hay lý do của nó không làm được việc này → 409 invalid_transition.
+ *
+ */
+export const recordBankTransaction = <ThrowOnError extends boolean = false>(
+  options: Options<RecordBankTransactionData, ThrowOnError>,
+): RequestResult<RecordBankTransactionResponses, RecordBankTransactionErrors, ThrowOnError> =>
+  (options.client ?? client).post<RecordBankTransactionResponses, RecordBankTransactionErrors, ThrowOnError>({
+    url: "/api/v1/bank-transactions/{id}/record",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Khôi phục đơn đã hủy của giao dịch, kèm tiền đã nhận (TT-7)
+ *
+ * Cho dòng order_cancelled và dòng underpaid mà đơn đã hủy. Đơn về Đã xác nhận, giữ lại hàng, khoản phải hoàn do hủy
+ * được khép, phần còn thiếu thành thu hộ; mã giảm giá giữ nguyên, không kiểm lại. Hết hàng → 409 out_of_stock kèm
+ * items (đủ món thiếu); đơn không còn ở đã hủy → 409 invalid_transition.
+ * version là version của giao dịch người bấm đã đọc: giao dịch vừa đổi (người khác xử lý, hệ thống vừa tự ghi tiền) → 409
+ * version_conflict; giao dịch không ở Cần xử lý hay lý do của nó không làm được việc này → 409 invalid_transition.
+ *
+ */
+export const restoreOrderFromTransaction = <ThrowOnError extends boolean = false>(
+  options: Options<RestoreOrderFromTransactionData, ThrowOnError>,
+): RequestResult<RestoreOrderFromTransactionResponses, RestoreOrderFromTransactionErrors, ThrowOnError> =>
+  (options.client ?? client).post<
+    RestoreOrderFromTransactionResponses,
+    RestoreOrderFromTransactionErrors,
+    ThrowOnError
+  >({
+    url: "/api/v1/bank-transactions/{id}/restore-order",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Đóng một dòng Cần xử lý, không ghi thêm tiền (TT-7)
+ *
+ * refund_opened: đơn phải có khoản phải hoàn đang mở, không thì 409 refund_not_open (bộ tính chạy sau vài giây, gửi lại
+ * được); khoản hoàn đã được ghi trả từ trước thì giao dịch đóng với resolution refunded. refunded_manually,
+ * not_order_money: chỉ dòng unmatched, bắt buộc note 5 đến 300 ký tự (thiếu → 422 invalid_input). waiting_more: chỉ dòng
+ * underpaid, đơn chưa hủy. duplicate: chỉ dòng possible_duplicate (là khoản trùng, không ghi tiền). acknowledged: chỉ
+ * dòng old_code (tiền đã nằm trong đơn).
+ * version là version của giao dịch người bấm đã đọc: giao dịch vừa đổi (người khác xử lý, hệ thống vừa tự ghi tiền) → 409
+ * version_conflict; giao dịch không ở Cần xử lý hay lý do của nó không làm được việc này → 409 invalid_transition.
+ *
+ */
+export const resolveBankTransaction = <ThrowOnError extends boolean = false>(
+  options: Options<ResolveBankTransactionData, ThrowOnError>,
+): RequestResult<ResolveBankTransactionResponses, ResolveBankTransactionErrors, ThrowOnError> =>
+  (options.client ?? client).post<ResolveBankTransactionResponses, ResolveBankTransactionErrors, ThrowOnError>({
+    url: "/api/v1/bank-transactions/{id}/resolve",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Chuyển thiếu: thu phần còn lại khi giao (TT-7)
+ *
+ * Chỉ cho dòng underpaid, đơn chưa hủy. Lượt đang chờ của đơn bị hủy, đơn hết chờ chuyển khoản, thu hộ là phần còn phải
+ * thu. Đơn đã gửi hãng → 409 cod_locked_by_shipment.
+ * version là version của giao dịch người bấm đã đọc: giao dịch vừa đổi (người khác xử lý, hệ thống vừa tự ghi tiền) → 409
+ * version_conflict; giao dịch không ở Cần xử lý hay lý do của nó không làm được việc này → 409 invalid_transition.
+ *
+ */
+export const convertRemainderToCod = <ThrowOnError extends boolean = false>(
+  options: Options<ConvertRemainderToCodData, ThrowOnError>,
+): RequestResult<ConvertRemainderToCodResponses, ConvertRemainderToCodErrors, ThrowOnError> =>
+  (options.client ?? client).post<ConvertRemainderToCodResponses, ConvertRemainderToCodErrors, ThrowOnError>({
+    url: "/api/v1/bank-transactions/{id}/convert-to-cod",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Có đang mất kết nối với nhà cung cấp thanh toán không, cho băng đầu màn Xác nhận thanh toán (TT-7)
+ *
+ * Mất kết nối khi tài khoản nhận tiền đang dùng có lần Kiểm tra kết nối gần nhất báo lỗi. Không trả số tài khoản, khóa
+ * hay tên nhà cung cấp: ai mở được màn cũng đọc được.
+ *
+ */
+export const getPaymentConnectionStatus = <ThrowOnError extends boolean = false>(
+  options?: Options<GetPaymentConnectionStatusData, ThrowOnError>,
+): RequestResult<GetPaymentConnectionStatusResponses, GetPaymentConnectionStatusErrors, ThrowOnError> =>
+  (options?.client ?? client).get<GetPaymentConnectionStatusResponses, GetPaymentConnectionStatusErrors, ThrowOnError>({
+    url: "/api/v1/payments/connection-status",
+    ...options,
   });
 
 /**

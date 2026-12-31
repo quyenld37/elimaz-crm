@@ -58,6 +58,115 @@ func (q *Queries) BankTransactionByProviderID(ctx context.Context, arg BankTrans
 	return i, err
 }
 
+const countBankTxnRows = `-- name: CountBankTxnRows :one
+WITH rows AS (
+    SELECT b.id, b.occurred_at AS at, b.amount, b.state, COALESCE(b.resolution, '')::text AS resolution, b.order_id,
+           b.provider_txn_id, b.content, b.payer_account, COALESCE(b.transfer_code, '')::text AS transfer_code
+    FROM cash.bank_transactions AS b
+    UNION ALL
+    SELECT p.id, p.created_at AS at, p.amount, 'waiting'::text AS state, ''::text AS resolution, p.order_id,
+           ''::text AS provider_txn_id, ''::text AS content, ''::text AS payer_account, p.transfer_code
+    FROM cash.payment_attempts AS p
+    WHERE p.status = 'pending'
+)
+SELECT count(*)                                    AS total,
+       count(*) FILTER (WHERE r.state = 'waiting') AS waiting,
+       count(*) FILTER (WHERE r.state = 'matched' OR (r.state = 'resolved'
+                              AND r.resolution IN ('attached', 'order_restored', 'to_cod', 'acknowledged'))) AS paid,
+       count(*) FILTER (WHERE r.state = 'review')  AS review
+FROM rows AS r
+LEFT JOIN ord.orders_v AS o ON o.id = r.order_id
+WHERE (r.order_id IS NULL OR ord.order_visible(r.order_id))
+  AND ($1::timestamptz IS NULL OR r.at >= $1::timestamptz)
+  AND ($2::timestamptz IS NULL OR r.at < $2::timestamptz)
+  AND ($3::bigint IS NULL OR r.amount >= $3::bigint)
+  AND ($4::bigint IS NULL OR r.amount <= $4::bigint)
+  AND ($5::text = '' OR strpos(lower(r.provider_txn_id), lower($5::text)) > 0
+       OR strpos(lower(r.content), lower($5::text)) > 0 OR strpos(lower(r.transfer_code), lower($5::text)) > 0)
+  AND ($6::text = '' OR strpos(lower(COALESCE(o.code, '')), lower($6::text)) > 0)
+  AND ($7::text = '' OR strpos(r.payer_account, $7::text) > 0)
+`
+
+type CountBankTxnRowsParams struct {
+	FromAt     pgtype.Timestamptz
+	ToAt       pgtype.Timestamptz
+	AmountFrom pgtype.Int8
+	AmountTo   pgtype.Int8
+	Q          string
+	OrderCode  string
+	Account    string
+}
+
+type CountBankTxnRowsRow struct {
+	Total   int64
+	Waiting int64
+	Paid    int64
+	Review  int64
+}
+
+// Số dòng của bốn tab theo cùng bộ lọc với ListBankTxnRows (không tab, không trang).
+func (q *Queries) CountBankTxnRows(ctx context.Context, arg CountBankTxnRowsParams) (CountBankTxnRowsRow, error) {
+	row := q.db.QueryRow(ctx, countBankTxnRows,
+		arg.FromAt,
+		arg.ToAt,
+		arg.AmountFrom,
+		arg.AmountTo,
+		arg.Q,
+		arg.OrderCode,
+		arg.Account,
+	)
+	var i CountBankTxnRowsRow
+	err := row.Scan(
+		&i.Total,
+		&i.Waiting,
+		&i.Paid,
+		&i.Review,
+	)
+	return i, err
+}
+
+const getBankTransaction = `-- name: GetBankTransaction :one
+
+SELECT id, tenant_id, account_id, provider, provider_txn_id, amount, occurred_at, content, payer_account, payer_name, bank_ref, provider_code, transfer_code, attempt_id, order_id, payment_id, state, review_reason, resolution, resolved_by, resolved_at, resolve_note, source, created_at, version, twin_txn_id
+FROM cash.bank_transactions
+WHERE id = $1
+`
+
+// ---- Xử lý tay ở tab Cần xử lý (TT-7). Thứ tự khóa: LockBankTxnMatch, đơn (ADR-46 nhóm 7), lượt, rồi mới tới dòng giao dịch.
+func (q *Queries) GetBankTransaction(ctx context.Context, id uuid.UUID) (CashBankTransaction, error) {
+	row := q.db.QueryRow(ctx, getBankTransaction, id)
+	var i CashBankTransaction
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.AccountID,
+		&i.Provider,
+		&i.ProviderTxnID,
+		&i.Amount,
+		&i.OccurredAt,
+		&i.Content,
+		&i.PayerAccount,
+		&i.PayerName,
+		&i.BankRef,
+		&i.ProviderCode,
+		&i.TransferCode,
+		&i.AttemptID,
+		&i.OrderID,
+		&i.PaymentID,
+		&i.State,
+		&i.ReviewReason,
+		&i.Resolution,
+		&i.ResolvedBy,
+		&i.ResolvedAt,
+		&i.ResolveNote,
+		&i.Source,
+		&i.CreatedAt,
+		&i.Version,
+		&i.TwinTxnID,
+	)
+	return i, err
+}
+
 const insertBankTransaction = `-- name: InsertBankTransaction :one
 
 INSERT INTO cash.bank_transactions (tenant_id, account_id, provider, provider_txn_id, amount, occurred_at, content,
@@ -156,6 +265,182 @@ func (q *Queries) KnownBankTransaction(ctx context.Context, arg KnownBankTransac
 	return i, err
 }
 
+const listBankTxnRows = `-- name: ListBankTxnRows :many
+WITH rows AS (
+    SELECT b.id, b.occurred_at AS at, b.amount, 'txn'::text AS kind, b.state, COALESCE(b.review_reason, '')::text AS review_reason,
+           COALESCE(b.resolution, '')::text AS resolution, b.order_id, b.provider_txn_id, b.content, b.payer_account,
+           b.payer_name, COALESCE(b.transfer_code, '')::text AS transfer_code, b.resolved_by, b.version,
+           COALESCE(a.amount, 0)::bigint AS expected, 'epoch'::timestamptz AS expires_at
+    FROM cash.bank_transactions AS b
+    LEFT JOIN cash.payment_attempts AS a ON a.id = b.attempt_id
+    WHERE $12::text <> 'waiting'
+      AND ($12::text <> 'review' OR b.state = 'review')
+      AND ($12::text <> 'paid' OR b.state = 'matched'
+           OR (b.state = 'resolved' AND b.resolution IN ('attached', 'order_restored', 'to_cod', 'acknowledged')))
+    UNION ALL
+    SELECT p.id, p.created_at AS at, p.amount, 'attempt'::text AS kind, 'waiting'::text AS state, ''::text AS review_reason,
+           ''::text AS resolution, p.order_id, ''::text AS provider_txn_id, ''::text AS content, ''::text AS payer_account,
+           ''::text AS payer_name, p.transfer_code, NULL::uuid AS resolved_by, p.version, p.amount AS expected, p.expires_at
+    FROM cash.payment_attempts AS p
+    WHERE p.status = 'pending' AND $12::text IN ('all', 'waiting')
+)
+SELECT r.id, r.at, r.amount, r.kind, r.state, r.review_reason, r.resolution, r.order_id, r.provider_txn_id, r.content,
+       r.payer_account, r.payer_name, r.transfer_code, r.resolved_by, r.version, r.expected, r.expires_at,
+       COALESCE(o.code, '')::text AS order_code, COALESCE(o.status, '')::text AS order_status
+FROM rows AS r
+LEFT JOIN ord.orders_v AS o ON o.id = r.order_id
+WHERE (r.order_id IS NULL OR ord.order_visible(r.order_id))
+  AND ($1::uuid IS NULL OR r.id = $1::uuid)
+  AND ($2::timestamptz IS NULL OR r.at >= $2::timestamptz)
+  AND ($3::timestamptz IS NULL OR r.at < $3::timestamptz)
+  AND ($4::bigint IS NULL OR r.amount >= $4::bigint)
+  AND ($5::bigint IS NULL OR r.amount <= $5::bigint)
+  AND ($6::text = '' OR strpos(lower(r.provider_txn_id), lower($6::text)) > 0
+       OR strpos(lower(r.content), lower($6::text)) > 0 OR strpos(lower(r.transfer_code), lower($6::text)) > 0)
+  AND ($7::text = '' OR strpos(lower(COALESCE(o.code, '')), lower($7::text)) > 0)
+  AND ($8::text = '' OR strpos(r.payer_account, $8::text) > 0)
+  AND ($9::timestamptz IS NULL
+       OR (r.at, r.id) < ($9::timestamptz, $10::uuid))
+ORDER BY r.at DESC, r.id DESC
+LIMIT $11
+`
+
+type ListBankTxnRowsParams struct {
+	OnlyID     pgtype.UUID
+	FromAt     pgtype.Timestamptz
+	ToAt       pgtype.Timestamptz
+	AmountFrom pgtype.Int8
+	AmountTo   pgtype.Int8
+	Q          string
+	OrderCode  string
+	Account    string
+	BeforeAt   pgtype.Timestamptz
+	BeforeID   pgtype.UUID
+	Lim        int32
+	Tab        string
+}
+
+type ListBankTxnRowsRow struct {
+	ID            uuid.UUID
+	At            time.Time
+	Amount        int64
+	Kind          string
+	State         string
+	ReviewReason  string
+	Resolution    string
+	OrderID       pgtype.UUID
+	ProviderTxnID string
+	Content       string
+	PayerAccount  string
+	PayerName     string
+	TransferCode  string
+	ResolvedBy    pgtype.UUID
+	Version       int64
+	Expected      int64
+	ExpiresAt     time.Time
+	OrderCode     string
+	OrderStatus   string
+}
+
+// Dòng của màn Xác nhận thanh toán: giao dịch tiền vào và lượt đang chờ khách chuyển (kind attempt, state waiting). tab: all |
+// waiting | paid | review; paid là tiền đã nằm trong đơn. Mới nhất trước theo (at, id); trang sau: dòng đứng sau (before_at,
+// before_id). only_id: chỉ đọc một dòng (câu trả lời của lệnh ghi). Đơn ngoài phạm vi xem của người gọi thì không có dòng
+// (ord.order_visible, PQ-5). Tên người xác nhận do lớp HTTP tra.
+func (q *Queries) ListBankTxnRows(ctx context.Context, arg ListBankTxnRowsParams) ([]ListBankTxnRowsRow, error) {
+	rows, err := q.db.Query(ctx, listBankTxnRows,
+		arg.OnlyID,
+		arg.FromAt,
+		arg.ToAt,
+		arg.AmountFrom,
+		arg.AmountTo,
+		arg.Q,
+		arg.OrderCode,
+		arg.Account,
+		arg.BeforeAt,
+		arg.BeforeID,
+		arg.Lim,
+		arg.Tab,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListBankTxnRowsRow{}
+	for rows.Next() {
+		var i ListBankTxnRowsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.At,
+			&i.Amount,
+			&i.Kind,
+			&i.State,
+			&i.ReviewReason,
+			&i.Resolution,
+			&i.OrderID,
+			&i.ProviderTxnID,
+			&i.Content,
+			&i.PayerAccount,
+			&i.PayerName,
+			&i.TransferCode,
+			&i.ResolvedBy,
+			&i.Version,
+			&i.Expected,
+			&i.ExpiresAt,
+			&i.OrderCode,
+			&i.OrderStatus,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockBankTransaction = `-- name: LockBankTransaction :one
+SELECT id, tenant_id, account_id, provider, provider_txn_id, amount, occurred_at, content, payer_account, payer_name, bank_ref, provider_code, transfer_code, attempt_id, order_id, payment_id, state, review_reason, resolution, resolved_by, resolved_at, resolve_note, source, created_at, version, twin_txn_id
+FROM cash.bank_transactions
+WHERE id = $1
+FOR UPDATE
+`
+
+// Khóa dòng giao dịch id; bên gọi đã giữ khóa tư vấn LockBankTxnMatch và khóa đơn (nếu có).
+func (q *Queries) LockBankTransaction(ctx context.Context, id uuid.UUID) (CashBankTransaction, error) {
+	row := q.db.QueryRow(ctx, lockBankTransaction, id)
+	var i CashBankTransaction
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.AccountID,
+		&i.Provider,
+		&i.ProviderTxnID,
+		&i.Amount,
+		&i.OccurredAt,
+		&i.Content,
+		&i.PayerAccount,
+		&i.PayerName,
+		&i.BankRef,
+		&i.ProviderCode,
+		&i.TransferCode,
+		&i.AttemptID,
+		&i.OrderID,
+		&i.PaymentID,
+		&i.State,
+		&i.ReviewReason,
+		&i.Resolution,
+		&i.ResolvedBy,
+		&i.ResolvedAt,
+		&i.ResolveNote,
+		&i.Source,
+		&i.CreatedAt,
+		&i.Version,
+		&i.TwinTxnID,
+	)
+	return i, err
+}
+
 const lockBankTxnMatch = `-- name: LockBankTxnMatch :exec
 SELECT pg_advisory_xact_lock(hashtextextended(
     'cash.bank_txn:' || $1::uuid::text || ':' || $2::bigint::text, 0))
@@ -171,6 +456,67 @@ type LockBankTxnMatchParams struct {
 func (q *Queries) LockBankTxnMatch(ctx context.Context, arg LockBankTxnMatchParams) error {
 	_, err := q.db.Exec(ctx, lockBankTxnMatch, arg.AccountID, arg.Amount)
 	return err
+}
+
+const orderRefundState = `-- name: OrderRefundState :one
+SELECT count(*) FILTER (WHERE status = 'open') > 0                                    AS has_open,
+       count(*) FILTER (WHERE status = 'paid' AND updated_at >= $1::timestamptz) > 0 AS paid_since
+FROM cash.refund_obligations
+WHERE order_id = $2
+`
+
+type OrderRefundStateParams struct {
+	Since   time.Time
+	OrderID uuid.UUID
+}
+
+type OrderRefundStateRow struct {
+	HasOpen   bool
+	PaidSince bool
+}
+
+// Khoản phải hoàn của đơn: còn khoản đang mở không, và có khoản đã trả xong sau mốc since không (khoản hoàn của chính lần
+// tiền về này đã được ghi trả trước khi nhân viên bấm Hoàn tiền khách).
+func (q *Queries) OrderRefundState(ctx context.Context, arg OrderRefundStateParams) (OrderRefundStateRow, error) {
+	row := q.db.QueryRow(ctx, orderRefundState, arg.Since, arg.OrderID)
+	var i OrderRefundStateRow
+	err := row.Scan(&i.HasOpen, &i.PaidSince)
+	return i, err
+}
+
+const orderVisibleToCaller = `-- name: OrderVisibleToCaller :one
+SELECT coalesce(ord.order_visible($1::uuid), false)::boolean AS visible
+`
+
+// Đơn @order_id có trong giới hạn xem đơn của người gọi không (ord.order_visible, PQ-5): gắn tay giao dịch chỉ vào đơn nhìn thấy.
+func (q *Queries) OrderVisibleToCaller(ctx context.Context, orderID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, orderVisibleToCaller, orderID)
+	var visible bool
+	err := row.Scan(&visible)
+	return visible, err
+}
+
+const paymentConnection = `-- name: PaymentConnection :one
+SELECT EXISTS (SELECT 1 FROM cash.payment_provider_accounts
+               WHERE status = 'active' AND COALESCE(last_check_result, 'ok') <> 'ok')             AS lost,
+       COALESCE((SELECT min(last_check_at) FROM cash.payment_provider_accounts
+                 WHERE status = 'active' AND COALESCE(last_check_result, 'ok') <> 'ok'), 'epoch')::timestamptz AS since,
+       COALESCE((SELECT max(created_at) FROM cash.bank_transactions), 'epoch')::timestamptz          AS last_txn_at
+`
+
+type PaymentConnectionRow struct {
+	Lost      bool
+	Since     time.Time
+	LastTxnAt time.Time
+}
+
+// Tình trạng nối với nhà cung cấp cho băng đầu màn Xác nhận thanh toán: tài khoản đang dùng có lần kiểm gần nhất báo lỗi
+// không, từ lúc nào, và lúc ghi giao dịch gần nhất (epoch: không có). Không trả số tài khoản, khóa, tên nhà cung cấp.
+func (q *Queries) PaymentConnection(ctx context.Context) (PaymentConnectionRow, error) {
+	row := q.db.QueryRow(ctx, paymentConnection)
+	var i PaymentConnectionRow
+	err := row.Scan(&i.Lost, &i.Since, &i.LastTxnAt)
+	return i, err
 }
 
 const possibleBankTransactionTwin = `-- name: PossibleBankTransactionTwin :one
@@ -211,6 +557,140 @@ func (q *Queries) PossibleBankTransactionTwin(ctx context.Context, arg PossibleB
 	var found bool
 	err := row.Scan(&found)
 	return found, err
+}
+
+const resolveBankTransaction = `-- name: ResolveBankTransaction :one
+UPDATE cash.bank_transactions
+SET state        = 'resolved',
+    resolution   = $1,
+    resolved_by  = $2::uuid,
+    resolved_at  = $3::timestamptz,
+    resolve_note = $4,
+    version      = version + 1
+WHERE id = $5 AND state = 'review'
+RETURNING id, tenant_id, account_id, provider, provider_txn_id, amount, occurred_at, content, payer_account, payer_name, bank_ref, provider_code, transfer_code, attempt_id, order_id, payment_id, state, review_reason, resolution, resolved_by, resolved_at, resolve_note, source, created_at, version, twin_txn_id
+`
+
+type ResolveBankTransactionParams struct {
+	Resolution pgtype.Text
+	ResolvedBy uuid.UUID
+	Now        time.Time
+	Note       string
+	ID         uuid.UUID
+}
+
+// Đóng dòng đang ở Cần xử lý (đã khóa, đã kiểm version).
+func (q *Queries) ResolveBankTransaction(ctx context.Context, arg ResolveBankTransactionParams) (CashBankTransaction, error) {
+	row := q.db.QueryRow(ctx, resolveBankTransaction,
+		arg.Resolution,
+		arg.ResolvedBy,
+		arg.Now,
+		arg.Note,
+		arg.ID,
+	)
+	var i CashBankTransaction
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.AccountID,
+		&i.Provider,
+		&i.ProviderTxnID,
+		&i.Amount,
+		&i.OccurredAt,
+		&i.Content,
+		&i.PayerAccount,
+		&i.PayerName,
+		&i.BankRef,
+		&i.ProviderCode,
+		&i.TransferCode,
+		&i.AttemptID,
+		&i.OrderID,
+		&i.PaymentID,
+		&i.State,
+		&i.ReviewReason,
+		&i.Resolution,
+		&i.ResolvedBy,
+		&i.ResolvedAt,
+		&i.ResolveNote,
+		&i.Source,
+		&i.CreatedAt,
+		&i.Version,
+		&i.TwinTxnID,
+	)
+	return i, err
+}
+
+const setBankTransactionOrder = `-- name: SetBankTransactionOrder :one
+UPDATE cash.bank_transactions
+SET order_id      = $1::uuid,
+    payment_id    = $2::uuid,
+    attempt_id    = $3::uuid,
+    state         = $4,
+    review_reason = $5,
+    resolution    = $6::text,
+    resolved_by   = $7::uuid,
+    resolved_at   = $8::timestamptz,
+    version       = version + 1
+WHERE id = $9 AND state = 'review'
+RETURNING id, tenant_id, account_id, provider, provider_txn_id, amount, occurred_at, content, payer_account, payer_name, bank_ref, provider_code, transfer_code, attempt_id, order_id, payment_id, state, review_reason, resolution, resolved_by, resolved_at, resolve_note, source, created_at, version, twin_txn_id
+`
+
+type SetBankTransactionOrderParams struct {
+	OrderID      uuid.UUID
+	PaymentID    uuid.UUID
+	AttemptID    pgtype.UUID
+	State        string
+	ReviewReason pgtype.Text
+	Resolution   pgtype.Text
+	ResolvedBy   pgtype.UUID
+	ResolvedAt   pgtype.Timestamptz
+	ID           uuid.UUID
+}
+
+// Gắn dòng không khớp vào đơn sau khi đã ghi phiếu thu (đã khóa, đã kiểm version). state resolved thì resolution là attached;
+// còn lệch thì ở lại Cần xử lý với lý do mới.
+func (q *Queries) SetBankTransactionOrder(ctx context.Context, arg SetBankTransactionOrderParams) (CashBankTransaction, error) {
+	row := q.db.QueryRow(ctx, setBankTransactionOrder,
+		arg.OrderID,
+		arg.PaymentID,
+		arg.AttemptID,
+		arg.State,
+		arg.ReviewReason,
+		arg.Resolution,
+		arg.ResolvedBy,
+		arg.ResolvedAt,
+		arg.ID,
+	)
+	var i CashBankTransaction
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.AccountID,
+		&i.Provider,
+		&i.ProviderTxnID,
+		&i.Amount,
+		&i.OccurredAt,
+		&i.Content,
+		&i.PayerAccount,
+		&i.PayerName,
+		&i.BankRef,
+		&i.ProviderCode,
+		&i.TransferCode,
+		&i.AttemptID,
+		&i.OrderID,
+		&i.PaymentID,
+		&i.State,
+		&i.ReviewReason,
+		&i.Resolution,
+		&i.ResolvedBy,
+		&i.ResolvedAt,
+		&i.ResolveNote,
+		&i.Source,
+		&i.CreatedAt,
+		&i.Version,
+		&i.TwinTxnID,
+	)
+	return i, err
 }
 
 const setBankTransactionTwin = `-- name: SetBankTransactionTwin :one
@@ -267,8 +747,9 @@ SET transfer_code = $1::text,
     order_id      = $3::uuid,
     payment_id    = $4::uuid,
     state         = $5,
-    review_reason = $6::text
-WHERE id = $7
+    review_reason = $6::text,
+    version       = version + CASE WHEN $7::boolean THEN 1 ELSE 0 END
+WHERE id = $8
 RETURNING id, tenant_id, account_id, provider, provider_txn_id, amount, occurred_at, content, payer_account, payer_name, bank_ref, provider_code, transfer_code, attempt_id, order_id, payment_id, state, review_reason, resolution, resolved_by, resolved_at, resolve_note, source, created_at, version, twin_txn_id
 `
 
@@ -279,10 +760,12 @@ type SetBankTransactionVerdictParams struct {
 	PaymentID    pgtype.UUID
 	State        string
 	ReviewReason pgtype.Text
+	Bump         bool
 	ID           uuid.UUID
 }
 
-// Kết quả quyết của giao dịch vừa chèn trong cùng transaction (không tăng version: chưa ai thấy bản trước).
+// Kết quả quyết của giao dịch. Vừa chèn trong cùng transaction thì không tăng version (chưa ai thấy bản trước); dòng đã có
+// người thấy (dòng bị giữ vì nghi trùng nay được ghi tiền) thì bump = true, để lệnh xử lý tay đang mở nhận 409.
 func (q *Queries) SetBankTransactionVerdict(ctx context.Context, arg SetBankTransactionVerdictParams) (CashBankTransaction, error) {
 	row := q.db.QueryRow(ctx, setBankTransactionVerdict,
 		arg.TransferCode,
@@ -291,6 +774,7 @@ func (q *Queries) SetBankTransactionVerdict(ctx context.Context, arg SetBankTran
 		arg.PaymentID,
 		arg.State,
 		arg.ReviewReason,
+		arg.Bump,
 		arg.ID,
 	)
 	var i CashBankTransaction

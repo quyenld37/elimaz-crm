@@ -1,17 +1,18 @@
 // Lượt chuyển khoản QR trong khối Thu người nhận của chi tiết đơn (plan việc 2): mã, số tiền, hạn, tình trạng; đơn web đang
-// chờ thì có Chuyển sang COD. Kiểm tra lại còn khóa tới khi máy chủ gọi được SePay (TT-6).
+// chờ thì có Chuyển sang COD và Kiểm tra lại (máy chủ hỏi SePay ngay cho đơn này).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Copy, HandCoins, Link2, Lock, TriangleAlert } from "lucide-react";
+import { Copy, HandCoins, Link2, Lock, RefreshCw, TriangleAlert } from "lucide-react";
 import { Link } from "react-router";
 import { toast } from "sonner";
-import { switchOrderToCod, type Order, type PaymentAttempt } from "../../api";
+import { recheckOrderPayment, switchOrderToCod, type Order, type PaymentAttempt } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { useNow } from "../../app/useNow";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { Spinner } from "@/components/ui/spinner";
 import { copyCode } from "../../shared/copyCode";
 import {
   LockedItems,
@@ -35,7 +36,7 @@ import type { MenuItem } from "../don/orderMenu";
 import { useOrderAttempt } from "./attemptData";
 import { isJustReceived, isLiveLink, leftText } from "./attemptRules";
 import { Line } from "./PayLine";
-import { PAY_DEMO, listBankTransactions } from "./pendingApi";
+import { listBankTransactions } from "./txnApi";
 import { reviewLink } from "./reviewRules";
 import { TXN_TOPIC } from "./txnRules";
 
@@ -56,7 +57,7 @@ function ReviewNote({ o }: { o: Order }) {
   const today = vnToday(new Date(useNow()));
   const q = useQuery({
     queryKey: queryKey(TXN_TOPIC, "order", o.id),
-    enabled: PAY_DEMO && can(PERM.paymentRecord),
+    enabled: can(PERM.paymentRecord),
     queryFn: () => listBankTransactions({ tab: "review", orderCode: o.code }),
   });
   const mine = q.data?.items.filter((t) => t.orderId === o.id) ?? [];
@@ -146,12 +147,26 @@ function Waiting({ o, a }: { o: Order; a: PaymentAttempt }) {
   const [asking, setAsking] = useState(false);
   const reload = () => void qc.invalidateQueries({ queryKey: queryKey(ORDER_TOPIC) });
   const edit = o.readOnly !== true && can(PERM.orderUpdate);
+  const recheck = useWriteAction((key, b: { orderId: string }) =>
+    unwrap(recheckOrderPayment({ path: { id: b.orderId }, headers: { "Idempotency-Key": key } })),
+  );
+  const ask = async () => {
+    const r = await recheck.run({ orderId: o.id });
+    if (!r.ok) {
+      failToast(`Chưa kiểm tra được đơn ${o.code}`, r.error);
+      return;
+    }
+    if (r.data.added > 0) toast.success(`Đã thấy tiền về cho đơn ${o.code}`);
+    else toast.info("Chưa thấy khách chuyển khoản", { description: "Ngân hàng chưa báo giao dịch nào theo mã này." });
+    reload();
+    void qc.invalidateQueries({ queryKey: queryKey(TXN_TOPIC) });
+  };
   return (
     <>
       {edit && (
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" className={BTN} disabled>
-            <Lock /> Kiểm tra lại
+          <Button variant="outline" className={BTN} disabled={recheck.pending} onClick={() => void ask()}>
+            {recheck.pending ? <Spinner /> : <RefreshCw />} Kiểm tra lại
           </Button>
           {a.origin === "web_checkout" && (
             <Button
@@ -164,9 +179,6 @@ function Waiting({ o, a }: { o: Order; a: PaymentAttempt }) {
               <HandCoins /> Chuyển sang COD
             </Button>
           )}
-          <span className="basis-full text-xs text-muted-foreground">
-            Kiểm tra lại: CRM chưa gọi được SePay, sẽ làm sau.
-          </span>
         </div>
       )}
       <LockedItems items={["Gia hạn thanh toán"]} />

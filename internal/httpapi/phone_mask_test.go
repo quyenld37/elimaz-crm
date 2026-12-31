@@ -345,6 +345,8 @@ func otherSearch() map[string]string {
 		"getInventoryStock": product, "getInventoryStockTotals": product, "getInventoryMovements": product,
 		"listCoupons": promo, "listPromotionPrograms": promo, "listWebCampaigns": promo, "listCampaignTargets": promo,
 		"listSuppliers":            "tìm nhà cung cấp",
+		"listBankTransactions":     "tìm theo mã giao dịch, nội dung chuyển khoản; nội dung đó hiện nguyên trên màn",
+		"countBankTransactions":    "cùng ô tìm với listBankTransactions",
 		"listInvoiceNames":         "tìm tên xuất hóa đơn",
 		"listInvoiceVariants":      product,
 		"listAdminUnits":           "tìm tỉnh, xã",

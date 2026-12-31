@@ -134,8 +134,16 @@ func (e *FallbackImportExistsError) Error() string {
 // Is cho errors.Is(err, ErrFallbackImportExists).
 func (e *FallbackImportExistsError) Is(target error) bool { return target == ErrFallbackImportExists }
 
-// OutOfStockError là chi tiết của ErrOutOfStock: dòng đầu tiên (theo thứ tự khóa) không đủ hàng.
+// OutOfStockError là chi tiết của ErrOutOfStock: dòng đầu tiên (theo thứ tự khóa) không đủ hàng. Short: đủ danh sách món
+// thiếu, kể cả dòng đầu; chỉ lần mở lại đơn (Reopen) điền, đường khác để nil.
 type OutOfStockError struct {
+	VariantID uuid.UUID
+	Available int32
+	Short     []ShortItem
+}
+
+// ShortItem là một món không đủ hàng và số còn có thể bán.
+type ShortItem struct {
 	VariantID uuid.UUID
 	Available int32
 }

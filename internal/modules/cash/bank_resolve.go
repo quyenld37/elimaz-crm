@@ -1,0 +1,374 @@
+package cash
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"elimaz.com.vn/crm/internal/modules/cash/internal/store"
+	"elimaz.com.vn/crm/internal/modules/order"
+	"elimaz.com.vn/crm/internal/platform/logging"
+	"elimaz.com.vn/crm/internal/platform/realtime"
+)
+
+// Xử lý tay giao dịch ở tab Cần xử lý (plan thanh-toan-truc-tuyen-may-chu, TT-7). Mọi lệnh theo một thứ tự khóa: khóa tư vấn
+// theo (tài khoản, số tiền) như Ingest, rồi đơn (ADR-46 nhóm 7), lượt, cuối cùng mới tới dòng giao dịch; dưới khóa kiểm lại
+// version, tình trạng, đơn và phiếu thu của dòng. Dòng bị giữ vì nghi trùng có thể vừa được Ingest tự ghi tiền: nhờ khóa tư vấn
+// hai đường đi lần lượt, nhờ kiểm lại mà không ghi tiền hai lần. Ghi chú của nhân viên có thể chứa tên, số tài khoản khách:
+// chỉ nằm ở resolve_note, không vào log, audit.
+
+// Cách đóng một giao dịch (CHECK resolution, migration 0908, 0911).
+const (
+	ResolutionAttached        = "attached"
+	ResolutionOrderRestored   = "order_restored"
+	ResolutionRefundOpened    = "refund_opened"
+	ResolutionRefundedByHand  = "refunded_manually"
+	ResolutionNotOrderMoney   = "not_order_money"
+	ResolutionWaitingMore     = "waiting_more"
+	ResolutionToCOD           = "to_cod"
+	ResolutionRefunded        = "refunded"     // khoản hoàn của đơn đã được ghi trả từ trước
+	ResolutionDuplicate       = "duplicate"    // dòng nghi trùng đúng là khoản trùng
+	ResolutionAcknowledged    = "acknowledged" // trả theo mã cũ, nhân viên đã xem
+	resolveNoteMin            = 5
+	resolveNoteMax            = 300
+	noteRefundedBefore        = "đã hoàn trước đó"
+	resolutionsNeedingNoteMsg = "ghi chú xử lý giao dịch từ 5 đến 300 ký tự"
+)
+
+// Lỗi của lệnh xử lý giao dịch.
+var (
+	// ErrBankTxnNotFound: giao dịch không có hay của shop khác.
+	ErrBankTxnNotFound = errors.New("cash: không có giao dịch ngân hàng")
+	// ErrBankTxnChanged: giao dịch đã đổi từ lúc người bấm đọc (người khác xử lý, hay hệ thống vừa tự ghi tiền).
+	ErrBankTxnChanged = errors.New("cash: giao dịch ngân hàng vừa đổi")
+	// ErrBankTxnState: giao dịch không ở Cần xử lý, hay lý do của nó không làm được việc này.
+	ErrBankTxnState = errors.New("cash: giao dịch không làm được việc này")
+	// ErrOrderAlreadyPaid: đơn đã trả đủ, không gắn thêm giao dịch.
+	ErrOrderAlreadyPaid = errors.New("cash: đơn đã trả đủ")
+	// ErrRefundNotOpen: đơn của giao dịch chưa có khoản phải hoàn đang mở (bộ tính chạy sau vài giây: thử lại được).
+	ErrRefundNotOpen = errors.New("cash: đơn chưa có khoản phải hoàn đang mở")
+)
+
+// BankTxnRef là giao dịch và version người bấm đã đọc.
+type BankTxnRef struct {
+	ID      uuid.UUID
+	Version int64
+}
+
+// peekTxn đọc giao dịch id không khóa; không có → ErrBankTxnNotFound.
+func peekTxn(ctx context.Context, q *store.Queries, id uuid.UUID) (store.CashBankTransaction, error) {
+	r, err := q.GetBankTransaction(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return r, ErrBankTxnNotFound
+	}
+	if err != nil {
+		return r, fmt.Errorf("đọc giao dịch ngân hàng: %w", err)
+	}
+	return r, nil
+}
+
+// lockReviewTxn khóa giao dịch seen (bản vừa đọc không khóa) cho một lệnh xử lý tay: khóa tư vấn, đơn orderID (uuid.Nil: đơn
+// của giao dịch; giao dịch chưa có đơn thì không khóa đơn nào), rồi dòng giao dịch. Trả dòng dưới khóa và ảnh chụp đơn (nil:
+// không có đơn). Dòng khác version, đổi đơn hay phiếu thu từ lúc đọc → ErrBankTxnChanged; không ở Cần xử lý hay lý do không
+// thuộc reasons → ErrBankTxnState; đơn không có → ErrOrderNotFound.
+func lockReviewTxn(ctx context.Context, tx pgx.Tx, q *store.Queries, seen store.CashBankTransaction, version int64, orderID uuid.UUID,
+	reasons ...string,
+) (store.CashBankTransaction, *order.Snapshot, error) {
+	if err := q.LockBankTxnMatch(ctx, store.LockBankTxnMatchParams{AccountID: seen.AccountID, Amount: seen.Amount}); err != nil {
+		return seen, nil, fmt.Errorf("khóa ghép giao dịch ngân hàng: %w", err)
+	}
+	if orderID == uuid.Nil && seen.OrderID.Valid {
+		orderID = seen.OrderID.Bytes
+	}
+	var snap *order.Snapshot
+	if orderID != uuid.Nil {
+		sn, err := lockPaymentOrder(ctx, tx, orderID)
+		if err != nil {
+			return seen, nil, err
+		}
+		snap = &sn
+	}
+	cur, err := q.LockBankTransaction(ctx, seen.ID)
+	if err != nil {
+		return seen, nil, fmt.Errorf("khóa giao dịch ngân hàng: %w", err)
+	}
+	switch {
+	case cur.Version != version || cur.OrderID != seen.OrderID || cur.PaymentID != seen.PaymentID:
+		return cur, nil, ErrBankTxnChanged
+	case cur.State != TxnReview || !slices.Contains(reasons, cur.ReviewReason.String):
+		return cur, nil, fmt.Errorf("%w: %s/%s", ErrBankTxnState, cur.State, cur.ReviewReason.String)
+	}
+	return cur, snap, nil
+}
+
+// closeTxn đóng giao dịch id đang khóa với cách đóng resolution, người đóng a, rồi báo màn hình.
+func (s *Service) closeTxn(ctx context.Context, tx pgx.Tx, q *store.Queries, tenantID, id uuid.UUID, resolution, note string, a Actor,
+	now time.Time,
+) (BankTxnView, error) {
+	r, err := q.ResolveBankTransaction(ctx, store.ResolveBankTransactionParams{
+		Resolution: pgtype.Text{String: resolution, Valid: true}, ResolvedBy: a.ID, Now: now, Note: note, ID: id,
+	})
+	if err != nil {
+		return BankTxnView{}, fmt.Errorf("đóng giao dịch ngân hàng: %w", err)
+	}
+	return bankTxnView(r), s.signalTxn(ctx, tx, tenantID, id)
+}
+
+func (s *Service) signalTxn(ctx context.Context, tx pgx.Tx, tenantID, id uuid.UUID) error {
+	return s.publish(ctx, tx, realtime.Signal{
+		TenantID: tenantID, Topic: SignalBankTxnChanged, Requires: permPaymentRecord,
+		Entity: realtime.Entity{Type: entityBankTxn, ID: id.String()},
+	})
+}
+
+// incomingOf dựng lại giao dịch báo có từ dòng r đã ghi, để đi lại bảng Decide.
+func incomingOf(r store.CashBankTransaction) Incoming {
+	return Incoming{
+		ProviderTxnID: r.ProviderTxnID, Amount: r.Amount, OccurredAt: r.OccurredAt.UTC(), Content: logging.Text(r.Content),
+		BankRef: r.BankRef,
+	}
+}
+
+// placeTxn ghi kết quả gắn tay giao dịch cur vào đơn orderID (phiếu thu payment, lượt attemptID hay uuid.Nil) theo v: khớp
+// thì đóng với ResolutionAttached và tên người làm, còn lệch thì ở lại Cần xử lý với lý do mới.
+func (s *Service) placeTxn(ctx context.Context, tx pgx.Tx, q *store.Queries, tenantID uuid.UUID, cur store.CashBankTransaction,
+	orderID, attemptID, payment uuid.UUID, v Verdict, a Actor, now time.Time,
+) (BankTxnView, error) {
+	set := store.SetBankTransactionOrderParams{
+		OrderID: orderID, PaymentID: payment, AttemptID: pgtype.UUID{Bytes: attemptID, Valid: attemptID != uuid.Nil},
+		State: TxnReview, ReviewReason: pgtype.Text{String: v.Reason, Valid: true}, ID: cur.ID,
+	}
+	if v.State == TxnMatched {
+		set.State, set.ReviewReason = TxnResolved, cur.ReviewReason
+		set.Resolution = pgtype.Text{String: ResolutionAttached, Valid: true}
+		set.ResolvedBy = pgtype.UUID{Bytes: a.ID, Valid: true}
+		set.ResolvedAt = pgtype.Timestamptz{Time: now, Valid: true}
+	}
+	r, err := q.SetBankTransactionOrder(ctx, set)
+	if err != nil {
+		return BankTxnView{}, fmt.Errorf("ghi đơn của giao dịch ngân hàng: %w", err)
+	}
+	return bankTxnView(r), s.signalTxn(ctx, tx, tenantID, cur.ID)
+}
+
+// AttachBankTxn gắn giao dịch không khớp ref vào đơn orderID trong tx (WriteTx của tenantID), người làm a: ghi phiếu thu của
+// hệ thống rồi đi lại bảng Decide với đơn đó (đủ → đóng; thiếu, thừa, đơn đã hủy, đã gửi hãng → ở lại Cần xử lý với lý do
+// mới, tiền vẫn ghi như lúc tự khớp). Lỗi: ErrBankTxnNotFound, ErrBankTxnChanged, ErrBankTxnState (không phải dòng không
+// khớp), ErrOrderNotFound (không có, hay ngoài giới hạn xem đơn của người gọi), ErrPaymentNotAllowed (đơn trả hàng), ErrOrderAlreadyPaid.
+func (s *Service) AttachBankTxn(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, ref BankTxnRef, orderID uuid.UUID, a Actor) (BankTxnView, error) {
+	q, now := store.New(tx), s.d.Now().UTC()
+	seen, err := peekTxn(ctx, q, ref.ID)
+	if err != nil {
+		return BankTxnView{}, err
+	}
+	if visible, err := q.OrderVisibleToCaller(ctx, orderID); err != nil {
+		return BankTxnView{}, fmt.Errorf("xét giới hạn xem đơn: %w", err)
+	} else if !visible {
+		return BankTxnView{}, ErrOrderNotFound
+	}
+	cur, snap, err := lockReviewTxn(ctx, tx, q, seen, ref.Version, orderID, ReviewUnmatched)
+	if err != nil {
+		return BankTxnView{}, err
+	}
+	if snap.OrderType == order.OrderTypeCustomerReturn {
+		return BankTxnView{}, fmt.Errorf("%w: đơn trả hàng", ErrPaymentNotAllowed)
+	}
+	sums, err := q.OrderTotals(ctx, orderID)
+	if err != nil {
+		return BankTxnView{}, fmt.Errorf("đọc tổng phiếu của đơn: %w", err)
+	}
+	if sums.Paid >= snap.GrandTotal {
+		return BankTxnView{}, ErrOrderAlreadyPaid
+	}
+	payment, v, err := s.receive(ctx, tx, q, tenantID, orderID, uuid.Nil, incomingOf(cur), cur.Provider+":"+cur.ProviderTxnID, now)
+	if err != nil {
+		return BankTxnView{}, err
+	}
+	return s.placeTxn(ctx, tx, q, tenantID, cur, orderID, uuid.Nil, payment, v, a, now)
+}
+
+// RecordHeldBankTxn ghi tiền của dòng bị giữ vì nghi trùng ref vào đơn (nhân viên đã đối chiếu sao kê: đây là khoản riêng),
+// theo đúng bảng Decide như lúc tiền vừa về. Mã chuyển khoản không tra ra lượt nào → dòng thành "không khớp đơn nào", không
+// ghi tiền. Dòng vừa được Ingest tự ghi tiền (đường kia báo đúng nó) → ErrBankTxnChanged, không ghi lần hai. Lỗi khác:
+// ErrBankTxnNotFound, ErrBankTxnState.
+func (s *Service) RecordHeldBankTxn(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, ref BankTxnRef, a Actor) (BankTxnView, error) {
+	q, now := store.New(tx), s.d.Now().UTC()
+	seen, err := peekTxn(ctx, q, ref.ID)
+	if err != nil {
+		return BankTxnView{}, err
+	}
+	var orderID, attemptID uuid.UUID
+	if seen.TransferCode.Valid {
+		at, err := q.AttemptByTransferCode(ctx, seen.TransferCode.String)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return BankTxnView{}, fmt.Errorf("tìm lượt thanh toán theo mã: %w", err)
+		}
+		if err == nil {
+			orderID, attemptID = at.OrderID, at.ID
+		}
+	}
+	cur, _, err := lockReviewTxn(ctx, tx, q, seen, ref.Version, orderID, ReviewPossibleDuplicate)
+	if err != nil {
+		return BankTxnView{}, err
+	}
+	if cur.PaymentID.Valid { // CHECK của bảng đã chặn; giữ để không bao giờ ghi lần hai
+		return BankTxnView{}, ErrBankTxnChanged
+	}
+	if orderID == uuid.Nil {
+		r, err := q.SetBankTransactionVerdict(ctx, store.SetBankTransactionVerdictParams{
+			ID: cur.ID, TransferCode: cur.TransferCode, State: TxnReview, ReviewReason: pgtype.Text{String: ReviewUnmatched, Valid: true}, Bump: true,
+		})
+		if err != nil {
+			return BankTxnView{}, fmt.Errorf("ghi kết quả của giao dịch ngân hàng: %w", err)
+		}
+		return bankTxnView(r), s.signalTxn(ctx, tx, tenantID, cur.ID)
+	}
+	payment, v, err := s.receive(ctx, tx, q, tenantID, orderID, attemptID, incomingOf(cur), cur.Provider+":"+cur.ProviderTxnID, now)
+	if err != nil {
+		return BankTxnView{}, err
+	}
+	return s.placeTxn(ctx, tx, q, tenantID, cur, orderID, attemptID, payment, v, a, now)
+}
+
+// resolveRule là lý do Cần xử lý mà một cách đóng nhận, và có bắt buộc ghi chú không.
+type resolveRule struct {
+	reasons []string
+	note    bool
+}
+
+func resolveRules() map[string]resolveRule {
+	return map[string]resolveRule{
+		ResolutionRefundOpened:   {reasons: []string{ReviewOrderCancelled, ReviewOrderShipped, ReviewOverpaid, ReviewUnderpaid}},
+		ResolutionRefundedByHand: {reasons: []string{ReviewUnmatched}, note: true},
+		ResolutionNotOrderMoney:  {reasons: []string{ReviewUnmatched}, note: true},
+		ResolutionWaitingMore:    {reasons: []string{ReviewUnderpaid}},
+		ResolutionDuplicate:      {reasons: []string{ReviewPossibleDuplicate}},
+		ResolutionAcknowledged:   {reasons: []string{ReviewOldCode}},
+	}
+}
+
+// ResolveBankTxn đóng giao dịch ref đang ở Cần xử lý với cách đóng resolution, người làm a, không ghi thêm tiền:
+//   - refund_opened (đơn đã hủy, đã gửi hãng, chuyển thừa, chuyển thiếu): đơn phải có khoản phải hoàn đang mở; không có mà
+//     khoản hoàn đã được ghi trả sau lúc giao dịch tới thì chỉ đóng giao dịch với ResolutionRefunded (chủ shop 30/12/2026);
+//     không có gì → ErrRefundNotOpen.
+//   - refunded_manually, not_order_money (chỉ dòng không khớp): bắt buộc ghi chú 5 đến 300 ký tự → ErrReasonRequired.
+//   - waiting_more (chỉ chuyển thiếu, đơn chưa hủy); duplicate (chỉ dòng nghi trùng: không ghi tiền); acknowledged (chỉ dòng trả
+//     theo mã cũ: tiền đã nằm trong đơn).
+//
+// Lỗi khác: ErrInvalidInput (cách đóng lạ), ErrBankTxnNotFound, ErrBankTxnChanged, ErrBankTxnState.
+func (s *Service) ResolveBankTxn(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, ref BankTxnRef, resolution, note string, a Actor) (BankTxnView, error) {
+	rule, ok := resolveRules()[resolution]
+	if !ok {
+		return BankTxnView{}, fmt.Errorf("%w: cách đóng giao dịch %q", ErrInvalidInput, resolution)
+	}
+	note = strings.TrimSpace(note)
+	if n := utf8.RuneCountInString(note); rule.note && (n < resolveNoteMin || n > resolveNoteMax) {
+		return BankTxnView{}, fmt.Errorf("%w: %s", ErrReasonRequired, resolutionsNeedingNoteMsg)
+	}
+	if !rule.note {
+		note = ""
+	}
+	q, now := store.New(tx), s.d.Now().UTC()
+	seen, err := peekTxn(ctx, q, ref.ID)
+	if err != nil {
+		return BankTxnView{}, err
+	}
+	cur, snap, err := lockReviewTxn(ctx, tx, q, seen, ref.Version, uuid.Nil, rule.reasons...)
+	if err != nil {
+		return BankTxnView{}, err
+	}
+	switch resolution {
+	case ResolutionWaitingMore:
+		if snap == nil || snap.Status == order.StatusCancelled {
+			return BankTxnView{}, fmt.Errorf("%w: đơn đã hủy, không còn chờ chuyển thêm", ErrBankTxnState)
+		}
+	case ResolutionRefundOpened:
+		if snap == nil {
+			return BankTxnView{}, fmt.Errorf("%w: giao dịch chưa có đơn", ErrBankTxnState)
+		}
+		st, err := q.OrderRefundState(ctx, store.OrderRefundStateParams{Since: cur.CreatedAt, OrderID: snap.ID})
+		if err != nil {
+			return BankTxnView{}, fmt.Errorf("đọc khoản phải hoàn của đơn: %w", err)
+		}
+		switch {
+		case st.HasOpen:
+		case st.PaidSince:
+			resolution, note = ResolutionRefunded, noteRefundedBefore
+		default:
+			return BankTxnView{}, ErrRefundNotOpen
+		}
+	}
+	return s.closeTxn(ctx, tx, q, tenantID, cur.ID, resolution, note, a, now)
+}
+
+// ConvertBankTxnToCOD đóng giao dịch chuyển thiếu ref bằng cách thu phần còn lại khi giao: lượt đang chờ của đơn bị hủy (mã QR
+// thôi nhận tiền), đơn hết chờ chuyển khoản, thu hộ là phần còn phải thu (đã tính lúc tiền về). Lỗi: ErrBankTxnNotFound,
+// ErrBankTxnChanged, ErrBankTxnState (không phải chuyển thiếu, đơn đã hủy), ErrCODLockedByShipment.
+func (s *Service) ConvertBankTxnToCOD(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, ref BankTxnRef, a Actor) (BankTxnView, error) {
+	q, now := store.New(tx), s.d.Now().UTC()
+	seen, err := peekTxn(ctx, q, ref.ID)
+	if err != nil {
+		return BankTxnView{}, err
+	}
+	cur, snap, err := lockReviewTxn(ctx, tx, q, seen, ref.Version, uuid.Nil, ReviewUnderpaid)
+	switch {
+	case err != nil:
+		return BankTxnView{}, err
+	case snap == nil || snap.Status == order.StatusCancelled:
+		return BankTxnView{}, fmt.Errorf("%w: đơn đã hủy", ErrBankTxnState)
+	case snap.CurrentShipmentID != nil:
+		return BankTxnView{}, ErrCODLockedByShipment
+	}
+	pending, found, err := lockPending(ctx, q, snap.ID)
+	if err != nil {
+		return BankTxnView{}, err
+	}
+	if found {
+		if err := closeAttempts(ctx, q, AttemptCancelled, now, pending.ID); err != nil {
+			return BankTxnView{}, err
+		}
+	}
+	if snap.Status == order.StatusNew && snap.PendingReason == order.PendingAwaitingPayment {
+		// ClearPending tự báo màn hình.
+		if _, err := s.orderWriter().ClearPending(ctx, tx, snap.SellerID, snap.ID, snap.Version, orderActor(tenantID, a), now); err != nil {
+			return BankTxnView{}, fmt.Errorf("gỡ chờ chuyển khoản của đơn: %w", err)
+		}
+	} else if err := s.signalOrder(ctx, tx, tenantID, snap.ID); err != nil {
+		return BankTxnView{}, err
+	}
+	return s.closeTxn(ctx, tx, q, tenantID, cur.ID, ResolutionToCOD, "", a, now)
+}
+
+// RestoreOrderFromBankTxn khôi phục đơn đã hủy của giao dịch ref (tiền về sau khi đơn hủy, hay chuyển thiếu rồi đơn quá hạn)
+// bằng ReopenOrder: đơn về Đã xác nhận, giữ lại hàng, khoản phải hoàn do hủy được khép, tiền đã nhận gắn vào đơn, phần còn
+// thiếu thành thu hộ. Mã giảm giá của đơn giữ nguyên, không kiểm lại, không trừ thêm lượt (chủ shop 30/12/2026). Trả giao dịch
+// đã đóng và đơn sau khôi phục. Lỗi: ErrBankTxnNotFound, ErrBankTxnChanged, ErrBankTxnState (lý do khác, đơn không còn ở đã
+// hủy), và lỗi của order.Writer.Reopen (*order.OutOfStockError kể đủ món thiếu, order.ErrAddressIncomplete…).
+func (s *Service) RestoreOrderFromBankTxn(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, ref BankTxnRef, a Actor) (BankTxnView, order.Order, error) {
+	q, now := store.New(tx), s.d.Now().UTC()
+	seen, err := peekTxn(ctx, q, ref.ID)
+	if err != nil {
+		return BankTxnView{}, order.Order{}, err
+	}
+	cur, snap, err := lockReviewTxn(ctx, tx, q, seen, ref.Version, uuid.Nil, ReviewOrderCancelled, ReviewUnderpaid)
+	switch {
+	case err != nil:
+		return BankTxnView{}, order.Order{}, err
+	case snap == nil || snap.Status != order.StatusCancelled:
+		return BankTxnView{}, order.Order{}, fmt.Errorf("%w: đơn không ở đã hủy", ErrBankTxnState)
+	}
+	o, err := s.ReopenOrder(ctx, tx, snap.SellerID, snap.ID, order.ReopenInput{Version: snap.Version, KeepCoupon: true}, orderActor(tenantID, a))
+	if err != nil {
+		return BankTxnView{}, order.Order{}, err
+	}
+	v, err := s.closeTxn(ctx, tx, q, tenantID, cur.ID, ResolutionOrderRestored, "", a, now)
+	return v, o, err
+}

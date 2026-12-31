@@ -24,7 +24,7 @@ import {
 import { failToast } from "../don/orderActions";
 import { ORDER_TOPIC, useOrder } from "../don/orderData";
 import { OrderBrief } from "../don/OrderBrief";
-import type { BankTxn } from "./pendingApi";
+import type { BankTxn } from "./txnApi";
 import { reviewErrorText } from "./reviewRules";
 import { TXN_TOPIC } from "./txnRules";
 

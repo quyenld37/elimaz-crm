@@ -1,12 +1,24 @@
 // Luật của tab Cần xử lý (docs/plan/thanh-toan-truc-tuyen.md, việc 5): lý do nào có nút nào, bấm xong tiền của đơn ra sao,
-// câu của lỗi. Mã lỗi chưa có trong openapi.yaml nên câu nằm ở đây, chưa vào ERROR_MESSAGES.
+// câu của lỗi theo ngữ cảnh của hộp.
 import type { Order, OrderItem } from "../../api";
 import { ApiError, errorMessage } from "../../app/errors";
 import { PERM, allowed, isConflict, vnToday, writePeriod, type Need } from "../../shared/khung";
-import type { BankTxn, Resolution, ReviewReason } from "./pendingApi";
+import type { BankTxn, Resolution, ReviewReason } from "./txnApi";
 import { TXN_PATH } from "./txnRules";
 
-export type ReviewAct = "restore" | "refund" | "wait" | "cod" | "cancel" | "excess" | "attach" | "byHand" | "notOrder";
+export type ReviewAct =
+  | "restore"
+  | "refund"
+  | "wait"
+  | "cod"
+  | "cancel"
+  | "excess"
+  | "attach"
+  | "byHand"
+  | "notOrder"
+  | "ack"
+  | "duplicate"
+  | "separate";
 
 interface Action {
   act: ReviewAct;
@@ -33,6 +45,13 @@ const ACTIONS: Readonly<Record<ReviewReason, readonly Action[]>> = {
     { act: "notOrder", text: "Không phải tiền đơn hàng" },
   ],
   order_shipped: [REFUND],
+  // Trả theo mã cũ: tiền đã nằm trong đơn, dòng chỉ để báo.
+  old_code: [{ act: "ack", text: "Đã xem, đóng dòng" }],
+  // Nghi trùng: tiền CHƯA ghi vào đơn nào, nhân viên đối chiếu sao kê rồi chọn.
+  possible_duplicate: [
+    { act: "duplicate", text: "Là khoản trùng, bỏ qua" },
+    { act: "separate", text: "Là khoản riêng, ghi vào đơn" },
+  ],
 };
 
 /** Nút của một dòng; rỗng: đã xử lý hoặc người xem không có quyền ghi tiền. */

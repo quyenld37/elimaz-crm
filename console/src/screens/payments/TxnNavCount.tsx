@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { queryKey } from "../../app/queryClient";
 import { NavCount } from "../../shell/NavCount";
-import { countBankTransactions } from "./pendingApi";
+import { countBankTransactions } from "./txnApi";
 import { TXN_TOPIC } from "./txnRules";
 
 export function TxnNavCount() {

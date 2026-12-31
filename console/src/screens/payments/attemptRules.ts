@@ -49,15 +49,20 @@ export function payMark(
   return { note: `Chờ chuyển khoản${left}`, hold: "Chờ khách chuyển khoản" };
 }
 
-/** Dấu của đơn đầy đủ: biết cả lượt đã trả. Link của đơn nhân viên lên không giữ đơn lại. */
+/**
+ * Dấu của đơn đầy đủ: biết cả lượt đã trả. Link của đơn nhân viên lên không giữ đơn lại. Số ghi ở dòng "Đã chuyển khoản" là
+ * tổng tiền chuyển khoản đơn thật sự đã nhận (khách trả làm nhiều lần, trả thừa), không phải số của lượt.
+ */
 export function attemptMark(
-  o: { label?: OrderLabel | undefined },
+  o: { label?: OrderLabel | undefined; prepaid?: { bankTransfer: number } | undefined },
   a: PaymentAttempt | null,
   clientNow: number,
   clientAtFetch: number,
 ): PayMark {
   const mark = payMark(o, a?.status === "pending" ? a : undefined, clientNow, clientAtFetch);
-  return a?.status === "paid" ? { ...mark, note: `Đã chuyển khoản ${formatMoney(a.amount)}` } : mark;
+  if (a?.status !== "paid") return mark;
+  const received = o.prepaid?.bankTransfer ?? 0;
+  return { ...mark, note: `Đã chuyển khoản ${formatMoney(received > 0 ? received : a.amount)}` };
 }
 
 /** Tiền chuyển khoản do Hệ thống ghi (phiếu không có người ghi): form đơn không cho gõ thấp hơn. */

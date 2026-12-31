@@ -3,12 +3,15 @@ import type { RefundObligation } from "../../api";
 
 export type DebtStatus = RefundObligation["status"];
 
-/** Vì sao shop phải hoàn, nói theo việc đã xảy ra với đơn. */
+/**
+ * Vì sao shop phải hoàn, nói theo nguồn của khoản. order_excess gồm mọi ca tiền khách đã trả nhiều hơn số đơn cần thu: chuyển
+ * thừa, chuyển khoản sau khi đơn đã gửi hãng (thu hộ giữ nguyên), đơn giảm tiền, giao hỏng.
+ */
 export const DEBT_REASON: Record<RefundObligation["source"], string> = {
   order_cancel: "Đơn đã hủy, khách đã trả trước",
   customer_return: "Khách trả hàng",
   exchange: "Đổi hàng, còn dư tiền món cũ",
-  order_excess: "Đơn giảm tiền hoặc giao hỏng, khách đã trả trước",
+  order_excess: "Khách đã trả nhiều hơn số tiền đơn cần thu",
   partial_delivery: "Giao một phần",
 };
 

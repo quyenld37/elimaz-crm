@@ -13,7 +13,7 @@ import { INPUT, Money, PopupError, Suggest, formatDate, formatMoney, useDebounce
 import { cn } from "cn";
 import { ORDER_TOPIC, useOrder } from "../don/orderData";
 import { Line } from "./PayLine";
-import { attachBankTransaction } from "./pendingApi";
+import { attachBankTransaction } from "./txnApi";
 import { attachOutcome, moneyAfter } from "./reviewRules";
 import { reasonText } from "./txnRules";
 import { OrderPart, TxnPopup, useTxnWrite, type JobProps } from "./TxnPopup";

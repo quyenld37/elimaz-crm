@@ -101,7 +101,7 @@ describe("checkText", () => {
       "Khóa đúng nhưng SePay không có tài khoản ngân hàng này",
     );
     expect(checkText(account({ lastCheckResult: "sepay_unavailable" }))).toBe(
-      "Chưa kiểm được với SePay (mã sepay_unavailable)",
+      "Chưa gọi được SePay, bấm Kiểm tra kết nối lại sau ít phút",
     );
   });
 });

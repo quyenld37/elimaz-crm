@@ -4464,6 +4464,32 @@ func (s *AssignableUserList) SetItems(val []AssignableUser) {
 
 func (*AssignableUserList) listAssignableUsersRes() {}
 
+// Ref: #/components/schemas/AttachBankTransactionRequest
+type AttachBankTransactionRequest struct {
+	OrderId uuid.UUID `json:"orderId"`
+	Version int64     `json:"version"`
+}
+
+// GetOrderId returns the value of OrderId.
+func (s *AttachBankTransactionRequest) GetOrderId() uuid.UUID {
+	return s.OrderId
+}
+
+// GetVersion returns the value of Version.
+func (s *AttachBankTransactionRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// SetOrderId sets the value of OrderId.
+func (s *AttachBankTransactionRequest) SetOrderId(val uuid.UUID) {
+	s.OrderId = val
+}
+
+// SetVersion sets the value of Version.
+func (s *AttachBankTransactionRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
 // Ref: #/components/schemas/AttachProductImageRequest
 type AttachProductImageRequest struct {
 	ProductVersion int64     `json:"productVersion"`
@@ -7685,6 +7711,720 @@ func (s *BankSyncResult) SetSkipped(val int32) {
 
 func (*BankSyncResult) pullBankTransactionsRes() {}
 func (*BankSyncResult) recheckOrderPaymentRes()  {}
+
+// Một dòng của màn Xác nhận thanh toán; lượt đang chờ khách chuyển có state
+// waiting, id là mã lượt (TT-7).
+// Ref: #/components/schemas/BankTransaction
+type BankTransaction struct {
+	ID        uuid.UUID `json:"id"`
+	OrderId   OptUUID   `json:"orderId"`
+	OrderCode OptString `json:"orderCode"`
+	// Dữ liệu cá nhân.
+	PayerName OptString `json:"payerName"`
+	// Dữ liệu cá nhân.
+	PayerAccount  OptString `json:"payerAccount"`
+	ProviderTxnId OptString `json:"providerTxnId"`
+	// Giờ tiền về; lượt đang chờ thì vắng.
+	OccurredAt OptDateTime `json:"occurredAt"`
+	// Nội dung chuyển khoản, dữ liệu cá nhân.
+	Content      OptString                      `json:"content"`
+	Amount       Money                          `json:"amount"`
+	Expected     OptMoney                       `json:"expected"`
+	State        BankTransactionState           `json:"state"`
+	ReviewReason OptBankTransactionReviewReason `json:"reviewReason"`
+	// Đơn của dòng đang ở đã hủy (chuyển thiếu rồi quá hạn: đổi sang Khôi phục
+	// đơn).
+	OrderCancelled OptBool                      `json:"orderCancelled"`
+	Resolution     OptBankTransactionResolution `json:"resolution"`
+	// Tên nhân viên đã xử lý; hệ thống tự khớp thì vắng.
+	ConfirmedBy OptString `json:"confirmedBy"`
+	// Hạn của lượt đang chờ.
+	ExpiresAt OptDateTime `json:"expiresAt"`
+	Version   int64       `json:"version"`
+}
+
+// GetID returns the value of ID.
+func (s *BankTransaction) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetOrderId returns the value of OrderId.
+func (s *BankTransaction) GetOrderId() OptUUID {
+	return s.OrderId
+}
+
+// GetOrderCode returns the value of OrderCode.
+func (s *BankTransaction) GetOrderCode() OptString {
+	return s.OrderCode
+}
+
+// GetPayerName returns the value of PayerName.
+func (s *BankTransaction) GetPayerName() OptString {
+	return s.PayerName
+}
+
+// GetPayerAccount returns the value of PayerAccount.
+func (s *BankTransaction) GetPayerAccount() OptString {
+	return s.PayerAccount
+}
+
+// GetProviderTxnId returns the value of ProviderTxnId.
+func (s *BankTransaction) GetProviderTxnId() OptString {
+	return s.ProviderTxnId
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *BankTransaction) GetOccurredAt() OptDateTime {
+	return s.OccurredAt
+}
+
+// GetContent returns the value of Content.
+func (s *BankTransaction) GetContent() OptString {
+	return s.Content
+}
+
+// GetAmount returns the value of Amount.
+func (s *BankTransaction) GetAmount() Money {
+	return s.Amount
+}
+
+// GetExpected returns the value of Expected.
+func (s *BankTransaction) GetExpected() OptMoney {
+	return s.Expected
+}
+
+// GetState returns the value of State.
+func (s *BankTransaction) GetState() BankTransactionState {
+	return s.State
+}
+
+// GetReviewReason returns the value of ReviewReason.
+func (s *BankTransaction) GetReviewReason() OptBankTransactionReviewReason {
+	return s.ReviewReason
+}
+
+// GetOrderCancelled returns the value of OrderCancelled.
+func (s *BankTransaction) GetOrderCancelled() OptBool {
+	return s.OrderCancelled
+}
+
+// GetResolution returns the value of Resolution.
+func (s *BankTransaction) GetResolution() OptBankTransactionResolution {
+	return s.Resolution
+}
+
+// GetConfirmedBy returns the value of ConfirmedBy.
+func (s *BankTransaction) GetConfirmedBy() OptString {
+	return s.ConfirmedBy
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *BankTransaction) GetExpiresAt() OptDateTime {
+	return s.ExpiresAt
+}
+
+// GetVersion returns the value of Version.
+func (s *BankTransaction) GetVersion() int64 {
+	return s.Version
+}
+
+// SetID sets the value of ID.
+func (s *BankTransaction) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetOrderId sets the value of OrderId.
+func (s *BankTransaction) SetOrderId(val OptUUID) {
+	s.OrderId = val
+}
+
+// SetOrderCode sets the value of OrderCode.
+func (s *BankTransaction) SetOrderCode(val OptString) {
+	s.OrderCode = val
+}
+
+// SetPayerName sets the value of PayerName.
+func (s *BankTransaction) SetPayerName(val OptString) {
+	s.PayerName = val
+}
+
+// SetPayerAccount sets the value of PayerAccount.
+func (s *BankTransaction) SetPayerAccount(val OptString) {
+	s.PayerAccount = val
+}
+
+// SetProviderTxnId sets the value of ProviderTxnId.
+func (s *BankTransaction) SetProviderTxnId(val OptString) {
+	s.ProviderTxnId = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *BankTransaction) SetOccurredAt(val OptDateTime) {
+	s.OccurredAt = val
+}
+
+// SetContent sets the value of Content.
+func (s *BankTransaction) SetContent(val OptString) {
+	s.Content = val
+}
+
+// SetAmount sets the value of Amount.
+func (s *BankTransaction) SetAmount(val Money) {
+	s.Amount = val
+}
+
+// SetExpected sets the value of Expected.
+func (s *BankTransaction) SetExpected(val OptMoney) {
+	s.Expected = val
+}
+
+// SetState sets the value of State.
+func (s *BankTransaction) SetState(val BankTransactionState) {
+	s.State = val
+}
+
+// SetReviewReason sets the value of ReviewReason.
+func (s *BankTransaction) SetReviewReason(val OptBankTransactionReviewReason) {
+	s.ReviewReason = val
+}
+
+// SetOrderCancelled sets the value of OrderCancelled.
+func (s *BankTransaction) SetOrderCancelled(val OptBool) {
+	s.OrderCancelled = val
+}
+
+// SetResolution sets the value of Resolution.
+func (s *BankTransaction) SetResolution(val OptBankTransactionResolution) {
+	s.Resolution = val
+}
+
+// SetConfirmedBy sets the value of ConfirmedBy.
+func (s *BankTransaction) SetConfirmedBy(val OptString) {
+	s.ConfirmedBy = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *BankTransaction) SetExpiresAt(val OptDateTime) {
+	s.ExpiresAt = val
+}
+
+// SetVersion sets the value of Version.
+func (s *BankTransaction) SetVersion(val int64) {
+	s.Version = val
+}
+
+func (*BankTransaction) attachBankTransactionRes()       {}
+func (*BankTransaction) convertRemainderToCODRes()       {}
+func (*BankTransaction) recordBankTransactionRes()       {}
+func (*BankTransaction) resolveBankTransactionRes()      {}
+func (*BankTransaction) restoreOrderFromTransactionRes() {}
+
+// Ref: #/components/schemas/BankTransactionCounts
+type BankTransactionCounts struct {
+	All     int64 `json:"all"`
+	Waiting int64 `json:"waiting"`
+	Paid    int64 `json:"paid"`
+	Review  int64 `json:"review"`
+}
+
+// GetAll returns the value of All.
+func (s *BankTransactionCounts) GetAll() int64 {
+	return s.All
+}
+
+// GetWaiting returns the value of Waiting.
+func (s *BankTransactionCounts) GetWaiting() int64 {
+	return s.Waiting
+}
+
+// GetPaid returns the value of Paid.
+func (s *BankTransactionCounts) GetPaid() int64 {
+	return s.Paid
+}
+
+// GetReview returns the value of Review.
+func (s *BankTransactionCounts) GetReview() int64 {
+	return s.Review
+}
+
+// SetAll sets the value of All.
+func (s *BankTransactionCounts) SetAll(val int64) {
+	s.All = val
+}
+
+// SetWaiting sets the value of Waiting.
+func (s *BankTransactionCounts) SetWaiting(val int64) {
+	s.Waiting = val
+}
+
+// SetPaid sets the value of Paid.
+func (s *BankTransactionCounts) SetPaid(val int64) {
+	s.Paid = val
+}
+
+// SetReview sets the value of Review.
+func (s *BankTransactionCounts) SetReview(val int64) {
+	s.Review = val
+}
+
+func (*BankTransactionCounts) countBankTransactionsRes() {}
+
+// Ref: #/components/schemas/BankTransactionExport
+type BankTransactionExport struct {
+	Filename string `json:"filename"`
+	Rows     int32  `json:"rows"`
+	Csv      string `json:"csv"`
+}
+
+// GetFilename returns the value of Filename.
+func (s *BankTransactionExport) GetFilename() string {
+	return s.Filename
+}
+
+// GetRows returns the value of Rows.
+func (s *BankTransactionExport) GetRows() int32 {
+	return s.Rows
+}
+
+// GetCsv returns the value of Csv.
+func (s *BankTransactionExport) GetCsv() string {
+	return s.Csv
+}
+
+// SetFilename sets the value of Filename.
+func (s *BankTransactionExport) SetFilename(val string) {
+	s.Filename = val
+}
+
+// SetRows sets the value of Rows.
+func (s *BankTransactionExport) SetRows(val int32) {
+	s.Rows = val
+}
+
+// SetCsv sets the value of Csv.
+func (s *BankTransactionExport) SetCsv(val string) {
+	s.Csv = val
+}
+
+func (*BankTransactionExport) exportBankTransactionsRes() {}
+
+// Ref: #/components/schemas/BankTransactionExportRequest
+type BankTransactionExportRequest struct {
+	Tab        OptBankTransactionExportRequestTab `json:"tab"`
+	From       OptDate                            `json:"from"`
+	To         OptDate                            `json:"to"`
+	AmountFrom OptMoney                           `json:"amountFrom"`
+	AmountTo   OptMoney                           `json:"amountTo"`
+	Q          OptString                          `json:"q"`
+	OrderCode  OptString                          `json:"orderCode"`
+	Account    OptString                          `json:"account"`
+}
+
+// GetTab returns the value of Tab.
+func (s *BankTransactionExportRequest) GetTab() OptBankTransactionExportRequestTab {
+	return s.Tab
+}
+
+// GetFrom returns the value of From.
+func (s *BankTransactionExportRequest) GetFrom() OptDate {
+	return s.From
+}
+
+// GetTo returns the value of To.
+func (s *BankTransactionExportRequest) GetTo() OptDate {
+	return s.To
+}
+
+// GetAmountFrom returns the value of AmountFrom.
+func (s *BankTransactionExportRequest) GetAmountFrom() OptMoney {
+	return s.AmountFrom
+}
+
+// GetAmountTo returns the value of AmountTo.
+func (s *BankTransactionExportRequest) GetAmountTo() OptMoney {
+	return s.AmountTo
+}
+
+// GetQ returns the value of Q.
+func (s *BankTransactionExportRequest) GetQ() OptString {
+	return s.Q
+}
+
+// GetOrderCode returns the value of OrderCode.
+func (s *BankTransactionExportRequest) GetOrderCode() OptString {
+	return s.OrderCode
+}
+
+// GetAccount returns the value of Account.
+func (s *BankTransactionExportRequest) GetAccount() OptString {
+	return s.Account
+}
+
+// SetTab sets the value of Tab.
+func (s *BankTransactionExportRequest) SetTab(val OptBankTransactionExportRequestTab) {
+	s.Tab = val
+}
+
+// SetFrom sets the value of From.
+func (s *BankTransactionExportRequest) SetFrom(val OptDate) {
+	s.From = val
+}
+
+// SetTo sets the value of To.
+func (s *BankTransactionExportRequest) SetTo(val OptDate) {
+	s.To = val
+}
+
+// SetAmountFrom sets the value of AmountFrom.
+func (s *BankTransactionExportRequest) SetAmountFrom(val OptMoney) {
+	s.AmountFrom = val
+}
+
+// SetAmountTo sets the value of AmountTo.
+func (s *BankTransactionExportRequest) SetAmountTo(val OptMoney) {
+	s.AmountTo = val
+}
+
+// SetQ sets the value of Q.
+func (s *BankTransactionExportRequest) SetQ(val OptString) {
+	s.Q = val
+}
+
+// SetOrderCode sets the value of OrderCode.
+func (s *BankTransactionExportRequest) SetOrderCode(val OptString) {
+	s.OrderCode = val
+}
+
+// SetAccount sets the value of Account.
+func (s *BankTransactionExportRequest) SetAccount(val OptString) {
+	s.Account = val
+}
+
+type BankTransactionExportRequestTab string
+
+const (
+	BankTransactionExportRequestTabAll     BankTransactionExportRequestTab = "all"
+	BankTransactionExportRequestTabWaiting BankTransactionExportRequestTab = "waiting"
+	BankTransactionExportRequestTabPaid    BankTransactionExportRequestTab = "paid"
+	BankTransactionExportRequestTabReview  BankTransactionExportRequestTab = "review"
+)
+
+// AllValues returns all BankTransactionExportRequestTab values.
+func (BankTransactionExportRequestTab) AllValues() []BankTransactionExportRequestTab {
+	return []BankTransactionExportRequestTab{
+		BankTransactionExportRequestTabAll,
+		BankTransactionExportRequestTabWaiting,
+		BankTransactionExportRequestTabPaid,
+		BankTransactionExportRequestTabReview,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s BankTransactionExportRequestTab) MarshalText() ([]byte, error) {
+	switch s {
+	case BankTransactionExportRequestTabAll:
+		return []byte(s), nil
+	case BankTransactionExportRequestTabWaiting:
+		return []byte(s), nil
+	case BankTransactionExportRequestTabPaid:
+		return []byte(s), nil
+	case BankTransactionExportRequestTabReview:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *BankTransactionExportRequestTab) UnmarshalText(data []byte) error {
+	switch BankTransactionExportRequestTab(data) {
+	case BankTransactionExportRequestTabAll:
+		*s = BankTransactionExportRequestTabAll
+		return nil
+	case BankTransactionExportRequestTabWaiting:
+		*s = BankTransactionExportRequestTabWaiting
+		return nil
+	case BankTransactionExportRequestTabPaid:
+		*s = BankTransactionExportRequestTabPaid
+		return nil
+	case BankTransactionExportRequestTabReview:
+		*s = BankTransactionExportRequestTabReview
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/BankTransactionPage
+type BankTransactionPage struct {
+	Items      []BankTransaction `json:"items"`
+	NextCursor OptString         `json:"nextCursor"`
+}
+
+// GetItems returns the value of Items.
+func (s *BankTransactionPage) GetItems() []BankTransaction {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *BankTransactionPage) GetNextCursor() OptString {
+	return s.NextCursor
+}
+
+// SetItems sets the value of Items.
+func (s *BankTransactionPage) SetItems(val []BankTransaction) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *BankTransactionPage) SetNextCursor(val OptString) {
+	s.NextCursor = val
+}
+
+func (*BankTransactionPage) listBankTransactionsRes() {}
+
+type BankTransactionResolution string
+
+const (
+	BankTransactionResolutionAttached         BankTransactionResolution = "attached"
+	BankTransactionResolutionOrderRestored    BankTransactionResolution = "order_restored"
+	BankTransactionResolutionRefundOpened     BankTransactionResolution = "refund_opened"
+	BankTransactionResolutionRefundedManually BankTransactionResolution = "refunded_manually"
+	BankTransactionResolutionNotOrderMoney    BankTransactionResolution = "not_order_money"
+	BankTransactionResolutionWaitingMore      BankTransactionResolution = "waiting_more"
+	BankTransactionResolutionToCod            BankTransactionResolution = "to_cod"
+	BankTransactionResolutionRefunded         BankTransactionResolution = "refunded"
+	BankTransactionResolutionDuplicate        BankTransactionResolution = "duplicate"
+	BankTransactionResolutionAcknowledged     BankTransactionResolution = "acknowledged"
+)
+
+// AllValues returns all BankTransactionResolution values.
+func (BankTransactionResolution) AllValues() []BankTransactionResolution {
+	return []BankTransactionResolution{
+		BankTransactionResolutionAttached,
+		BankTransactionResolutionOrderRestored,
+		BankTransactionResolutionRefundOpened,
+		BankTransactionResolutionRefundedManually,
+		BankTransactionResolutionNotOrderMoney,
+		BankTransactionResolutionWaitingMore,
+		BankTransactionResolutionToCod,
+		BankTransactionResolutionRefunded,
+		BankTransactionResolutionDuplicate,
+		BankTransactionResolutionAcknowledged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s BankTransactionResolution) MarshalText() ([]byte, error) {
+	switch s {
+	case BankTransactionResolutionAttached:
+		return []byte(s), nil
+	case BankTransactionResolutionOrderRestored:
+		return []byte(s), nil
+	case BankTransactionResolutionRefundOpened:
+		return []byte(s), nil
+	case BankTransactionResolutionRefundedManually:
+		return []byte(s), nil
+	case BankTransactionResolutionNotOrderMoney:
+		return []byte(s), nil
+	case BankTransactionResolutionWaitingMore:
+		return []byte(s), nil
+	case BankTransactionResolutionToCod:
+		return []byte(s), nil
+	case BankTransactionResolutionRefunded:
+		return []byte(s), nil
+	case BankTransactionResolutionDuplicate:
+		return []byte(s), nil
+	case BankTransactionResolutionAcknowledged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *BankTransactionResolution) UnmarshalText(data []byte) error {
+	switch BankTransactionResolution(data) {
+	case BankTransactionResolutionAttached:
+		*s = BankTransactionResolutionAttached
+		return nil
+	case BankTransactionResolutionOrderRestored:
+		*s = BankTransactionResolutionOrderRestored
+		return nil
+	case BankTransactionResolutionRefundOpened:
+		*s = BankTransactionResolutionRefundOpened
+		return nil
+	case BankTransactionResolutionRefundedManually:
+		*s = BankTransactionResolutionRefundedManually
+		return nil
+	case BankTransactionResolutionNotOrderMoney:
+		*s = BankTransactionResolutionNotOrderMoney
+		return nil
+	case BankTransactionResolutionWaitingMore:
+		*s = BankTransactionResolutionWaitingMore
+		return nil
+	case BankTransactionResolutionToCod:
+		*s = BankTransactionResolutionToCod
+		return nil
+	case BankTransactionResolutionRefunded:
+		*s = BankTransactionResolutionRefunded
+		return nil
+	case BankTransactionResolutionDuplicate:
+		*s = BankTransactionResolutionDuplicate
+		return nil
+	case BankTransactionResolutionAcknowledged:
+		*s = BankTransactionResolutionAcknowledged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type BankTransactionReviewReason string
+
+const (
+	BankTransactionReviewReasonOrderCancelled    BankTransactionReviewReason = "order_cancelled"
+	BankTransactionReviewReasonOrderShipped      BankTransactionReviewReason = "order_shipped"
+	BankTransactionReviewReasonUnderpaid         BankTransactionReviewReason = "underpaid"
+	BankTransactionReviewReasonOverpaid          BankTransactionReviewReason = "overpaid"
+	BankTransactionReviewReasonUnmatched         BankTransactionReviewReason = "unmatched"
+	BankTransactionReviewReasonOldCode           BankTransactionReviewReason = "old_code"
+	BankTransactionReviewReasonPossibleDuplicate BankTransactionReviewReason = "possible_duplicate"
+)
+
+// AllValues returns all BankTransactionReviewReason values.
+func (BankTransactionReviewReason) AllValues() []BankTransactionReviewReason {
+	return []BankTransactionReviewReason{
+		BankTransactionReviewReasonOrderCancelled,
+		BankTransactionReviewReasonOrderShipped,
+		BankTransactionReviewReasonUnderpaid,
+		BankTransactionReviewReasonOverpaid,
+		BankTransactionReviewReasonUnmatched,
+		BankTransactionReviewReasonOldCode,
+		BankTransactionReviewReasonPossibleDuplicate,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s BankTransactionReviewReason) MarshalText() ([]byte, error) {
+	switch s {
+	case BankTransactionReviewReasonOrderCancelled:
+		return []byte(s), nil
+	case BankTransactionReviewReasonOrderShipped:
+		return []byte(s), nil
+	case BankTransactionReviewReasonUnderpaid:
+		return []byte(s), nil
+	case BankTransactionReviewReasonOverpaid:
+		return []byte(s), nil
+	case BankTransactionReviewReasonUnmatched:
+		return []byte(s), nil
+	case BankTransactionReviewReasonOldCode:
+		return []byte(s), nil
+	case BankTransactionReviewReasonPossibleDuplicate:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *BankTransactionReviewReason) UnmarshalText(data []byte) error {
+	switch BankTransactionReviewReason(data) {
+	case BankTransactionReviewReasonOrderCancelled:
+		*s = BankTransactionReviewReasonOrderCancelled
+		return nil
+	case BankTransactionReviewReasonOrderShipped:
+		*s = BankTransactionReviewReasonOrderShipped
+		return nil
+	case BankTransactionReviewReasonUnderpaid:
+		*s = BankTransactionReviewReasonUnderpaid
+		return nil
+	case BankTransactionReviewReasonOverpaid:
+		*s = BankTransactionReviewReasonOverpaid
+		return nil
+	case BankTransactionReviewReasonUnmatched:
+		*s = BankTransactionReviewReasonUnmatched
+		return nil
+	case BankTransactionReviewReasonOldCode:
+		*s = BankTransactionReviewReasonOldCode
+		return nil
+	case BankTransactionReviewReasonPossibleDuplicate:
+		*s = BankTransactionReviewReasonPossibleDuplicate
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type BankTransactionState string
+
+const (
+	BankTransactionStateWaiting  BankTransactionState = "waiting"
+	BankTransactionStateMatched  BankTransactionState = "matched"
+	BankTransactionStateReview   BankTransactionState = "review"
+	BankTransactionStateResolved BankTransactionState = "resolved"
+)
+
+// AllValues returns all BankTransactionState values.
+func (BankTransactionState) AllValues() []BankTransactionState {
+	return []BankTransactionState{
+		BankTransactionStateWaiting,
+		BankTransactionStateMatched,
+		BankTransactionStateReview,
+		BankTransactionStateResolved,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s BankTransactionState) MarshalText() ([]byte, error) {
+	switch s {
+	case BankTransactionStateWaiting:
+		return []byte(s), nil
+	case BankTransactionStateMatched:
+		return []byte(s), nil
+	case BankTransactionStateReview:
+		return []byte(s), nil
+	case BankTransactionStateResolved:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *BankTransactionState) UnmarshalText(data []byte) error {
+	switch BankTransactionState(data) {
+	case BankTransactionStateWaiting:
+		*s = BankTransactionStateWaiting
+		return nil
+	case BankTransactionStateMatched:
+		*s = BankTransactionStateMatched
+		return nil
+	case BankTransactionStateReview:
+		*s = BankTransactionStateReview
+		return nil
+	case BankTransactionStateResolved:
+		*s = BankTransactionStateResolved
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/BankTransactionVersion
+type BankTransactionVersion struct {
+	Version int64 `json:"version"`
+}
+
+// GetVersion returns the value of Version.
+func (s *BankTransactionVersion) GetVersion() int64 {
+	return s.Version
+}
+
+// SetVersion sets the value of Version.
+func (s *BankTransactionVersion) SetVersion(val int64) {
+	s.Version = val
+}
 
 // Ref: #/components/schemas/BannerPreview
 type BannerPreview struct {
@@ -28092,6 +28832,9 @@ type Error struct {
 	// Chỉ có ở insufficient_stock, out_of_stock, stock_short — biến thể đầu tiên không
 	// đủ hàng.
 	VariantId OptUUID `json:"variantId"`
+	// Chỉ có ở out_of_stock của lần khôi phục, mở lại đơn — đủ danh sách món
+	// thiếu, kể cả món ở variantId (TT-7).
+	Items []ErrorItemsItem `json:"items"`
 	// Chỉ có ở insufficient_stock — số còn làm được của biến thể đó (xuất hàng
 	// lỗi là số hàng lỗi, không quá phần trên kệ); ở out_of_stock — số có thể bán
 	// hiện tại; ở stock_short — tồn thực còn cho dòng giữ hàng bị chặn (kiểm kho
@@ -28186,6 +28929,11 @@ func (s *Error) GetRequestID() string {
 // GetVariantId returns the value of VariantId.
 func (s *Error) GetVariantId() OptUUID {
 	return s.VariantId
+}
+
+// GetItems returns the value of Items.
+func (s *Error) GetItems() []ErrorItemsItem {
+	return s.Items
 }
 
 // GetAvailable returns the value of Available.
@@ -28366,6 +29114,11 @@ func (s *Error) SetRequestID(val string) {
 // SetVariantId sets the value of VariantId.
 func (s *Error) SetVariantId(val OptUUID) {
 	s.VariantId = val
+}
+
+// SetItems sets the value of Items.
+func (s *Error) SetItems(val []ErrorItemsItem) {
+	s.Items = val
 }
 
 // SetAvailable sets the value of Available.
@@ -28589,6 +29342,31 @@ func (s *ErrorField) UnmarshalText(data []byte) error {
 	}
 }
 
+type ErrorItemsItem struct {
+	VariantId uuid.UUID `json:"variantId"`
+	Available int32     `json:"available"`
+}
+
+// GetVariantId returns the value of VariantId.
+func (s *ErrorItemsItem) GetVariantId() uuid.UUID {
+	return s.VariantId
+}
+
+// GetAvailable returns the value of Available.
+func (s *ErrorItemsItem) GetAvailable() int32 {
+	return s.Available
+}
+
+// SetVariantId sets the value of VariantId.
+func (s *ErrorItemsItem) SetVariantId(val uuid.UUID) {
+	s.VariantId = val
+}
+
+// SetAvailable sets the value of Available.
+func (s *ErrorItemsItem) SetAvailable(val int32) {
+	s.Available = val
+}
+
 // ErrorStatusCode wraps Error with StatusCode.
 type ErrorStatusCode struct {
 	StatusCode int
@@ -28640,6 +29418,7 @@ func (*ErrorStatusCode) archiveCategoryRes()                {}
 func (*ErrorStatusCode) archiveRoleRes()                    {}
 func (*ErrorStatusCode) assignCallbackTaskRes()             {}
 func (*ErrorStatusCode) assignConversationRes()             {}
+func (*ErrorStatusCode) attachBankTransactionRes()          {}
 func (*ErrorStatusCode) attachProductImageRes()             {}
 func (*ErrorStatusCode) cancelAffiliateChangeRequestRes()   {}
 func (*ErrorStatusCode) cancelAffiliatePayoutRunRes()       {}
@@ -28677,8 +29456,10 @@ func (*ErrorStatusCode) confirmCodStatementRes()            {}
 func (*ErrorStatusCode) confirmOrderRes()                   {}
 func (*ErrorStatusCode) connectFacebookPageRes()            {}
 func (*ErrorStatusCode) connectZaloOARes()                  {}
+func (*ErrorStatusCode) convertRemainderToCODRes()          {}
 func (*ErrorStatusCode) countAuditLogsRes()                 {}
 func (*ErrorStatusCode) countBalancesRes()                  {}
+func (*ErrorStatusCode) countBankTransactionsRes()          {}
 func (*ErrorStatusCode) countCareTasksRes()                 {}
 func (*ErrorStatusCode) countCodStatementsRes()             {}
 func (*ErrorStatusCode) countConversationsRes()             {}
@@ -28780,6 +29561,7 @@ func (*ErrorStatusCode) evaluateLaunchCheckpointRes()       {}
 func (*ErrorStatusCode) exchangeFacebookOAuthRes()          {}
 func (*ErrorStatusCode) exportAffiliateCommissionsRes()     {}
 func (*ErrorStatusCode) exportAffiliatePayoutRunRes()       {}
+func (*ErrorStatusCode) exportBankTransactionsRes()         {}
 func (*ErrorStatusCode) exportBirthdayCustomersRes()        {}
 func (*ErrorStatusCode) finishLaunchStepRes()               {}
 func (*ErrorStatusCode) flashSaleLiveRes()                  {}
@@ -28854,6 +29636,7 @@ func (*ErrorStatusCode) getOrderStatusMatrixRes()           {}
 func (*ErrorStatusCode) getOrderTimelineRes()               {}
 func (*ErrorStatusCode) getOriginalImageURLRes()            {}
 func (*ErrorStatusCode) getPageSettingsRes()                {}
+func (*ErrorStatusCode) getPaymentConnectionStatusRes()     {}
 func (*ErrorStatusCode) getPaymentSettingsRes()             {}
 func (*ErrorStatusCode) getPermissionMatrixRes()            {}
 func (*ErrorStatusCode) getPickingListRes()                 {}
@@ -28924,6 +29707,7 @@ func (*ErrorStatusCode) listAuditLogsRes()                  {}
 func (*ErrorStatusCode) listAutoDispatchChangesRes()        {}
 func (*ErrorStatusCode) listAutomationRulesRes()            {}
 func (*ErrorStatusCode) listBalancesRes()                   {}
+func (*ErrorStatusCode) listBankTransactionsRes()           {}
 func (*ErrorStatusCode) listBirthdayCustomersRes()          {}
 func (*ErrorStatusCode) listBirthdayTodoRes()               {}
 func (*ErrorStatusCode) listCallbackTaskCallsRes()          {}
@@ -29079,6 +29863,7 @@ func (*ErrorStatusCode) recalcCustomerLevelsRes()           {}
 func (*ErrorStatusCode) receiveReturnRes()                  {}
 func (*ErrorStatusCode) recheckOrderPaymentRes()            {}
 func (*ErrorStatusCode) recordAffiliatePayoutPaidRes()      {}
+func (*ErrorStatusCode) recordBankTransactionRes()          {}
 func (*ErrorStatusCode) recordCallbackOutcomeRes()          {}
 func (*ErrorStatusCode) recordCareResultRes()               {}
 func (*ErrorStatusCode) recordPartialDeliveryRes()          {}
@@ -29113,11 +29898,13 @@ func (*ErrorStatusCode) resetAutoDispatchBreakerRes()       {}
 func (*ErrorStatusCode) resetPermissionMatrixRes()          {}
 func (*ErrorStatusCode) resetStaffPasswordRes()             {}
 func (*ErrorStatusCode) resolveAddressChangeRes()           {}
+func (*ErrorStatusCode) resolveBankTransactionRes()         {}
 func (*ErrorStatusCode) resolveOrderDuplicateRes()          {}
 func (*ErrorStatusCode) resolveShipmentAnomalyRes()         {}
 func (*ErrorStatusCode) resolveShipmentCancelRes()          {}
 func (*ErrorStatusCode) resolveShipmentCreateRes()          {}
 func (*ErrorStatusCode) restoreCustomerRes()                {}
+func (*ErrorStatusCode) restoreOrderFromTransactionRes()    {}
 func (*ErrorStatusCode) restoreProductImageRes()            {}
 func (*ErrorStatusCode) restoreProductRes()                 {}
 func (*ErrorStatusCode) restoreSupplierRes()                {}
@@ -38957,6 +39744,61 @@ type ListAttributesOKApplicationJSON []Attribute
 
 func (*ListAttributesOKApplicationJSON) listAttributesRes() {}
 
+type ListBankTransactionsTab string
+
+const (
+	ListBankTransactionsTabAll     ListBankTransactionsTab = "all"
+	ListBankTransactionsTabWaiting ListBankTransactionsTab = "waiting"
+	ListBankTransactionsTabPaid    ListBankTransactionsTab = "paid"
+	ListBankTransactionsTabReview  ListBankTransactionsTab = "review"
+)
+
+// AllValues returns all ListBankTransactionsTab values.
+func (ListBankTransactionsTab) AllValues() []ListBankTransactionsTab {
+	return []ListBankTransactionsTab{
+		ListBankTransactionsTabAll,
+		ListBankTransactionsTabWaiting,
+		ListBankTransactionsTabPaid,
+		ListBankTransactionsTabReview,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListBankTransactionsTab) MarshalText() ([]byte, error) {
+	switch s {
+	case ListBankTransactionsTabAll:
+		return []byte(s), nil
+	case ListBankTransactionsTabWaiting:
+		return []byte(s), nil
+	case ListBankTransactionsTabPaid:
+		return []byte(s), nil
+	case ListBankTransactionsTabReview:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListBankTransactionsTab) UnmarshalText(data []byte) error {
+	switch ListBankTransactionsTab(data) {
+	case ListBankTransactionsTabAll:
+		*s = ListBankTransactionsTabAll
+		return nil
+	case ListBankTransactionsTabWaiting:
+		*s = ListBankTransactionsTabWaiting
+		return nil
+	case ListBankTransactionsTabPaid:
+		*s = ListBankTransactionsTabPaid
+		return nil
+	case ListBankTransactionsTabReview:
+		*s = ListBankTransactionsTabReview
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type ListCallbackTasksAssignee string
 
 const (
@@ -44630,6 +45472,144 @@ func (o OptBalanceStockFilter) Or(d BalanceStockFilter) BalanceStockFilter {
 	return d
 }
 
+// NewOptBankTransactionExportRequestTab returns new OptBankTransactionExportRequestTab with value set to v.
+func NewOptBankTransactionExportRequestTab(v BankTransactionExportRequestTab) OptBankTransactionExportRequestTab {
+	return OptBankTransactionExportRequestTab{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptBankTransactionExportRequestTab is optional BankTransactionExportRequestTab.
+type OptBankTransactionExportRequestTab struct {
+	Value BankTransactionExportRequestTab
+	Set   bool
+}
+
+// IsSet returns true if OptBankTransactionExportRequestTab was set.
+func (o OptBankTransactionExportRequestTab) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptBankTransactionExportRequestTab) Reset() {
+	var v BankTransactionExportRequestTab
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptBankTransactionExportRequestTab) SetTo(v BankTransactionExportRequestTab) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptBankTransactionExportRequestTab) Get() (v BankTransactionExportRequestTab, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptBankTransactionExportRequestTab) Or(d BankTransactionExportRequestTab) BankTransactionExportRequestTab {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptBankTransactionResolution returns new OptBankTransactionResolution with value set to v.
+func NewOptBankTransactionResolution(v BankTransactionResolution) OptBankTransactionResolution {
+	return OptBankTransactionResolution{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptBankTransactionResolution is optional BankTransactionResolution.
+type OptBankTransactionResolution struct {
+	Value BankTransactionResolution
+	Set   bool
+}
+
+// IsSet returns true if OptBankTransactionResolution was set.
+func (o OptBankTransactionResolution) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptBankTransactionResolution) Reset() {
+	var v BankTransactionResolution
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptBankTransactionResolution) SetTo(v BankTransactionResolution) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptBankTransactionResolution) Get() (v BankTransactionResolution, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptBankTransactionResolution) Or(d BankTransactionResolution) BankTransactionResolution {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptBankTransactionReviewReason returns new OptBankTransactionReviewReason with value set to v.
+func NewOptBankTransactionReviewReason(v BankTransactionReviewReason) OptBankTransactionReviewReason {
+	return OptBankTransactionReviewReason{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptBankTransactionReviewReason is optional BankTransactionReviewReason.
+type OptBankTransactionReviewReason struct {
+	Value BankTransactionReviewReason
+	Set   bool
+}
+
+// IsSet returns true if OptBankTransactionReviewReason was set.
+func (o OptBankTransactionReviewReason) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptBankTransactionReviewReason) Reset() {
+	var v BankTransactionReviewReason
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptBankTransactionReviewReason) SetTo(v BankTransactionReviewReason) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptBankTransactionReviewReason) Get() (v BankTransactionReviewReason, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptBankTransactionReviewReason) Or(d BankTransactionReviewReason) BankTransactionReviewReason {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptBarcode returns new OptBarcode with value set to v.
 func NewOptBarcode(v Barcode) OptBarcode {
 	return OptBarcode{
@@ -48580,6 +49560,52 @@ func (o OptListAgedReservationsState) Get() (v ListAgedReservationsState, ok boo
 
 // Or returns value if set, or given parameter if does not.
 func (o OptListAgedReservationsState) Or(d ListAgedReservationsState) ListAgedReservationsState {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListBankTransactionsTab returns new OptListBankTransactionsTab with value set to v.
+func NewOptListBankTransactionsTab(v ListBankTransactionsTab) OptListBankTransactionsTab {
+	return OptListBankTransactionsTab{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListBankTransactionsTab is optional ListBankTransactionsTab.
+type OptListBankTransactionsTab struct {
+	Value ListBankTransactionsTab
+	Set   bool
+}
+
+// IsSet returns true if OptListBankTransactionsTab was set.
+func (o OptListBankTransactionsTab) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListBankTransactionsTab) Reset() {
+	var v ListBankTransactionsTab
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListBankTransactionsTab) SetTo(v ListBankTransactionsTab) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListBankTransactionsTab) Get() (v ListBankTransactionsTab, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListBankTransactionsTab) Or(d ListBankTransactionsTab) ListBankTransactionsTab {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -62095,6 +63121,47 @@ func (s *PaymentAttemptStatus) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/PaymentConnectionStatus
+type PaymentConnectionStatus struct {
+	Connected bool `json:"connected"`
+	// Mất kết nối từ lần kiểm này.
+	Since OptDateTime `json:"since"`
+	// Lúc ghi giao dịch gần nhất.
+	LastTransactionAt OptDateTime `json:"lastTransactionAt"`
+}
+
+// GetConnected returns the value of Connected.
+func (s *PaymentConnectionStatus) GetConnected() bool {
+	return s.Connected
+}
+
+// GetSince returns the value of Since.
+func (s *PaymentConnectionStatus) GetSince() OptDateTime {
+	return s.Since
+}
+
+// GetLastTransactionAt returns the value of LastTransactionAt.
+func (s *PaymentConnectionStatus) GetLastTransactionAt() OptDateTime {
+	return s.LastTransactionAt
+}
+
+// SetConnected sets the value of Connected.
+func (s *PaymentConnectionStatus) SetConnected(val bool) {
+	s.Connected = val
+}
+
+// SetSince sets the value of Since.
+func (s *PaymentConnectionStatus) SetSince(val OptDateTime) {
+	s.Since = val
+}
+
+// SetLastTransactionAt sets the value of LastTransactionAt.
+func (s *PaymentConnectionStatus) SetLastTransactionAt(val OptDateTime) {
+	s.LastTransactionAt = val
+}
+
+func (*PaymentConnectionStatus) getPaymentConnectionStatusRes() {}
+
 type PaymentMethod string
 
 const (
@@ -72310,6 +73377,114 @@ func (s *ResolveAddressChangeRequestResult) UnmarshalText(data []byte) error {
 		return nil
 	case ResolveAddressChangeRequestResultRejected:
 		*s = ResolveAddressChangeRequestResultRejected
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/ResolveBankTransactionRequest
+type ResolveBankTransactionRequest struct {
+	Resolution ResolveBankTransactionRequestResolution `json:"resolution"`
+	// Bắt buộc với refunded_manually, not_order_money; có thể chứa dữ liệu cá nhân,
+	// không ghi log.
+	Note    OptString `json:"note"`
+	Version int64     `json:"version"`
+}
+
+// GetResolution returns the value of Resolution.
+func (s *ResolveBankTransactionRequest) GetResolution() ResolveBankTransactionRequestResolution {
+	return s.Resolution
+}
+
+// GetNote returns the value of Note.
+func (s *ResolveBankTransactionRequest) GetNote() OptString {
+	return s.Note
+}
+
+// GetVersion returns the value of Version.
+func (s *ResolveBankTransactionRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// SetResolution sets the value of Resolution.
+func (s *ResolveBankTransactionRequest) SetResolution(val ResolveBankTransactionRequestResolution) {
+	s.Resolution = val
+}
+
+// SetNote sets the value of Note.
+func (s *ResolveBankTransactionRequest) SetNote(val OptString) {
+	s.Note = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ResolveBankTransactionRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
+type ResolveBankTransactionRequestResolution string
+
+const (
+	ResolveBankTransactionRequestResolutionRefundOpened     ResolveBankTransactionRequestResolution = "refund_opened"
+	ResolveBankTransactionRequestResolutionRefundedManually ResolveBankTransactionRequestResolution = "refunded_manually"
+	ResolveBankTransactionRequestResolutionNotOrderMoney    ResolveBankTransactionRequestResolution = "not_order_money"
+	ResolveBankTransactionRequestResolutionWaitingMore      ResolveBankTransactionRequestResolution = "waiting_more"
+	ResolveBankTransactionRequestResolutionDuplicate        ResolveBankTransactionRequestResolution = "duplicate"
+	ResolveBankTransactionRequestResolutionAcknowledged     ResolveBankTransactionRequestResolution = "acknowledged"
+)
+
+// AllValues returns all ResolveBankTransactionRequestResolution values.
+func (ResolveBankTransactionRequestResolution) AllValues() []ResolveBankTransactionRequestResolution {
+	return []ResolveBankTransactionRequestResolution{
+		ResolveBankTransactionRequestResolutionRefundOpened,
+		ResolveBankTransactionRequestResolutionRefundedManually,
+		ResolveBankTransactionRequestResolutionNotOrderMoney,
+		ResolveBankTransactionRequestResolutionWaitingMore,
+		ResolveBankTransactionRequestResolutionDuplicate,
+		ResolveBankTransactionRequestResolutionAcknowledged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ResolveBankTransactionRequestResolution) MarshalText() ([]byte, error) {
+	switch s {
+	case ResolveBankTransactionRequestResolutionRefundOpened:
+		return []byte(s), nil
+	case ResolveBankTransactionRequestResolutionRefundedManually:
+		return []byte(s), nil
+	case ResolveBankTransactionRequestResolutionNotOrderMoney:
+		return []byte(s), nil
+	case ResolveBankTransactionRequestResolutionWaitingMore:
+		return []byte(s), nil
+	case ResolveBankTransactionRequestResolutionDuplicate:
+		return []byte(s), nil
+	case ResolveBankTransactionRequestResolutionAcknowledged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ResolveBankTransactionRequestResolution) UnmarshalText(data []byte) error {
+	switch ResolveBankTransactionRequestResolution(data) {
+	case ResolveBankTransactionRequestResolutionRefundOpened:
+		*s = ResolveBankTransactionRequestResolutionRefundOpened
+		return nil
+	case ResolveBankTransactionRequestResolutionRefundedManually:
+		*s = ResolveBankTransactionRequestResolutionRefundedManually
+		return nil
+	case ResolveBankTransactionRequestResolutionNotOrderMoney:
+		*s = ResolveBankTransactionRequestResolutionNotOrderMoney
+		return nil
+	case ResolveBankTransactionRequestResolutionWaitingMore:
+		*s = ResolveBankTransactionRequestResolutionWaitingMore
+		return nil
+	case ResolveBankTransactionRequestResolutionDuplicate:
+		*s = ResolveBankTransactionRequestResolutionDuplicate
+		return nil
+	case ResolveBankTransactionRequestResolutionAcknowledged:
+		*s = ResolveBankTransactionRequestResolutionAcknowledged
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

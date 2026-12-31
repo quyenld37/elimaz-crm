@@ -48,7 +48,7 @@ func (h *handler) CheckPaymentAccount(ctx context.Context, params gen.CheckPayme
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) RecheckOrderPayment(ctx context.Context, params gen.RecheckOrderPaymentParams) (gen.RecheckOrderPaymentRes, error) {
-	return h.bankSync(ctx, "hỏi lại thanh toán của đơn", "order.payment_recheck", "order", params.ID, nil,
+	return h.bankSync(ctx, "hỏi lại thanh toán của đơn", "order.payment_recheck", "", "order", params.ID, nil,
 		func(ctx context.Context, tenantID uuid.UUID) (cash.SyncResult, error) {
 			return h.d.Cash.RecheckOrder(ctx, tenantID, params.ID)
 		})
@@ -62,7 +62,8 @@ func (h *handler) PullBankTransactions(ctx context.Context, req *gen.PullBankTra
 	day := func(d time.Time) time.Time { return time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, vnZone()) }
 	from, to := day(req.From), day(req.To).AddDate(0, 0, 1).Add(-time.Second)
 	audit := map[string]any{"from": req.From.Format(time.DateOnly), "to": req.To.Format(time.DateOnly)}
-	return h.bankSync(ctx, "tải giao dịch ngân hàng", "cash.bank_transactions.pull", "cash.bank_transactions", uuid.Nil, audit,
+	return h.bankSync(ctx, "tải giao dịch ngân hàng", "cash.bank_transactions.pull", "cash.bank_transactions.pull_failed",
+		"cash.bank_transactions", uuid.Nil, audit,
 		func(ctx context.Context, tenantID uuid.UUID) (cash.SyncResult, error) {
 			return h.d.Cash.PullBank(ctx, tenantID, from, to)
 		})
@@ -70,8 +71,9 @@ func (h *handler) PullBankTransactions(ctx context.Context, req *gen.PullBankTra
 
 // bankSync chạy run (gọi nhà cung cấp, ghi giao dịch) ngoài transaction rồi ghi audit action và lưu câu trả lời trong WriteTx.
 // Lỗi nghiệp vụ của run (nhà cung cấp chưa gọi được, khoảng ngày sai, đơn không có lượt) là câu trả lời không lưu: gửi lại
-// cùng khóa thì hỏi lại. Route có mã đơn: xét phạm vi xem đơn trước khi gọi mạng.
-func (h *handler) bankSync(ctx context.Context, what, action, entityType string, entityID uuid.UUID, after map[string]any,
+// cùng khóa thì hỏi lại. Route có mã đơn: xét phạm vi xem đơn trước khi gọi mạng. failAction khác rỗng: run đã gọi nhà cung
+// cấp mà lỗi (có thể đã ghi được một phần giao dịch) thì ghi audit failAction trong transaction riêng, để biết ai đã bấm.
+func (h *handler) bankSync(ctx context.Context, what, action, failAction, entityType string, entityID uuid.UUID, after map[string]any,
 	run func(ctx context.Context, tenantID uuid.UUID) (cash.SyncResult, error),
 ) (*gen.BankSyncResult, error) {
 	u, ok := authUser(ctx)
@@ -86,24 +88,34 @@ func (h *handler) bankSync(ctx context.Context, what, action, entityType string,
 	if runErr != nil {
 		runErr = fmt.Errorf("xét phạm vi xem đơn trước khi hỏi nhà cung cấp: %w", runErr)
 	} else if res, runErr = run(ctx, u.TenantID); runErr != nil {
+		if failAction != "" && !errors.Is(runErr, cash.ErrPullRange) {
+			runErr = errors.Join(runErr, tenancy.WithTenant(ctx, h.d.DB, u.TenantID, func(tx pgx.Tx) error {
+				return h.audit(ctx, tx, u, failAction, entityType, entityID, nil, syncAudit(res, after))
+			}, db.TxAPI))
+		}
 		runErr = fmt.Errorf("%s: %w", what, runErr)
 	}
 	out, err := h.refusableWrite(ctx, http.StatusOK, isBankSyncRefusal, what, func(tx pgx.Tx, u identity.AuthUser) (any, error) {
 		if runErr != nil {
 			return nil, runErr
 		}
-		entry := map[string]any{"added": res.Added, "skipped": res.Skipped}
-		for k, v := range after {
-			entry[k] = v
-		}
 		// Số giao dịch không vượt int32: một lần hỏi tối đa 10.000 dòng (trần trang của lớp nối).
 		return &gen.BankSyncResult{Added: int32(res.Added), Skipped: int32(res.Skipped)}, //nolint:gosec // xem dòng trên
-			h.audit(ctx, tx, u, action, entityType, entityID, nil, entry)
+			h.audit(ctx, tx, u, action, entityType, entityID, nil, syncAudit(res, after))
 	})
 	if err != nil {
 		return nil, err
 	}
 	return out.(*gen.BankSyncResult), nil //nolint:forcetypeassert // change trên trả *gen.BankSyncResult
+}
+
+// syncAudit: số giao dịch đã ghi, đã bỏ qua và các ô của lệnh; không có khóa, số tài khoản, nội dung chuyển khoản.
+func syncAudit(res cash.SyncResult, extra map[string]any) map[string]any {
+	entry := map[string]any{"added": res.Added, "skipped": res.Skipped}
+	for k, v := range extra {
+		entry[k] = v
+	}
+	return entry
 }
 
 // isBankSyncRefusal: lỗi nghiệp vụ của lệnh hỏi nhà cung cấp, không lưu vào khóa chống trùng.

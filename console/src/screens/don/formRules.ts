@@ -135,6 +135,22 @@ export function formMoney(
 
 export const NO_PREPAID: OrderPrepaid = { deposit: 0, bankTransfer: 0 };
 
+/**
+ * Tiền khách đã trả trong khối Thu người nhận. Đơn có thể đã nhận nhiều hơn số trừ vào tiền thu (chuyển khoản sau khi gửi
+ * hãng thì thu hộ giữ nguyên; chuyển thừa): chỉ phần trừ thật (prepaidTotal) mới hiện thành dòng trừ, lấy đặt cọc trước rồi
+ * tới chuyển khoản; `extra` là phần đã nhận mà không trừ vào tiền thu, nằm ở khoản phải hoàn. `other`: tiền thu cách khác.
+ */
+export function prepaidShown(prepaidTotal: number, p: OrderPrepaid) {
+  const deposit = Math.min(p.deposit, prepaidTotal);
+  const bankTransfer = Math.min(p.bankTransfer, prepaidTotal - deposit);
+  return {
+    deposit,
+    bankTransfer,
+    other: prepaidTotal - deposit - bankTransfer,
+    extra: Math.max(0, p.deposit + p.bankTransfer - prepaidTotal),
+  };
+}
+
 export interface PrepaidCheck {
   /** Hai số tiền trong ô; null: có ô sai dạng. */
   value: OrderPrepaid | null;

@@ -261,6 +261,21 @@ func (UnimplementedHandler) AssignConversation(ctx context.Context, req *AssignC
 	return r, ht.ErrNotImplemented
 }
 
+// AttachBankTransaction implements attachBankTransaction operation.
+//
+// Chỉ cho dòng unmatched. Tiền được ghi vào lịch sử thanh toán của đơn; đủ thì
+// giao dịch đóng (resolution attached), còn thiếu, thừa, đơn đã hủy hay đã gửi
+// hãng thì ở lại Cần xử lý với lý do mới. Đơn đã trả đủ → 409
+// order_already_paid; đơn không có → 404; đơn trả hàng → 409 invalid_transition. version
+// là version của giao dịch người bấm đã đọc: giao dịch vừa đổi (người khác
+// xử lý, hệ thống vừa tự ghi tiền) → 409 version_conflict; giao dịch không ở Cần
+// xử lý hay lý do của nó không làm được việc này → 409 invalid_transition.
+//
+// POST /api/v1/bank-transactions/{id}/attach
+func (UnimplementedHandler) AttachBankTransaction(ctx context.Context, req *AttachBankTransactionRequest, params AttachBankTransactionParams) (r AttachBankTransactionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // AttachProductImage implements attachProductImage operation.
 //
 // Color (không bắt buộc) là một màu đang có của biến thể trong mẫu. Tệp chưa
@@ -635,6 +650,20 @@ func (UnimplementedHandler) ConnectZaloOA(ctx context.Context, req *ConnectZaloO
 	return r, ht.ErrNotImplemented
 }
 
+// ConvertRemainderToCOD implements convertRemainderToCOD operation.
+//
+// Chỉ cho dòng underpaid, đơn chưa hủy. Lượt đang chờ của đơn bị hủy, đơn
+// hết chờ chuyển khoản, thu hộ là phần còn phải thu. Đơn đã gửi hãng → 409
+// cod_locked_by_shipment. version là version của giao dịch người bấm đã đọc: giao
+// dịch vừa đổi (người khác xử lý, hệ thống vừa tự ghi tiền) → 409
+// version_conflict; giao dịch không ở Cần xử lý hay lý do của nó không làm được
+// việc này → 409 invalid_transition.
+//
+// POST /api/v1/bank-transactions/{id}/convert-to-cod
+func (UnimplementedHandler) ConvertRemainderToCOD(ctx context.Context, req *BankTransactionVersion, params ConvertRemainderToCODParams) (r ConvertRemainderToCODRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CountAuditLogs implements countAuditLogs operation.
 //
 // Cùng bộ lọc với listAuditLogs (không có cursor); bộ lọc sai → 400 invalid_input.
@@ -654,6 +683,15 @@ func (UnimplementedHandler) CountAuditLogs(ctx context.Context, params CountAudi
 //
 // GET /api/v1/inventory/balances/counts
 func (UnimplementedHandler) CountBalances(ctx context.Context, params CountBalancesParams) (r CountBalancesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CountBankTransactions implements countBankTransactions operation.
+//
+// Số dòng của bốn tab Xác nhận thanh toán theo cùng bộ lọc (TT-7).
+//
+// GET /api/v1/bank-transactions/counts
+func (UnimplementedHandler) CountBankTransactions(ctx context.Context, params CountBankTransactionsParams) (r CountBankTransactionsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1714,6 +1752,17 @@ func (UnimplementedHandler) ExportAffiliatePayoutRun(ctx context.Context, params
 	return r, ht.ErrNotImplemented
 }
 
+// ExportBankTransactions implements exportBankTransactions operation.
+//
+// Nhật ký chỉ ghi số dòng và tab, không ghi bộ lọc hay nội dung. Tệp có nội dung
+// chuyển khoản, người chuyển: thân trả lời không lưu theo khóa chống trùng, gửi
+// lại cùng khóa → 409 already_processed.
+//
+// POST /api/v1/bank-transactions/export
+func (UnimplementedHandler) ExportBankTransactions(ctx context.Context, req *BankTransactionExportRequest, params ExportBankTransactionsParams) (r ExportBankTransactionsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ExportBirthdayCustomers implements exportBirthdayCustomers operation.
 //
 // Thân trả JSON {filename, rows, csv}: csv là UTF-8 có BOM (Excel mở đúng dấu), màn hình
@@ -2446,6 +2495,17 @@ func (UnimplementedHandler) GetOriginalImageURL(ctx context.Context, params GetO
 //
 // GET /api/v1/channels/{id}/page-settings
 func (UnimplementedHandler) GetPageSettings(ctx context.Context, params GetPageSettingsParams) (r GetPageSettingsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetPaymentConnectionStatus implements getPaymentConnectionStatus operation.
+//
+// Mất kết nối khi tài khoản nhận tiền đang dùng có lần Kiểm tra kết nối gần
+// nhất báo lỗi. Không trả số tài khoản, khóa hay tên nhà cung cấp: ai mở được
+// màn cũng đọc được.
+//
+// GET /api/v1/payments/connection-status
+func (UnimplementedHandler) GetPaymentConnectionStatus(ctx context.Context) (r GetPaymentConnectionStatusRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3182,6 +3242,17 @@ func (UnimplementedHandler) ListAutomationRules(ctx context.Context, params List
 //
 // GET /api/v1/inventory/balances
 func (UnimplementedHandler) ListBalances(ctx context.Context, params ListBalancesParams) (r ListBalancesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListBankTransactions implements listBankTransactions operation.
+//
+// Mới nhất trước. Lượt đang chờ (state waiting) dùng cùng hình dòng, các ô của
+// giao dịch vắng, có expiresAt. Đơn ngoài phạm vi xem của người gọi thì không có
+// dòng. Nội dung chuyển khoản, người chuyển là dữ liệu cá nhân: không ghi log.
+//
+// GET /api/v1/bank-transactions
+func (UnimplementedHandler) ListBankTransactions(ctx context.Context, params ListBankTransactionsParams) (r ListBankTransactionsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -4743,6 +4814,20 @@ func (UnimplementedHandler) RecordAffiliatePayoutPaid(ctx context.Context, req *
 	return r, ht.ErrNotImplemented
 }
 
+// RecordBankTransaction implements recordBankTransaction operation.
+//
+// Chỉ cho dòng possible_duplicate. Xử theo mã chuyển khoản của dòng như lúc tiền
+// vừa về; mã không tra ra đơn nào thì dòng thành unmatched, không ghi tiền. Hệ
+// thống vừa tự ghi dòng này → 409 version_conflict, không ghi lần hai. version là
+// version của giao dịch người bấm đã đọc: giao dịch vừa đổi (người khác xử
+// lý, hệ thống vừa tự ghi tiền) → 409 version_conflict; giao dịch không ở Cần xử
+// lý hay lý do của nó không làm được việc này → 409 invalid_transition.
+//
+// POST /api/v1/bank-transactions/{id}/record
+func (UnimplementedHandler) RecordBankTransaction(ctx context.Context, req *BankTransactionVersion, params RecordBankTransactionParams) (r RecordBankTransactionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // RecordCallbackOutcome implements recordCallbackOutcome operation.
 //
 // Ghi kết quả cuộc gọi khi version còn khớp (Task M3-19).
@@ -5105,6 +5190,24 @@ func (UnimplementedHandler) ResolveAddressChange(ctx context.Context, req *Resol
 	return r, ht.ErrNotImplemented
 }
 
+// ResolveBankTransaction implements resolveBankTransaction operation.
+//
+// Refund_opened: đơn phải có khoản phải hoàn đang mở, không thì 409 refund_not_open
+// (bộ tính chạy sau vài giây, gửi lại được); khoản hoàn đã được ghi trả từ
+// trước thì giao dịch đóng với resolution refunded. refunded_manually, not_order_money:
+// chỉ dòng unmatched, bắt buộc note 5 đến 300 ký tự (thiếu → 422 invalid_input).
+// waiting_more: chỉ dòng underpaid, đơn chưa hủy. duplicate: chỉ dòng possible_duplicate
+// (là khoản trùng, không ghi tiền). acknowledged: chỉ dòng old_code (tiền đã nằm trong
+// đơn). version là version của giao dịch người bấm đã đọc: giao dịch vừa đổi
+// (người khác xử lý, hệ thống vừa tự ghi tiền) → 409 version_conflict; giao dịch
+// không ở Cần xử lý hay lý do của nó không làm được việc này → 409
+// invalid_transition.
+//
+// POST /api/v1/bank-transactions/{id}/resolve
+func (UnimplementedHandler) ResolveBankTransaction(ctx context.Context, req *ResolveBankTransactionRequest, params ResolveBankTransactionParams) (r ResolveBankTransactionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ResolveOrderDuplicate implements resolveOrderDuplicate operation.
 //
 // Hủy một đơn gửi version của đơn đó. Đơn đã gửi hãng chỉ sang
@@ -5157,6 +5260,21 @@ func (UnimplementedHandler) ResolveShipmentCreate(ctx context.Context, req *Reso
 //
 // POST /api/v1/customers/{id}/restore
 func (UnimplementedHandler) RestoreCustomer(ctx context.Context, req *SoftDeleteRequest, params RestoreCustomerParams) (r RestoreCustomerRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RestoreOrderFromTransaction implements restoreOrderFromTransaction operation.
+//
+// Cho dòng order_cancelled và dòng underpaid mà đơn đã hủy. Đơn về Đã xác nhận,
+// giữ lại hàng, khoản phải hoàn do hủy được khép, phần còn thiếu thành thu
+// hộ; mã giảm giá giữ nguyên, không kiểm lại. Hết hàng → 409 out_of_stock kèm
+// items (đủ món thiếu); đơn không còn ở đã hủy → 409 invalid_transition. version là
+// version của giao dịch người bấm đã đọc: giao dịch vừa đổi (người khác xử
+// lý, hệ thống vừa tự ghi tiền) → 409 version_conflict; giao dịch không ở Cần xử
+// lý hay lý do của nó không làm được việc này → 409 invalid_transition.
+//
+// POST /api/v1/bank-transactions/{id}/restore-order
+func (UnimplementedHandler) RestoreOrderFromTransaction(ctx context.Context, req *BankTransactionVersion, params RestoreOrderFromTransactionParams) (r RestoreOrderFromTransactionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

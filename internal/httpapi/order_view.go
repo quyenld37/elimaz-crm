@@ -109,6 +109,7 @@ func orderRoutes() map[string]orderRule {
 		},
 		"setPackingStatus":             body(refOrder, "orderIds"),
 		"createCallLog":                body(refOrder, "orderId"),
+		"attachBankTransaction":        body(refOrder, "orderId"),
 		"createAffiliateChangeRequest": body(refOrder, "orderId"),
 		"getAffiliateAttributionBuyer": {refs: []orderRef{{kind: refAffiliate, path: "id"}}, filtered: true},
 		"claimLiveComment":             body(refOrder, "orderId"),
@@ -192,6 +193,9 @@ func orderListRoutes() []string {
 		"exportBirthdayCustomers", "listCustomerCalls", "listLiveComments", "createFallbackImport", "getFallbackImport",
 		"listCareTasks", "createCareTask", "getCareTask", "recordCareResult", "editCareResult", "listCareHistory", "getCareProfile",
 		"setCareFlags", "listInvoices", "countInvoices",
+		// Xác nhận thanh toán (TT-7): câu SQL lọc dòng theo đơn; lệnh xử lý một dòng đọc lại dòng đó qua cùng bộ lọc trước khi làm.
+		"listBankTransactions", "countBankTransactions", "exportBankTransactions", "recordBankTransaction",
+		"restoreOrderFromTransaction", "resolveBankTransaction", "convertRemainderToCOD",
 	}
 }
 

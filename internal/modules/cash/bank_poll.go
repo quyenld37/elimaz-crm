@@ -48,7 +48,8 @@ const (
 // ErrPullRange là lỗi khoảng ngày bấm lấy giao dịch sai (ngược, quá MaxPullDays).
 var ErrPullRange = fmt.Errorf("%w: khoảng ngày lấy giao dịch", ErrPaymentConfigInvalid)
 
-// SyncResult là kết quả một lần hỏi nhà cung cấp: Added giao dịch mới ghi, Skipped đã có từ trước (hay không đọc được).
+// SyncResult là kết quả một lần hỏi nhà cung cấp: Added giao dịch mới ghi (kể cả dòng bị giữ vì nghi trùng nay được ghi tiền),
+// Skipped đã có từ trước (hay không đọc được).
 type SyncResult struct{ Added, Skipped int }
 
 // syncBank hỏi nhà cung cấp giao dịch tiền vào trong [from, to] của mọi tài khoản có khóa API của tenantID rồi ghi từng dòng
@@ -92,7 +93,8 @@ func (s *Service) syncBank(ctx context.Context, tenantID uuid.UUID, from, to tim
 	return res, failed
 }
 
-// ingestOne ghi một giao dịch trong transaction riêng; added: dòng mới. Giao dịch sai dạng (ErrInvalidInput) bị bỏ qua.
+// ingestOne ghi một giao dịch trong transaction riêng; added: dòng mới, hay dòng bị giữ vừa được ghi tiền. Giao dịch sai dạng
+// (ErrInvalidInput) bị bỏ qua.
 func (s *Service) ingestOne(ctx context.Context, tenantID, accountID uuid.UUID, in Incoming, source string) (bool, error) {
 	added := false
 	err := tenancy.WithTenant(ctx, s.d.DB, tenantID, func(tx pgx.Tx) error {
@@ -101,7 +103,7 @@ func (s *Service) ingestOne(ctx context.Context, tenantID, accountID uuid.UUID, 
 		if errors.Is(err, ErrInvalidInput) {
 			return nil
 		}
-		added = err == nil && !v.Duplicate
+		added = err == nil && (!v.Duplicate || v.Recorded)
 		return err
 	})
 	if err != nil {

@@ -7,7 +7,7 @@ import { ApiError, errorMessage } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { DateField, Popup, PopupBody, PopupError, PopupFooter, formatCount } from "../../shared/khung";
-import { pullBankTransactions } from "./pendingApi";
+import { pullBankTransactions } from "./txnApi";
 import { TXN_TOPIC, pullError, pullPeriod } from "./txnRules";
 
 const DAYS = [

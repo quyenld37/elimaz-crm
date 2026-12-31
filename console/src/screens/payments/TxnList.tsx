@@ -35,7 +35,7 @@ import {
   getPaymentConnectionStatus,
   listBankTransactions,
   type BankTxn,
-} from "./pendingApi";
+} from "./txnApi";
 import { PullDialog } from "./PullDialog";
 import { ReviewJob } from "./ReviewActions";
 import type { ReviewAct } from "./reviewRules";

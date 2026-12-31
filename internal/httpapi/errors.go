@@ -72,6 +72,12 @@ const (
 // errForbiddenTarget: người gọi có quyền (guard đã cho qua) nhưng không ở đích của yêu cầu (kho của phiếu): 403.
 var errForbiddenTarget = errors.New("httpapi: không có quyền trên đích")
 
+// shortItem là một món thiếu hàng trong errorBody.Items.
+type shortItem struct {
+	VariantID string `json:"variantId"`
+	Available int32  `json:"available"`
+}
+
 type errorBody struct {
 	Error     string `json:"error"`
 	RequestID string `json:"request_id"`
@@ -79,6 +85,8 @@ type errorBody struct {
 	// làm được (có thể bán).
 	VariantID *string `json:"variantId,omitempty"`
 	Available *int32  `json:"available,omitempty"`
+	// Chỉ có ở out_of_stock của lần mở lại, khôi phục đơn (TT-7): đủ món thiếu.
+	Items []shortItem `json:"items,omitempty"`
 	// Chỉ có ở points_insufficient (TD-3): số điểm khách đang có.
 	Balance *int `json:"balance,omitempty"`
 	// Chỉ có ở points_over_limit (TD-5): số điểm nhiều nhất đơn này tiêu được.
@@ -236,6 +244,11 @@ func writeDomainError(w http.ResponseWriter, r *http.Request, err error) bool {
 		body := errorBody{Error: code, RequestID: RequestID(r.Context()), VariantID: &vid, Available: &avail}
 		if code == codeOutOfStock {
 			body.VariantIDs = []string{vid} // chốt comment live đọc mảng (Task 172); một biến thể mỗi lỗi
+		}
+		if oos, ok := errors.AsType[*order.OutOfStockError](err); ok {
+			for _, it := range oos.Short { // mở lại, khôi phục đơn: đủ món thiếu (TT-7)
+				body.Items = append(body.Items, shortItem{VariantID: it.VariantID.String(), Available: it.Available})
+			}
 		}
 		writeErrorBody(w, http.StatusConflict, body)
 		return true

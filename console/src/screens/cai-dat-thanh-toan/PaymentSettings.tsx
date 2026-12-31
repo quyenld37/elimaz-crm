@@ -1,10 +1,12 @@
 // Màn Tài khoản ngân hàng: tài khoản nhận tiền qua SePay, địa chỉ webhook, hạn thanh toán, hai công tắc
-// (docs/plan/thanh-toan-truc-tuyen.md, việc 1). Kiểm tra kết nối còn khóa tới khi máy chủ gọi được SePay (TT-6).
-import { useState } from "react";
+// (docs/plan/thanh-toan-truc-tuyen.md, việc 1). Kiểm tra kết nối: máy chủ hỏi SePay ở việc nền, màn hỏi lại tài khoản tới khi
+// lần kiểm có kết quả.
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Landmark, Lock, Pencil, Plus, Save, TriangleAlert } from "lucide-react";
+import { Copy, Landmark, Pencil, Plus, RefreshCw, Save, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import {
+  checkPaymentAccount,
   getPaymentSettings,
   listPaymentAccounts,
   putPaymentSettings,
@@ -35,7 +37,17 @@ import {
 } from "../../shared/khung";
 import { SettingsPage } from "../../shared/SettingsPage";
 import { BankAccountForm } from "./BankAccountForm";
-import { canEnable, checkText, connectionLine, payError, validateExpiry, webhookMissing } from "./payRules";
+import {
+  CHECK_POLL,
+  CHECK_WAIT,
+  canEnable,
+  checkDone,
+  checkText,
+  connectionLine,
+  payError,
+  validateExpiry,
+  webhookMissing,
+} from "./payRules";
 
 const ACCOUNTS = queryKey("cash.payment_account", "list");
 const SETTINGS = queryKey("cash.payment_settings");
@@ -112,6 +124,7 @@ function Accounts({
             onEdit={() => {
               setEditing(a.id);
             }}
+            onReload={onReload}
           />
         ))
       )}
@@ -129,13 +142,48 @@ function Accounts({
   );
 }
 
-function Account({ account: a, onEdit }: { account: PaymentAccount; onEdit: () => void }) {
+function Account({
+  account: a,
+  onEdit,
+  onReload,
+}: {
+  account: PaymentAccount;
+  onEdit: () => void;
+  onReload: () => unknown;
+}) {
+  // Đang chờ kết quả lần kiểm vừa bấm: giờ kiểm trước lúc bấm ("" là chưa kiểm lần nào); null: không chờ.
+  const [waiting, setWaiting] = useState<string | null>(null);
+  const [late, setLate] = useState(false);
+  const check = useWriteAction((key, b: { id: string }) =>
+    unwrap(checkPaymentAccount({ path: { id: b.id }, headers: { "Idempotency-Key": key } })),
+  );
+  // Có kết quả mới (giờ kiểm đổi) là hết chờ, không cần đặt lại state.
+  const pending = waiting !== null && !checkDone(a, waiting === "" ? undefined : waiting);
+  const checking = check.pending || pending;
+  useEffect(() => {
+    if (!pending) return;
+    const poll = setInterval(() => void onReload(), CHECK_POLL);
+    const stop = setTimeout(() => {
+      setWaiting(null);
+      setLate(true);
+    }, CHECK_WAIT);
+    return () => {
+      clearInterval(poll);
+      clearTimeout(stop);
+    };
+  }, [pending, onReload]);
+  const runCheck = async () => {
+    setLate(false);
+    const r = await check.run({ id: a.id });
+    if (r.ok) setWaiting(a.lastCheckAt ?? "");
+    else failToast("Chưa kiểm được kết nối", r.error);
+  };
   const status = (
     <StatusBadge hue={a.status === "active" ? "green" : "gray"}>
       {a.status === "active" ? "Đang dùng" : "Tạm dừng"}
     </StatusBadge>
   );
-  const result = a.lastCheckResult === "ok" ? null : checkText(a);
+  const result = checking || a.lastCheckResult === "ok" ? null : checkText(a);
 
   return (
     <div className="flex flex-col gap-3">
@@ -173,6 +221,10 @@ function Account({ account: a, onEdit }: { account: PaymentAccount; onEdit: () =
           {a.hasApiKey && a.hasWebhookKey ? "Đã có khóa" : "Chưa đủ khóa"}
         </p>
         {result !== null && <p className="text-small text-destructive">{result}</p>}
+        {checking && <p className="text-small text-foreground-mid">Đang kiểm kết nối với SePay…</p>}
+        {late && !checking && (
+          <p className="text-small text-st-amber-fg">Chưa có kết quả, bấm Kiểm tra kết nối lại sau ít phút.</p>
+        )}
       </div>
       {webhookMissing(a) && (
         <p className="flex items-start gap-2 rounded-lg bg-st-amber-bg px-3 py-2 text-small text-st-amber-fg">
@@ -183,14 +235,14 @@ function Account({ account: a, onEdit }: { account: PaymentAccount; onEdit: () =
       {/* Máy chủ trả địa chỉ đầy đủ (tên miền nhận webhook khác tên miền CRM): hiện nguyên, không tự ghép. */}
       <Webhook url={a.webhookUrl} />
       <div className="flex flex-wrap gap-2 max-md:[&>*]:h-11 max-md:[&>*]:flex-1">
-        <Button variant="outline" size="sm" disabled>
-          <Lock /> Kiểm tra kết nối
+        <Button variant="outline" size="sm" disabled={checking || !a.hasApiKey} onClick={() => void runCheck()}>
+          {checking ? <Spinner /> : <RefreshCw />} Kiểm tra kết nối
         </Button>
         <Button variant="outline" size="sm" onClick={onEdit}>
           <Pencil /> Sửa
         </Button>
       </div>
-      <p className="text-xs text-muted-foreground">Chưa kiểm được: CRM chưa gọi được SePay, sẽ làm sau.</p>
+      {!a.hasApiKey && <p className="text-xs text-muted-foreground">Nhập khóa API rồi mới kiểm được kết nối.</p>}
     </div>
   );
 }

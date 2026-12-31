@@ -60,6 +60,8 @@ func orderReadersKeepDeleted() map[string]string {
 		"queries/ord/requests.sql#WebOrderIDByRef":                       "website đọc và ghi (trả lời, rút) yêu cầu của chính khách theo mã ngoài; yêu cầu mở đã đóng khi xóa đơn, vẫn đọc được để tra lại",
 		"queries/ord/requests.sql#ListOrderRequests":                     "danh sách yêu cầu của khách (số đếm cùng tập): yêu cầu mở đã đóng khi xóa đơn, vẫn hiện để tra lại",
 		"queries/ord/requests.sql#GetOrderRequest":                       "yêu cầu của khách là hồ sơ riêng, đọc theo id; yêu cầu mở đã đóng khi xóa đơn, vẫn đọc được để tra lại",
+		"queries/cash/bank_transactions.sql#ListBankTxnRows":             "giao dịch ngân hàng là chứng từ tiền: tiền đã về của đơn đã xóa vẫn phải hiện để xử lý, chỉ lấy mã và trạng thái đơn",
+		"queries/cash/bank_transactions.sql#CountBankTxnRows":            "số đếm cùng tập với danh sách giao dịch ngân hàng",
 		"internal/queries/aged_dynsql.go":                                "mã đơn của hàng đang giữ quá hạn: sót giữ hàng thì phải thấy đơn nào",
 		"internal/queries/picking_dynsql.go":                             "theo vận đơn được chọn; thiếu dòng là hỏng cả phiếu soạn",
 		"internal/modules/reporting/carriers_dynsql.go":                  "phí, COD của vận đơn thật theo hãng",

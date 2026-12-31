@@ -79,15 +79,20 @@ it("máy chủ chưa đặt tên miền nhận webhook: hiện đường dẫn, 
   expect(await screen.findByLabelText("Địa chỉ nhận webhook")).toHaveProperty("value", "/hooks/sepay/ma-rieng");
 });
 
-it("địa chỉ webhook hiện đúng như máy chủ trả, không ghép tên miền của CRM; Kiểm tra kết nối còn khóa kèm lý do", async () => {
-  stub({ ...ACCOUNT, hasApiKey: true, hasWebhookKey: true });
+it("địa chỉ webhook hiện đúng như máy chủ trả, không ghép tên miền của CRM; Kiểm tra kết nối gửi lệnh kiểm kèm khóa chống trùng", async () => {
+  const fake = stub({ ...ACCOUNT, hasApiKey: true, hasWebhookKey: true });
   renderScreens(screens, "/cai-dat/thanh-toan");
   expect(await screen.findByLabelText("Địa chỉ nhận webhook")).toHaveProperty(
     "value",
     "https://hooks.elimaz.test/hooks/sepay/ma-rieng",
   );
-  expect(screen.getByRole("button", { name: "Kiểm tra kết nối" })).toHaveProperty("disabled", true);
-  expect(screen.getByText("Chưa kiểm được: CRM chưa gọi được SePay, sẽ làm sau.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Kiểm tra kết nối" }));
+  await waitFor(() => {
+    expect(fake.writes).toHaveLength(1);
+  });
+  expect(fake.writes[0]).toMatchObject({ method: "POST", path: "/api/v1/payment-accounts/tk1/check" });
+  expect(fake.writes[0]?.key).toBeTruthy();
+  expect(await screen.findByText("Đang kiểm kết nối với SePay…")).toBeTruthy();
   expect(await screen.findByRole("switch", { name: "Nhận chuyển khoản QR trên web" })).toHaveProperty(
     "disabled",
     false,

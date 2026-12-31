@@ -336,8 +336,15 @@ func TestPoll_SecondRealTransferOtherPath(t *testing.T) {
 		t.Fatalf("chưa có bằng chứng mà đã ghi: %s/%s, %d đồng", held.State, held.ReviewReason, e.paymentsTotal(o.ID))
 	}
 	e.bank.set(nil, first, apiTxn(hook))
-	for range 2 { // hỏi thêm lần nữa không ghi thêm
-		e.poll()
+	// Dòng bị giữ vừa được ghi tiền tính là giao dịch mới ghi, không phải "đã có, bỏ qua" (TT-7); hỏi thêm lần nữa không ghi thêm.
+	if res := e.poll(); res.Added != 1 || res.Skipped != 1 {
+		t.Errorf("kỳ ghi tiền cho dòng bị giữ: %+v, muốn ghi 1 bỏ qua 1", res)
+	}
+	if res := e.poll(); res.Added != 0 || res.Skipped != 2 {
+		t.Errorf("kỳ hỏi lại sau đó: %+v, muốn ghi 0 bỏ qua 2", res)
+	}
+	if v := e.count(`SELECT version FROM cash.bank_transactions WHERE id = $1`, held.ID); v != held.Version+1 {
+		t.Errorf("version dòng bị giữ sau khi tự ghi tiền: %d, muốn %d", v, held.Version+1)
 	}
 	if got := e.get(o.ID); e.paymentsTotal(o.ID) != 630000 || got.PendingReason == order.PendingAwaitingPayment {
 		t.Errorf("hai khoản thật mà đơn ghi %d đồng, chờ %q", e.paymentsTotal(o.ID), got.PendingReason)

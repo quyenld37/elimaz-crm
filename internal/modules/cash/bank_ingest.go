@@ -92,9 +92,10 @@ func (s *Service) seenTxn(ctx context.Context, tx pgx.Tx, q *store.Queries, c in
 	if err := q.LockBankTxnMatch(ctx, store.LockBankTxnMatchParams{AccountID: c.accountID, Amount: in.Amount}); err != nil {
 		return BankTxnView{}, false, fmt.Errorf("khóa ghép giao dịch ngân hàng: %w", err)
 	}
+	recorded := false
 	r, err := q.KnownBankTransaction(ctx, store.KnownBankTransactionParams{AccountID: c.accountID, TxnID: in.ProviderTxnID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		r, err = s.matchTwin(ctx, tx, q, c, in)
+		r, recorded, err = s.matchTwin(ctx, tx, q, c, in)
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return BankTxnView{}, false, nil
@@ -102,7 +103,9 @@ func (s *Service) seenTxn(ctx context.Context, tx pgx.Tx, q *store.Queries, c in
 	if err != nil {
 		return BankTxnView{}, false, fmt.Errorf("tìm giao dịch ngân hàng đã ghi: %w", err)
 	}
-	return s.knownTxn(r, in), true, nil
+	v := s.knownTxn(r, in)
+	v.Recorded = recorded
+	return v, true, nil
 }
 
 // normRef chuẩn hóa mã tham chiếu ngân hàng để so giữa hai đường: bỏ dấu cách hai đầu, không phân biệt hoa thường.
@@ -112,28 +115,30 @@ func normRef(ref string) string { return strings.ToUpper(strings.TrimSpace(ref))
 // tiền, cùng mã tham chiếu ngân hàng (normRef) trong twinWindow, hoặc đúng giờ và đúng nội dung (kể cả khi mã tham chiếu hai
 // đường khác nhau). Mỗi dòng chỉ ghép một mã, nên hai khoản tiền thật giống hệt nhau vẫn thành hai dòng. Dòng đang bị giữ vì
 // nghi trùng (ReviewPossibleDuplicate, chưa có phiếu thu) mà nay đường kia báo đúng nó với một mã riêng: đó là bằng chứng nó là
-// khoản tiền riêng, nên ghi tiền vào đơn trước rồi mới ghép mã. Không có → pgx.ErrNoRows.
-func (s *Service) matchTwin(ctx context.Context, tx pgx.Tx, q *store.Queries, c ingestCall, in Incoming) (store.CashBankTransaction, error) {
+// khoản tiền riêng, nên ghi tiền vào đơn trước rồi mới ghép mã (recorded = true, version của dòng tăng để lệnh xử lý tay đang
+// mở nhận 409). Không có → pgx.ErrNoRows.
+func (s *Service) matchTwin(ctx context.Context, tx pgx.Tx, q *store.Queries, c ingestCall, in Incoming) (r store.CashBankTransaction, recorded bool, err error) {
 	at := in.OccurredAt.UTC()
 	cand, err := q.TwinCandidate(ctx, store.TwinCandidateParams{
 		AccountID: c.accountID, Amount: in.Amount, FromWebhook: c.source == TxnWebhook, BankRef: normRef(in.BankRef),
 		FromAt: at.Add(-twinWindow), ToAt: at.Add(twinWindow), OccurredAt: at, Content: string(in.Content),
 	})
 	if err != nil {
-		return store.CashBankTransaction{}, err //nolint:wrapcheck // seenTxn bọc
+		return store.CashBankTransaction{}, false, err //nolint:wrapcheck // seenTxn bọc
 	}
 	held := cand.State == TxnReview && cand.ReviewReason.String == ReviewPossibleDuplicate && !cand.PaymentID.Valid
 	if held {
 		// Khóa đơn, lượt rồi mới ghi lên dòng giao dịch (ADR-46: đơn trước giao dịch), nên chưa ghi mã ghép ở đây.
-		if _, err := s.settleTxn(ctx, tx, q, c.tenantID, cand.ID, in, txnRef{reference: c.provider + ":" + cand.ProviderTxnID}, c.now); err != nil {
-			return store.CashBankTransaction{}, err
+		ref := txnRef{reference: c.provider + ":" + cand.ProviderTxnID, bump: true}
+		if _, err := s.settleTxn(ctx, tx, q, c.tenantID, cand.ID, in, ref, c.now); err != nil {
+			return store.CashBankTransaction{}, false, err
 		}
 	}
-	r, err := q.SetBankTransactionTwin(ctx, store.SetBankTransactionTwinParams{TwinTxnID: in.ProviderTxnID, ID: cand.ID})
+	r, err = q.SetBankTransactionTwin(ctx, store.SetBankTransactionTwinParams{TwinTxnID: in.ProviderTxnID, ID: cand.ID})
 	if err != nil || !held {
-		return r, err //nolint:wrapcheck // seenTxn bọc
+		return r, false, err //nolint:wrapcheck // seenTxn bọc
 	}
-	return r, s.publish(ctx, tx, realtime.Signal{
+	return r, true, s.publish(ctx, tx, realtime.Signal{
 		TenantID: c.tenantID, Topic: SignalBankTxnChanged, Requires: permPaymentRecord,
 		Entity: realtime.Entity{Type: entityBankTxn, ID: r.ID.String()},
 	})
@@ -169,9 +174,10 @@ func (s *Service) knownTxn(r store.CashBankTransaction, in Incoming) BankTxnView
 }
 
 // txnRef là mã ghi lên phiếu thu của giao dịch và cờ unsure: có thể là bản thứ hai của một khoản tiền đã ghi (possibleTwin).
+// bump: dòng đã có người thấy, tăng version khi ghi kết quả.
 type txnRef struct {
-	reference string
-	unsure    bool
+	reference    string
+	unsure, bump bool
 }
 
 // settleTxn tìm lượt của giao dịch id vừa chèn, làm theo Decide rồi ghi kết quả lên giao dịch. ref.unsure: không tìm lượt,
@@ -179,7 +185,7 @@ type txnRef struct {
 func (s *Service) settleTxn(ctx context.Context, tx pgx.Tx, q *store.Queries, tenantID, id uuid.UUID, in Incoming, ref txnRef,
 	now time.Time,
 ) (store.CashBankTransaction, error) {
-	v, set := Decide(nil, nil, in.Amount), store.SetBankTransactionVerdictParams{ID: id}
+	v, set := Decide(nil, nil, in.Amount), store.SetBankTransactionVerdictParams{ID: id, Bump: ref.bump}
 	code, ok := ExtractTransferCode(string(in.Content))
 	if ok {
 		set.TransferCode = pgtype.Text{String: code, Valid: true}
@@ -193,7 +199,7 @@ func (s *Service) settleTxn(ctx context.Context, tx pgx.Tx, q *store.Queries, te
 			return store.CashBankTransaction{}, fmt.Errorf("tìm lượt thanh toán theo mã: %w", err)
 		}
 		if err == nil {
-			payment, verdict, err := s.receive(ctx, tx, q, tenantID, at, in, ref.reference, now)
+			payment, verdict, err := s.receive(ctx, tx, q, tenantID, at.OrderID, at.ID, in, ref.reference, now)
 			if err != nil {
 				return store.CashBankTransaction{}, err
 			}
@@ -211,17 +217,20 @@ func (s *Service) settleTxn(ctx context.Context, tx pgx.Tx, q *store.Queries, te
 	return r, nil
 }
 
-// receive khóa đơn rồi lượt at, quyết bằng Decide và ghi tiền vào đơn; trả phiếu thu vừa ghi.
-func (s *Service) receive(ctx context.Context, tx pgx.Tx, q *store.Queries, tenantID uuid.UUID, at store.AttemptByTransferCodeRow,
+// receive khóa đơn orderID rồi lượt attemptID, quyết bằng Decide và ghi tiền vào đơn; trả phiếu thu vừa ghi. attemptID
+// uuid.Nil: nhân viên gắn tay giao dịch không mang mã vào đơn (AttachBankTxn), không có lượt nào để đóng.
+func (s *Service) receive(ctx context.Context, tx pgx.Tx, q *store.Queries, tenantID, orderID, attemptID uuid.UUID,
 	in Incoming, reference string, now time.Time,
 ) (uuid.UUID, Verdict, error) {
-	snap, err := lockPaymentOrder(ctx, tx, at.OrderID)
+	snap, err := lockPaymentOrder(ctx, tx, orderID)
 	if err != nil {
 		return uuid.Nil, Verdict{}, err
 	}
-	status, err := q.LockAttempt(ctx, at.ID)
-	if err != nil {
-		return uuid.Nil, Verdict{}, fmt.Errorf("khóa lượt thanh toán: %w", err)
+	status := ""
+	if attemptID != uuid.Nil {
+		if status, err = q.LockAttempt(ctx, attemptID); err != nil {
+			return uuid.Nil, Verdict{}, fmt.Errorf("khóa lượt thanh toán: %w", err)
+		}
 	}
 	sums, err := q.OrderTotals(ctx, snap.ID)
 	if err != nil {
@@ -242,7 +251,7 @@ func (s *Service) receive(ctx context.Context, tx pgx.Tx, q *store.Queries, tena
 	if err := s.applyTotals(ctx, tx, tenantID, snap, max(sums.Paid+v.Apply, 0), Actor{Type: ActorSystem}, now); err != nil {
 		return uuid.Nil, Verdict{}, err
 	}
-	return payment, v, s.settleAttempt(ctx, tx, q, tenantID, snap, at.ID, status, v, now)
+	return payment, v, s.settleAttempt(ctx, tx, q, tenantID, snap, attemptID, status, v, now)
 }
 
 // recordBankReceipt ghi phiếu thu amount của hệ thống cho đơn orderID (đã khóa) và phát payment.received. Khác RecordPayment:
@@ -266,7 +275,7 @@ func (s *Service) settleAttempt(ctx context.Context, tx pgx.Tx, q *store.Queries
 	status string, v Verdict, now time.Time,
 ) error {
 	system := Actor{Type: ActorSystem}
-	if v.MarkAttemptPaid {
+	if v.MarkAttemptPaid && id != uuid.Nil {
 		if err := q.MarkAttemptPaid(ctx, store.MarkAttemptPaidParams{PaidAt: now, Now: now, ID: id}); err != nil {
 			return fmt.Errorf("ghi lượt thanh toán đã trả: %w", err)
 		}

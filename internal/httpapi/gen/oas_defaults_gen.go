@@ -3,6 +3,14 @@
 package gen
 
 // setDefaults set default value of fields.
+func (s *BankTransactionExportRequest) setDefaults() {
+	{
+		val := BankTransactionExportRequestTab("all")
+		s.Tab.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *ClaimLiveCommentRequest) setDefaults() {
 	{
 		val := bool(false)

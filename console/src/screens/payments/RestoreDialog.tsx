@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Money, formatCount, formatMoney } from "../../shared/khung";
 import { useItemStock, useOrder, useOrderWarehouse } from "../don/orderData";
 import { Line } from "./PayLine";
-import { restoreOrderFromTransaction } from "./pendingApi";
+import { restoreOrderFromTransaction } from "./txnApi";
 import { restoreErrorText, restoreMoney } from "./reviewRules";
 import { OrderPart, TxnPopup, Warn, useTxnWrite, type JobProps } from "./TxnPopup";
 

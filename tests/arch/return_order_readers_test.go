@@ -25,6 +25,8 @@ func orderReadersOfAnyType() map[string]string {
 		"queries/affiliate/report.sql#ReconcileFindings":                     byAffil,
 		"queries/affiliate/report.sql#ReportByDay":                           byAffil,
 		"queries/affiliate/requests.sql":                                     "đề nghị đổi CTV chỉ tạo được cho đơn web hay đơn đổi, không cho đơn trả",
+		"queries/cash/bank_transactions.sql#CountBankTxnRows":                "đi từ giao dịch ngân hàng, chỉ lấy mã và trạng thái đơn; đơn trả không có lượt chuyển khoản",
+		"queries/cash/bank_transactions.sql#ListBankTxnRows":                 "đi từ giao dịch ngân hàng, chỉ lấy mã và trạng thái đơn; đơn trả không có lượt chuyển khoản",
 		"queries/cash/lists.sql":                                             byShipment,
 		"queries/cash/refunds.sql":                                           byRefund,
 		"queries/cash/seller_scope.sql":                                      byRefund,

@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../../app/errors";
 import { PERM } from "../../shared/khung";
-import type { BankTxn, ReviewReason } from "./pendingApi";
+import type { BankTxn, ReviewReason } from "./txnApi";
 import {
   actionsFor,
   attachOutcome,
@@ -36,6 +36,9 @@ describe("nút theo lý do", () => {
     ["overpaid", ["Xem khoản phải hoàn"]],
     ["unmatched", ["Gắn vào đơn", "Đã hoàn tay", "Không phải tiền đơn hàng"]],
     ["order_shipped", ["Hoàn tiền khách"]],
+    // Trả theo mã cũ: tiền đã vào đơn, chỉ đóng dòng. Nghi trùng: tiền chưa ghi, hai lựa chọn.
+    ["old_code", ["Đã xem, đóng dòng"]],
+    ["possible_duplicate", ["Là khoản trùng, bỏ qua", "Là khoản riêng, ghi vào đơn"]],
   ])("%s", (reviewReason, want) => {
     expect(texts(txn({ reviewReason }), all)).toEqual(want);
     expect(texts(txn({ reviewReason }), without(PERM.paymentRecord))).toEqual([]);

@@ -101,6 +101,10 @@ type AssignConversationRes interface {
 	assignConversationRes()
 }
 
+type AttachBankTransactionRes interface {
+	attachBankTransactionRes()
+}
+
 type AttachProductImageRes interface {
 	attachProductImageRes()
 }
@@ -249,12 +253,20 @@ type ConnectZaloOARes interface {
 	connectZaloOARes()
 }
 
+type ConvertRemainderToCODRes interface {
+	convertRemainderToCODRes()
+}
+
 type CountAuditLogsRes interface {
 	countAuditLogsRes()
 }
 
 type CountBalancesRes interface {
 	countBalancesRes()
+}
+
+type CountBankTransactionsRes interface {
+	countBankTransactionsRes()
 }
 
 type CountCareTasksRes interface {
@@ -661,6 +673,10 @@ type ExportAffiliatePayoutRunRes interface {
 	exportAffiliatePayoutRunRes()
 }
 
+type ExportBankTransactionsRes interface {
+	exportBankTransactionsRes()
+}
+
 type ExportBirthdayCustomersRes interface {
 	exportBirthdayCustomersRes()
 }
@@ -957,6 +973,10 @@ type GetPageSettingsRes interface {
 	getPageSettingsRes()
 }
 
+type GetPaymentConnectionStatusRes interface {
+	getPaymentConnectionStatusRes()
+}
+
 type GetPaymentSettingsRes interface {
 	getPaymentSettingsRes()
 }
@@ -1239,6 +1259,10 @@ type ListAutomationRulesRes interface {
 
 type ListBalancesRes interface {
 	listBalancesRes()
+}
+
+type ListBankTransactionsRes interface {
+	listBankTransactionsRes()
 }
 
 type ListBirthdayCustomersRes interface {
@@ -1861,6 +1885,10 @@ type RecordAffiliatePayoutPaidRes interface {
 	recordAffiliatePayoutPaidRes()
 }
 
+type RecordBankTransactionRes interface {
+	recordBankTransactionRes()
+}
+
 type RecordCallbackOutcomeRes interface {
 	recordCallbackOutcomeRes()
 }
@@ -1997,6 +2025,10 @@ type ResolveAddressChangeRes interface {
 	resolveAddressChangeRes()
 }
 
+type ResolveBankTransactionRes interface {
+	resolveBankTransactionRes()
+}
+
 type ResolveOrderDuplicateRes interface {
 	resolveOrderDuplicateRes()
 }
@@ -2015,6 +2047,10 @@ type ResolveShipmentCreateRes interface {
 
 type RestoreCustomerRes interface {
 	restoreCustomerRes()
+}
+
+type RestoreOrderFromTransactionRes interface {
+	restoreOrderFromTransactionRes()
 }
 
 type RestoreProductImageRes interface {

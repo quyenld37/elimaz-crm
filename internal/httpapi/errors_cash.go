@@ -23,6 +23,8 @@ const (
 	codePayLinkOff          = "payment_link_disabled"
 	codePayLinkUnavailable  = "payment_link_unavailable"
 	codePayJustReceived     = "payment_just_received"
+	codeOrderAlreadyPaid    = "order_already_paid"
+	codeRefundNotOpen       = "refund_not_open"
 	codePayProviderDown     = "payment_provider_unavailable"
 )
 
@@ -89,5 +91,11 @@ func paymentsError(err error) (status int, code string, ok bool) {
 		{cash.ErrPaymentJustReceived, http.StatusConflict, codePayJustReceived},
 		{cash.ErrPaymentLinkNotFound, http.StatusNotFound, codeNotFound},
 		{cash.ErrKeysMissing, http.StatusServiceUnavailable, codeKeysMissing},
+		// Xử lý tay giao dịch ở Cần xử lý (TT-7).
+		{cash.ErrBankTxnNotFound, http.StatusNotFound, codeNotFound},
+		{cash.ErrBankTxnChanged, http.StatusConflict, codeVersionConflict},
+		{cash.ErrBankTxnState, http.StatusConflict, codeInvalidTransition},
+		{cash.ErrOrderAlreadyPaid, http.StatusConflict, codeOrderAlreadyPaid},
+		{cash.ErrRefundNotOpen, http.StatusConflict, codeRefundNotOpen},
 	})
 }

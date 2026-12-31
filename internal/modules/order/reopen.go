@@ -21,11 +21,14 @@ import (
 const reasonReopened = "reopened"
 
 // ReopenInput là một lần mở lại đơn: Version người bấm đã đọc; DropCoupon: bỏ mã giảm giá của đơn (mã không dùng lại
-// được nữa); DropPoints: bỏ tiêu điểm (khách không còn đủ điểm, luật đã đổi). Bỏ thì tính lại tổng tiền.
+// được nữa); DropPoints: bỏ tiêu điểm (khách không còn đủ điểm, luật đã đổi). Bỏ thì tính lại tổng tiền. KeepCoupon: mã đã
+// trả lượt lúc hủy thì giữ nguyên tiền giảm đã ghi trên đơn, không kiểm lại mã, không trừ thêm lượt (khôi phục đơn khi tiền
+// khách chuyển về sau lúc hủy, chủ shop 30/12/2026); DropCoupon thắng KeepCoupon.
 type ReopenInput struct {
 	Version    int64
 	DropCoupon bool
 	DropPoints bool
+	KeepCoupon bool
 }
 
 // Reopen đưa đơn id đã hủy của người bán sellerID về confirmed (ADR-51) trong tx của bên gọi; lỗi nào bên gọi cũng lùi
@@ -121,7 +124,7 @@ func (e *editRun) reopenMoney(ctx context.Context, in ReopenInput) error {
 	case in.DropCoupon:
 		none := ""
 		req.coupon = &none
-	case !held:
+	case !held && !in.KeepCoupon:
 		req.coupon, e.sameCoupon = &code, true
 	}
 	if in.DropPoints {
@@ -173,12 +176,44 @@ func (e *editRun) reserveAgain(ctx context.Context) error {
 	slices.SortFunc(lines, func(x, y inventory.ReserveLine) int { return bytes.Compare(x.VariantID[:], y.VariantID[:]) })
 	_, err := e.stock.Reserve(ctx, e.tx, lines, inventory.Actor{Type: e.a.stockKind(), ID: e.a.UserID})
 	if ie, ok := errors.AsType[*inventory.InsufficientError](err); ok {
-		return &OutOfStockError{VariantID: ie.VariantID, Available: ie.Available}
+		return e.allShort(ctx, lines, ie)
 	}
 	if err != nil {
 		return fmt.Errorf("giữ hàng của đơn mở lại: %w", err)
 	}
 	return nil
+}
+
+// allShort dựng *OutOfStockError kể đủ món thiếu của đơn mở lại: món first mà Reserve vừa từ chối, và mọi món đứng sau nó
+// trong lines (đã xếp theo variant_id; Reserve dừng ở món đầu nên các món sau chưa bị chạm) có thể bán ít hơn số đơn cần.
+// Món đứng trước đã giữ được nên không thiếu.
+func (e *editRun) allShort(ctx context.Context, lines []inventory.ReserveLine, first *inventory.InsufficientError) error {
+	out := &OutOfStockError{VariantID: first.VariantID, Available: first.Available}
+	out.Short = append(out.Short, ShortItem{VariantID: first.VariantID, Available: first.Available})
+	need := map[uuid.UUID]int32{}
+	var ids []uuid.UUID
+	for _, l := range lines {
+		if bytes.Compare(l.VariantID[:], first.VariantID[:]) <= 0 {
+			continue
+		}
+		if _, seen := need[l.VariantID]; !seen {
+			ids = append(ids, l.VariantID)
+		}
+		need[l.VariantID] += l.Qty
+	}
+	if len(ids) == 0 {
+		return out
+	}
+	bs, err := inventory.Availability(ctx, e.tx, e.cur.WarehouseID, ids)
+	if err != nil {
+		return fmt.Errorf("đọc tồn các món còn lại của đơn mở lại: %w", err)
+	}
+	for _, b := range bs {
+		if b.Available < need[b.VariantID] {
+			out.Short = append(out.Short, ShortItem{VariantID: b.VariantID, Available: b.Available})
+		}
+	}
+	return out
 }
 
 // clearCancel bỏ dấu của lần hủy trên đơn o vừa mở lại.

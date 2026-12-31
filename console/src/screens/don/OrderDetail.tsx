@@ -39,6 +39,7 @@ import {
   displayPhone,
   formatCount,
   formatDateTime,
+  formatMoney,
   isConflict,
   thumbSrc,
   useLeaveBlock,
@@ -48,7 +49,7 @@ import {
 } from "../../shared/khung";
 import { useCurrentShipment } from "../shipping/useShipment";
 import { isMasked } from "../../shared/phone";
-import { NO_PREPAID } from "./formRules";
+import { NO_PREPAID, prepaidShown } from "./formRules";
 import { CarrierRefused } from "./CarrierRefused";
 import { CarrierSim } from "./CarrierSim";
 import { NO_STAFF } from "../../shared/orderReport";
@@ -701,8 +702,7 @@ function Total({
   const coupon = o.couponDiscount ?? 0;
   // discountTotal cũng gồm tiền giảm do tiêu điểm.
   const points = orderPoints(o);
-  const { deposit, bankTransfer } = o.prepaid ?? NO_PREPAID;
-  const other = (o.prepaidTotal ?? 0) - deposit - bankTransfer;
+  const { deposit, bankTransfer, other, extra } = prepaidShown(o.prepaidTotal ?? 0, o.prepaid ?? NO_PREPAID);
   const rows = [
     { k: "Tiền hàng", v: o.subtotal },
     {
@@ -744,6 +744,11 @@ function Total({
           </div>
         )}
       </dl>
+      {extra > 0 && (
+        <p className="text-small text-st-amber-fg">
+          Khách đã trả thêm {formatMoney(extra)}. Số này không trừ vào tiền thu người nhận, nằm ở Cần hoàn khách.
+        </p>
+      )}
       {points.earned > 0 && (
         <p className="text-small text-muted-foreground">Đã cộng {formatCount(points.earned)} điểm cho khách</p>
       )}
