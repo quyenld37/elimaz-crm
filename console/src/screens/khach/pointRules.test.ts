@@ -8,7 +8,9 @@ describe("Sổ điểm", () => {
     expect(reasonText({ kind: "redeem", points: -100 })).toBe("Tiêu điểm");
     expect(reasonText({ kind: "earn_reversal", points: -30, cause: "returned" })).toBe("Trả hàng");
     expect(reasonText({ kind: "earn_reversal", points: -90, cause: "carrier_return" })).toBe("Đơn hoàn");
-    expect(reasonText({ kind: "redeem_release", points: 100 })).toBe("Hủy đơn trả điểm");
+    expect(reasonText({ kind: "redeem_release", points: 100, cause: "cancelled" })).toBe("Hủy đơn trả điểm");
+    expect(reasonText({ kind: "redeem_release", points: 100, cause: "carrier_return" })).toBe("Đơn hoàn trả điểm");
+    expect(reasonText({ kind: "redeem_release", points: 100 })).toBe("Trả lại điểm đã tiêu");
     expect(reasonText({ kind: "adjust", points: 200 })).toBe("Tặng tay");
     expect(reasonText({ kind: "adjust", points: -50 })).toBe("Trừ tay");
   });

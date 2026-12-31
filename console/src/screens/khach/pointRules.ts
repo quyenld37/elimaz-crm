@@ -3,7 +3,7 @@ import type { PointEntry } from "../../shared/loyalty";
 import { formatCount, parseMoney } from "../../shared/khung";
 
 /**
- * Tên lý do của một dòng sổ điểm, đúng 7 tên của plan ("Còn thiếu điểm" là dòng phụ, xem shortText).
+ * Tên lý do của một dòng sổ điểm theo plan ("Còn thiếu điểm" là dòng phụ, xem shortText).
  * `cause` có từ TD-4 ("returned" là khách trả hàng); chưa có thì dòng trừ điểm của đơn hiện "Đơn hoàn".
  */
 export function reasonText(e: Pick<PointEntry, "kind" | "points"> & { cause?: string }): string {
@@ -15,7 +15,9 @@ export function reasonText(e: Pick<PointEntry, "kind" | "points"> & { cause?: st
     case "earn_reversal":
       return e.cause === "returned" ? "Trả hàng" : "Đơn hoàn";
     case "redeem_release":
-      return "Hủy đơn trả điểm";
+      // Không có cause: nhân viên sửa đơn cho tiêu ít điểm hơn, đơn vẫn còn.
+      if (e.cause === "cancelled") return "Hủy đơn trả điểm";
+      return e.cause === "carrier_return" ? "Đơn hoàn trả điểm" : "Trả lại điểm đã tiêu";
     case "adjust":
       return e.points > 0 ? "Tặng tay" : "Trừ tay";
   }

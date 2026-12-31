@@ -159,7 +159,8 @@ làm khách đổi hạng; hạng thấp nhất luôn bắt đầu từ 0; bấm
 - Chi tiết khách, tab Thông tin: dòng Cấp độ, và trong khối Lịch sử giao dịch mở khóa dòng **Điểm tích lũy**. Thêm một
   dòng nhỏ: "Còn 1.250.000đ nữa lên Kim cương" (hạng cao nhất thì không hiện).
 - Tab mới **Sổ điểm**: cột Thời gian, Lý do, Đơn hàng, Cộng/Trừ, Số dư, Người làm. Mới nhất ở trên. Lý do gồm: Đơn giao
-  thành công, Tiêu điểm, Trả hàng, Đơn hoàn, Hủy đơn trả điểm, Tặng tay, Trừ tay, Còn thiếu điểm.
+  thành công, Tiêu điểm, Trả lại điểm đã tiêu (sửa đơn cho tiêu ít điểm hơn), Trả hàng, Đơn hoàn, Hủy đơn trả điểm, Đơn
+  hoàn trả điểm, Tặng tay, Trừ tay, Còn thiếu điểm.
 
 **Bấm từng bước:** bấm mã đơn ở Sổ điểm → mở chi tiết đơn tại chỗ. Lọc Cấp độ → danh sách lọc lại, giữ các lọc khác.
 
@@ -272,6 +273,22 @@ Trên máy chủ thật, bằng dữ liệu thử:
 | Chương trình theo danh mục, sản phẩm; điểm nhân đôi theo đợt | Chưa cần ở đợt đầu | Chủ shop cần |
 | Điểm hết hạn; giảm giá thẳng theo hạng | Chưa cần ở đợt đầu | Chủ shop cần |
 | Thẻ khách hàng, xác minh SMS, tự động tiêu | Dành cho bán tại quầy | Mở bán tại quầy |
+
+## Chủ shop chốt 31/12/2026
+
+| Điều | Chốt |
+|---|---|
+| Giao diện 6 màn | Chốt |
+| Món đang có giá chiến dịch có được tiêu điểm thêm | Được, giữ như đang chạy |
+| Ai xem được Sổ điểm | Ai xem được hồ sơ khách thì xem được, không tách quyền riêng |
+| Tên dòng sổ khi sửa đơn cho tiêu ít điểm hơn | "Trả lại điểm đã tiêu"; hủy đơn ghi "Hủy đơn trả điểm", hãng hoàn ghi "Đơn hoàn trả điểm" |
+| Công tắc "không tích điểm cho đơn có chiết khấu" | Chủ shop giao tự chọn. Giữ cách máy đang tính: bật thì đơn có chiết khấu tay, mã giảm giá hoặc giá chiến dịch web đều không tích; đơn chỉ tiêu điểm vẫn tích (có công tắc riêng). Mặc định tắt. Chữ trên màn ghi rõ cả ba loại |
+| Nút "Bỏ điểm" trên đơn | Không làm: sửa đơn, xóa ô Tiêu điểm là bỏ được |
+
+Thử thật 31/12 trên `crm.elimaz.com.vn`, đơn DH74079394 của khách thử KH000601 (đơn chưa gửi hãng): tiêu 600 → sửa còn
+200 (sổ +400) → sửa lên 1.000 (sổ −800) → giảm số lượng còn 1 món, máy tự hạ về trần 798 và báo "Đã giảm còn 798 điểm"
+(sổ +202) → xóa ô điểm (sổ +798). Số dư sau mỗi bước đúng. Lỗi thấy: ba dòng trả điểm ghi "Hủy đơn trả điểm" dù đơn
+không hủy; đã sửa tên dòng ở màn.
 
 ## Chưa rõ
 

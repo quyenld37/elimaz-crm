@@ -52,7 +52,7 @@ const NUMBERS: readonly {
 ];
 
 const SWITCHES = [
-  { key: "skipDiscounted", text: "Không tích điểm cho đơn có chiết khấu hoặc mã giảm giá" },
+  { key: "skipDiscounted", text: "Không tích điểm cho đơn có chiết khấu, mã giảm giá hoặc giá chiến dịch" },
   { key: "skipRedeemed", text: "Không tích điểm cho đơn có tiêu điểm" },
 ] as const;
 
