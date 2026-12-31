@@ -259,6 +259,9 @@ SELECT EXISTS (
       AND (b.source = 'webhook') <> ($3::boolean)
       AND b.occurred_at BETWEEN $4::timestamptz AND $5::timestamptz
       AND (b.transfer_code = $6::text OR b.content = $7::text)
+      AND ($8::text = '' OR b.bank_ref = ''
+        OR abs(extract(epoch FROM b.occurred_at - $9::timestamptz)) <= 120
+        OR abs(abs(extract(epoch FROM b.occurred_at - $9::timestamptz)) - 25200) <= 120)
 ) AS found
 `
 
@@ -270,11 +273,16 @@ type PossibleBankTransactionTwinParams struct {
 	ToAt         time.Time
 	TransferCode pgtype.Text
 	Content      string
+	BankRef      string
+	OccurredAt   time.Time
 }
 
 // Còn dòng do đường kia ghi, chưa ghép mã nào, cùng tài khoản, cùng số tiền, giờ trong [from_at, to_at], mang cùng mã chuyển
 // khoản hay cùng nội dung, mà MatchBankTransactionTwin không ghép được (mã tham chiếu và giờ đều lệch)? Có: không biết đây là
 // khoản tiền đó tới lần hai hay khách chuyển thêm, nên giao dịch đang ghi không được tự vào đơn (possible_duplicate).
+// Chỉ nghi khi hai dòng còn có thể là một khoản tiền: một bên không có mã tham chiếu, hoặc giờ lệch không quá 2 phút, hoặc
+// lệch đúng 7 giờ ± 2 phút (đọc sai múi giờ Việt Nam). Hai mã tham chiếu khác nhau và giờ lệch kiểu khác là hai lần chuyển thật
+// (khách trả làm hai lần, lần đầu chỉ tới qua hỏi lại): ghi tiền như thường.
 func (q *Queries) PossibleBankTransactionTwin(ctx context.Context, arg PossibleBankTransactionTwinParams) (bool, error) {
 	row := q.db.QueryRow(ctx, possibleBankTransactionTwin,
 		arg.AccountID,
@@ -284,6 +292,8 @@ func (q *Queries) PossibleBankTransactionTwin(ctx context.Context, arg PossibleB
 		arg.ToAt,
 		arg.TransferCode,
 		arg.Content,
+		arg.BankRef,
+		arg.OccurredAt,
 	)
 	var found bool
 	err := row.Scan(&found)

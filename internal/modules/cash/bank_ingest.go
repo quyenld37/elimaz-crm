@@ -107,8 +107,9 @@ func matchTwin(ctx context.Context, q *store.Queries, accountID uuid.UUID, in In
 }
 
 // possibleTwin báo in có thể là bản thứ hai của một khoản tiền đường kia đã ghi mà matchTwin không ghép chắc được: còn dòng
-// chưa ghép, cùng tài khoản, cùng số tiền, trong twinWindow, mang cùng mã chuyển khoản hay cùng nội dung. Gọi sau seenTxn (đang
-// giữ khóa tư vấn); chỉ đọc, không khóa dòng.
+// chưa ghép, cùng tài khoản, cùng số tiền, mang cùng mã chuyển khoản hay cùng nội dung, và còn có thể là một khoản tiền: một bên
+// thiếu mã tham chiếu, giờ lệch không quá 2 phút, hoặc lệch đúng 7 giờ (sai múi giờ). Lệch kiểu khác là khách chuyển thêm: ghi
+// tiền như thường. Gọi sau seenTxn (đang giữ khóa tư vấn); chỉ đọc, không khóa dòng.
 func possibleTwin(ctx context.Context, q *store.Queries, accountID uuid.UUID, in Incoming, source string) (bool, error) {
 	at, code := in.OccurredAt.UTC(), pgtype.Text{}
 	if c, ok := ExtractTransferCode(string(in.Content)); ok {
@@ -116,7 +117,7 @@ func possibleTwin(ctx context.Context, q *store.Queries, accountID uuid.UUID, in
 	}
 	found, err := q.PossibleBankTransactionTwin(ctx, store.PossibleBankTransactionTwinParams{
 		AccountID: accountID, Amount: in.Amount, FromWebhook: source == TxnWebhook, FromAt: at.Add(-twinWindow), ToAt: at.Add(twinWindow),
-		TransferCode: code, Content: string(in.Content),
+		TransferCode: code, Content: string(in.Content), BankRef: in.BankRef, OccurredAt: at,
 	})
 	if err != nil {
 		return false, fmt.Errorf("tìm giao dịch ngân hàng có thể trùng: %w", err)

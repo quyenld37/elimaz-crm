@@ -56,6 +56,9 @@ RETURNING *;
 -- Còn dòng do đường kia ghi, chưa ghép mã nào, cùng tài khoản, cùng số tiền, giờ trong [from_at, to_at], mang cùng mã chuyển
 -- khoản hay cùng nội dung, mà MatchBankTransactionTwin không ghép được (mã tham chiếu và giờ đều lệch)? Có: không biết đây là
 -- khoản tiền đó tới lần hai hay khách chuyển thêm, nên giao dịch đang ghi không được tự vào đơn (possible_duplicate).
+-- Chỉ nghi khi hai dòng còn có thể là một khoản tiền: một bên không có mã tham chiếu, hoặc giờ lệch không quá 2 phút, hoặc
+-- lệch đúng 7 giờ ± 2 phút (đọc sai múi giờ Việt Nam). Hai mã tham chiếu khác nhau và giờ lệch kiểu khác là hai lần chuyển thật
+-- (khách trả làm hai lần, lần đầu chỉ tới qua hỏi lại): ghi tiền như thường.
 SELECT EXISTS (
     SELECT 1
     FROM cash.bank_transactions AS b
@@ -63,6 +66,9 @@ SELECT EXISTS (
       AND (b.source = 'webhook') <> (@from_webhook::boolean)
       AND b.occurred_at BETWEEN @from_at::timestamptz AND @to_at::timestamptz
       AND (b.transfer_code = sqlc.narg(transfer_code)::text OR b.content = @content::text)
+      AND (@bank_ref::text = '' OR b.bank_ref = ''
+        OR abs(extract(epoch FROM b.occurred_at - @occurred_at::timestamptz)) <= 120
+        OR abs(abs(extract(epoch FROM b.occurred_at - @occurred_at::timestamptz)) - 25200) <= 120)
 ) AS found;
 
 -- name: SetBankTransactionVerdict :one

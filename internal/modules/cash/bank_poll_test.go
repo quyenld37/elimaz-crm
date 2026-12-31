@@ -316,6 +316,26 @@ func TestPoll_DifferentRef_NoDoubleMoney(t *testing.T) {
 	}
 }
 
+// Khách trả làm hai lần cùng số tiền, cùng mã: lần đầu chỉ tới qua hỏi lại (webhook mất), lần hai tới qua webhook 10 phút
+// sau với mã tham chiếu khác. Hai khoản tiền thật: lần hai phải được ghi vào đơn, không bị coi là nghi trùng.
+func TestPoll_SecondRealTransferOtherPath(t *testing.T) {
+	t.Parallel()
+	e := newAttemptEnv(t)
+	o, at := e.waiting()
+	e.bank.set(nil, apiTxn(e.transfer("70001", at.TransferCode, 315000)))
+	if res := e.poll(); res.Added != 1 || e.paymentsTotal(o.ID) != 315000 {
+		t.Fatalf("lần đầu qua hỏi lại: %+v, %d đồng", res, e.paymentsTotal(o.ID))
+	}
+	e.now = e.now.Add(10 * time.Minute)
+	second := e.mustIngest(at.AccountID, e.transfer("70002", at.TransferCode, 315000))
+	if second.State != cash.TxnMatched || second.PaymentID == nil || e.paymentsTotal(o.ID) != 630000 {
+		t.Errorf("lần chuyển thứ hai: %s/%s, đơn ghi %d đồng", second.State, second.ReviewReason, e.paymentsTotal(o.ID))
+	}
+	if got := e.get(o.ID); got.PendingReason == order.PendingAwaitingPayment {
+		t.Error("đơn đã đủ tiền mà còn chờ chuyển khoản")
+	}
+}
+
 // Trước khi hủy đơn quá hạn, hỏi nhà cung cấp: tiền đã về thì đơn được ghi tiền, không bị hủy.
 func TestExpire_ChecksProviderFirst(t *testing.T) {
 	t.Parallel()

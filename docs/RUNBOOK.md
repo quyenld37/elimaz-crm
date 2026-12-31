@@ -1257,8 +1257,8 @@ COMMIT;
 ```
 
 Hai dòng cùng số tiền, cùng mã chuyển khoản, một dòng `webhook` một dòng `poll`/`pull`, cả hai `twin_txn_id` rỗng, dòng sau
-`review_reason = possible_duplicate`: CRM không ghép chắc được (mã tham chiếu và giờ đều lệch) nên dòng sau **không ghi tiền
-vào đơn** (`payment_id`, `order_id` rỗng). Đối chiếu sao kê ngân hàng: chỉ có một khoản thì dòng sau là bản lặp, đóng lại là
+`review_reason = possible_duplicate`: CRM không ghép chắc được (mã tham chiếu khác, giờ lệch tới 2 phút hoặc đúng 7 giờ) nên
+dòng sau **không ghi tiền vào đơn** (`payment_id`, `order_id` rỗng). Đối chiếu sao kê ngân hàng: chỉ có một khoản thì dòng sau là bản lặp, đóng lại là
 "không phải tiền đơn"; có hai khoản thật thì gắn dòng sau vào đơn. Lặp lại nhiều lần là giả định ghép sai (xem
 `docs/carriers/sepay.md`): báo người làm máy chủ kèm hai `bank_ref`.
 
