@@ -14,6 +14,7 @@ import (
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
 	"elimaz.com.vn/crm/internal/modules/catalog"
+	"elimaz.com.vn/crm/internal/modules/channel"
 	"elimaz.com.vn/crm/internal/modules/conversation"
 	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
@@ -184,7 +185,7 @@ func fillShipPhone(ctx context.Context, tx pgx.Tx, in *order.CreateInput, src or
 // orderConversationAt gắn đơn sắp tạo vào hội thoại conv (khi có; lên đơn trong khung chat, Task 176, 01 mục 6):
 // conversation.OrderContext kiểm u có conversation.read trên Page của hội thoại (không → conversation.ErrNotFound, 404)
 // và trả Page, người bán của Page. Đơn lưu hội thoại, Page, người bán của Page (ADR-29: hàng người bán khác bị từ chối
-// như M2) và kênh facebook (thay kênh bên gọi gửi). Khách của đơn phải cùng nhóm với khách của hội thoại
+// như M2) và kênh theo nền tảng của Page (thay kênh bên gọi gửi). Khách của đơn phải cùng nhóm với khách của hội thoại
 // (conversation.CheckOrderCustomer, Task 501; lệch → 422 conversation_customer_mismatch).
 func orderConversationAt(ctx context.Context, tx pgx.Tx, u identity.AuthUser, conv gen.OptUUID, in *order.CreateInput,
 ) error {
@@ -199,9 +200,12 @@ func orderConversationAt(ctx context.Context, tx pgx.Tx, u identity.AuthUser, co
 	if err := conversation.CheckOrderCustomer(ctx, tx, c, in.Customer.CustomerID); err != nil {
 		return fmt.Errorf("kiểm khách của đơn từ hội thoại: %w", err)
 	}
-	// M4 chỉ có Page Facebook: đơn từ hội thoại luôn mang kênh facebook (form lên đơn của M2 gửi sẵn manual).
+	// Form lên đơn của M2 gửi sẵn manual. Nền tảng khác Zalo ghi kênh facebook: chưa nối Page nào ngoài hai nền tảng này.
 	in.ConversationID, in.ChannelAccountID, in.SellerID = &c.ConversationID, &c.ChannelAccountID, c.SellerID
 	in.Channel = order.ChannelFacebook
+	if c.Platform == channel.PlatformZalo || c.Platform == channel.PlatformZaloPersonal {
+		in.Channel = order.ChannelZalo
+	}
 	return nil
 }
 

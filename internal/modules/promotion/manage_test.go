@@ -175,12 +175,12 @@ func TestCreateCoupon_Bound(t *testing.T) {
 	})
 	in := sale10("BOUND1")
 	in.BoundCustomerID, in.BoundPhone = child, "0901 234 567"
-	in.Channels, in.PerCustomerLimit = []string{"manual", "facebook", "store"}, ptr(int32(1))
+	in.Channels, in.PerCustomerLimit = []string{"manual", "facebook", "zalo", "store"}, ptr(int32(1))
 	c, err := e.create(in)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.BoundCustomerID != root || c.BoundPhone != logging.Phone("+84901234567") || len(c.Channels) != 3 ||
+	if c.BoundCustomerID != root || c.BoundPhone != logging.Phone("+84901234567") || len(c.Channels) != 4 ||
 		*c.PerCustomerLimit != 1 {
 		t.Fatalf("mã gắn khách: %+v", c)
 	}

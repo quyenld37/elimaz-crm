@@ -11,6 +11,8 @@ export interface ReadAddress {
   provinceCode: string;
   wardCode: string;
   wardName?: string;
+  /** SĐT duy nhất trong tin, dạng 0xxxxxxxxx; tin không có, hay có nhiều số khác nhau thì không có khóa này. */
+  phone?: string;
   /** Phần chưa nhận ra; units: chưa tải được danh mục. */
   missing: "province" | "ward" | "units" | null;
 }
@@ -40,6 +42,27 @@ const segments = (text: string) =>
     .split(/[,;\n]+/u)
     .map((s) => s.trim())
     .filter((s) => s !== "");
+
+const PHONE_TEXT =
+  /(?:(?<!\p{L})(?:số điện thoại|điện thoại|sđt|sdt|đt|dt)[ .:]*)?(?<!\d)(?:\+?84|0)[ .-]?[35789](?:[ .-]?\d){8}(?!\d)/giu;
+const localPhone = (s: string) => s.replace(/\D/gu, "").replace(/^84/u, "0");
+/** Khách hay ghi SĐT chung tin với địa chỉ: tách ra để số không nằm trong dòng số nhà, đường. */
+function splitPhone(text: string): { text: string; phone?: string } {
+  const found = new Set<string>();
+  const rest = text.normalize("NFC").replace(PHONE_TEXT, (m) => {
+    found.add(localPhone(m));
+    return ", ";
+  });
+  const [phone] = found;
+  return { text: rest, ...(phone === undefined || found.size > 1 ? {} : { phone }) };
+}
+
+/** SĐT trong tin so với ô SĐT của đơn: "fill" ô đang trống, "differ" hai số khác nhau (giữ số của đơn). */
+export function phoneAdvice(inOrder: string, inMessage: string | undefined): "fill" | "differ" | null {
+  if (inMessage === undefined || inOrder.includes("*")) return null;
+  if (inOrder.trim() === "") return "fill";
+  return localPhone(inOrder) === inMessage ? null : "differ";
+}
 
 const sameWord = (typed: Word, unit: Word) =>
   typed.exact === unit.exact || (typed.exact === typed.plain && typed.plain === unit.plain);
@@ -182,15 +205,16 @@ export function findWard(text: string, units: readonly Unit[], province?: Unit):
 
 /** `load`: không có tỉnh thì mọi tỉnh; có tỉnh thì các xã của tỉnh khớp chữ `q`. */
 export async function readAddress(
-  text: string,
+  message: string,
   load: (parent?: string, q?: string) => Promise<readonly Unit[]>,
 ): Promise<ReadAddress> {
+  const { text, ...found } = splitPhone(message);
   const all = segments(text);
   const lineOf = (drop: (list: Word[]) => boolean) => {
     const kept = all.filter((s) => !drop(words(s)));
     return (kept.length === 0 ? all : kept).join(", ").slice(0, LINE_MAX);
   };
-  const none = { provinceCode: "", wardCode: "" };
+  const none = { ...found, provinceCode: "", wardCode: "" };
   try {
     const provinces = await load();
     const province = findProvince(text, provinces);
@@ -199,7 +223,7 @@ export async function readAddress(
     const lists = await Promise.all(wardQueries(text, province).map((q) => load(province.code, q)));
     const ward = findWard(text, lists.flat(), province);
     if (ward === undefined)
-      return { line: lineOf(isProvince), provinceCode: province.code, wardCode: "", missing: "ward" };
+      return { ...found, line: lineOf(isProvince), provinceCode: province.code, wardCode: "", missing: "ward" };
     const isWard = (l: Word[]) => {
       const head = wardHead(l, 0);
       const name = wardName(ward);
@@ -207,6 +231,7 @@ export async function readAddress(
       return rest.length === name.length && startsWith(rest, name);
     };
     return {
+      ...found,
       line: lineOf((l) => isProvince(l) || isWard(l)),
       provinceCode: province.code,
       wardCode: ward.code,

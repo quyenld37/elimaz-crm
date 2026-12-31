@@ -147826,6 +147826,8 @@ func (s *SalesOverviewChannelKey) Decode(d *jx.Decoder) error {
 	switch SalesOverviewChannelKey(v) {
 	case SalesOverviewChannelKeyFacebook:
 		*s = SalesOverviewChannelKeyFacebook
+	case SalesOverviewChannelKeyZalo:
+		*s = SalesOverviewChannelKeyZalo
 	case SalesOverviewChannelKeyWeb:
 		*s = SalesOverviewChannelKeyWeb
 	case SalesOverviewChannelKeyManual:

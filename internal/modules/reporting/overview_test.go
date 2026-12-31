@@ -7,12 +7,12 @@ import (
 )
 
 // Gom dòng (ngày, kênh) thành báo cáo, không cần database: dòng trước ngày đầu kỳ vào Previous, từ ngày đầu kỳ vào Now
-// và Days; bốn kênh luôn có dòng theo channelOrder; unknown chỉ có khi có đơn ở một trong hai kỳ; Days không nil.
+// và Days; năm kênh luôn có dòng theo channelOrder; unknown chỉ có khi có đơn ở một trong hai kỳ; Days không nil.
 func TestOverview_Fold(t *testing.T) {
 	t.Parallel()
 	p := mustPeriod(t, "2026-11-16", "2026-11-17")
 	empty := foldOverview(p, nil)
-	if want := (Overview{Channels: []OverviewChannel{{Channel: "facebook"}, {Channel: "web"}, {Channel: "manual"}, {Channel: "store"}}, Days: []OverviewDay{}}); fmt.Sprintf("%#v", empty) != fmt.Sprintf("%#v", want) {
+	if want := (Overview{Channels: []OverviewChannel{{Channel: "facebook"}, {Channel: "zalo"}, {Channel: "web"}, {Channel: "manual"}, {Channel: "store"}}, Days: []OverviewDay{}}); fmt.Sprintf("%#v", empty) != fmt.Sprintf("%#v", want) {
 		t.Errorf("rỗng: %+v", empty)
 	}
 	got := foldOverview(p, []overviewRow{
@@ -29,6 +29,7 @@ func TestOverview_Fold(t *testing.T) {
 		},
 		Channels: []OverviewChannel{
 			{Channel: "facebook", Now: OverviewTrio{300, 3, 4}, NowCost: OverviewCost{150, 3, 1}},
+			{Channel: "zalo"},
 			{Channel: "web"},
 			{
 				Channel: "manual", Now: OverviewTrio{30, 1, 1}, Previous: OverviewTrio{50, 1, 2},

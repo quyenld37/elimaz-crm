@@ -47,6 +47,7 @@ const (
 
 	ChannelManual   = "manual"
 	ChannelFacebook = "facebook"
+	ChannelZalo     = "zalo"
 	ChannelWeb      = "web"
 	// ChannelStore là hóa đơn bán tại quầy ("Cửa hàng"). Form lên đơn (Writer.Create) không nhận kênh này.
 	ChannelStore = "store"

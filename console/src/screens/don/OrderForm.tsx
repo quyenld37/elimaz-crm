@@ -1101,7 +1101,7 @@ export function OrderForm({
       loading={pickedId !== "" && can(PERM.customerDetail) && profile.isPending}
       tool={column?.addressTool({
         address,
-        fill: edit((a: Pick<AddressInput, "line" | "provinceCode" | "wardCode" | "wardName">) => {
+        fill: edit((a: Parameters<Parameters<OrderFormProps["addressTool"]>[0]["fill"]>[0]) => {
           setAddress((now) => ({ name: now.name, phone: now.phone, ...a }));
         }),
       })}

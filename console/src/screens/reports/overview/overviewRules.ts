@@ -74,12 +74,13 @@ export function shareText(pct: number | null): string {
 /** "store": kênh Cửa hàng, hóa đơn bán tại quầy (docs/plan/kenh-ban.md). */
 export type Channel = SalesOverviewChannelRow["channel"];
 /** Kênh chỉ vẽ lên biểu đồ khi có số, và tên trong bảng chưa mở được danh sách đơn. */
-export const QUIET_CHANNELS: readonly Channel[] = ["store", "unknown"];
+export const QUIET_CHANNELS: readonly Channel[] = ["zalo", "store", "unknown"];
 
 /** Tên kênh trên màn và thứ tự bày, chung cho bảng và biểu đồ. */
 export const CHANNEL_TEXT: Readonly<Record<Channel, string>> = {
   manual: "Admin",
   facebook: "Facebook",
+  zalo: "Zalo",
   web: "Website",
   store: "Cửa hàng",
   unknown: "Chưa rõ kênh",
@@ -88,11 +89,12 @@ export const CHANNEL_TEXT: Readonly<Record<Channel, string>> = {
 export const CHANNEL_COLOR: Readonly<Record<Channel, string>> = {
   manual: "var(--chart-2)",
   facebook: "var(--chart-3)",
+  zalo: "var(--chart-7)",
   web: "var(--chart-4)",
   store: "var(--chart-5)",
   unknown: "var(--chart-6)",
 };
-export const CHANNEL_ORDER: readonly Channel[] = ["manual", "facebook", "web", "store", "unknown"];
+export const CHANNEL_ORDER: readonly Channel[] = ["manual", "facebook", "zalo", "web", "store", "unknown"];
 
 export interface DayValue {
   revenue: number;
@@ -108,7 +110,7 @@ export function fillDays(rows: SalesOverview["days"], from: string, to: string):
   const zero = (): DayValue => ({ revenue: 0, orders: 0 });
   const days: Day[] = Array.from({ length: daysBetween(from, to) }, (_, i) => ({
     date: addDays(from, i),
-    channels: { manual: zero(), facebook: zero(), web: zero(), store: zero(), unknown: zero() },
+    channels: { manual: zero(), facebook: zero(), zalo: zero(), web: zero(), store: zero(), unknown: zero() },
   }));
   const byDate = new Map(days.map((d) => [d.date, d]));
   for (const r of rows) {

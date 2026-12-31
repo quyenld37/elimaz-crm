@@ -63,6 +63,7 @@
   --chart-4: #f97316;
   --chart-5: #ec4899;
   --chart-6: #94a3b8;
+  --chart-7: #eab308;
   /* Kênh bán: chỉ dùng cho chấm nhỏ cạnh tên kênh */
   --channel-facebook: #0866ff;
   --channel-zalo: #0068ff;
@@ -168,6 +169,7 @@
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
   --color-chart-6: var(--chart-6);
+  --color-chart-7: var(--chart-7);
   --color-channel-facebook: var(--channel-facebook);
   --color-channel-zalo: var(--channel-zalo);
   --color-channel-shopee: var(--channel-shopee);

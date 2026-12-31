@@ -14,7 +14,7 @@ import { cn } from "cn";
 import { PERM, cleanPhone, usePerms, type OrderAddress, type OrderFormProps } from "../../../shared/khung";
 import { isMasked } from "../../../shared/phone";
 import { idem, latestMessagesQuery } from "../conversation/messageWrites";
-import { readAddress, type ReadAddress } from "./addressMatch";
+import { phoneAdvice, readAddress, type ReadAddress } from "./addressMatch";
 import { addressSuggestion } from "./addressRules";
 
 const MISSING: Readonly<Record<NonNullable<ReadAddress["missing"]>, string>> = {
@@ -63,10 +63,18 @@ export function AddressFromMessage({
 
   const apply = async (read: ReadAddress) => {
     setAsking(null);
-    const { missing, ...area } = read;
-    fill(area);
-    const full: OrderAddress = { name: latest.current.name, phone: latest.current.phone, ...area };
-    const parts = [missing === null ? "Đã điền địa chỉ vào đơn." : `Đã điền số nhà vào đơn. ${MISSING[missing]}`];
+    const { missing, phone: typed, ...area } = read;
+    const advice = phoneAdvice(latest.current.phone, typed);
+    const filled = { ...area, ...(advice === "fill" && typed !== undefined ? { phone: typed } : {}) };
+    fill(filled);
+    const full: OrderAddress = { name: latest.current.name, phone: latest.current.phone, ...filled };
+    const withPhone = advice === "fill" ? ", SĐT" : "";
+    const parts = [
+      missing === null
+        ? `Đã điền địa chỉ${withPhone} vào đơn.`
+        : `Đã điền số nhà${withPhone} vào đơn. ${MISSING[missing]}`,
+      ...(advice === "differ" ? ["SĐT trong tin khác SĐT của đơn, xem lại giúp."] : []),
+    ];
     const why = whyNotSaved(full, customerId, can(PERM.customerUpdate));
     if (why !== null || customerId === undefined) {
       setReport({ text: [...parts, why ?? ""].join(" "), bad: missing !== null });

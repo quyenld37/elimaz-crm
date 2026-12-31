@@ -61313,7 +61313,7 @@ func (*OrderSourceFunnel) getOrderSourceFunnelRes() {}
 // như Nhanh là created, net trừ createdReturns, delivered trừ deliveredReturns.
 // Ref: #/components/schemas/OrderSourceFunnelRow
 type OrderSourceFunnelRow struct {
-	// Facebook, web, manual, store, unknown; rỗng ở dòng Tổng.
+	// Facebook, zalo, web, manual, store, unknown; rỗng ở dòng Tổng.
 	Channel string `json:"channel"`
 	// Mã nguồn đơn, hay none (không rõ nguồn); không có ở dòng cả kênh và dòng Tổng.
 	SourceId  OptString       `json:"sourceId"`
@@ -75597,7 +75597,7 @@ func (s *SalesCarriersReportStatus) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/SalesDashboardChannelRow
 type SalesDashboardChannelRow struct {
-	// Facebook, web, manual, store, unknown.
+	// Facebook, zalo, web, manual, store, unknown.
 	Channel string        `json:"channel"`
 	Placed  ReportAmounts `json:"placed"`
 	Active  ReportAmounts `json:"active"`
@@ -77698,8 +77698,8 @@ type SalesOverview struct {
 	From  time.Time          `json:"from"`
 	To    time.Time          `json:"to"`
 	Total SalesOverviewTotal `json:"total"`
-	// Facebook, web, manual, store luôn có dòng (không có đơn thì 0); unknown chỉ có khi có
-	// đơn.
+	// Facebook, zalo, web, manual, store luôn có dòng (không có đơn thì 0); unknown chỉ có khi
+	// có đơn.
 	Channels []SalesOverviewChannelRow `json:"channels"`
 	// Số của kỳ đang xem theo ngày giờ Việt Nam và kênh; ngày, kênh không có đơn thì
 	// không có dòng.
@@ -77763,6 +77763,7 @@ type SalesOverviewChannelKey string
 
 const (
 	SalesOverviewChannelKeyFacebook SalesOverviewChannelKey = "facebook"
+	SalesOverviewChannelKeyZalo     SalesOverviewChannelKey = "zalo"
 	SalesOverviewChannelKeyWeb      SalesOverviewChannelKey = "web"
 	SalesOverviewChannelKeyManual   SalesOverviewChannelKey = "manual"
 	SalesOverviewChannelKeyStore    SalesOverviewChannelKey = "store"
@@ -77773,6 +77774,7 @@ const (
 func (SalesOverviewChannelKey) AllValues() []SalesOverviewChannelKey {
 	return []SalesOverviewChannelKey{
 		SalesOverviewChannelKeyFacebook,
+		SalesOverviewChannelKeyZalo,
 		SalesOverviewChannelKeyWeb,
 		SalesOverviewChannelKeyManual,
 		SalesOverviewChannelKeyStore,
@@ -77784,6 +77786,8 @@ func (SalesOverviewChannelKey) AllValues() []SalesOverviewChannelKey {
 func (s SalesOverviewChannelKey) MarshalText() ([]byte, error) {
 	switch s {
 	case SalesOverviewChannelKeyFacebook:
+		return []byte(s), nil
+	case SalesOverviewChannelKeyZalo:
 		return []byte(s), nil
 	case SalesOverviewChannelKeyWeb:
 		return []byte(s), nil
@@ -77803,6 +77807,9 @@ func (s *SalesOverviewChannelKey) UnmarshalText(data []byte) error {
 	switch SalesOverviewChannelKey(data) {
 	case SalesOverviewChannelKeyFacebook:
 		*s = SalesOverviewChannelKeyFacebook
+		return nil
+	case SalesOverviewChannelKeyZalo:
+		*s = SalesOverviewChannelKeyZalo
 		return nil
 	case SalesOverviewChannelKeyWeb:
 		*s = SalesOverviewChannelKeyWeb

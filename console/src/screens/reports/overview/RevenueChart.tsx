@@ -55,6 +55,7 @@ const PERIODS: readonly (readonly [PeriodPreset, string])[] = [
 const TODAY_OPACITY: Readonly<Record<Channel, number>> = {
   manual: 1,
   facebook: 0.75,
+  zalo: 0.5,
   web: 0.55,
   store: 0.65,
   unknown: 0.4,

@@ -63,6 +63,21 @@ func TestCreateOrder_FromConversation(t *testing.T) {
 	}
 }
 
+// Đơn từ hội thoại của Zalo OA (page Pancake "zl_…") mang kênh zalo, không phải facebook.
+func TestCreateOrder_FromZaloConversation(t *testing.T) {
+	t.Parallel()
+	e := newLiveClaimAPIEnv(t)
+	v := e.variant(5)
+	cust := livetest.Customer(t, e.staff, e.tenant, "Lan")
+	cm := livetest.LiveComment(t, e.staff, e.tenant, e.page, cust, "lv-zalo", "u-zalo", "cm-zalo", "chốt", time.Now())
+	e.exec(`UPDATE channel.channel_accounts SET channel = 'pancake', external_id = 'zl_123' WHERE id = $1`, e.page)
+	w := e.send(http.MethodPost, "/api/v1/orders", liveOp, fmt.Sprintf(`{"customerId":%q,"conversationId":%q,"intent":"new",
+		"shippingFee":0,"channel":"manual","items":[{"variantId":%q,"qty":1}]}`, cust, cm.Conversation, v))
+	if b := decodeJSON(t, w); w.Code != http.StatusCreated || b["channel"] != "zalo" {
+		t.Fatalf("tạo đơn từ hội thoại Zalo: %d %s", w.Code, w.Body)
+	}
+}
+
 // [Task 501, việc phát hiện thêm của Task 176] createOrder có conversationId: khách của đơn phải cùng nhóm hồ sơ với
 // khách của hội thoại. customerId khách khác → 422 conversation_customer_mismatch, không tạo đơn; gửi customer (khách
 // mới, tìm theo SĐT) kèm hội thoại → cùng lỗi; customerId của hồ sơ đã gộp vào khách của hội thoại (cùng nhóm) → 201.

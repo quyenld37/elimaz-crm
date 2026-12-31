@@ -342,7 +342,7 @@ func channelAllowed(channel string, counter bool) bool {
 	if counter {
 		return channel == ChannelStore
 	}
-	return slices.Contains([]string{ChannelManual, ChannelFacebook, ChannelWeb}, channel)
+	return slices.Contains([]string{ChannelManual, ChannelFacebook, ChannelZalo, ChannelWeb}, channel)
 }
 
 // checkLines kiểm từng dòng đơn nhập; editable: đơn được gõ giá bán; campaigns: dòng được nêu chiến dịch.
