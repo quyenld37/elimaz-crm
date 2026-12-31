@@ -84,22 +84,24 @@ export function useOrderInvoiceMenu(
     void reloadInvoices(qc);
     const made = r.data;
     const todo = made.status === "todo";
-    (todo ? toast.warning : toast.success)(
-      todo ? `Hóa đơn của đơn ${o.code} nằm ở Cần xử lý` : `Đã tạo hóa đơn nháp cho đơn ${o.code}`,
-      {
-        ...(made.error === undefined ? {} : { description: made.error }),
-        ...(reads
-          ? {
-              action: {
-                label: "Xem hóa đơn",
-                onClick: () => {
-                  void navigate(viewPath(made.id));
-                },
+    const title = todo
+      ? `Hóa đơn của đơn ${o.code} nằm ở Cần xử lý`
+      : made.status === "skipped"
+        ? `Đơn ${o.code} không xuất hóa đơn`
+        : `Đã tạo hóa đơn nháp cho đơn ${o.code}`;
+    (todo || made.status === "skipped" ? toast.warning : toast.success)(title, {
+      ...(made.error === undefined ? {} : { description: made.error }),
+      ...(reads
+        ? {
+            action: {
+              label: "Xem hóa đơn",
+              onClick: () => {
+                void navigate(viewPath(made.id));
               },
-            }
-          : {}),
-      },
-    );
+            },
+          }
+        : {}),
+    });
   };
   const issue = async () => {
     const made = had ?? (await create.run({ orderId: o.id }));
