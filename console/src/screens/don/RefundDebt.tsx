@@ -156,6 +156,9 @@ function PayDebt({ d, onClose }: { d: RefundObligation; onClose: () => void }) {
   const qc = useQueryClient();
   const [method, setMethod] = useState<PayMethod>("Chuyển khoản");
   const [text, setText] = useState(moneyInput(remaining(d)));
+  // Tài khoản lúc mở hộp là tài khoản người ghi đã chuyển tiền vào: danh sách tự đọc lại không được lặng lẽ đổi nó; khách
+  // vừa đổi tài khoản thì máy chủ từ chối (409) và người ghi mở lại hộp để thấy tài khoản mới.
+  const [account] = useState(d.bankAccount);
   const amount = parseMoney(text) ?? 0;
   const problem = payProblem(d, amount);
   const write = useWriteAction((key, body: PayRefundObligationRequest) =>
@@ -200,10 +203,10 @@ function PayDebt({ d, onClose }: { d: RefundObligation; onClose: () => void }) {
           )}
         </Field>
         <PayMethodPick value={method} disabled={write.pending} onChange={setMethod} />
-        {method === "Chuyển khoản" && d.bankAccount !== undefined && (
+        {method === "Chuyển khoản" && account !== undefined && (
           <p className="text-xs text-foreground-mid">
-            Phiếu chi ghi kèm tài khoản đã chuyển: <span className="tabular-nums">{accountLabel(d.bankAccount)}</span>,{" "}
-            {d.bankAccount.accountHolder}.
+            Phiếu chi ghi kèm tài khoản đã chuyển: <span className="tabular-nums">{accountLabel(account)}</span>,{" "}
+            {account.accountHolder}.
           </p>
         )}
         {write.message !== null && <PopupError>{write.message}</PopupError>}
@@ -215,7 +218,7 @@ function PayDebt({ d, onClose }: { d: RefundObligation; onClose: () => void }) {
         disabled={problem !== undefined}
         onCancel={onClose}
         onConfirm={() =>
-          void write.run(payBody(d, amount, method)).then((r) => {
+          void write.run(payBody({ ...d, bankAccount: account }, amount, method)).then((r) => {
             reload(qc, d.orderId);
             if (!r.ok) {
               if (isConflict(r.error)) toast.error(TEXT_DEBT_CHANGED);
