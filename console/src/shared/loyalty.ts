@@ -32,7 +32,7 @@ export interface LoyaltySettings {
   minRedeem: number;
   /** Tiền giảm bằng điểm không quá chừng này % tiền hàng của đơn. */
   maxRedeemPct: number;
-  /** Không tích cho đơn có chiết khấu hoặc mã giảm giá. */
+  /** Không tích cho đơn có chiết khấu, mã giảm giá hoặc giá chiến dịch web. */
   skipDiscounted: boolean;
   /** Không tích cho đơn có tiêu điểm. */
   skipRedeemed: boolean;
