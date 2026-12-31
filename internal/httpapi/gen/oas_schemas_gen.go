@@ -24218,12 +24218,14 @@ func (s *CreateReminderRequest) SetUserId(val OptUUID) {
 
 // Ref: #/components/schemas/CreateReplyTemplateRequest
 type CreateReplyTemplateRequest struct {
-	PageId           OptUUID      `json:"pageId"`
-	Shortcut         string       `json:"shortcut"`
-	Title            string       `json:"title"`
-	Body             string       `json:"body"`
-	AttachmentFileId OptUUID      `json:"attachmentFileId"`
-	QuickReplies     []QuickReply `json:"quickReplies"`
+	PageId           OptUUID `json:"pageId"`
+	Shortcut         string  `json:"shortcut"`
+	Title            string  `json:"title"`
+	Body             string  `json:"body"`
+	AttachmentFileId OptUUID `json:"attachmentFileId"`
+	// Ảnh gửi kèm trước chữ, theo thứ tự: tệp mục đích chat_outgoing đã sẵn sàng.
+	ImageFileIds []uuid.UUID  `json:"imageFileIds"`
+	QuickReplies []QuickReply `json:"quickReplies"`
 }
 
 // GetPageId returns the value of PageId.
@@ -24249,6 +24251,11 @@ func (s *CreateReplyTemplateRequest) GetBody() string {
 // GetAttachmentFileId returns the value of AttachmentFileId.
 func (s *CreateReplyTemplateRequest) GetAttachmentFileId() OptUUID {
 	return s.AttachmentFileId
+}
+
+// GetImageFileIds returns the value of ImageFileIds.
+func (s *CreateReplyTemplateRequest) GetImageFileIds() []uuid.UUID {
+	return s.ImageFileIds
 }
 
 // GetQuickReplies returns the value of QuickReplies.
@@ -24279,6 +24286,11 @@ func (s *CreateReplyTemplateRequest) SetBody(val string) {
 // SetAttachmentFileId sets the value of AttachmentFileId.
 func (s *CreateReplyTemplateRequest) SetAttachmentFileId(val OptUUID) {
 	s.AttachmentFileId = val
+}
+
+// SetImageFileIds sets the value of ImageFileIds.
+func (s *CreateReplyTemplateRequest) SetImageFileIds(val []uuid.UUID) {
+	s.ImageFileIds = val
 }
 
 // SetQuickReplies sets the value of QuickReplies.
@@ -72430,9 +72442,11 @@ func (s *RenderReplyTemplateRequest) SetOrderId(val OptUUID) {
 
 // Ref: #/components/schemas/RenderedReplyTemplate
 type RenderedReplyTemplate struct {
-	Text             string       `json:"text"`
-	AttachmentFileId OptUUID      `json:"attachmentFileId"`
-	QuickReplies     []QuickReply `json:"quickReplies"`
+	Text             string  `json:"text"`
+	AttachmentFileId OptUUID `json:"attachmentFileId"`
+	// Ảnh gửi kèm trước chữ, theo thứ tự.
+	Images       []ReplyTemplateImage `json:"images"`
+	QuickReplies []QuickReply         `json:"quickReplies"`
 }
 
 // GetText returns the value of Text.
@@ -72443,6 +72457,11 @@ func (s *RenderedReplyTemplate) GetText() string {
 // GetAttachmentFileId returns the value of AttachmentFileId.
 func (s *RenderedReplyTemplate) GetAttachmentFileId() OptUUID {
 	return s.AttachmentFileId
+}
+
+// GetImages returns the value of Images.
+func (s *RenderedReplyTemplate) GetImages() []ReplyTemplateImage {
+	return s.Images
 }
 
 // GetQuickReplies returns the value of QuickReplies.
@@ -72458,6 +72477,11 @@ func (s *RenderedReplyTemplate) SetText(val string) {
 // SetAttachmentFileId sets the value of AttachmentFileId.
 func (s *RenderedReplyTemplate) SetAttachmentFileId(val OptUUID) {
 	s.AttachmentFileId = val
+}
+
+// SetImages sets the value of Images.
+func (s *RenderedReplyTemplate) SetImages(val []ReplyTemplateImage) {
+	s.Images = val
 }
 
 // SetQuickReplies sets the value of QuickReplies.
@@ -72675,8 +72699,10 @@ type ReplyTemplate struct {
 	Body             string       `json:"body"`
 	AttachmentFileId OptUUID      `json:"attachmentFileId"`
 	QuickReplies     []QuickReply `json:"quickReplies"`
-	Version          int32        `json:"version"`
-	CreatedAt        time.Time    `json:"createdAt"`
+	// Ảnh gửi kèm trước chữ, theo thứ tự.
+	Images    []ReplyTemplateImage `json:"images"`
+	Version   int32                `json:"version"`
+	CreatedAt time.Time            `json:"createdAt"`
 }
 
 // GetID returns the value of ID.
@@ -72712,6 +72738,11 @@ func (s *ReplyTemplate) GetAttachmentFileId() OptUUID {
 // GetQuickReplies returns the value of QuickReplies.
 func (s *ReplyTemplate) GetQuickReplies() []QuickReply {
 	return s.QuickReplies
+}
+
+// GetImages returns the value of Images.
+func (s *ReplyTemplate) GetImages() []ReplyTemplateImage {
+	return s.Images
 }
 
 // GetVersion returns the value of Version.
@@ -72759,6 +72790,11 @@ func (s *ReplyTemplate) SetQuickReplies(val []QuickReply) {
 	s.QuickReplies = val
 }
 
+// SetImages sets the value of Images.
+func (s *ReplyTemplate) SetImages(val []ReplyTemplateImage) {
+	s.Images = val
+}
+
 // SetVersion sets the value of Version.
 func (s *ReplyTemplate) SetVersion(val int32) {
 	s.Version = val
@@ -72771,6 +72807,33 @@ func (s *ReplyTemplate) SetCreatedAt(val time.Time) {
 
 func (*ReplyTemplate) createReplyTemplateRes() {}
 func (*ReplyTemplate) updateReplyTemplateRes() {}
+
+// Ref: #/components/schemas/ReplyTemplateImage
+type ReplyTemplateImage struct {
+	FileId uuid.UUID `json:"fileId"`
+	// Bản xem trước công khai; không có khi ảnh đã mất.
+	URL OptString `json:"url"`
+}
+
+// GetFileId returns the value of FileId.
+func (s *ReplyTemplateImage) GetFileId() uuid.UUID {
+	return s.FileId
+}
+
+// GetURL returns the value of URL.
+func (s *ReplyTemplateImage) GetURL() OptString {
+	return s.URL
+}
+
+// SetFileId sets the value of FileId.
+func (s *ReplyTemplateImage) SetFileId(val uuid.UUID) {
+	s.FileId = val
+}
+
+// SetURL sets the value of URL.
+func (s *ReplyTemplateImage) SetURL(val OptString) {
+	s.URL = val
+}
 
 // Ref: #/components/schemas/ReplyTemplateList
 type ReplyTemplateList struct {
@@ -90654,13 +90717,15 @@ func (s *UpdateProductRequestMeasureCm) SetHeight(val OptFloat64) {
 
 // Ref: #/components/schemas/UpdateReplyTemplateRequest
 type UpdateReplyTemplateRequest struct {
-	PageId           OptNilUUID   `json:"pageId"`
-	Shortcut         OptString    `json:"shortcut"`
-	Title            OptString    `json:"title"`
-	Body             OptString    `json:"body"`
-	AttachmentFileId OptNilUUID   `json:"attachmentFileId"`
-	QuickReplies     []QuickReply `json:"quickReplies"`
-	ExpectedVersion  int32        `json:"expectedVersion"`
+	PageId           OptNilUUID `json:"pageId"`
+	Shortcut         OptString  `json:"shortcut"`
+	Title            OptString  `json:"title"`
+	Body             OptString  `json:"body"`
+	AttachmentFileId OptNilUUID `json:"attachmentFileId"`
+	// Ảnh gửi kèm trước chữ, theo thứ tự: tệp mục đích chat_outgoing đã sẵn sàng.
+	ImageFileIds    []uuid.UUID  `json:"imageFileIds"`
+	QuickReplies    []QuickReply `json:"quickReplies"`
+	ExpectedVersion int32        `json:"expectedVersion"`
 }
 
 // GetPageId returns the value of PageId.
@@ -90686,6 +90751,11 @@ func (s *UpdateReplyTemplateRequest) GetBody() OptString {
 // GetAttachmentFileId returns the value of AttachmentFileId.
 func (s *UpdateReplyTemplateRequest) GetAttachmentFileId() OptNilUUID {
 	return s.AttachmentFileId
+}
+
+// GetImageFileIds returns the value of ImageFileIds.
+func (s *UpdateReplyTemplateRequest) GetImageFileIds() []uuid.UUID {
+	return s.ImageFileIds
 }
 
 // GetQuickReplies returns the value of QuickReplies.
@@ -90721,6 +90791,11 @@ func (s *UpdateReplyTemplateRequest) SetBody(val OptString) {
 // SetAttachmentFileId sets the value of AttachmentFileId.
 func (s *UpdateReplyTemplateRequest) SetAttachmentFileId(val OptNilUUID) {
 	s.AttachmentFileId = val
+}
+
+// SetImageFileIds sets the value of ImageFileIds.
+func (s *UpdateReplyTemplateRequest) SetImageFileIds(val []uuid.UUID) {
+	s.ImageFileIds = val
 }
 
 // SetQuickReplies sets the value of QuickReplies.

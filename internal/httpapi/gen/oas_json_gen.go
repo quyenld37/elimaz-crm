@@ -54483,6 +54483,16 @@ func (s *CreateReplyTemplateRequest) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.ImageFileIds != nil {
+			e.FieldStart("imageFileIds")
+			e.ArrStart()
+			for _, elem := range s.ImageFileIds {
+				json.EncodeUUID(e, elem)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
 		if s.QuickReplies != nil {
 			e.FieldStart("quickReplies")
 			e.ArrStart()
@@ -54494,13 +54504,14 @@ func (s *CreateReplyTemplateRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCreateReplyTemplateRequest = [6]string{
+var jsonFieldsNameOfCreateReplyTemplateRequest = [7]string{
 	0: "pageId",
 	1: "shortcut",
 	2: "title",
 	3: "body",
 	4: "attachmentFileId",
-	5: "quickReplies",
+	5: "imageFileIds",
+	6: "quickReplies",
 }
 
 // Decode decodes CreateReplyTemplateRequest from json.
@@ -54567,6 +54578,25 @@ func (s *CreateReplyTemplateRequest) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"attachmentFileId\"")
+			}
+		case "imageFileIds":
+			if err := func() error {
+				s.ImageFileIds = make([]uuid.UUID, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem uuid.UUID
+					v, err := json.DecodeUUID(d)
+					elem = v
+					if err != nil {
+						return err
+					}
+					s.ImageFileIds = append(s.ImageFileIds, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"imageFileIds\"")
 			}
 		case "quickReplies":
 			if err := func() error {
@@ -136414,6 +136444,16 @@ func (s *RenderedReplyTemplate) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Images != nil {
+			e.FieldStart("images")
+			e.ArrStart()
+			for _, elem := range s.Images {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
 		e.FieldStart("quickReplies")
 		e.ArrStart()
 		for _, elem := range s.QuickReplies {
@@ -136423,10 +136463,11 @@ func (s *RenderedReplyTemplate) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfRenderedReplyTemplate = [3]string{
+var jsonFieldsNameOfRenderedReplyTemplate = [4]string{
 	0: "text",
 	1: "attachmentFileId",
-	2: "quickReplies",
+	2: "images",
+	3: "quickReplies",
 }
 
 // Decode decodes RenderedReplyTemplate from json.
@@ -136460,8 +136501,25 @@ func (s *RenderedReplyTemplate) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"attachmentFileId\"")
 			}
+		case "images":
+			if err := func() error {
+				s.Images = make([]ReplyTemplateImage, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ReplyTemplateImage
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Images = append(s.Images, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"images\"")
+			}
 		case "quickReplies":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				s.QuickReplies = make([]QuickReply, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -136488,7 +136546,7 @@ func (s *RenderedReplyTemplate) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000101,
+		0b00001001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -137444,6 +137502,16 @@ func (s *ReplyTemplate) encodeFields(e *jx.Encoder) {
 		e.ArrEnd()
 	}
 	{
+		if s.Images != nil {
+			e.FieldStart("images")
+			e.ArrStart()
+			for _, elem := range s.Images {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
 		e.FieldStart("version")
 		e.Int32(s.Version)
 	}
@@ -137453,7 +137521,7 @@ func (s *ReplyTemplate) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfReplyTemplate = [9]string{
+var jsonFieldsNameOfReplyTemplate = [10]string{
 	0: "id",
 	1: "pageId",
 	2: "shortcut",
@@ -137461,8 +137529,9 @@ var jsonFieldsNameOfReplyTemplate = [9]string{
 	4: "body",
 	5: "attachmentFileId",
 	6: "quickReplies",
-	7: "version",
-	8: "createdAt",
+	7: "images",
+	8: "version",
+	9: "createdAt",
 }
 
 // Decode decodes ReplyTemplate from json.
@@ -137560,8 +137629,25 @@ func (s *ReplyTemplate) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"quickReplies\"")
 			}
+		case "images":
+			if err := func() error {
+				s.Images = make([]ReplyTemplateImage, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ReplyTemplateImage
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Images = append(s.Images, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"images\"")
+			}
 		case "version":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				v, err := d.Int32()
 				s.Version = int32(v)
@@ -137573,7 +137659,7 @@ func (s *ReplyTemplate) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"version\"")
 			}
 		case "createdAt":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.CreatedAt = v
@@ -137594,8 +137680,8 @@ func (s *ReplyTemplate) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b11011101,
-		0b00000001,
+		0b01011101,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -137637,6 +137723,119 @@ func (s *ReplyTemplate) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ReplyTemplate) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ReplyTemplateImage) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ReplyTemplateImage) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("fileId")
+		json.EncodeUUID(e, s.FileId)
+	}
+	{
+		if s.URL.Set {
+			e.FieldStart("url")
+			s.URL.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfReplyTemplateImage = [2]string{
+	0: "fileId",
+	1: "url",
+}
+
+// Decode decodes ReplyTemplateImage from json.
+func (s *ReplyTemplateImage) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ReplyTemplateImage to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "fileId":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := json.DecodeUUID(d)
+				s.FileId = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"fileId\"")
+			}
+		case "url":
+			if err := func() error {
+				s.URL.Reset()
+				if err := s.URL.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"url\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ReplyTemplateImage")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfReplyTemplateImage) {
+					name = jsonFieldsNameOfReplyTemplateImage[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ReplyTemplateImage) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ReplyTemplateImage) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -177839,6 +178038,16 @@ func (s *UpdateReplyTemplateRequest) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.ImageFileIds != nil {
+			e.FieldStart("imageFileIds")
+			e.ArrStart()
+			for _, elem := range s.ImageFileIds {
+				json.EncodeUUID(e, elem)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
 		if s.QuickReplies != nil {
 			e.FieldStart("quickReplies")
 			e.ArrStart()
@@ -177854,14 +178063,15 @@ func (s *UpdateReplyTemplateRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfUpdateReplyTemplateRequest = [7]string{
+var jsonFieldsNameOfUpdateReplyTemplateRequest = [8]string{
 	0: "pageId",
 	1: "shortcut",
 	2: "title",
 	3: "body",
 	4: "attachmentFileId",
-	5: "quickReplies",
-	6: "expectedVersion",
+	5: "imageFileIds",
+	6: "quickReplies",
+	7: "expectedVersion",
 }
 
 // Decode decodes UpdateReplyTemplateRequest from json.
@@ -177923,6 +178133,25 @@ func (s *UpdateReplyTemplateRequest) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"attachmentFileId\"")
 			}
+		case "imageFileIds":
+			if err := func() error {
+				s.ImageFileIds = make([]uuid.UUID, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem uuid.UUID
+					v, err := json.DecodeUUID(d)
+					elem = v
+					if err != nil {
+						return err
+					}
+					s.ImageFileIds = append(s.ImageFileIds, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"imageFileIds\"")
+			}
 		case "quickReplies":
 			if err := func() error {
 				s.QuickReplies = make([]QuickReply, 0)
@@ -177941,7 +178170,7 @@ func (s *UpdateReplyTemplateRequest) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"quickReplies\"")
 			}
 		case "expectedVersion":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				v, err := d.Int32()
 				s.ExpectedVersion = int32(v)
@@ -177962,7 +178191,7 @@ func (s *UpdateReplyTemplateRequest) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b01000000,
+		0b10000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

@@ -93,24 +93,8 @@ func (c *Channel) HealthCheck(ctx context.Context, acc channel.ChannelAccount, c
 	return channel.Health{}, err
 }
 
-// Cửa sổ gửi sau tin cuối của khách. Facebook (Pancake gửi tiếp qua Graph API nên luật Meta vẫn áp) và nền tảng chưa thử
-// riêng: 24 giờ. Zalo OA: 48 giờ, phần miễn phí của tin Tư vấn (chủ shop chốt 31/12/2026); Zalo còn cho gửi tới 7 ngày
-// nhưng trừ hạn mức gói rồi tính phí nên CRM không mở.
-const (
-	standardWindow = 24 * time.Hour
-	zaloWindow     = 48 * time.Hour
-)
-
-// messageWindow trả cửa sổ gửi tin thường của nền tảng p.
-func messageWindow(p channel.Platform) time.Duration {
-	if p == channel.PlatformZalo {
-		return zaloWindow
-	}
-	return standardWindow
-}
-
 // SendPolicy quyết định có gửi được không (không gọi mạng): chỉ xem, khách chặn → từ chối; tin nhắn trong cửa sổ của
-// nền tảng (messageWindow) sau tin cuối của khách; trả lời comment khi comment còn; nhắn riêng một lần trong 7 ngày, chỉ page Facebook (đã
+// nền tảng (channel.MessageWindow) sau tin cuối của khách; trả lời comment khi comment còn; nhắn riêng một lần trong 7 ngày, chỉ page Facebook (đã
 // thử thật), Instagram (theo tài liệu); ẩn comment chưa có qua Pancake.
 func (*Channel) SendPolicy(c channel.ConversationState, now time.Time) channel.SendPolicy {
 	if p, refused := channel.RefuseBlocked(c); refused {
@@ -118,7 +102,7 @@ func (*Channel) SendPolicy(c channel.ConversationState, now time.Time) channel.S
 	}
 	switch c.Purpose {
 	case channel.PurposeMessage:
-		window := messageWindow(c.Platform)
+		window := channel.MessageWindow(c.Platform)
 		if c.LastCustomerMessageAt == nil || now.Sub(*c.LastCustomerMessageAt) >= window {
 			return channel.Deny(channel.DenyWindowClosed)
 		}

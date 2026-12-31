@@ -32827,7 +32827,8 @@ func (s *Server) handleListFlashSalesRequest(args [0]string, argsEscaped bool, w
 // handleListFollowUpsRequest handles listFollowUps operation.
 //
 // Hội thoại cần nhắn lại: nhân viên nói sau cùng, khách im quá afterHours, cửa sổ
-// 24 giờ còn ít nhất 5 phút (Task 168).
+// gửi của trang (Facebook 24 giờ, Zalo OA 48 giờ) còn ít nhất 5 phút, chưa lên đơn,
+// không có đơn nháp hay nhắc việc (Task 168).
 //
 // GET /api/v1/follow-ups
 func (s *Server) handleListFollowUpsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -32860,7 +32861,7 @@ func (s *Server) handleListFollowUpsRequest(args [0]string, argsEscaped bool, w 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListFollowUpsOperation,
-			OperationSummary: "Hội thoại cần nhắn lại: nhân viên nói sau cùng, khách im quá afterHours, cửa sổ 24 giờ còn ít nhất 5 phút (Task 168)",
+			OperationSummary: "Hội thoại cần nhắn lại: nhân viên nói sau cùng, khách im quá afterHours, cửa sổ gửi của trang (Facebook 24 giờ, Zalo OA 48 giờ) còn ít nhất 5 phút, chưa lên đơn, không có đơn nháp hay nhắc việc (Task 168)",
 			OperationID:      "listFollowUps",
 			Body:             nil,
 			RawBody:          rawBody,

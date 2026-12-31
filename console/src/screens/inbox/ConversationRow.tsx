@@ -2,12 +2,10 @@
 import { memo, useSyncExternalStore } from "react";
 import { Link } from "react-router";
 import type { ChannelAccount, ConversationSummary } from "../../api";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "cn";
+import { CustomerAvatar } from "./CustomerAvatar";
 import { orderDrafts } from "./side-panel/orderDrafts";
-import { PlatformIcon } from "../../shared/PlatformIcon";
-import { platformOf } from "./platform";
-import { initial, timeText, unreadText } from "./inboxRules";
+import { timeText, unreadText } from "./inboxRules";
 
 export const ConversationRow = memo(function ConversationRow({
   row,
@@ -47,15 +45,7 @@ export const ConversationRow = memo(function ConversationRow({
           selected ? "bg-primary-soft" : flash ? "bg-muted" : "hover:bg-muted/60",
         )}
       >
-        <span className="relative shrink-0">
-          <Avatar size="lg">
-            {row.customer.avatarUrl !== undefined && <AvatarImage src={row.customer.avatarUrl} alt="" />}
-            <AvatarFallback className="font-semibold">{initial(row.customer.name)}</AvatarFallback>
-          </Avatar>
-          {page !== undefined && (
-            <PlatformIcon platform={platformOf(page)} className="absolute -right-1 -bottom-1 ring-2 ring-background" />
-          )}
-        </span>
+        <CustomerAvatar customer={row.customer} page={page} />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
             <span className={cn("min-w-0 flex-1 truncate text-sm", unread && "font-semibold")}>

@@ -11941,7 +11941,7 @@ paths:
   /api/v1/follow-ups:
     get:
       operationId: listFollowUps
-      summary: 'Hội thoại cần nhắn lại: nhân viên nói sau cùng, khách im quá afterHours, cửa sổ 24 giờ còn ít nhất 5 phút (Task 168)'
+      summary: 'Hội thoại cần nhắn lại: nhân viên nói sau cùng, khách im quá afterHours, cửa sổ gửi của trang (Facebook 24 giờ, Zalo OA 48 giờ) còn ít nhất 5 phút, chưa lên đơn, không có đơn nháp hay nhắc việc (Task 168)'
       x-permission: conversation.read
       parameters:
         - name: pageId
@@ -32414,6 +32414,16 @@ components:
           type: string
           minLength: 1
           maxLength: 4000
+    ReplyTemplateImage:
+      type: object
+      required: [fileId]
+      properties:
+        fileId:
+          type: string
+          format: uuid
+        url:
+          type: string
+          description: "Bản xem trước công khai; không có khi ảnh đã mất"
     ReplyTemplate:
       type: object
       required: [id, shortcut, title, body, quickReplies, version, createdAt]
@@ -32438,6 +32448,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/QuickReply"
+        images:
+          type: array
+          description: "Ảnh gửi kèm trước chữ, theo thứ tự"
+          items:
+            $ref: "#/components/schemas/ReplyTemplateImage"
         version:
           type: integer
           format: int32
@@ -32473,6 +32488,13 @@ components:
         attachmentFileId:
           type: string
           format: uuid
+        imageFileIds:
+          type: array
+          description: "Ảnh gửi kèm trước chữ, theo thứ tự: tệp mục đích chat_outgoing đã sẵn sàng"
+          maxItems: 5
+          items:
+            type: string
+            format: uuid
         quickReplies:
           type: array
           maxItems: 13
@@ -32501,6 +32523,13 @@ components:
           type: string
           format: uuid
           nullable: true
+        imageFileIds:
+          type: array
+          description: "Ảnh gửi kèm trước chữ, theo thứ tự: tệp mục đích chat_outgoing đã sẵn sàng"
+          maxItems: 5
+          items:
+            type: string
+            format: uuid
         quickReplies:
           type: array
           maxItems: 13
@@ -32529,6 +32558,11 @@ components:
         attachmentFileId:
           type: string
           format: uuid
+        images:
+          type: array
+          description: "Ảnh gửi kèm trước chữ, theo thứ tự"
+          items:
+            $ref: "#/components/schemas/ReplyTemplateImage"
         quickReplies:
           type: array
           items:

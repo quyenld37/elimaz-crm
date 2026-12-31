@@ -2605,7 +2605,8 @@ type Handler interface {
 	// ListFollowUps implements listFollowUps operation.
 	//
 	// Hội thoại cần nhắn lại: nhân viên nói sau cùng, khách im quá afterHours, cửa sổ
-	// 24 giờ còn ít nhất 5 phút (Task 168).
+	// gửi của trang (Facebook 24 giờ, Zalo OA 48 giờ) còn ít nhất 5 phút, chưa lên đơn,
+	// không có đơn nháp hay nhắc việc (Task 168).
 	//
 	// GET /api/v1/follow-ups
 	ListFollowUps(ctx context.Context, params ListFollowUpsParams) (ListFollowUpsRes, error)

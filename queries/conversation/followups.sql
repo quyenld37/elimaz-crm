@@ -3,7 +3,9 @@
 -- name: ListFollowUpCandidates :many
 -- Hội thoại hộp thư cần nhắn lại trên các Page được xem: đang mở hay chờ, khách không chặn Page, khách (hồ sơ gốc)
 -- không do_not_contact; tin người thật cuối của Page (nhân viên trong CRM hay trên Meta, không phải tin tự động, không
--- thất bại, không phải tin page_external sau tin tự động bị bỏ của cùng lần khách im) mới hơn tin khách cuối và cũ hơn @silent_before; cửa sổ 24 giờ còn mở tới sau @window_after. Cửa sổ đóng sớm
+-- thất bại, không phải tin page_external sau tin tự động bị bỏ của cùng lần khách im) mới hơn tin khách cuối và cũ hơn @silent_before; cửa sổ gửi của trang còn mở: tin khách cuối sau @window_after, trang
+-- @long_pages (Zalo OA, cửa sổ dài hơn 24 giờ) sau @long_window_after. Bỏ hội thoại đang có đơn nháp, vừa lên đơn (đơn chưa
+-- hủy lập từ một ngày trước tin khách cuối trở đi) hay đã đặt nhắc việc (chủ shop chốt 01/01/2027). Cửa sổ đóng sớm
 -- trước (index conversations_page_status lọc Page, trạng thái; tin cuối đọc theo messages_conversation). @rule_id khác
 -- NULL (lịch): bỏ hội thoại mà tin nhân viên cuối đã có lượt của quy tắc đó (unique của automation_runs), để lô không
 -- bị chiếm bởi hội thoại đã xử lý. Kèm nội dung tin nhân viên cuối (đoạn "Bạn: …" của màn, Task 501).
@@ -42,7 +44,19 @@ WHERE c.kind = 'inbox'
   AND (@all_pages::boolean OR c.channel_account_id = ANY(@pages::uuid[]))
   AND NOT c.blocked_by_user
   AND NOT root.do_not_contact
-  AND c.last_customer_message_at > @window_after::timestamptz
+  AND c.last_customer_message_at > CASE WHEN c.channel_account_id = ANY(@long_pages::uuid[])
+      THEN @long_window_after::timestamptz ELSE @window_after::timestamptz END
+  AND NOT EXISTS (
+      SELECT 1 FROM ord.orders_v AS o
+      WHERE o.tenant_id = c.tenant_id
+        AND o.conversation_id = c.id
+        AND o.deleted_at IS NULL
+        AND o.status <> 'cancelled'
+        AND o.order_type <> 'customer_return'
+        AND (o.status = 'draft' OR o.created_at > c.last_customer_message_at - interval '1 day'))
+  AND NOT EXISTS (
+      SELECT 1 FROM conversation.reminders AS rm
+      WHERE rm.tenant_id = c.tenant_id AND rm.conversation_id = c.id AND rm.status = 'pending')
   AND s.sent_at > c.last_customer_message_at
   AND s.sent_at <= @silent_before::timestamptz
   AND (sqlc.narg(rule_id)::uuid IS NULL OR NOT EXISTS (
@@ -50,7 +64,8 @@ WHERE c.kind = 'inbox'
       WHERE ar.tenant_id = c.tenant_id
         AND ar.rule_id = sqlc.narg(rule_id)::uuid
         AND ar.external_ref = 'fu:' || c.id::text || ':' || s.id::text))
-ORDER BY c.last_customer_message_at, c.id
+ORDER BY CASE WHEN c.channel_account_id = ANY(@long_pages::uuid[])
+    THEN c.last_customer_message_at + interval '24 hours' ELSE c.last_customer_message_at END, c.id
 LIMIT @lim::int;
 
 -- name: ListEnabledRulesOfKind :many

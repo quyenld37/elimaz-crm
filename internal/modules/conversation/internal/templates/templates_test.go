@@ -291,3 +291,52 @@ func TestReplyTemplatesView(t *testing.T) {
 		t.Fatalf("tenant B thấy %d mẫu (%v)", n, err)
 	}
 }
+
+// image chèn (chủ bảng) một tệp mục đích purpose, trạng thái status của tenant A; trả mã tệp.
+func (e *tplEnv) image(purpose, status string) uuid.UUID {
+	e.t.Helper()
+	id := uuid.New()
+	e.staff.ExecSQL(e.t, e.tenant, `INSERT INTO platform.files (id, tenant_id, purpose, bucket, key, original_name, declared_type,
+		size_bytes, status) VALUES ($1::uuid, current_setting('app.tenant_id')::uuid, $2, 'originals', 'k-' || $1::text, 'a.jpg',
+		'image/jpeg', 1, $3)`, id, purpose, status)
+	return id
+}
+
+// Ảnh của mẫu: lưu và điền ra đúng thứ tự; không gửi trường thì giữ nguyên, gửi mảng rỗng thì bỏ hết. Quá 5 ảnh, ảnh
+// trùng, ảnh chưa xử lý xong, tệp mục đích khác, tệp không có → ErrInvalid, mẫu không đổi.
+func TestTemplateImages(t *testing.T) {
+	t.Parallel()
+	e := newTplEnv(t)
+	img := func() uuid.UUID { return e.image("chat_outgoing", "ready") }
+	a, b := img(), img()
+	in := xin()
+	in.ImageFileIDs = []uuid.UUID{b, a}
+	tp := e.mustCreate(e.owner, in)
+	if !slices.Equal(tp.ImageFileIDs, in.ImageFileIDs) {
+		t.Fatalf("ảnh lúc tạo = %v, muốn %v", tp.ImageFileIDs, in.ImageFileIDs)
+	}
+	for name, ids := range map[string][]uuid.UUID{
+		"6 ảnh":         {img(), img(), img(), img(), img(), img()},
+		"trùng":         {a, a},
+		"chưa xử lý":    {e.image("chat_outgoing", "processing")},
+		"mục đích khác": {e.image("product_image", "ready")},
+		"không có":      {uuid.New()},
+	} {
+		if _, err := e.update(e.owner, tp.ID, templates.Patch{ImageFileIDs: &ids, ExpectedVersion: 1}); !errors.Is(err, templates.ErrInvalid) {
+			t.Errorf("%s: lỗi %v", name, err)
+		}
+	}
+	title := "Tên mới"
+	got, err := e.update(e.owner, tp.ID, templates.Patch{Title: &title, ExpectedVersion: 1})
+	if err != nil || !slices.Equal(got.ImageFileIDs, in.ImageFileIDs) {
+		t.Fatalf("sửa tên: ảnh %v, %v", got.ImageFileIDs, err)
+	}
+	r, err := e.render(tp.ID, templates.RenderInput{ConversationID: e.convLan, Actor: &e.reader})
+	if err != nil || !slices.Equal(r.ImageFileIDs, in.ImageFileIDs) {
+		t.Fatalf("điền mẫu: ảnh %v, %v", r.ImageFileIDs, err)
+	}
+	got, err = e.update(e.owner, tp.ID, templates.Patch{ImageFileIDs: &[]uuid.UUID{}, ExpectedVersion: 2})
+	if err != nil || len(got.ImageFileIDs) != 0 {
+		t.Fatalf("bỏ ảnh: %v, %v", got.ImageFileIDs, err)
+	}
+}

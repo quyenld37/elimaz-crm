@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -180,5 +181,53 @@ func TestReplyTemplatesAPI_ListAndRender(t *testing.T) {
 	}
 	if code, body := render("xindiachi", chReaderNo, "r4"); code != http.StatusNotFound || body["error"] != "not_found" {
 		t.Fatalf("không có quyền trên Page: %d %v", code, body)
+	}
+}
+
+// Ảnh của mẫu qua API: tạo với imageFileIds → câu trả lời, danh sách và bản điền đều có images đúng thứ tự, đường dẫn là
+// bản JPEG nhỏ nhất, ảnh không có bản công khai thì không có url; ảnh không có → 422; imageFileIds rỗng → bỏ hết.
+func TestReplyTemplatesAPI_Images(t *testing.T) {
+	t.Parallel()
+	e := newTplAPIEnv(t)
+	const base = "/api/v1/reply-templates"
+	shown, bare := uuid.New(), uuid.New()
+	for _, id := range []uuid.UUID{shown, bare} {
+		e.staff.ExecSQL(t, e.tenant, `INSERT INTO platform.files (id, tenant_id, purpose, bucket, key, original_name, declared_type,
+			size_bytes, status) VALUES ($1::uuid, current_setting('app.tenant_id')::uuid, 'chat_outgoing', 'originals', 'k-' || $1::text,
+			'a.jpg', 'image/jpeg', 1, 'ready')`, id)
+	}
+	e.staff.ExecSQL(t, e.tenant, `INSERT INTO platform.file_variants (tenant_id, file_id, preset_version, width, format, bucket, key,
+		size_bytes) SELECT current_setting('app.tenant_id')::uuid, $1::uuid, 1, v.w, v.f, 'public', 'img/tpl/' || v.w || '.' || v.f, 1
+		FROM (VALUES (1280, 'jpeg'), (640, 'jpeg'), (320, 'webp')) AS v (w, f)`, shown)
+	check := func(what string, body map[string]any) {
+		t.Helper()
+		images, _ := body["images"].([]any)
+		if len(images) != 2 {
+			t.Fatalf("%s: images = %v", what, body["images"])
+		}
+		first, _ := images[0].(map[string]any)
+		second, _ := images[1].(map[string]any)
+		url, _ := first["url"].(string)
+		if first["fileId"] != shown.String() || !strings.HasSuffix(url, "/img/tpl/640.jpeg") || second["fileId"] != bare.String() ||
+			second["url"] != nil {
+			t.Fatalf("%s: images = %v", what, images)
+		}
+	}
+	rec := serveAs(e.srv, e.keys, http.MethodPost, base, chOwner, "a1", `{"shortcut":"anh","title":"Ảnh","body":"Dạ ảnh đây ạ",
+		"imageFileIds":["`+shown.String()+`","`+bare.String()+`"]}`)
+	expect(t, "tạo", rec, http.StatusCreated, "")
+	tpl := decodeJSON(t, rec)
+	check("tạo", tpl)
+	id, _ := tpl["id"].(string)
+	items, _ := decodeJSON(t, serveAs(e.srv, e.keys, http.MethodGet, base, chOwner, "", ""))["items"].([]any)
+	listed, _ := items[0].(map[string]any)
+	check("danh sách", listed)
+	check("điền", decodeJSON(t, serveAs(e.srv, e.keys, http.MethodPost, base+"/"+id+"/render", chReaderA, "a2",
+		`{"conversationId":"`+e.conv.String()+`"}`)))
+	expect(t, "ảnh không có", serveAs(e.srv, e.keys, http.MethodPatch, base+"/"+id, chOwner, "a3",
+		`{"imageFileIds":["`+uuid.NewString()+`"],"expectedVersion":1}`), http.StatusUnprocessableEntity, "invalid_input")
+	rec = serveAs(e.srv, e.keys, http.MethodPatch, base+"/"+id, chOwner, "a4", `{"imageFileIds":[],"expectedVersion":1}`)
+	if images, _ := decodeJSON(t, rec)["images"].([]any); rec.Code != http.StatusOK || len(images) != 0 {
+		t.Fatalf("bỏ ảnh: %d %s", rec.Code, rec.Body.String())
 	}
 }

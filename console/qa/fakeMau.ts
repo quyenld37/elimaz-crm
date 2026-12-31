@@ -24,6 +24,11 @@ const fail = (status: number, error: string, extra: Record<string, unknown> = {}
   body: { error, request_id: "gia-mau", ...extra },
 });
 
+const photo = (color: string) =>
+  `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320"><rect width="320" height="320" fill="${color}"/></svg>`)}`;
+/** Ảnh có sẵn của mẫu /gia. */
+const PHOTOS: Readonly<Record<string, string>> = { [uid(92, 1)]: photo("#c9b8a8"), [uid(92, 2)]: photo("#8fa3b0") };
+
 const LONG =
   "Dạ chào {ten_khach}, bên em có đủ size S đến XL, màu be, đen, trắng ngà. Chị cho em xin chiều cao, cân nặng và số đo vòng eo để em tư vấn size chuẩn nhất ạ. Hàng được kiểm trước khi thanh toán, đổi size trong 7 ngày nếu còn nguyên tem mác. Bảng size: https://shop.example/bang-size/dam-linen-co-vuong-moi-nhat-2026 ";
 
@@ -50,7 +55,13 @@ export function createTemplates(w: World) {
       make("don", "Báo mã đơn", "Đơn {ma_don} của mình đã lên rồi ạ. Mã vận đơn: {ma_van_don}."),
       make("size", "Bảng size đầy đủ", LONG, w.pages[1]?.id),
     ];
+    const [gia] = base;
+    if (gia !== undefined) gia.images = Object.entries(PHOTOS).map(([fileId, url]) => ({ fileId, url }));
     items = base.slice(0, n);
+    if (n > 0)
+      items.push(
+        make("nhac", "Nhắc chốt đơn", "Dạ {ten_khach} ơi, mẫu mình hỏi bên em còn đủ size, em giữ hàng cho mình nhé"),
+      );
     if (n > 3) {
       items.push(make("chao", "Chào khách", "Dạ {ten_page} chào {ten_khach}, em là {nhan_vien} ạ."));
       items.push(make("ma-don", "Chỉ mã đơn", "Mã đơn của chị là {ma_don}"));
@@ -83,6 +94,13 @@ export function createTemplates(w: World) {
     [...body.matchAll(/\{([a-z_]+)\}/g)].some(
       (m) => !["ten_khach", "ten_page", "ma_don", "nhan_vien", "ma_van_don"].includes(m[1] ?? ""),
     );
+  /** Ảnh vừa tải lên nằm ở kho giả của màn sản phẩm. */
+  const imagesOf = (v: unknown) =>
+    Array.isArray(v)
+      ? v
+          .filter((x) => typeof x === "string")
+          .map((fileId) => ({ fileId, url: PHOTOS[fileId] ?? `/api/v1/gia/san-pham/anh/${fileId}` }))
+      : undefined;
   const text = (v: unknown) => (typeof v === "string" ? v : undefined);
 
   function render(t: ReplyTemplate, b: Record<string, unknown>): Reply {
@@ -102,7 +120,10 @@ export function createTemplates(w: World) {
       return v ?? whole;
     });
     if (missing !== undefined) return fail(422, "template_variable_missing", { name: missing });
-    return { status: 200, body: { text: out, quickReplies: [] } };
+    return {
+      status: 200,
+      body: { text: out, quickReplies: [], ...(t.images === undefined ? {} : { images: t.images }) },
+    };
   }
 
   function tagAnswer(method: string, id: string | undefined, b: Record<string, unknown>): Reply {
@@ -151,6 +172,7 @@ export function createTemplates(w: World) {
       if (!may(pageId)) return fail(403, "forbidden");
       if (sameShortcut(shortcut ?? "")) return fail(409, "already_exists");
       const t = make(shortcut ?? "", text(b.title) ?? "", body ?? "", pageId);
+      t.images = imagesOf(b.imageFileIds) ?? [];
       items.push(t);
       return { status: 201, body: t };
     }
@@ -171,6 +193,7 @@ export function createTemplates(w: World) {
     t.shortcut = shortcut ?? t.shortcut;
     t.title = text(b.title) ?? t.title;
     t.body = body ?? t.body;
+    t.images = imagesOf(b.imageFileIds) ?? t.images ?? [];
     t.version++;
     return { status: 200, body: t };
   }
@@ -182,6 +205,8 @@ export function createTemplates(w: World) {
         else fill(Number(value));
       } else if (value === "tot" || value === "cham" || value === "loi") renderMode = value;
     },
+    /** Đường dẫn ảnh của mẫu theo mã tệp. */
+    photo: (fileId: string) => PHOTOS[fileId] ?? `/api/v1/gia/san-pham/anh/${fileId}`,
     /** Trả lời nếu là đường của mẫu, nhãn; đường khác thì undefined. */
     answer(method: string, url: URL, b: Record<string, unknown>, key: string): Reply | undefined {
       const m = /^\/api\/v1\/(reply-templates|conversation-tags)(?:\/([^/]+)(\/render)?)?$/u.exec(url.pathname);

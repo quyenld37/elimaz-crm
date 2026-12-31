@@ -1,6 +1,6 @@
 // Luật thuần của mẫu trả lời trong ô soạn (plan docs/plan/hop-chat.md, việc 6): khi nào "/" mở danh sách, lọc mẫu, Enter
 // làm gì, chèn chữ đã điền vào đâu, báo thiếu gì. Không gọi API, không đụng DOM.
-import type { ReplyTemplate } from "../../../api";
+import type { ReplyTemplate, ReplyTemplateImage } from "../../../api";
 import { keyAction, type EnterKey } from "./composerRules";
 
 /** Đoạn "/…" đang gõ: từ dấu / tới con trỏ. */
@@ -79,6 +79,12 @@ export const readableBody = (body: string): string =>
     const text = PLACEHOLDER[name];
     return text === undefined ? whole : `[${text}]`;
   });
+
+/** Ảnh của mẫu còn gửi được; ảnh đã mất (không có đường dẫn) thì đếm riêng để báo. */
+export function usableImages(images: readonly ReplyTemplateImage[] | undefined) {
+  const list = (images ?? []).flatMap(({ fileId, url }) => (url === undefined ? [] : [{ fileId, url }]));
+  return { list, lost: (images?.length ?? 0) - list.length };
+}
 
 /** Mẫu điền dữ liệu riêng của một khách: đăng công khai thì người khác đọc được. */
 export const exposesPrivate = (body: string): boolean => /\{ma_(don|van_don)\}/.test(body);

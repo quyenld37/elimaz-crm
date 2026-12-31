@@ -40,7 +40,7 @@ Phần B:
 
 **Khóa, để sau:**
 
-- [ ] 10. Khách chưa trả lời
+- [x] 10. Khách chưa trả lời, ảnh trong mẫu trả lời ✅ dựng và nối API 01/01/2027 theo mockup chủ shop chốt; trang thật chờ deploy
 - [ ] 11. Tự động: tin chào, tự trả lời bình luận, tự ẩn bình luận, tự nhắn lại, chia hội thoại
 
 ## Điều cần biết trước
@@ -90,7 +90,7 @@ Phần B:
 
 **Điện thoại:** danh sách chiếm cả màn → bấm vào thì khung chat chiếm cả màn, có nút quay lại → nút "Thông tin khách" mở ngăn kéo từ dưới, trong đó có hai tab. Màn từ 768 đến 1359: hai cột, khung phải mở bằng nút; từ 1360 mới đủ ba cột (chủ shop 25/12, thay mốc 1100: menu trái mở thì khung chat quá hẹp).
 
-**Khóa gì:** nút "Khách chưa trả lời" (việc 10).
+**Khóa gì:** không.
 
 **Khi lỗi:** mất mạng → một dòng "Mất kết nối, đang nối lại", nút Tải lại ngay; tin đang có vẫn đọc được. Một trang mất kết nối → một dòng ghi tên trang, nút Kết nối lại chỉ người có quyền thấy. Chưa nối trang nào → một câu và nút sang việc 7. Lọc không ra → một câu và nút Bỏ lọc.
 
@@ -209,7 +209,9 @@ Nút Thao tác của khối Khách: Gọi điện, Ghi kết quả cuộc gọi,
 2. Thêm mẫu → popup: tên gọi tắt, tên, nội dung, nút chèn từ khóa (tên khách, mã đơn, mã vận đơn), bản xem trước → Lưu.
 3. Xóa nhãn → hỏi lại, ghi "gỡ khỏi mọi hội thoại".
 
-**Khóa gì:** ảnh trong mẫu.
+4. Ảnh kèm theo (chủ shop chốt 01/01/2027): tối đa 5 ảnh mỗi mẫu. Chọn mẫu trong ô soạn thì ảnh hiện trên ô, bỏ được từng ảnh; bấm Gửi thì ảnh đi trước, chữ đi sau. Bình luận và nhắn riêng chỉ chèn chữ.
+
+**Khóa gì:** không.
 
 **Khi lỗi:** tên gọi tắt hoặc tên nhãn đã có → báo dưới ô. Khách chưa có đơn mà mẫu cần mã đơn → báo thiếu gì, không để trống trong câu gửi đi.
 
@@ -302,17 +304,21 @@ Xóa code ở vùng có dữ liệu khách. **Chưa xóa gì khi chủ shop chư
 
 **API và cách kiểm:** bỏ 5 operation ở trên; không thêm API. Kiểm: build xanh, CI xanh trên pull request; Hộp chat qua Pancake vẫn nhận và gửi như trước khi gỡ; trang Kênh kết nối không còn mục nối thẳng. Vùng có dữ liệu khách: reviewer ĐẠT trước khi commit (phiên code tự gọi, hook có thể chưa ép).
 
-## Việc 10 (khóa, để sau). Khách chưa trả lời
+## Việc 10. Khách chưa trả lời
 
 **Mở từ đâu:** nút "Khách chưa trả lời" ở đầu danh sách, có số.
 
-**Hiện gì:** các khách mà shop nhắn sau cùng và khách im quá số giờ đã chọn. Mỗi dòng: tên, tin cuối của shop, im bao lâu, còn bao lâu để nhắn. Trên cùng chọn số giờ và mẫu nhắc lại.
+**Hiện gì:** các khách mà shop nhắn sau cùng và khách im quá số giờ đã chọn (1, 3, 6, 12, 20; mặc định 3), sắp hết hạn đứng trước. Mỗi dòng: tên, tin cuối của shop, im bao lâu, còn bao lâu để nhắn (dưới 2 giờ thì đỏ). Trên cùng chọn số giờ và mẫu nhắn lại (chọn sẵn mẫu `/nhac` nếu có), dưới đó là câu và ảnh của mẫu.
 
-**Bấm từng bước:** chọn mẫu → bấm Gửi mẫu ở từng dòng → dòng ghi "Đã gửi mẫu lúc …".
+**Bấm từng bước:** chọn mẫu → bấm Gửi ở từng dòng → dòng ghi "Đã gửi HH:MM". Bấm vào khách thì mở hội thoại. Chữ đang soạn dở của hội thoại đó giữ nguyên.
 
-**Khóa gì:** gửi cho tất cả một lần. **Khi lỗi:** khách quá 24 giờ, đã chặn, hoặc "Không liên hệ" thì không có trong danh sách.
+**Khóa gì:** gửi cho tất cả một lần; nút Gửi của trang chỉ xem.
 
-**API và cách kiểm:** `listFollowUps`, `renderReplyTemplate`, `sendMessage` đã có. Kiểm: 0, 5, 100 khách; hết 24 giờ đúng lúc bấm gửi.
+**Không có trong danh sách:** khách hết hạn gửi (Facebook 24 giờ, Zalo OA 48 giờ), đã chặn, "Không liên hệ", đã lên đơn từ hội thoại, đang có đơn nháp, đã đặt nhắc việc.
+
+**Khi lỗi:** mẫu thiếu thông tin (khách chưa có đơn mà mẫu cần mã đơn) → báo, không gửi gì. Gửi hỏng → dòng ghi "Chưa gửi được", bấm vào mở hội thoại để Gửi lại hay Bỏ.
+
+**API và cách kiểm:** `listFollowUps`, `renderReplyTemplate`, `sendMessage`. Test: `TestFollowUps_*`, `TestTemplateImages`, `TestReplyTemplatesAPI_Images`, `followUpRules.test.ts`, `FollowUps.test.tsx`, `drafts.test.ts`.
 
 ## Việc 11 (khóa, để sau). Tự động
 
@@ -339,7 +345,7 @@ Xóa code ở vùng có dữ liệu khách. **Chưa xóa gì khi chủ shop chư
 | Nhắn riêng | Khóa tới khi xong việc 9 | Việc 5 |
 | Ẩn bình luận | **Khóa**, chờ Pancake có lệnh | Việc 5 |
 | Mẫu trả lời, nhãn | Làm | Việc 6 |
-| Khách chưa trả lời | **Khóa** | Việc 10 |
+| Khách chưa trả lời | Làm, trừ Gửi tất cả | Việc 10 |
 | Tin chào, tự trả lời, tự ẩn, tự nhắn lại, chia hội thoại | **Khóa** | Việc 11 |
 | Comment live, chốt đơn live | Module Live | `docs/plan/live.md` |
 | Chatbot nhiều bước, gửi hàng loạt, báo cáo tốc độ trả lời | Chưa làm, chưa hẹn | |

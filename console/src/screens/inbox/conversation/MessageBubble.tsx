@@ -270,6 +270,7 @@ export function OutgoingBubble({ o, start = false }: { o: Outgoing; start?: bool
     setAsk(false);
     drafts.retry(o.key, crypto.randomUUID());
   };
+  if (o.phase === "waiting" && o.text === "") return null;
   return (
     <div className="pt-4">
       <Message align={start ? "start" : "end"}>
@@ -298,6 +299,16 @@ export function OutgoingBubble({ o, start = false }: { o: Outgoing; start?: bool
                 )}
               />
             ))}
+          {o.image !== undefined && o.phase !== "waiting" && (
+            <img
+              src={o.image.url}
+              alt="Ảnh của mẫu"
+              className={cn(
+                "size-56 max-w-full self-end rounded-xl border object-cover",
+                stuck && "border-destructive",
+              )}
+            />
+          )}
           {o.text !== "" && (
             <Bubble
               align={start ? "start" : "end"}

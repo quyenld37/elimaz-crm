@@ -80,6 +80,8 @@ interface World {
   signal: (topic: string, id: string) => void;
   lacks: (permission: string) => boolean;
   /** Kênh của trang nhận ảnh, video (features.mediaUpload). */
+  /** Đường dẫn ảnh của mẫu trả lời. */
+  photo: (fileId: string) => string;
   hasMedia: (pageId: string) => boolean;
   /** Hội thoại tin nhắn của khách bên hội thoại bình luận c; chưa có thì tạo. */
   inboxOf: (c: ConversationSummary) => ConversationSummary;
@@ -465,7 +467,12 @@ export function createMessages(w: World) {
           return lost({ status: 201, body: { mediaId, kind, expiresAt: new Date(Date.now() + HOUR).toISOString() } });
         }
         const b = json(a.body);
-        const file = typeof b.mediaId === "string" ? media.get(b.mediaId) : undefined;
+        const file =
+          typeof b.mediaId === "string"
+            ? media.get(b.mediaId)
+            : typeof b.attachmentFileId === "string"
+              ? link("image", w.photo(b.attachmentFileId))
+              : undefined;
         if (file !== undefined) {
           // Như máy chủ: tin mới gửi chưa có link, link về sau cùng bản sao của tin.
           const sent = post(c, { attachments: [{ type: file.type, status: "pending" }] });

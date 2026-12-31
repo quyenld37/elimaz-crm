@@ -60,6 +60,7 @@ export function Composer({
   );
   const text = useSyncExternalStore(drafts.subscribe, () => drafts.text(id, box));
   const file = useSyncExternalStore(drafts.subscribe, () => drafts.file(id));
+  const pictures = useSyncExternalStore(drafts.subscribe, () => drafts.images(id));
   const touch = useSyncExternalStore(onTouch, isTouch, () => false);
   const [shrinking, setShrinking] = useState(false);
   // Máy chủ bật, tắt việc nhận tệp theo kênh (PANCAKE_MEDIA_ENABLED); chưa biết thì để khóa.
@@ -85,7 +86,8 @@ export function Composer({
   const unaimed = comment && box !== "note" && target === undefined;
   const problem = textProblem(text.trim(), kind);
   const attached = !comment && box === "reply" ? file : undefined;
-  const empty = text.trim() === "" && attached === undefined;
+  const templateImages = !comment && box === "reply" ? pictures : [];
+  const empty = text.trim() === "" && attached === undefined && templateImages.length === 0;
   const filling = useSyncExternalStore(drafts.subscribe, () => drafts.filling(id, box));
   const privateText = useSyncExternalStore(drafts.subscribe, () => drafts.isPrivate(id, box));
   const templates = useTemplatePicker({
@@ -93,6 +95,7 @@ export function Composer({
     pageId: detail.page.id,
     box,
     enabled: canReply && box !== "note" && lock === null,
+    withImages: !comment && box === "reply",
     text,
     field,
     touch,
@@ -101,7 +104,7 @@ export function Composer({
   const send = () => {
     // Đọc lại từ kho, không dùng chữ của lần vẽ trước: bấm nút lúc bộ gõ vừa chốt chữ vẫn lấy đủ.
     const body = drafts.text(id, box).trim();
-    const hasFile = !comment && box === "reply" && drafts.file(id) !== undefined;
+    const hasFile = !comment && box === "reply" && (drafts.file(id) !== undefined || drafts.images(id).length > 0);
     // Đang chờ điền mẫu: trong ô còn chữ "/…", chưa được gửi.
     if (shrinking || drafts.filling(id, box) || (body === "" && !hasFile) || textProblem(body, kind) !== null) return;
     let commentId: string | undefined;
@@ -212,6 +215,29 @@ export function Composer({
             <X />
           </Button>
         </div>
+      )}
+      {templateImages.length > 0 && (
+        <ul aria-label="Ảnh của mẫu" className="flex flex-wrap gap-2">
+          {templateImages.map((image, i) => (
+            <li key={image.fileId} className="relative">
+              <img src={image.url} alt={`Ảnh ${String(i + 1)} của mẫu`} className="size-14 rounded-lg object-cover" />
+              <Button
+                variant="outline"
+                size="icon-xs"
+                className="absolute -top-1.5 -right-1.5 rounded-full max-md:size-8"
+                aria-label={`Bỏ ảnh ${String(i + 1)} của mẫu`}
+                onClick={() => {
+                  drafts.setImages(
+                    id,
+                    templateImages.filter((x) => x !== image),
+                  );
+                }}
+              >
+                <X />
+              </Button>
+            </li>
+          ))}
+        </ul>
       )}
       {/* Ô trả lời khóa mà còn chữ dở: chữ vẫn hiện để chép. */}
       {(!closed || text !== "") && (

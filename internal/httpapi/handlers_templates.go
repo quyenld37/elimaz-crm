@@ -5,12 +5,14 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
 	"elimaz.com.vn/crm/internal/modules/channel"
 	"elimaz.com.vn/crm/internal/modules/conversation"
 	"elimaz.com.vn/crm/internal/modules/identity"
+	"elimaz.com.vn/crm/internal/platform/files"
 )
 
 // Mẫu trả lời có biến (Task 161; 01 mục 6). Quyết định chủ shop 26/11: mẫu chung chỉ người có conversation.settings
@@ -23,15 +25,23 @@ import (
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) ListReplyTemplates(ctx context.Context, params gen.ListReplyTemplatesParams) (gen.ListReplyTemplatesRes, error) {
 	var items []conversation.ReplyTemplate
+	var urls map[uuid.UUID]string
 	if err := h.inventoryRead(ctx, func(tx pgx.Tx, u identity.AuthUser) (err error) {
-		items, err = conversation.ListTemplates(ctx, tx, u, params.Q.Or(""), optUUID(params.PageId))
-		return err //nolint:wrapcheck // bọc ở dưới
+		if items, err = conversation.ListTemplates(ctx, tx, u, params.Q.Or(""), optUUID(params.PageId)); err != nil {
+			return err //nolint:wrapcheck // bọc ở dưới
+		}
+		var ids []uuid.UUID
+		for _, t := range items {
+			ids = append(ids, t.ImageFileIDs...)
+		}
+		urls, err = h.templateImageURLs(ctx, tx, ids)
+		return err
 	}); err != nil {
 		return nil, fmt.Errorf("liệt kê mẫu trả lời: %w", err)
 	}
 	out := &gen.ReplyTemplateList{Items: make([]gen.ReplyTemplate, 0, len(items))}
 	for _, t := range items {
-		out.Items = append(out.Items, *replyTemplateOut(t))
+		out.Items = append(out.Items, *replyTemplateOut(t, urls))
 	}
 	return out, nil
 }
@@ -46,6 +56,7 @@ func (h *handler) CreateReplyTemplate(ctx context.Context, req *gen.CreateReplyT
 	in := conversation.TemplateInput{
 		PageID: optUUID(req.PageId), Shortcut: req.Shortcut, Title: req.Title, Body: req.Body,
 		AttachmentFileID: optUUID(req.AttachmentFileId), QuickReplies: quickRepliesIn(req.QuickReplies),
+		ImageFileIDs: req.ImageFileIds,
 	}
 	return h.templateWrite(ctx, http.StatusCreated, "tạo mẫu trả lời",
 		func(tx pgx.Tx, w conversation.TemplateWriter, u identity.AuthUser) (conversation.ReplyTemplate, error) {
@@ -67,6 +78,9 @@ func (h *handler) UpdateReplyTemplate(ctx context.Context, req *gen.UpdateReplyT
 	if req.QuickReplies != nil {
 		qr := quickRepliesIn(req.QuickReplies)
 		p.QuickReplies = &qr
+	}
+	if req.ImageFileIds != nil {
+		p.ImageFileIDs = &req.ImageFileIds
 	}
 	return h.templateWrite(ctx, http.StatusOK, "sửa mẫu trả lời",
 		func(tx pgx.Tx, w conversation.TemplateWriter, u identity.AuthUser) (conversation.ReplyTemplate, error) {
@@ -104,7 +118,13 @@ func (h *handler) RenderReplyTemplate(ctx context.Context, req *gen.RenderReplyT
 			if err != nil {
 				return nil, err //nolint:wrapcheck // sentinel của conversation
 			}
-			o := &gen.RenderedReplyTemplate{Text: r.Text, QuickReplies: quickRepliesOut(r.QuickReplies)}
+			urls, err := h.templateImageURLs(ctx, tx, r.ImageFileIDs)
+			if err != nil {
+				return nil, err
+			}
+			o := &gen.RenderedReplyTemplate{
+				Text: r.Text, QuickReplies: quickRepliesOut(r.QuickReplies), Images: templateImagesOut(r.ImageFileIDs, urls),
+			}
 			if r.AttachmentFileID != nil {
 				o.AttachmentFileId = gen.NewOptUUID(*r.AttachmentFileID)
 			}
@@ -126,7 +146,11 @@ func (h *handler) templateWrite(ctx context.Context, status int, what string,
 		if err != nil {
 			return nil, err
 		}
-		return replyTemplateOut(t), nil
+		urls, err := h.templateImageURLs(ctx, tx, t.ImageFileIDs)
+		if err != nil {
+			return nil, err
+		}
+		return replyTemplateOut(t, urls), nil
 	})
 	if err != nil {
 		return nil, err
@@ -134,10 +158,37 @@ func (h *handler) templateWrite(ctx context.Context, status int, what string,
 	return out.(*gen.ReplyTemplate), nil //nolint:forcetypeassert // fn trên trả *gen.ReplyTemplate
 }
 
-func replyTemplateOut(t conversation.ReplyTemplate) *gen.ReplyTemplate {
+// templateImageURLs trả đường dẫn xem trước (bản JPEG nhỏ nhất) của các ảnh ids; ảnh đã mất hay đã xóa thì không có.
+func (h *handler) templateImageURLs(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	vars, err := files.PublicVariants(ctx, tx, ids, h.d.Config.FilesPublicBaseURL)
+	if err != nil {
+		return nil, fmt.Errorf("đọc ảnh của mẫu trả lời: %w", err)
+	}
+	urls, width := map[uuid.UUID]string{}, map[uuid.UUID]int{}
+	for id, vs := range vars {
+		for _, v := range vs {
+			if v.Format == "jpeg" && (width[id] == 0 || v.Width < width[id]) {
+				urls[id], width[id] = v.URL, v.Width
+			}
+		}
+	}
+	return urls, nil
+}
+
+func templateImagesOut(ids []uuid.UUID, urls map[uuid.UUID]string) []gen.ReplyTemplateImage {
+	return mapAll(ids, func(id uuid.UUID) gen.ReplyTemplateImage {
+		o := gen.ReplyTemplateImage{FileId: id}
+		if u, ok := urls[id]; ok {
+			o.URL = gen.NewOptString(u)
+		}
+		return o
+	})
+}
+
+func replyTemplateOut(t conversation.ReplyTemplate, urls map[uuid.UUID]string) *gen.ReplyTemplate {
 	o := &gen.ReplyTemplate{
 		ID: t.ID, Shortcut: t.Shortcut, Title: t.Title, Body: t.Body, QuickReplies: quickRepliesOut(t.QuickReplies),
-		Version: t.Version, CreatedAt: t.CreatedAt,
+		Images: templateImagesOut(t.ImageFileIDs, urls), Version: t.Version, CreatedAt: t.CreatedAt,
 	}
 	if t.PageID != nil {
 		o.PageId = gen.NewOptUUID(*t.PageID)

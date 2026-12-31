@@ -14,7 +14,7 @@ import (
 )
 
 const getReplyTemplate = `-- name: GetReplyTemplate :one
-SELECT id, channel_account_id, shortcut, title, body, attachment_file_id, quick_replies, version, created_at
+SELECT id, channel_account_id, shortcut, title, body, attachment_file_id, quick_replies, image_file_ids, version, created_at
 FROM conversation.reply_templates
 WHERE id = $1
   AND deleted_at IS NULL
@@ -28,6 +28,7 @@ type GetReplyTemplateRow struct {
 	Body             string
 	AttachmentFileID pgtype.UUID
 	QuickReplies     []byte
+	ImageFileIds     []uuid.UUID
 	Version          int32
 	CreatedAt        time.Time
 }
@@ -44,6 +45,7 @@ func (q *Queries) GetReplyTemplate(ctx context.Context, id uuid.UUID) (GetReplyT
 		&i.Body,
 		&i.AttachmentFileID,
 		&i.QuickReplies,
+		&i.ImageFileIds,
 		&i.Version,
 		&i.CreatedAt,
 	)
@@ -53,10 +55,10 @@ func (q *Queries) GetReplyTemplate(ctx context.Context, id uuid.UUID) (GetReplyT
 const insertReplyTemplate = `-- name: InsertReplyTemplate :one
 
 INSERT INTO conversation.reply_templates (tenant_id, channel_account_id, shortcut, title, body, attachment_file_id,
-                                          quick_replies, created_by)
+                                          quick_replies, image_file_ids, created_by)
 VALUES (current_setting('app.tenant_id')::uuid, $1, $2, $3, $4,
-        $5, $6, $7)
-RETURNING id, channel_account_id, shortcut, title, body, attachment_file_id, quick_replies, version, created_at
+        $5, $6, $7::uuid[], $8)
+RETURNING id, channel_account_id, shortcut, title, body, attachment_file_id, quick_replies, image_file_ids, version, created_at
 `
 
 type InsertReplyTemplateParams struct {
@@ -66,6 +68,7 @@ type InsertReplyTemplateParams struct {
 	Body             string
 	AttachmentFileID pgtype.UUID
 	QuickReplies     []byte
+	ImageFileIds     []uuid.UUID
 	CreatedBy        pgtype.UUID
 }
 
@@ -77,6 +80,7 @@ type InsertReplyTemplateRow struct {
 	Body             string
 	AttachmentFileID pgtype.UUID
 	QuickReplies     []byte
+	ImageFileIds     []uuid.UUID
 	Version          int32
 	CreatedAt        time.Time
 }
@@ -90,6 +94,7 @@ func (q *Queries) InsertReplyTemplate(ctx context.Context, arg InsertReplyTempla
 		arg.Body,
 		arg.AttachmentFileID,
 		arg.QuickReplies,
+		arg.ImageFileIds,
 		arg.CreatedBy,
 	)
 	var i InsertReplyTemplateRow
@@ -101,6 +106,7 @@ func (q *Queries) InsertReplyTemplate(ctx context.Context, arg InsertReplyTempla
 		&i.Body,
 		&i.AttachmentFileID,
 		&i.QuickReplies,
+		&i.ImageFileIds,
 		&i.Version,
 		&i.CreatedAt,
 	)
@@ -108,7 +114,7 @@ func (q *Queries) InsertReplyTemplate(ctx context.Context, arg InsertReplyTempla
 }
 
 const listReplyTemplates = `-- name: ListReplyTemplates :many
-SELECT id, channel_account_id, shortcut, title, body, attachment_file_id, quick_replies, version, created_at
+SELECT id, channel_account_id, shortcut, title, body, attachment_file_id, quick_replies, image_file_ids, version, created_at
 FROM conversation.reply_templates
 WHERE deleted_at IS NULL
   AND (channel_account_id IS NULL OR $1::boolean OR channel_account_id = ANY($2::uuid[]))
@@ -132,6 +138,7 @@ type ListReplyTemplatesRow struct {
 	Body             string
 	AttachmentFileID pgtype.UUID
 	QuickReplies     []byte
+	ImageFileIds     []uuid.UUID
 	Version          int32
 	CreatedAt        time.Time
 }
@@ -160,6 +167,7 @@ func (q *Queries) ListReplyTemplates(ctx context.Context, arg ListReplyTemplates
 			&i.Body,
 			&i.AttachmentFileID,
 			&i.QuickReplies,
+			&i.ImageFileIds,
 			&i.Version,
 			&i.CreatedAt,
 		); err != nil {
@@ -174,7 +182,7 @@ func (q *Queries) ListReplyTemplates(ctx context.Context, arg ListReplyTemplates
 }
 
 const lockReplyTemplate = `-- name: LockReplyTemplate :one
-SELECT id, channel_account_id, shortcut, title, body, attachment_file_id, quick_replies, version, created_at
+SELECT id, channel_account_id, shortcut, title, body, attachment_file_id, quick_replies, image_file_ids, version, created_at
 FROM conversation.reply_templates
 WHERE id = $1
   AND deleted_at IS NULL
@@ -189,6 +197,7 @@ type LockReplyTemplateRow struct {
 	Body             string
 	AttachmentFileID pgtype.UUID
 	QuickReplies     []byte
+	ImageFileIds     []uuid.UUID
 	Version          int32
 	CreatedAt        time.Time
 }
@@ -205,6 +214,7 @@ func (q *Queries) LockReplyTemplate(ctx context.Context, id uuid.UUID) (LockRepl
 		&i.Body,
 		&i.AttachmentFileID,
 		&i.QuickReplies,
+		&i.ImageFileIds,
 		&i.Version,
 		&i.CreatedAt,
 	)
@@ -305,10 +315,10 @@ func (q *Queries) TemplateStaffName(ctx context.Context, id uuid.UUID) (string, 
 const updateReplyTemplate = `-- name: UpdateReplyTemplate :one
 UPDATE conversation.reply_templates
 SET channel_account_id = $1, shortcut = $2, title = $3, body = $4,
-    attachment_file_id = $5, quick_replies = $6, version = version + 1,
-    updated_at = now()
-WHERE id = $7
-RETURNING id, channel_account_id, shortcut, title, body, attachment_file_id, quick_replies, version, created_at
+    attachment_file_id = $5, quick_replies = $6,
+    image_file_ids = $7::uuid[], version = version + 1, updated_at = now()
+WHERE id = $8
+RETURNING id, channel_account_id, shortcut, title, body, attachment_file_id, quick_replies, image_file_ids, version, created_at
 `
 
 type UpdateReplyTemplateParams struct {
@@ -318,6 +328,7 @@ type UpdateReplyTemplateParams struct {
 	Body             string
 	AttachmentFileID pgtype.UUID
 	QuickReplies     []byte
+	ImageFileIds     []uuid.UUID
 	ID               uuid.UUID
 }
 
@@ -329,6 +340,7 @@ type UpdateReplyTemplateRow struct {
 	Body             string
 	AttachmentFileID pgtype.UUID
 	QuickReplies     []byte
+	ImageFileIds     []uuid.UUID
 	Version          int32
 	CreatedAt        time.Time
 }
@@ -341,6 +353,7 @@ func (q *Queries) UpdateReplyTemplate(ctx context.Context, arg UpdateReplyTempla
 		arg.Body,
 		arg.AttachmentFileID,
 		arg.QuickReplies,
+		arg.ImageFileIds,
 		arg.ID,
 	)
 	var i UpdateReplyTemplateRow
@@ -352,6 +365,7 @@ func (q *Queries) UpdateReplyTemplate(ctx context.Context, arg UpdateReplyTempla
 		&i.Body,
 		&i.AttachmentFileID,
 		&i.QuickReplies,
+		&i.ImageFileIds,
 		&i.Version,
 		&i.CreatedAt,
 	)

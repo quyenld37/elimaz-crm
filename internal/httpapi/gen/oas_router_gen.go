@@ -29602,7 +29602,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							switch method {
 							case "GET":
 								r.name = ListFollowUpsOperation
-								r.summary = "Hội thoại cần nhắn lại: nhân viên nói sau cùng, khách im quá afterHours, cửa sổ 24 giờ còn ít nhất 5 phút (Task 168)"
+								r.summary = "Hội thoại cần nhắn lại: nhân viên nói sau cùng, khách im quá afterHours, cửa sổ gửi của trang (Facebook 24 giờ, Zalo OA 48 giờ) còn ít nhất 5 phút, chưa lên đơn, không có đơn nháp hay nhắc việc (Task 168)"
 								r.operationID = "listFollowUps"
 								r.operationGroup = ""
 								r.pathPattern = "/api/v1/follow-ups"
