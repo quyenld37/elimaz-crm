@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -27,6 +28,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/conversation/internal/store"
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/platform/db"
+	"elimaz.com.vn/crm/internal/platform/files"
 )
 
 // Parts là phần chạy nền của phần templates: không có (mẫu chỉ có đường API).
@@ -40,6 +42,9 @@ const (
 	maxQRTitleRunes = 20
 	maxQRPayload    = 1000
 	listLimit       = 200
+	maxImages       = 5
+	// imagePurpose là mục đích của ảnh gửi khách (send.OutgoingImagePurpose, migration 0413).
+	imagePurpose = "chat_outgoing"
 	// EntityTemplate là loại thực thể trong audit.
 	EntityTemplate = "reply_template"
 )
@@ -72,7 +77,7 @@ var (
 	ErrVersionConflict = errors.New("conversation: mẫu trả lời đã đổi, tải lại rồi thử lại")
 )
 
-// Template là một mẫu trả lời. PageID nil = mẫu chung.
+// Template là một mẫu trả lời. PageID nil = mẫu chung; ImageFileIDs: ảnh gửi kèm trước chữ, theo thứ tự.
 type Template struct {
 	ID               uuid.UUID
 	PageID           *uuid.UUID
@@ -80,6 +85,7 @@ type Template struct {
 	Body             string
 	AttachmentFileID *uuid.UUID
 	QuickReplies     []channel.QuickReply
+	ImageFileIDs     []uuid.UUID
 	Version          int32
 	CreatedAt        time.Time
 }
@@ -91,6 +97,7 @@ type Input struct {
 	Body             string
 	AttachmentFileID *uuid.UUID
 	QuickReplies     []channel.QuickReply
+	ImageFileIDs     []uuid.UUID
 }
 
 // Patch là phần sửa của mẫu: chỉ trường khác nil (hay Set* = true) được đổi. SetPage với PageID nil = chuyển thành mẫu
@@ -103,6 +110,7 @@ type Patch struct {
 	SetAttachment    bool
 	AttachmentFileID *uuid.UUID
 	QuickReplies     *[]channel.QuickReply
+	ImageFileIDs     *[]uuid.UUID
 	ExpectedVersion  int32
 }
 
@@ -123,9 +131,13 @@ func (w Writer) Create(ctx context.Context, tx pgx.Tx, u identity.AuthUser, in I
 	if err != nil {
 		return Template{}, err
 	}
+	if err := checkImages(ctx, tx, in.ImageFileIDs); err != nil {
+		return Template{}, err
+	}
 	row, err := store.New(tx).InsertReplyTemplate(ctx, store.InsertReplyTemplateParams{
 		ChannelAccountID: db.NullUUID(in.PageID), Shortcut: in.Shortcut, Title: in.Title, Body: in.Body,
-		AttachmentFileID: db.NullUUID(in.AttachmentFileID), QuickReplies: qr, CreatedBy: pgtype.UUID{Bytes: u.UserID, Valid: true},
+		AttachmentFileID: db.NullUUID(in.AttachmentFileID), QuickReplies: qr,
+		ImageFileIds: append([]uuid.UUID{}, in.ImageFileIDs...), CreatedBy: pgtype.UUID{Bytes: u.UserID, Valid: true},
 	})
 	if err != nil {
 		return Template{}, writeErr(err, "tạo mẫu trả lời")
@@ -159,7 +171,12 @@ func (w Writer) Update(ctx context.Context, tx pgx.Tx, u identity.AuthUser, id u
 	}
 	in := Input{
 		PageID: next.PageID, Shortcut: next.Shortcut, Title: next.Title, Body: next.Body,
-		AttachmentFileID: next.AttachmentFileID, QuickReplies: next.QuickReplies,
+		AttachmentFileID: next.AttachmentFileID, QuickReplies: next.QuickReplies, ImageFileIDs: next.ImageFileIDs,
+	}
+	if p.ImageFileIDs != nil {
+		if err := checkImages(ctx, tx, in.ImageFileIDs); err != nil {
+			return Template{}, err
+		}
 	}
 	qr, err := prepare(in)
 	if err != nil {
@@ -168,6 +185,7 @@ func (w Writer) Update(ctx context.Context, tx pgx.Tx, u identity.AuthUser, id u
 	row, err := q.UpdateReplyTemplate(ctx, store.UpdateReplyTemplateParams{
 		ID: id, ChannelAccountID: db.NullUUID(in.PageID), Shortcut: in.Shortcut, Title: in.Title, Body: in.Body,
 		AttachmentFileID: db.NullUUID(in.AttachmentFileID), QuickReplies: qr,
+		ImageFileIds: append([]uuid.UUID{}, in.ImageFileIDs...),
 	})
 	if err != nil {
 		return Template{}, writeErr(err, "sửa mẫu trả lời")
@@ -262,7 +280,7 @@ func prepare(in Input) ([]byte, error) {
 func validate(in Input) error {
 	if !shortcutPattern.MatchString(in.Shortcut) || in.Title == "" || utf8.RuneCountInString(in.Title) > maxTitleRunes ||
 		strings.TrimSpace(in.Body) == "" || utf8.RuneCountInString(in.Body) > maxBodyRunes ||
-		len(in.QuickReplies) > maxQuickReplies {
+		len(in.QuickReplies) > maxQuickReplies || len(in.ImageFileIDs) > maxImages {
 		return ErrInvalid
 	}
 	if _, err := Variables(in.Body); err != nil {
@@ -275,6 +293,22 @@ func validate(in Input) error {
 		}
 		if _, err := Variables(qr.Title); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// checkImages kiểm ảnh của mẫu: không trùng, mỗi tệp là ảnh gửi khách đã sẵn sàng của shop. Sai → ErrInvalid.
+func checkImages(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) error {
+	for i, id := range ids {
+		st, err := files.Status(ctx, tx, id)
+		switch {
+		case errors.Is(err, files.ErrNotFound):
+			return ErrInvalid
+		case err != nil:
+			return fmt.Errorf("đọc ảnh của mẫu: %w", err)
+		case st.Deleted, st.Purpose != imagePurpose, st.Status != files.StatusReady, slices.Contains(ids[:i], id):
+			return ErrInvalid
 		}
 	}
 	return nil
@@ -299,6 +333,9 @@ func apply(cur Template, p Patch) Template {
 	}
 	if p.QuickReplies != nil {
 		next.QuickReplies = *p.QuickReplies
+	}
+	if p.ImageFileIDs != nil {
+		next.ImageFileIDs = *p.ImageFileIDs
 	}
 	return next
 }
@@ -369,6 +406,7 @@ func auditView(t Template) map[string]any {
 	return map[string]any{
 		"shortcut": t.Shortcut, "title": t.Title, "page_id": page, "attachment_file_id": file,
 		"body": fingerprint(t.Body), "quick_replies": fingerprint(string(qr)),
+		"image_file_ids": fmt.Sprint(t.ImageFileIDs),
 	}
 }
 
@@ -393,7 +431,7 @@ func fromRow(r store.GetReplyTemplateRow) (Template, error) {
 	}
 	t := Template{
 		ID: r.ID, Shortcut: r.Shortcut, Title: r.Title, Body: r.Body, QuickReplies: make([]channel.QuickReply, 0, len(qrs)),
-		Version: r.Version, CreatedAt: r.CreatedAt,
+		ImageFileIDs: r.ImageFileIds, Version: r.Version, CreatedAt: r.CreatedAt,
 	}
 	if r.ChannelAccountID.Valid {
 		t.PageID = new(uuid.UUID(r.ChannelAccountID.Bytes))

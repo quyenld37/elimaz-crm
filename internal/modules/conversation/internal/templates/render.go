@@ -103,11 +103,12 @@ type RenderInput struct {
 	Actor          *identity.AuthUser
 }
 
-// Rendered là mẫu đã điền biến (thân và nhãn nút trả lời nhanh), kèm tệp đính kèm của mẫu.
+// Rendered là mẫu đã điền biến (thân và nhãn nút trả lời nhanh), kèm tệp đính kèm và ảnh của mẫu.
 type Rendered struct {
 	Text             string
 	AttachmentFileID *uuid.UUID
 	QuickReplies     []channel.QuickReply
+	ImageFileIDs     []uuid.UUID
 }
 
 // Render điền biến của mẫu templateID cho hội thoại in.ConversationID, trong tx tenant của bên gọi. Dùng chung cho
@@ -144,7 +145,7 @@ func Render(ctx context.Context, tx pgx.Tx, templateID uuid.UUID, in RenderInput
 	}
 	v := &values{tx: tx, q: q, conv: conv, in: in, cache: map[string]string{}}
 	get := func(name string) (string, error) { return v.get(ctx, name) }
-	out := Rendered{AttachmentFileID: t.AttachmentFileID, QuickReplies: make([]channel.QuickReply, 0, len(t.QuickReplies))}
+	out := Rendered{AttachmentFileID: t.AttachmentFileID, ImageFileIDs: t.ImageFileIDs, QuickReplies: make([]channel.QuickReply, 0, len(t.QuickReplies))}
 	if out.Text, err = Fill(t.Body, get); err != nil {
 		return Rendered{}, err
 	}

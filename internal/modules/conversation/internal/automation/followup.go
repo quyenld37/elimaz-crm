@@ -26,7 +26,9 @@ import (
 
 // Nhắn lại khách chưa trả lời (kế hoạch M4, Task 168; CH16, 01 mục 6, Q11). Ứng viên: hội thoại hộp thư đang mở hay
 // chờ, tin người thật cuối của Page (nhân viên trong CRM hay trên Meta; không tính tin tự động) mới hơn tin khách cuối
-// và đã im quá afterHours, cửa sổ 24 giờ còn ít nhất 5 phút, khách không chặn Page, không do_not_contact. Danh sách cho
+// và đã im quá afterHours, cửa sổ gửi của
+// nền tảng (channel.MessageWindow) còn ít nhất 5 phút, khách không chặn Page, không do_not_contact, chưa lên đơn, không có
+// đơn nháp hay nhắc việc đang chờ. Danh sách cho
 // nhân viên nhắn một chạm; quy tắc follow_up (tắt mặc định) tự gửi một bước: mỗi tin người thật tối đa một lần.
 
 // FollowUpSchedule là lịch theo tenant chạy quy tắc nhắn lại.
@@ -37,7 +39,6 @@ const TriggerFollowUpDue = "follow_up_due"
 
 const (
 	followUpEvery    = 300 * time.Second
-	windowLength     = 24 * time.Hour
 	windowMargin     = 5 * time.Minute
 	minAfterHours    = 1
 	maxAfterHours    = 23
@@ -99,31 +100,55 @@ func ListFollowUps(ctx context.Context, tx pgx.Tx, u identity.AuthUser, pageID *
 	if !all && len(pages) == 0 {
 		return []FollowUpItem{}, nil
 	}
-	rows, err := candidates(ctx, tx, all, pages, uuid.Nil, afterHours, min(limit, maxFollowUps), now)
+	long, err := longWindowPages(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := candidates(ctx, tx, all, pages, long, uuid.Nil, afterHours, min(limit, maxFollowUps), now)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]FollowUpItem, 0, len(rows))
 	for _, r := range rows {
+		window := channel.StandardWindow
+		if slices.Contains(long, r.ChannelAccountID) {
+			window = channel.ZaloWindow
+		}
 		out = append(out, FollowUpItem{
 			ConversationID: r.ID, PageID: r.ChannelAccountID, CustomerID: r.CustomerID, CustomerName: r.CustomerName,
 			LastStaffSnippet:   snippetOf(r.StaffMessageBody.String, staffSnippetRunes),
-			LastStaffMessageAt: r.StaffMessageAt.UTC(), WindowEndsAt: r.LastCustomerMessageAt.Time.UTC().Add(windowLength),
+			LastStaffMessageAt: r.StaffMessageAt.UTC(), WindowEndsAt: r.LastCustomerMessageAt.Time.UTC().Add(window),
 		})
 	}
 	return out, nil
 }
 
+// longWindowPages trả các Page có cửa sổ gửi dài (Zalo OA, channel.ZaloWindow); Page khác theo channel.StandardWindow.
+func longWindowPages(ctx context.Context, tx pgx.Tx) ([]uuid.UUID, error) {
+	accs, err := channel.ListAccounts(ctx, tx, nil)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // channel đã bọc việc đang làm
+	}
+	out := []uuid.UUID{}
+	for _, a := range accs {
+		if channel.MessageWindow(channel.PlatformOf(a.Channel, a.ExternalID)) == channel.ZaloWindow {
+			out = append(out, a.ID)
+		}
+	}
+	return out, nil
+}
+
 // candidates đọc ứng viên nhắn lại lúc now (không khóa); ruleID khác uuid.Nil: bỏ hội thoại mà tin nhân viên cuối đã có
-// lượt của quy tắc đó (lịch).
-func candidates(ctx context.Context, tx pgx.Tx, all bool, pages []uuid.UUID, ruleID uuid.UUID, afterHours, limit int,
+// lượt của quy tắc đó (lịch). long: longWindowPages.
+func candidates(ctx context.Context, tx pgx.Tx, all bool, pages, long []uuid.UUID, ruleID uuid.UUID, afterHours, limit int,
 	now time.Time,
 ) ([]store.ListFollowUpCandidatesRow, error) {
 	now = now.UTC()
 	rows, err := store.New(tx).ListFollowUpCandidates(ctx, store.ListFollowUpCandidatesParams{
 		AllPages: all, Pages: pages, RuleID: pgtype.UUID{Bytes: ruleID, Valid: ruleID != uuid.Nil},
-		WindowAfter:  now.Add(-windowLength + windowMargin),
-		SilentBefore: now.Add(-time.Duration(afterHours) * time.Hour), Lim: int32(limit), //nolint:gosec // ≤ 100
+		WindowAfter: now.Add(-channel.StandardWindow + windowMargin), LongPages: long,
+		LongWindowAfter: now.Add(-channel.ZaloWindow + windowMargin),
+		SilentBefore:    now.Add(-time.Duration(afterHours) * time.Hour), Lim: int32(limit), //nolint:gosec // ≤ 100
 	})
 	if err != nil {
 		return nil, fmt.Errorf("đọc hội thoại cần nhắn lại: %w", err)
@@ -182,6 +207,13 @@ func dueFollowUps(ctx context.Context, tx pgx.Tx, now time.Time) ([]dueFollowUp,
 	if err != nil {
 		return nil, fmt.Errorf("đọc quy tắc nhắn lại đang bật: %w", err)
 	}
+	if len(rules) == 0 {
+		return nil, nil
+	}
+	long, err := longWindowPages(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
 	var due []dueFollowUp
 	for _, r := range rules {
 		rule := ruleFrom(store.GetAutomationRuleRow(r))
@@ -193,7 +225,7 @@ func dueFollowUps(ctx context.Context, tx pgx.Tx, now time.Time) ([]dueFollowUp,
 		if err != nil {
 			return nil, err //nolint:wrapcheck // channel đã bọc việc đang làm
 		}
-		rows, err := candidates(ctx, tx, false, []uuid.UUID{rule.AccountID}, rule.ID, cfg.AfterHours, followUpBatch, now)
+		rows, err := candidates(ctx, tx, false, []uuid.UUID{rule.AccountID}, long, rule.ID, cfg.AfterHours, followUpBatch, now)
 		if err != nil {
 			return nil, err
 		}

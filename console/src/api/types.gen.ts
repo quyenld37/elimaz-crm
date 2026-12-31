@@ -9925,6 +9925,14 @@ export type AddConversationNoteRequest = {
     text: string;
 };
 
+export type ReplyTemplateImage = {
+    fileId: string;
+    /**
+     * Bản xem trước công khai; không có khi ảnh đã mất
+     */
+    url?: string;
+};
+
 export type ReplyTemplate = {
     id: string;
     /**
@@ -9936,6 +9944,10 @@ export type ReplyTemplate = {
     body: string;
     attachmentFileId?: string;
     quickReplies: Array<QuickReply>;
+    /**
+     * Ảnh gửi kèm trước chữ, theo thứ tự
+     */
+    images?: Array<ReplyTemplateImage>;
     version: number;
     createdAt: string;
 };
@@ -9950,6 +9962,10 @@ export type CreateReplyTemplateRequest = {
     title: string;
     body: string;
     attachmentFileId?: string;
+    /**
+     * Ảnh gửi kèm trước chữ, theo thứ tự: tệp mục đích chat_outgoing đã sẵn sàng
+     */
+    imageFileIds?: Array<string>;
     quickReplies?: Array<QuickReply>;
 };
 
@@ -9959,6 +9975,10 @@ export type UpdateReplyTemplateRequest = {
     title?: string;
     body?: string;
     attachmentFileId?: string | null;
+    /**
+     * Ảnh gửi kèm trước chữ, theo thứ tự: tệp mục đích chat_outgoing đã sẵn sàng
+     */
+    imageFileIds?: Array<string>;
     quickReplies?: Array<QuickReply>;
     expectedVersion: number;
 };
@@ -9971,6 +9991,10 @@ export type RenderReplyTemplateRequest = {
 export type RenderedReplyTemplate = {
     text: string;
     attachmentFileId?: string;
+    /**
+     * Ảnh gửi kèm trước chữ, theo thứ tự
+     */
+    images?: Array<ReplyTemplateImage>;
     quickReplies: Array<QuickReply>;
 };
 

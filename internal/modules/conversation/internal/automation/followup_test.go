@@ -15,8 +15,11 @@ import (
 	"elimaz.com.vn/crm/internal/modules/conversation/internal/automation"
 	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/identity"
+	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/platform/tenancy"
+	"elimaz.com.vn/crm/internal/testkit"
 	"elimaz.com.vn/crm/internal/testkit/fakegraph"
+	"elimaz.com.vn/crm/internal/testkit/shiptest"
 )
 
 // fuEnv: env của Task 165 với đồng hồ giả (Deps.Now) dùng chung cho lịch, cổng của Run và lệnh gửi; worker dựng lại để
@@ -525,5 +528,80 @@ func TestFollowUps_EchoOfDroppedAutoNotStaff(t *testing.T) {
 	}
 	if n := len(f.fg.Calls(pageExt + "/messages")); n != 2 {
 		t.Fatalf("Meta nhận %d lần gửi, muốn 2 (một tin bị bỏ của A, một tin của B)", n)
+	}
+}
+
+// Zalo OA (cửa sổ 48 giờ): khách im 30 giờ vẫn có trong danh sách, hạn là 48 giờ; Facebook 30 giờ thì không. Sắp theo
+// hạn: Facebook còn 19 giờ đứng sau Zalo còn 18 giờ.
+func TestFollowUps_ZaloWindow(t *testing.T) {
+	t.Parallel()
+	f := newFuEnv(t)
+	zalo := f.staff.ChannelAccount(t, f.tenant, "pancake", "zl_579745863508352884", "Zalo OA")
+	z, _ := f.inbox(zalo, "zl-khach", "Chị Zalo", 30*time.Hour, 29*time.Hour)
+	fb, _ := f.inbox(f.page, "psid-fb", "Chị Face", 5*time.Hour, 4*time.Hour)
+	f.inbox(f.page, "psid-cu", "Chị Cũ", 30*time.Hour, 29*time.Hour)
+	f.inbox(zalo, "zl-het", "Chị Hết Hạn", 48*time.Hour, 47*time.Hour)
+	got := f.list(readerOf(f.tenant, f.page, zalo), nil, 3)
+	if len(got) != 2 || got[0].ConversationID != z || got[1].ConversationID != fb {
+		t.Fatalf("danh sách = %+v, muốn [Zalo, Facebook]", got)
+	}
+	if !got[0].WindowEndsAt.Equal(f.now().Add(18 * time.Hour).Truncate(time.Microsecond)) {
+		t.Fatalf("hạn Zalo = %v", got[0].WindowEndsAt)
+	}
+}
+
+// Đã đặt nhắc việc cho hội thoại → không nhắn lại (danh sách và lịch); nhắc đã xong thì có lại.
+func TestFollowUps_SkipsPendingReminder(t *testing.T) {
+	t.Parallel()
+	f, a := newFuEnvWithA(t)
+	f.staff.Exec(t, f.tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `INSERT INTO conversation.reminders (tenant_id, conversation_id, user_id, remind_at,
+			created_by) VALUES ($1, $2, $3, $4, $3)`, f.tenant, a, f.user, f.now().Add(time.Hour))
+		return err //nolint:wrapcheck // test
+	})
+	if got, n := f.list(readerOf(f.tenant, f.page), nil, 3), f.sweep(); len(got) != 0 || n != 0 {
+		t.Fatalf("còn nhắc việc: danh sách %+v, %d lệnh", got, n)
+	}
+	f.staff.Exec(t, f.tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `UPDATE conversation.reminders SET status = 'done'`)
+		return err //nolint:wrapcheck // test
+	})
+	if got := f.list(readerOf(f.tenant, f.page), nil, 3); len(got) != 1 {
+		t.Fatalf("nhắc đã xong: %+v", got)
+	}
+}
+
+// Đơn của hội thoại: đơn nháp hay đơn vừa lên → không nhắn lại; đơn đã hủy, đơn lập lâu trước lần khách nhắn → vẫn nhắn.
+func TestFollowUps_SkipsOrdered(t *testing.T) {
+	t.Parallel()
+	f, a := newFuEnvWithA(t)
+	var o order.Order
+	testkit.InTenant(t, f.staff.App, f.tenant, func(tx pgx.Tx) (err error) {
+		shop := shiptest.NewShop(t, tx, f.tenant)
+		o, err = shop.Order(t.Context(), tx, shop.Seller, uuid.Nil, 0,
+			order.ItemInput{VariantID: shop.Variant(t, tx, shop.Seller, 100000, 50), Qty: 1})
+		return err //nolint:wrapcheck // test
+	})
+	for _, c := range []struct {
+		name, status string
+		ago          time.Duration
+		want         int
+	}{
+		{"đơn nháp cũ", "draft", 90 * time.Hour, 0},
+		{"vừa lên đơn", "new", 2 * time.Hour, 0},
+		{"đơn đã hủy", "cancelled", 2 * time.Hour, 1},
+		{"đơn lần trước", "new", 90 * time.Hour, 1},
+	} {
+		f.staff.Exec(t, f.tenant, func(tx pgx.Tx) error {
+			_, err := tx.Exec(t.Context(), `UPDATE ord.orders SET conversation_id = $2, status = $3, created_at = $4,
+				draft_expires_at = CASE WHEN $3 = 'draft' THEN now() + interval '1 day' END,
+				cancelled_at = CASE WHEN $3 = 'cancelled' THEN now() END,
+				cancel_reason = CASE WHEN $3 = 'cancelled' THEN 'customer_changed_mind' END WHERE id = $1`,
+				o.ID, a, c.status, f.now().Add(-c.ago))
+			return err //nolint:wrapcheck // test
+		})
+		if got := f.list(readerOf(f.tenant, f.page), nil, 3); len(got) != c.want {
+			t.Errorf("%s: %d hội thoại, muốn %d", c.name, len(got), c.want)
+		}
 	}
 }
