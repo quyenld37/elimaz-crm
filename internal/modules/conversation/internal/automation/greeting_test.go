@@ -212,17 +212,46 @@ func TestGreeting_FillsVariables(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.receive(inboxMessage(userA, "mid-v1", "shop ơi", time.Now().UTC().Add(-time.Minute)))
-	var name string
-	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
-		return tx.QueryRow(t.Context(), `SELECT k.display_name FROM conversation.conversations c
-			JOIN customer.customers k ON k.id = c.customer_id WHERE c.id = $1`, e.convOf(userA)).Scan(&name)
-	})
-	if sent := e.sentTo(userA); len(sent) != 1 || sent[0].Message.Text != "Shop thử chào "+name+" ạ" {
-		t.Fatalf("Meta nhận %+v, tên khách %q", sent, name)
+	conv := e.convOf(userA)
+	if sent := e.sentTo(userA); len(sent) != 0 {
+		t.Fatalf("chào khi chưa có tên khách: %+v", sent)
+	}
+	// Lệnh đọc hồ sơ đặt tên khách trong lúc chờ, rồi tới giờ hẹn.
+	e.sqlExec(`UPDATE customer.customers SET full_name = 'Chị Lan', name_source = 'channel'
+		WHERE id = (SELECT customer_id FROM conversation.conversations WHERE id = $1)`, conv)
+	e.releaseGreeting()
+	if sent := e.sentTo(userA); len(sent) != 1 || sent[0].Message.Text != "Shop thử chào Chị Lan ạ" {
+		t.Fatalf("Meta nhận %+v", sent)
+	}
+	if out, rows, _ := e.greetRun(conv); rows != 1 || out != string(automation.OutcomeDone) {
+		t.Fatalf("lượt %q (%d dòng), muốn done", out, rows)
+	}
+	// Tắt quy tắc trong lúc chờ → không gửi.
+	const userB = "7000000000000467"
+	e.receive(inboxMessage(userB, "mid-v2", "shop ơi", time.Now().UTC().Add(-time.Minute)))
+	if err := e.storeRule(automation.KindGreeting, false, cfg); err != nil {
+		t.Fatal(err)
+	}
+	e.releaseGreeting()
+	if sent := e.sentTo(userB); len(sent) != 0 {
+		t.Fatalf("đã tắt mà Meta nhận %+v", sent)
+	}
+	if out, _, _ := e.greetRun(e.convOf(userB)); out != string(automation.OutcomeDropped) {
+		t.Fatalf("lượt %q, muốn dropped", out)
 	}
 }
 
-// Quy tắc lưu trước khi có biến, chữ mang {…} lạ → bỏ lượt, tin của khách vẫn vào CRM.
+// releaseGreeting đưa việc hẹn gửi tin chào về tới hạn rồi chạy hết việc.
+func (e *env) releaseGreeting() {
+	e.t.Helper()
+	if _, err := e.staff.Owner.Pool.Exec(e.t.Context(), `UPDATE platform.jobs SET run_at = now() WHERE kind = $1
+		AND status = 'pending'`, automation.KindPrepareGreeting); err != nil {
+		e.t.Fatal(err)
+	}
+	e.drain()
+}
+
+// Quy tắc lưu trước khi có biến, chữ mang {…} lạ → coi như tắt, tin của khách vẫn vào CRM.
 func TestGreeting_UnknownVariableKeepsMessage(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -230,8 +259,12 @@ func TestGreeting_UnknownVariableKeepsMessage(t *testing.T) {
 	e.staff.ExecSQL(t, e.tenant, `UPDATE conversation.automation_rules
 		SET config = jsonb_set(config, '{text}', '"Shop chào {ten} ạ"') WHERE kind = 'greeting'`)
 	e.receive(inboxMessage(userA, "mid-la", "shop ơi", time.Now().UTC().Add(-time.Minute)))
-	if out, rows, _ := e.greetRun(e.convOf(userA)); rows != 1 || out != string(automation.OutcomeSkippedPolicy) {
-		t.Fatalf("lượt %q (%d dòng), muốn skipped_policy", out, rows)
+	conv := e.convOf(userA)
+	if conv == uuid.Nil {
+		t.Fatal("tin của khách không vào CRM")
+	}
+	if out, rows, _ := e.greetRun(conv); rows != 0 {
+		t.Fatalf("lượt %q (%d dòng), muốn không có", out, rows)
 	}
 	if sent := e.sentTo(userA); len(sent) != 0 {
 		t.Fatalf("Meta nhận %+v", sent)

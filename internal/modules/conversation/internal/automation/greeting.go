@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -16,6 +17,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/conversation/internal/send"
 	"elimaz.com.vn/crm/internal/modules/conversation/internal/store"
 	"elimaz.com.vn/crm/internal/modules/conversation/internal/templates"
+	"elimaz.com.vn/crm/internal/platform/queue"
 )
 
 // TriggerInboxMessage là Trigger.Kind của tin khách mới trong hộp thư.
@@ -86,17 +88,96 @@ func OnInboxMessage(ctx context.Context, tx pgx.Tx, d deps.Deps, msgID uuid.UUID
 	}
 	t.CustomerID = g.CustomerID
 	t.ExternalRef, t.SubjectRef = greetingRefPrefix+t.ConversationID.String(), t.ConversationID.String()
-	in := send.AutoInput{Text: c.Text, QuickReplies: make([]channel.QuickReply, 0, len(c.QuickReplies))}
-	for _, q := range c.QuickReplies {
-		in.QuickReplies = append(in.QuickReplies, channel.QuickReply{Title: q.Title, Payload: q.Payload})
-	}
+	in := c.input()
 	_, err = Run(ctx, tx, d, rule, t, func(ctx context.Context, tx pgx.Tx) (uuid.UUID, error) {
+		if strings.Contains(c.Text, "{"+templates.VarCustomerName+"}") {
+			id, _, err := d.Queue.Enqueue(ctx, tx, greetKind(), queue.NewJob{
+				TenantID: &t.Account.TenantID, Payload: greetPayload{ConversationID: t.ConversationID},
+				DedupeKey: t.ConversationID.String(), RunAt: d.Clock()().Add(greetNameWait),
+			})
+			return id, err //nolint:wrapcheck // queue đã bọc
+		}
 		if in.Text, err = autoText(ctx, tx, t.ConversationID, c.Text); err != nil {
 			return uuid.Nil, err
 		}
 		return send.EnqueueAuto(ctx, tx, d, t.Account, t.ConversationID, in, d.Clock()())
 	})
 	return err
+}
+
+// input đổi cấu hình sang tin tự động (chữ chưa điền biến).
+func (c GreetingConfig) input() send.AutoInput {
+	in := send.AutoInput{Text: c.Text, QuickReplies: make([]channel.QuickReply, 0, len(c.QuickReplies))}
+	for _, q := range c.QuickReplies {
+		in.QuickReplies = append(in.QuickReplies, channel.QuickReply{Title: q.Title, Payload: q.Payload})
+	}
+	return in
+}
+
+// KindPrepareGreeting là việc hẹn gửi tin chào có {ten_khach}.
+const KindPrepareGreeting = "task.conversation.greeting"
+
+// greetNameWait là thời gian chờ lệnh đọc hồ sơ (command.fb.fetch_profile, ghi cùng lúc với tin đầu) lấy tên khách: điền
+// ngay thì khách mới luôn chỉ có tên tạm. Quá giờ chưa có tên → gọi là "bạn".
+const greetNameWait = 10 * time.Second
+
+// greetPayload là payload của việc hẹn: chỉ mã hội thoại (không nội dung).
+type greetPayload struct {
+	ConversationID uuid.UUID `json:"conversationId"`
+}
+
+func greetKind() queue.Kind { return prepareKindOf(KindPrepareGreeting) }
+
+// greetHandler là việc hẹn gửi tin chào: đọc lại quy tắc (vừa tắt hay sửa hỏng → dropped), điền biến, ghi tin và lệnh gửi qua
+// send.Automated (Page vừa chuyển chỉ xem, khách vừa chặn → skipped_policy), gắn mã lệnh vào lượt "greet:".
+type greetHandler struct{ d deps.Deps }
+
+func (greetHandler) Kind() queue.Kind { return greetKind() }
+
+// Handle chạy việc hẹn j (xem greetHandler).
+func (h greetHandler) Handle(ctx context.Context, j queue.Job, tx pgx.Tx) (json.RawMessage, error) {
+	var p greetPayload
+	if err := json.Unmarshal(j.Payload, &p); err != nil || p.ConversationID == uuid.Nil {
+		return nil, fmt.Errorf("%w: payload việc hẹn gửi tin chào", queue.ErrPermanent)
+	}
+	return nil, continueRun(ctx, tx, j.ID, func() (Outcome, uuid.UUID, error) { return h.queue(ctx, tx, p.ConversationID) })
+}
+
+// queue ghi tin chào vào hội thoại conv; trả kết quả lượt và mã lệnh (enqueued) hay kết quả bỏ.
+func (h greetHandler) queue(ctx context.Context, tx pgx.Tx, conv uuid.UUID) (Outcome, uuid.UUID, error) {
+	page, err := store.New(tx).ConversationPage(ctx, conv)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return OutcomeDropped, uuid.Nil, nil
+	case err != nil:
+		return OutcomeNone, uuid.Nil, fmt.Errorf("đọc Page của hội thoại để chào: %w", err)
+	}
+	rule, err := LoadRule(ctx, tx, page, KindGreeting)
+	if err != nil {
+		return OutcomeNone, uuid.Nil, err
+	}
+	var c GreetingConfig
+	if !rule.Enabled || json.Unmarshal(rule.Config, &c) != nil || !c.valid() {
+		return OutcomeDropped, uuid.Nil, nil
+	}
+	in := c.input()
+	in.Text, err = autoText(ctx, tx, conv, c.Text)
+	var id uuid.UUID
+	if err == nil {
+		id, err = automated(ctx, tx, h.d, conv, in, h.d.Clock()())
+	}
+	if se, ok := errors.AsType[*skipError](err); ok {
+		return se.outcome, uuid.Nil, nil
+	}
+	if err != nil {
+		return OutcomeNone, uuid.Nil, err
+	}
+	return OutcomeEnqueued, id, nil
+}
+
+// OnTerminal: việc hẹn chết (hết lượt) → lượt failed; quá hạn → dropped.
+func (greetHandler) OnTerminal(ctx context.Context, j queue.Job, status string, tx pgx.Tx) error {
+	return settleRun(ctx, tx, j.ID, status)
 }
 
 // autoText điền tên khách, tên trang vào chữ của tin tự động; thiếu giá trị hay có biến lạ (quy tắc lưu

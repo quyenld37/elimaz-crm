@@ -80,6 +80,7 @@ const (
 	autoReplyKind          = "command.fb.auto_reply_comment"
 	autoPrivateKind        = "command.fb.auto_private_reply"
 	prepareAutoPrivateKind = "task.conversation.auto_private_reply"
+	prepareGreetingKind    = "task.conversation.greeting" // hẹn gửi tin chào có tên khách
 )
 
 // autoSendKind là lệnh gửi tin tự động (tin chào Task 167, nhắn lại Task 168).
@@ -121,10 +122,12 @@ func checkCommands(t *testing.T, d conversation.Deps) {
 func checkReminders(t *testing.T, d conversation.Deps) {
 	t.Helper()
 	s, all := conversation.Schedules(d), conversation.JobHandlers(d)
-	// Việc không có lịch: chuẩn bị tin riêng tự động (Task 166), đúng một handler.
-	j := slices.DeleteFunc(slices.Clone(all), func(h queue.Handler) bool { return h.Kind().Name == prepareAutoPrivateKind })
-	if len(all)-len(j) != 1 {
-		t.Errorf("việc chuẩn bị tin riêng tự động: %d handler, mong 1", len(all)-len(j))
+	// Việc không có lịch: chuẩn bị tin riêng tự động (Task 166), hẹn gửi tin chào, mỗi việc một handler.
+	j := slices.DeleteFunc(slices.Clone(all), func(h queue.Handler) bool {
+		return h.Kind().Name == prepareAutoPrivateKind || h.Kind().Name == prepareGreetingKind
+	})
+	if len(all)-len(j) != 2 {
+		t.Errorf("việc chuẩn bị tin tự động: %d handler, mong 2", len(all)-len(j))
 	}
 	want := []string{
 		conversation.SendRevealSchedule, conversation.MediaCleanupSchedule, conversation.FollowUpSchedule,

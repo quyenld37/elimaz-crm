@@ -250,7 +250,13 @@ func sendFollowUp(ctx context.Context, tx pgx.Tx, d deps.Deps, templateID, conv 
 	case strings.TrimSpace(r.Text) == "":
 		return uuid.Nil, Skip(OutcomeSkippedPolicy)
 	}
-	jobID, err := send.Automated(ctx, tx, d, conv, send.AutoInput{Text: r.Text, Images: r.ImageFileIDs}, now)
+	return automated(ctx, tx, d, conv, send.AutoInput{Text: r.Text, Images: r.ImageFileIDs}, now)
+}
+
+// automated ghi tin tự động in vào hội thoại conv qua send.Automated; hội thoại, Page, kênh hay ảnh không cho gửi →
+// Skip(skipped_policy).
+func automated(ctx context.Context, tx pgx.Tx, d deps.Deps, conv uuid.UUID, in send.AutoInput, now time.Time) (uuid.UUID, error) {
+	jobID, err := send.Automated(ctx, tx, d, conv, in, now)
 	_, denied := errors.AsType[*send.NotAllowedError](err)
 	switch {
 	case denied, errors.Is(err, send.ErrReadOnly), errors.Is(err, send.ErrInvalidInput), errors.Is(err, access.ErrNotFound),

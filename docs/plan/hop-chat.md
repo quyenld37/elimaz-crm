@@ -326,7 +326,7 @@ Xóa code ở vùng có dữ liệu khách. **Chưa xóa gì khi chủ shop chư
 
 **Hiện gì:** mỗi việc một dòng: công tắc, câu tóm tắt, nút Sửa. Băng vàng nhắc tắt việc đó bên Pancake trước, không thì khách nhận hai tin.
 
-- Tin chào khách mới: gửi một lần khi khách nhắn lần đầu, điền được `{ten_khach}`, `{ten_page}`.
+- Tin chào khách mới: gửi một lần khi khách nhắn lần đầu, điền được `{ten_khach}`, `{ten_page}`. Có tên khách thì chờ 10 giây để CRM lấy tên trên trang rồi mới gửi; chưa lấy được thì gọi là "bạn".
 - Tự trả lời bình luận: tối đa 5 câu thay phiên, nhắn riêng kèm theo, mọi bài hay chỉ bài đã chọn; mỗi khách một lần trên một bài.
 - Tự nhắn lại khách im lặng: sau số giờ đã chọn thì gửi một mẫu, ảnh trước, chữ sau; mỗi lần khách im nhắc một lần. Vừa bật thì khách đang im sẵn cũng được nhắn.
 - Chia đều hội thoại: chia lần lượt cho người đã chọn, chỉ người đang mở CRM hay tất cả. Đang mở CRM là có dùng trong 10 phút vừa rồi. Khách cũ về đúng người đang phụ trách.

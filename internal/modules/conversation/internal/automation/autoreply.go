@@ -211,10 +211,13 @@ type preparePayload struct {
 	MessageID uuid.UUID `json:"messageId"`
 }
 
-func prepareKind() queue.Kind {
+func prepareKind() queue.Kind { return prepareKindOf(KindPrepareAutoPrivate) }
+
+// prepareKindOf là Kind của việc chuẩn bị tin tự động tên name.
+func prepareKindOf(name string) queue.Kind {
 	p := queue.DefaultPolicy
 	p.MaxAttempts, p.ExpiresAfter, p.Timeout = prepareAttempts, prepareExpires, prepareTimeout
-	return queue.Kind{Name: KindPrepareAutoPrivate, Policy: p}
+	return queue.Kind{Name: name, Policy: p}
 }
 
 // prepareHandler là việc chuẩn bị tin riêng tự động: trong tx của việc, lượt "pm:" đang gắn mã việc này → điền nội
@@ -231,26 +234,32 @@ func (h prepareHandler) Handle(ctx context.Context, j queue.Job, tx pgx.Tx) (jso
 	if err := json.Unmarshal(j.Payload, &p); err != nil || p.MessageID == uuid.Nil {
 		return nil, fmt.Errorf("%w: payload việc chuẩn bị tin riêng tự động", queue.ErrPermanent)
 	}
+	return nil, continueRun(ctx, tx, j.ID, func() (Outcome, uuid.UUID, error) { return h.queue(ctx, tx, p.MessageID) })
+}
+
+// continueRun chạy act cho lượt đang gắn việc chuẩn bị jobID rồi gắn mã lệnh gửi (hay kết quả bỏ) act trả vào lượt; lượt đã
+// đổi lệnh hay đã có kết quả (việc chạy lại) → không làm gì.
+func continueRun(ctx context.Context, tx pgx.Tx, jobID uuid.UUID, act func() (Outcome, uuid.UUID, error)) error {
 	q := store.New(tx)
-	run, err := q.GetAutomationRunByJob(ctx, pgtype.UUID{Bytes: j.ID, Valid: true})
+	run, err := q.GetAutomationRunByJob(ctx, pgtype.UUID{Bytes: jobID, Valid: true})
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		return nil, nil // lượt đã đổi lệnh (chạy lại sau khi đã ghi)
+		return nil
 	case err != nil:
-		return nil, fmt.Errorf("đọc lượt tin riêng tự động: %w", err)
+		return fmt.Errorf("đọc lượt của việc chuẩn bị tin tự động: %w", err)
 	case run.Outcome != string(OutcomeEnqueued):
-		return nil, nil
+		return nil
 	}
-	out, jobID, err := h.queue(ctx, tx, p.MessageID)
+	out, sendJob, err := act()
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if err := q.SetAutomationRunJob(ctx, store.SetAutomationRunJobParams{
-		CommandJobID: pgtype.UUID{Bytes: jobID, Valid: jobID != uuid.Nil}, Outcome: string(out), ID: run.ID,
+		CommandJobID: pgtype.UUID{Bytes: sendJob, Valid: sendJob != uuid.Nil}, Outcome: string(out), ID: run.ID,
 	}); err != nil {
-		return nil, fmt.Errorf("gắn lệnh tin riêng vào lượt: %w", err)
+		return fmt.Errorf("gắn lệnh gửi vào lượt: %w", err)
 	}
-	return nil, nil
+	return nil
 }
 
 // queue điền nội dung và ghi tin riêng của comment msgID; trả kết quả lượt và mã lệnh (enqueued) hay kết quả bỏ.
