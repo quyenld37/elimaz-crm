@@ -7,8 +7,11 @@ import (
 	"testing"
 
 	"elimaz.com.vn/crm/internal/adapters/carrier/fake"
+	"elimaz.com.vn/crm/internal/modules/cash"
 	"elimaz.com.vn/crm/internal/platform/background"
 	"elimaz.com.vn/crm/internal/platform/config"
+	"elimaz.com.vn/crm/internal/platform/db"
+	"elimaz.com.vn/crm/internal/platform/metrics"
 	"elimaz.com.vn/crm/internal/platform/webhooks"
 )
 
@@ -126,6 +129,24 @@ func TestWireM3_FakeWebhookSecretByRole(t *testing.T) {
 		}
 		if got := p.Sources[0].VerifySignature(body, h); got != want {
 			t.Errorf("%s: chữ ký đúng → %v, muốn %v", role, got, want)
+		}
+	}
+}
+
+// Tiến trình thật có database: mọi vai trò dựng được, mỗi handler vào có đúng một nguồn (thiếu thì worker không khởi động),
+// ingest mở đường /hooks/sepay. DB rỗng, không truy vấn nào.
+func TestWireM3_WithDB_EveryHandlerHasSource(t *testing.T) {
+	t.Parallel()
+	for _, role := range []config.Role{config.RoleAPI, config.RoleWorker, config.RoleIngest} {
+		p, err := wireM3(role, config.Config{Env: "production"}, m3Deps{DB: &db.DB{}})
+		if err != nil {
+			t.Fatalf("%s: %v", role, err)
+		}
+		if _, err := newInbound(metrics.NewRegistry(), nil, p, m4Parts{}); err != nil {
+			t.Errorf("%s: %v", role, err)
+		}
+		if !slices.ContainsFunc(p.Sources, func(s webhooks.Source) bool { return s.Key() == cash.ProviderSePay }) {
+			t.Errorf("%s: không có nguồn sepay", role)
 		}
 	}
 }
