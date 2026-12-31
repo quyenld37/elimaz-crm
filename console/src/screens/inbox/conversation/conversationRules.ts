@@ -16,7 +16,7 @@ export const thousands = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/
 
 /** Câu (đậm) khi chính sách gửi của kênh không cho gửi, theo lý do (SendDenyReason). */
 export const DENY_TEXT: Readonly<Record<SendDenyReason, string>> = {
-  window_closed: "Đã quá 24 giờ từ tin cuối của khách, Facebook không cho gửi tin thường",
+  window_closed: "Đã quá hạn trả lời kể từ tin cuối của khách, chờ khách nhắn lại",
   blocked_by_user: "Khách đã chặn tin nhắn từ Page",
   no_permission: "Page chưa có quyền gửi tin, quản trị cần kết nối lại Page",
   read_only: "Page đang ở chế độ chỉ xem",
@@ -29,7 +29,7 @@ export const isDenyReason = (v: unknown): v is SendDenyReason => typeof v === "s
 
 /** Mã lý do lỗi gửi (fail_reason) → câu tiếng Việt; chép từ internal/modules/conversation/internal/send/state.go. */
 const FAIL_TEXT: Readonly<Record<string, string>> = {
-  window_closed: "Đã quá 24 giờ kể từ tin cuối của khách: Facebook không cho gửi tin thường",
+  window_closed: "Đã quá hạn trả lời kể từ tin cuối của khách, chờ khách nhắn lại",
   blocked_by_user: "Khách đã chặn tin nhắn từ Page",
   read_only: "Page đang ở chế độ chỉ xem, tin chưa được gửi",
   no_permission: "Page chưa có quyền gửi tin (cần kết nối lại Page)",

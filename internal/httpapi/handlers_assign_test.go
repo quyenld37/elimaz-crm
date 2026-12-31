@@ -11,6 +11,7 @@ import (
 
 	"elimaz.com.vn/crm/internal/adapters/cfaccess/cfaccesstest"
 	"elimaz.com.vn/crm/internal/adapters/fake"
+	"elimaz.com.vn/crm/internal/adapters/pancake"
 	"elimaz.com.vn/crm/internal/modules/channel"
 	"elimaz.com.vn/crm/internal/modules/conversation/convtest"
 	"elimaz.com.vn/crm/internal/platform/realtime/realtimetest"
@@ -55,7 +56,7 @@ func newAssignAPIEnv(t *testing.T) *assignAPIEnv {
 		"conversation.assign", "conversation.settings")
 	e.ids[cvOutside] = convtest.Staff(t, s, e.tenant, e.page2, cvOutside, "conversation.read", "conversation.assign")
 	e.ids[cvPageOnly] = convtest.Staff(t, s, e.tenant, e.page1, cvPageOnly, "conversation.read", "conversation.settings")
-	reg, err := channel.NewRegistry(fake.New("bi-mat"))
+	reg, err := channel.NewRegistry(fake.New("bi-mat"), pancake.New(pancake.Options{}))
 	if err != nil {
 		t.Fatal(err)
 	}
