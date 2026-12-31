@@ -48,7 +48,7 @@ Tài liệu: `https://developer.pancake.biz/openapi/openapi.yaml`, `webhook.yaml
 - Tin tới chậm nhất khoảng 15 giây cộng thời gian gọi.
 - Nhiều điện thoại quay video HEVC hoặc 30 hình/giây trở lên: Facebook có thể từ chối. Phải gọi thử và quyết cách báo cho nhân
   viên trước khi bật `PANCAKE_MEDIA_ENABLED`.
-- Page Zalo OA nối thẳng trên máy chủ dev còn chạy: không gỡ tới khi có đường thay (việc 9b của `docs/plan/hop-chat.md`).
+- Mã nối thẳng Zalo OA đã gỡ 01/01/2027 (việc 9b của `docs/plan/hop-chat.md`): muốn nối thẳng lại phải lấy từ lịch sử git.
 
 ## Mở Zalo OA (chủ shop chốt 30/12/2026)
 

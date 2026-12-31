@@ -325,3 +325,16 @@ func TestConversationReadAPI_CardAndOrderContext(t *testing.T) {
 		t.Fatalf("bối cảnh lên đơn: %d %v", code, body)
 	}
 }
+
+// Hội thoại cũ của kênh đã gỡ khỏi CRM (sổ kênh không còn adapter, như Zalo OA nối thẳng): vẫn mở và nhận được, chỉ xem.
+func TestConversationDetail_RemovedChannel(t *testing.T) {
+	t.Parallel()
+	e := newChAPIEnv(t) // Page A thuộc kênh "fakechat", sổ chỉ có facebook
+	path := "/api/v1/conversations/" + fuConversation(t, e, e.pageA, "psid-cu", "Chị An").String()
+	rec := serveAs(e.srv, e.keys, http.MethodGet, path, chOwner, "", "")
+	expect(t, "mở hội thoại", rec, http.StatusOK, "")
+	if pol, _ := decodeJSON(t, rec)["sendPolicy"].(map[string]any); pol["allowed"] != false || pol["reason"] != "read_only" {
+		t.Fatalf("sendPolicy = %v", pol)
+	}
+	expect(t, "nhận hội thoại", serveAs(e.srv, e.keys, http.MethodPost, path+"/claim", chOwner, "nhan-1", ""), http.StatusOK, "")
+}

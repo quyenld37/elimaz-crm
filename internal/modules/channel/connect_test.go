@@ -67,7 +67,7 @@ func newConnEnv(t *testing.T) *connEnv {
 }
 
 // newConnEnvFor dựng env với adapter giả a (gọi, đếm) đăng ký vào bộ adapter dưới dạng reg (a, hay a bọc thêm phần
-// riêng của kênh như OAConnector).
+// riêng của kênh).
 func newConnEnvFor(t *testing.T, a *channeltest.ConnectorAdapter, reg channel.MessagingAdapter) *connEnv {
 	t.Helper()
 	e := &connEnv{

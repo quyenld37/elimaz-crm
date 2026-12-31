@@ -14987,7 +14987,6 @@ func (s *ChannelAccount) SetPictureUrl(val OptURI) {
 }
 
 func (*ChannelAccount) connectFacebookPageRes()   {}
-func (*ChannelAccount) connectZaloOARes()         {}
 func (*ChannelAccount) disconnectChannelRes()     {}
 func (*ChannelAccount) pageBackToReadOnlyRes()    {}
 func (*ChannelAccount) runChannelHealthCheckRes() {}
@@ -19330,44 +19329,6 @@ func (s *ConnectFacebookPageRequest) SetSessionId(val OptUUID) {
 // SetSystemUserToken sets the value of SystemUserToken.
 func (s *ConnectFacebookPageRequest) SetSystemUserToken(val OptString) {
 	s.SystemUserToken = val
-}
-
-// Ref: #/components/schemas/ConnectZaloOARequest
-type ConnectZaloOARequest struct {
-	Code  string `json:"code"`
-	State string `json:"state"`
-	// Mã OA Zalo gửi kèm khi quay về (oa_id); có thì phải khớp OA của token.
-	OaId OptString `json:"oaId"`
-}
-
-// GetCode returns the value of Code.
-func (s *ConnectZaloOARequest) GetCode() string {
-	return s.Code
-}
-
-// GetState returns the value of State.
-func (s *ConnectZaloOARequest) GetState() string {
-	return s.State
-}
-
-// GetOaId returns the value of OaId.
-func (s *ConnectZaloOARequest) GetOaId() OptString {
-	return s.OaId
-}
-
-// SetCode sets the value of Code.
-func (s *ConnectZaloOARequest) SetCode(val string) {
-	s.Code = val
-}
-
-// SetState sets the value of State.
-func (s *ConnectZaloOARequest) SetState(val string) {
-	s.State = val
-}
-
-// SetOaId sets the value of OaId.
-func (s *ConnectZaloOARequest) SetOaId(val OptString) {
-	s.OaId = val
 }
 
 // Ref: #/components/schemas/ConversationAssignment
@@ -29701,7 +29662,6 @@ func (*ErrorStatusCode) confirmAffiliateTaxPolicyRes()      {}
 func (*ErrorStatusCode) confirmCodStatementRes()            {}
 func (*ErrorStatusCode) confirmOrderRes()                   {}
 func (*ErrorStatusCode) connectFacebookPageRes()            {}
-func (*ErrorStatusCode) connectZaloOARes()                  {}
 func (*ErrorStatusCode) convertRemainderToCODRes()          {}
 func (*ErrorStatusCode) countAuditLogsRes()                 {}
 func (*ErrorStatusCode) countBalancesRes()                  {}
@@ -30205,7 +30165,6 @@ func (*ErrorStatusCode) startFacebookOAuthRes()             {}
 func (*ErrorStatusCode) startLaunchStepRes()                {}
 func (*ErrorStatusCode) startLiveSessionManuallyRes()       {}
 func (*ErrorStatusCode) startStocktakeRes()                 {}
-func (*ErrorStatusCode) startZaloOAuthRes()                 {}
 func (*ErrorStatusCode) streamRes()                         {}
 func (*ErrorStatusCode) switchOrderToCODRes()               {}
 func (*ErrorStatusCode) syncCarrierLocationsRes()           {}
@@ -101307,20 +101266,3 @@ func (s *WebsiteSettings) SetVersion(val int) {
 
 func (*WebsiteSettings) getWebsiteSettingsRes()  {}
 func (*WebsiteSettings) saveWebsiteSettingsRes() {}
-
-// Ref: #/components/schemas/ZaloOAuthStart
-type ZaloOAuthStart struct {
-	AuthorizeUrl url.URL `json:"authorizeUrl"`
-}
-
-// GetAuthorizeUrl returns the value of AuthorizeUrl.
-func (s *ZaloOAuthStart) GetAuthorizeUrl() url.URL {
-	return s.AuthorizeUrl
-}
-
-// SetAuthorizeUrl sets the value of AuthorizeUrl.
-func (s *ZaloOAuthStart) SetAuthorizeUrl(val url.URL) {
-	s.AuthorizeUrl = val
-}
-
-func (*ZaloOAuthStart) startZaloOAuthRes() {}

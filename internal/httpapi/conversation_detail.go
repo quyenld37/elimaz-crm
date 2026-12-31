@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -14,9 +13,6 @@ import (
 	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/identity"
 )
-
-// errNoChannelAdapter: Page của hội thoại thuộc kênh không có adapter trong Deps.Channels (lỗi nối, 500).
-var errNoChannelAdapter = errors.New("httpapi: không có adapter của kênh")
 
 // conversationDetail đọc chi tiết hội thoại id cho u trong tx (Task 160; Task 159 dùng lại cho getConversation):
 // hội thoại (khách, người phụ trách, nhãn, bài viết, đơn nháp đang mở), Page, chính sách gửi mục đích message lúc
@@ -34,14 +30,15 @@ func (h *handler) conversationDetail(ctx context.Context, tx pgx.Tx, u identity.
 	if h.d.Channels != nil {
 		adapter, _ = h.d.Channels.Get(page.Channel)
 	}
-	if adapter == nil {
-		return nil, fmt.Errorf("chi tiết hội thoại, kênh %s: %w", page.Channel, errNoChannelAdapter)
+	// Kênh đã gỡ khỏi CRM (Zalo OA nối thẳng, 01/01/2027): hội thoại cũ vẫn đọc được, chỉ xem.
+	pol := channel.Deny(channel.DenyReadOnly)
+	if adapter != nil {
+		pol = adapter.SendPolicy(channel.ConversationState{
+			Purpose: channel.PurposeMessage, Kind: c.Kind, LastCustomerMessageAt: c.LastCustomerMessageAt,
+			BlockedByUser: c.BlockedByUser, ReadOnly: page.SendMode == channel.SendModeReadOnly,
+			HumanAgentEnabled: page.HumanAgentEnabled, Platform: channel.PlatformOf(page.Channel, page.ExternalID),
+		}, h.now())
 	}
-	pol := adapter.SendPolicy(channel.ConversationState{
-		Purpose: channel.PurposeMessage, Kind: c.Kind, LastCustomerMessageAt: c.LastCustomerMessageAt,
-		BlockedByUser: c.BlockedByUser, ReadOnly: page.SendMode == channel.SendModeReadOnly,
-		HumanAgentEnabled: page.HumanAgentEnabled, Platform: channel.PlatformOf(page.Channel, page.ExternalID),
-	}, h.now())
 	dnc, err := customer.IsDoNotContact(ctx, tx, c.CustomerID)
 	if err != nil {
 		return nil, fmt.Errorf("đọc cờ không liên hệ: %w", err)
