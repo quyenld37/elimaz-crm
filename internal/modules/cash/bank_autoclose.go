@@ -45,9 +45,8 @@ func orderPaid(snap *order.Snapshot) bool {
 }
 
 // closeUnderpaidIfPaid khóa đơn orderID (ADR-46 nhóm 7; đã khóa trong tx thì chỉ đọc lại) rồi, khi đơn chưa hủy đã đủ tiền,
-// đóng dòng chuyển thiếu còn mở của nó (closeUnderpaid). Dùng ở những chỗ đơn thành đủ tiền mà không qua applyTotals: sửa đơn
-// rẻ đi (SyncAttempt, cùng transaction với lần sửa) và consumer cash_refunds (mọi order.updated, payment.received; tiền về lúc
-// đơn ở hãng nay vào đơn; cấn trừ món trả). Lỗi: ErrOrderNotFound.
+// đóng dòng chuyển thiếu còn mở của nó (closeUnderpaid). Consumer cash_refunds gọi hàm này (refunds.Consumer.Paid) sau mỗi
+// order.updated, payment.received, khi tiền về lúc đơn ở hãng nay vào đơn, và khi cấn trừ món trả. Lỗi: ErrOrderNotFound.
 func (s *Service) closeUnderpaidIfPaid(ctx context.Context, tx pgx.Tx, tenantID, orderID uuid.UUID) error {
 	snap, err := lockPaymentOrder(ctx, tx, orderID)
 	if err != nil {
