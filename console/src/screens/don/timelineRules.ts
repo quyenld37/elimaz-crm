@@ -1,6 +1,7 @@
 // Lịch trình của đơn như Nhanh: mỗi mục của máy chủ → người thao tác, hành động, trạng thái trước → sau.
-import type { ShipmentEvent, TimelineItem } from "../../api";
+import type { Shipment, ShipmentEvent, TimelineItem } from "../../api";
 import { formatMoney } from "../../shared/khung";
+import { carrierName } from "../shipping/quoteRules";
 import { ignoredText, STATUS_TEXT as SHIPMENT_TEXT } from "../shipping/shipmentRules";
 import {
   FIELD_TEXT,
@@ -34,10 +35,14 @@ function statusRow(s: Readonly<Record<string, string>>, reason: string | null): 
   const pending = textOf(PENDING_REASON_TEXT, s.toPending);
   const wait = pending === "" ? null : pending;
   if (s.from === undefined) return { action: "Tạo đơn hàng", change: textOf(STATUS_TEXT, s.to), detail: wait };
+  // Đang chờ thì tên lý do chờ thay cho tên trạng thái: "Mới → Chờ chuyển khoản → Mới".
+  const waited = textOf(PENDING_REASON_TEXT, s.fromPending);
+  const from = waited === "" ? textOf(STATUS_TEXT, s.from) : waited;
   if (s.from === s.to) {
-    return { action: "Đổi trạng thái", change: wait === null ? "Hết chờ" : `Chờ: ${wait}`, detail: reason };
+    const to = wait ?? textOf(STATUS_TEXT, s.to);
+    return { action: "Đổi trạng thái", change: from === to ? to : `${from} → ${to}`, detail: reason };
   }
-  const change = `${textOf(STATUS_TEXT, s.from)} → ${textOf(STATUS_TEXT, s.to)}`;
+  const change = `${from} → ${textOf(STATUS_TEXT, s.to)}`;
   return { action: "Đổi trạng thái", change: wait === null ? change : `${change} · ${wait}`, detail: reason };
 }
 
@@ -56,15 +61,20 @@ function rowOf(t: TimelineItem, before: string | undefined, manyShipments: boole
   if (t.kind === "note") return { action: "Ghi chú", change: t.note ?? null, detail: null };
   if (t.kind === "shipment") {
     const status = textOf(SHIP_TEXT, s.status);
+    if (s.step === "created") {
+      const own = s.carrierKey === "self";
+      const carrier = carrierName(s.carrierKey ?? "", "");
+      const code = manyShipments && s.shipmentCode !== undefined ? `Vận đơn ${s.shipmentCode}` : "";
+      return {
+        action: own ? "Shop tự giao" : "Gửi đơn sang HVC",
+        change: status === "" ? null : status,
+        detail: [own ? "" : carrier, code].filter((x) => x !== "").join(" · ") || null,
+      };
+    }
     if (status === "") return null;
     const from = textOf(SHIP_TEXT, before);
     return {
-      action:
-        t.actorType === "carrier"
-          ? "HVC cập nhật trạng thái"
-          : from === ""
-            ? "Gửi đơn sang HVC"
-            : "Đổi trạng thái vận đơn",
+      action: t.actorType === "carrier" ? "HVC cập nhật trạng thái" : "Đổi trạng thái vận đơn",
       change: from === "" || from === status ? status : `${from} → ${status}`,
       detail:
         ignoredText(s.ignoredReason) ??
@@ -73,8 +83,10 @@ function rowOf(t: TimelineItem, before: string | undefined, manyShipments: boole
   }
   if (t.kind === "return") {
     const kind = textOf(RETURN_KIND_TEXT, s.kind);
+    // Máy chủ gửi trạng thái hiện tại của phiếu, không phải trạng thái lúc tạo: mục tạo chỉ nói loại phiếu.
+    if (s.step !== "received") return { action: `Tạo phiếu ${s.code ?? ""}`, change: kind || null, detail: null };
     return {
-      action: `${s.step === "received" ? "Nhận hàng" : "Tạo"} phiếu ${s.code ?? ""}`,
+      action: `Nhận hàng phiếu ${s.code ?? ""}`,
       change: textOf(RETURN_STATUS_TEXT, s.status),
       detail: kind === "" ? null : kind,
     };
@@ -92,10 +104,29 @@ function rowOf(t: TimelineItem, before: string | undefined, manyShipments: boole
     // Đơn đã từng chi hoàn: máy chủ không gửi số trước, số sau.
     if (prepaid !== null && amount < 0)
       return { action: prepaid, change: `Giảm ${formatMoney(-amount)}`, detail: null };
+    if (s.method === "refund")
+      return { action: "Hoàn tiền khách", change: formatMoney(Math.abs(amount)), detail: null };
     return { action: "Thu tiền", change: formatMoney(amount), detail: null };
   }
   return null;
 }
+
+const ACTOR_TEXT: Readonly<Record<string, string>> = { carrier: "HVC", service: "Website", customer: "Khách" };
+
+/** Tên người làm; đơn từ web do tài khoản dịch vụ tạo, máy chủ gửi tên rỗng. */
+function whoOf(t: TimelineItem): string {
+  const name = t.actor?.name ?? "";
+  return name === "" ? (ACTOR_TEXT[t.actorType ?? ""] ?? "Hệ thống") : name;
+}
+
+/** Hãng báo giao xong thì đơn cũng sang Thành công: hai mục cùng một việc, chỉ giữ mục của vận đơn. */
+const saidByShipment = (t: TimelineItem, items: readonly TimelineItem[]) =>
+  t.kind === "status" &&
+  t.actorType === "carrier" &&
+  t.summary?.to === "delivered" &&
+  items.some(
+    (x) => x.kind === "shipment" && x.summary?.status === "delivered" && x.summary.ignoredReason === undefined,
+  );
 
 /** Cả lịch trình của đơn, mới nhất trước (đúng thứ tự máy chủ trả). */
 export function historyRows(items: readonly TimelineItem[]): HistoryRow[] {
@@ -110,8 +141,8 @@ export function historyRows(items: readonly TimelineItem[]): HistoryRow[] {
     if (t.kind === "shipment" && t.summary?.status !== undefined && t.summary.ignoredReason === undefined) {
       last.set(code, t.summary.status);
     }
-    if (said === null) continue;
-    out.push({ item: t, who: t.actor?.name ?? (t.actorType === "carrier" ? "HVC" : "Hệ thống"), ...said });
+    if (said === null || saidByShipment(t, items)) continue;
+    out.push({ item: t, who: whoOf(t), ...said });
   }
   return out.reverse();
 }
@@ -122,13 +153,22 @@ export interface JourneyStep {
   text: string;
 }
 
-/** Các chặng hãng báo của một vận đơn, mới nhất trước; bỏ tin có ignoredReason và tin không có status. */
-export function journeySteps(events: readonly ShipmentEvent[]): JourneyStep[] {
-  return events
+/**
+ * Các chặng của một vận đơn, mới nhất trước: lúc gửi sang hãng (hãng đã nhận đơn) rồi các tin hãng báo; bỏ tin có
+ * ignoredReason và tin không có status.
+ */
+export function journeySteps(
+  events: readonly ShipmentEvent[],
+  shipment?: Pick<Shipment, "id" | "createdAt" | "createState">,
+): JourneyStep[] {
+  const steps = events
     .flatMap((e) =>
       e.status === undefined || e.ignoredReason !== undefined
         ? []
         : [{ key: e.id ?? `${e.occurredAt}-${e.status}`, at: e.occurredAt, text: SHIP_TEXT[e.status] }],
     )
     .sort((x, y) => y.at.localeCompare(x.at));
+  return shipment?.createState === "created"
+    ? [...steps, { key: shipment.id, at: shipment.createdAt, text: "Đã gửi sang hãng" }]
+    : steps;
 }

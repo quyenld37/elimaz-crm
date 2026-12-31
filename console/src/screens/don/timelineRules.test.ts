@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { TimelineItem } from "../../api";
-import { historyRows } from "./timelineRules";
+import { historyRows, journeySteps } from "./timelineRules";
 
 const at = "2026-12-22T01:00:00Z";
 const e = (
@@ -24,8 +24,10 @@ it("lịch trình đơn: tạo, đổi trạng thái, chờ, sửa, ghi chú; lo
     action: "Đổi trạng thái",
     change: "Mới → Đã xác nhận",
   });
-  expect(one("status", { from: "new", to: "new", toPending: "out_of_stock" })?.change).toBe("Chờ: Hết hàng");
-  expect(one("status", { from: "new", to: "new" })?.change).toBe("Hết chờ");
+  expect(one("status", { from: "new", to: "new", toPending: "out_of_stock" })?.change).toBe("Mới → Hết hàng");
+  expect(one("status", { from: "new", to: "new", fromPending: "awaiting_payment" })?.change).toBe(
+    "Chờ chuyển khoản → Mới",
+  );
   expect(one("status", { from: "new", to: "cancelled", reason: "duplicate" })?.detail).toBe("Đơn trùng");
   expect(one("edit", { shipAddress: "x", couponCode: "y" })?.change).toBe("Mã giảm giá, Địa chỉ giao");
   expect(one("note", undefined, "Gọi lại chiều")).toMatchObject({ action: "Ghi chú", change: "Gọi lại chiều" });
@@ -34,7 +36,17 @@ it("lịch trình đơn: tạo, đổi trạng thái, chờ, sửa, ghi chú; lo
     change: "Đã nhập kho",
     detail: "Khách trả",
   });
+  // Máy chủ gửi trạng thái hiện tại của phiếu ở cả hai mục: mục tạo không được ghi "Đã nhập kho".
+  expect(one("return", { code: "TH1", kind: "customer_return", status: "restocked", step: "created" })).toMatchObject({
+    action: "Tạo phiếu TH1",
+    change: "Khách trả",
+    detail: null,
+  });
   expect(one("payment", { method: "cash", amount: "50000" })?.change).toBe("50.000đ");
+  expect(one("payment", { method: "refund", amount: "-50000" })).toMatchObject({
+    action: "Hoàn tiền khách",
+    change: "50.000đ",
+  });
   expect(one("payment", { method: "bank_transfer", amount: "200000", from: "0", to: "200000" })).toMatchObject({
     action: "Tiền chuyển khoản",
     change: "200.000đ",
@@ -63,7 +75,7 @@ it("vận đơn: đủ các lần hãng báo, trạng thái trước lấy từ 
     ship("awaiting_pickup", { ignoredReason: "older" }),
     ship("shipping"),
     ship("cancelled", { shipmentCode: "E0" }),
-    ship("awaiting_pickup", {}, "staff"),
+    ship("awaiting_pickup", { step: "created", carrierKey: "spx" }, "staff"),
   ]);
   expect(rows.map((r) => [r.action, r.change])).toEqual([
     ["HVC cập nhật trạng thái", "Đang chuyển → Thành công"],
@@ -85,4 +97,42 @@ it("đổi nhân viên bán hàng là sửa đơn, không có trạng thái Đan
     ["Sửa đơn hàng", "Nhân viên bán hàng"],
     ["Tạo đơn hàng", "Mới"],
   ]);
+});
+
+it("đơn web chuyển khoản, giao xong: có mục gửi hãng, tên người làm, không lặp mục Thành công", () => {
+  const web = { actor: { id: "s", name: "" } };
+  // Mới nhất trước.
+  const rows = historyRows([
+    e("status", { from: "confirmed", to: "delivered" }, undefined, "carrier"),
+    e("shipment", { shipmentCode: "E1", status: "delivered" }, undefined, "carrier"),
+    e("shipment", { shipmentCode: "E1", status: "shipping" }, undefined, "carrier"),
+    e("shipment", { shipmentCode: "E1", status: "awaiting_pickup", step: "created", carrierKey: "spx" }),
+    e("status", { from: "new", to: "new", fromPending: "awaiting_payment" }, undefined, "system"),
+    { ...e("status", { from: "new", to: "new", toPending: "awaiting_payment" }, undefined, "service"), ...web },
+    { ...e("status", { to: "new" }, undefined, "service"), ...web },
+  ]);
+  expect(rows.map((r) => [r.who, r.action, r.change, r.detail])).toEqual([
+    ["HVC", "HVC cập nhật trạng thái", "Đang chuyển → Thành công", null],
+    ["HVC", "HVC cập nhật trạng thái", "Chờ thu gom → Đang chuyển", null],
+    ["Hệ thống", "Gửi đơn sang HVC", "Chờ thu gom", "SPX"],
+    ["Hệ thống", "Đổi trạng thái", "Chờ chuyển khoản → Mới", null],
+    ["Website", "Đổi trạng thái", "Mới → Chờ chuyển khoản", null],
+    ["Website", "Tạo đơn hàng", "Mới", null],
+  ]);
+});
+
+it("gửi hãng: hãng chưa nhận thì chưa có trạng thái; shop tự giao không ghi là gửi hãng", () => {
+  expect(one("shipment", { shipmentCode: "E1", step: "created", carrierKey: "spx" })).toMatchObject({
+    action: "Gửi đơn sang HVC",
+    change: null,
+  });
+  expect(
+    one("shipment", { shipmentCode: "E1", step: "created", carrierKey: "self", status: "awaiting_pickup" }),
+  ).toMatchObject({ action: "Shop tự giao", change: "Chờ thu gom", detail: null });
+});
+
+it("hành trình: bắt đầu từ lúc gửi sang hãng; hãng chưa nhận thì chưa có", () => {
+  const ship = { id: "s1", createdAt: at, createState: "created" as const };
+  expect(journeySteps([], ship)).toEqual([{ key: "s1", at, text: "Đã gửi sang hãng" }]);
+  expect(journeySteps([], { ...ship, createState: "pending" })).toEqual([]);
 });

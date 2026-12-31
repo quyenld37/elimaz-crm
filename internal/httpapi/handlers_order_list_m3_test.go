@@ -121,11 +121,12 @@ func TestOrderRead_ListTimelineM3(t *testing.T) {
 
 	rec = e.get(orderViewer, "/api/v1/orders/"+fmt.Sprint(shipped["id"])+"/timeline")
 	tl, _ := decodeJSON(t, rec)["items"].([]any)
-	if rec.Code != http.StatusOK || len(tl) != 3 {
+	if rec.Code != http.StatusOK || len(tl) != 4 {
 		t.Fatalf("timeline: %d %s", rec.Code, rec.Body.String())
 	}
 	want := []struct{ kind, actorType, actor string }{
-		{"shipment", "staff", readSale}, {"shipment", "carrier", ""}, {"status", "staff", orderClerk},
+		{"shipment", "staff", readSale}, {"shipment", "carrier", ""}, {"shipment", "system", ""},
+		{"status", "staff", orderClerk},
 	}
 	for i, w := range want {
 		it := tl[i].(map[string]any)

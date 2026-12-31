@@ -439,7 +439,10 @@ function shipSteps(s: Obj | undefined, step: (h: number) => string): Obj[] {
   });
   return [
     ...path.map((x, k) => item(x, k + 1, { actorType: "carrier" })).reverse(),
-    item("awaiting_pickup", 0, { actor: pick(STAFF_ROWS, 0), actorType: "staff" }),
+    {
+      ...item("awaiting_pickup", 0, { actor: pick(STAFF_ROWS, 0), actorType: "staff" }),
+      summary: { shipmentCode: str(s.code), carrierKey: str(s.carrierKey), step: "created", status: "awaiting_pickup" },
+    },
   ];
 }
 
