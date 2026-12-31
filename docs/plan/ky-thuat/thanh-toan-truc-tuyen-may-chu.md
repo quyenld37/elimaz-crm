@@ -261,6 +261,7 @@ Khác plan, theo mã (migration 0908):
 - Tài khoản tạm dừng vẫn nhận webhook: khách có thể đã chuyển trước lúc dừng.
 - Trả thiếu theo mã cũ thì lượt đang chờ đổi sang số còn lại (`SyncAttempt`); trả thiếu theo đúng mã đang chờ thì mã giữ nguyên.
 - `order_excess`: đơn đã gửi hãng mà tiền về sau thì thu hộ hãng còn thu cũng tính là tiền khách trả (`excessOf`), nên khoản hoàn mở đủ. Hãng bớt thu hộ thì khoản tự giảm. Đơn giao một phần giữ cách tính cũ.
+- Tiền về lúc đơn ở hãng, rồi vận đơn bị gỡ mà đơn đi tiếp: consumer `cash_refunds` đẩy tiền đó về đơn (`applyLatePaid`) khi nghe `order.updated`, thu hộ giảm đúng số, khoản phải hoàn tự đóng. Khoản `order_excess` của đơn đang ở hãng hoàn được nhiều lần, thu hộ giữ nguyên.
 - `SetPrepaid` chỉ giữ phần tiền hệ thống ghi còn lại sau khi hoàn: đã hoàn phần thừa thì form đơn vẫn lưu được.
 - Đơn đang thừa tiền thì form sửa đơn báo `payment_exceeds_total` tới khi hoàn xong phần thừa.
 

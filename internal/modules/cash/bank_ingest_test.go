@@ -224,12 +224,54 @@ func TestIngest_Shipped_KeepsCOD(t *testing.T) {
 		t.Errorf("đơn đổi: %+v, trước %+v", got, before)
 	}
 	e.wantRefund(o.ID, cash.RefundOrderExcess, 630000)
-	if _, err := e.pay(e.obligations(o.ID)[0].ID, 630000); err != nil {
-		t.Errorf("hoàn tiền khách: %v", err)
+	for _, amount := range []int64{300000, 330000} { // hoàn làm hai lần; thu hộ của hãng không đổi theo
+		if _, err := e.pay(e.obligations(o.ID)[0].ID, amount); err != nil {
+			t.Fatalf("hoàn tiền khách %d: %v", amount, err)
+		}
+		if got := e.money(o.ID); got.cod != 630000 {
+			t.Errorf("hoàn %d mà thu hộ thành %d", amount, got.cod)
+		}
 	}
 	e.moneyIn(v)
 	if obs := e.obligations(o.ID); len(obs) != 1 || obs[0].Status != cash.RefundPaid {
 		t.Errorf("sau khi hoàn: %+v", obs)
+	}
+}
+
+// Tiền về lúc đơn đang ở hãng, rồi vận đơn bị gỡ: đơn nhận đủ tiền đó, thu hộ về 0 để lần gửi sau không thu nữa, khoản phải
+// hoàn đóng lại. Đã hoàn một phần thì chỉ tính phần còn lại.
+func TestIngest_ShipmentDetached_AppliesMoney(t *testing.T) {
+	t.Parallel()
+	for _, refunded := range []int64{0, 230000} {
+		e := newAttemptEnv(t)
+		o := e.orderD2()
+		at := e.mustLink(o.ID).Attempt
+		if _, err := e.shipD2(o.ID); err != nil {
+			t.Fatal(err)
+		}
+		e.moneyIn(e.mustIngest(at.AccountID, e.transfer("1", at.TransferCode, 630000)))
+		if refunded > 0 {
+			if _, err := e.pay(e.obligations(o.ID)[0].ID, refunded); err != nil {
+				t.Fatal(err)
+			}
+		}
+		e.must(func(ctx context.Context, tx pgx.Tx) error {
+			snap, err := order.LockSnapshot(ctx, tx, e.seller, o.ID)
+			if err != nil {
+				return err //nolint:wrapcheck // test
+			}
+			_, err = e.w.DetachShipment(ctx, tx, e.seller, o.ID, *snap.CurrentShipmentID, e.orderActor(), e.now)
+			return err //nolint:wrapcheck // test
+		})
+		e.mustDeliver(e.orderEvent(o.ID, order.TopicOrderUpdated))
+		if got := e.get(o.ID); got.PrepaidTotal != 630000-refunded || got.CODAmount != refunded {
+			t.Errorf("đã hoàn %d: đã trả %d, thu hộ %d", refunded, got.PrepaidTotal, got.CODAmount)
+		}
+		for _, ob := range e.obligations(o.ID) {
+			if ob.Status == cash.RefundOpen {
+				t.Errorf("đã hoàn %d mà khoản phải hoàn còn mở: %+v", refunded, ob)
+			}
+		}
 	}
 }
 

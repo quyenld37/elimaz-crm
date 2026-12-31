@@ -141,7 +141,11 @@ func (s *Service) PayRefund(ctx context.Context, tx pgx.Tx, tenantID, obligation
 	case ob.Source == RefundOrderCancel || closed:
 		err = s.settleClosed(ctx, tx, tenantID, ob.OrderID, paid.Status == RefundPaid, a, now)
 	case ob.Source == RefundOrderExcess:
-		err = s.pushPaid(ctx, tx, tenantID, ob.OrderID, a, now)
+		// Đơn đang ở hãng, hoàn một phần tiền về sau khi gửi (TT-5): thu hộ không đổi được và không cần đổi; vận đơn bị gỡ thì
+		// consumer cash_refunds đẩy số còn lại về đơn.
+		if err = s.pushPaid(ctx, tx, tenantID, ob.OrderID, a, now); errors.Is(err, ErrCODLockedByShipment) {
+			err = nil
+		}
 	}
 	if err == nil && ob.Source == RefundExchange {
 		err = s.pushReplacement(ctx, tx, tenantID, ob, a, now)

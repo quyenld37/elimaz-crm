@@ -89,9 +89,9 @@ func (c Consumer) Handle(ctx context.Context, e events.StoredEvent, tx pgx.Tx) e
 	case topicCancelled:
 		return c.cancelled(ctx, tx, q, e.TenantID, p.OrderID)
 	case topicPaymentReceived:
-		return c.received(ctx, tx, q, p.OrderID)
+		return c.received(ctx, tx, q, e.TenantID, p.OrderID)
 	case order.TopicOrderUpdated, order.TopicOrderDelivered:
-		return c.resync(ctx, tx, p.OrderID)
+		return c.resync(ctx, tx, e.TenantID, p.OrderID)
 	case order.TopicOrderCreated:
 		o, err := orderOf(ctx, q, p.OrderID)
 		if err != nil || o.OrderType != order.OrderTypeExchange {
@@ -103,7 +103,7 @@ func (c Consumer) Handle(ctx context.Context, e events.StoredEvent, tx pgx.Tx) e
 	case order.ReturnExchange:
 		return c.receivedExchange(ctx, tx, e.TenantID, p, c.now())
 	case order.ReturnCarrier:
-		return c.resync(ctx, tx, p.OrderID)
+		return c.resync(ctx, tx, e.TenantID, p.OrderID)
 	case order.ReturnCustomer:
 	default:
 		return nil
@@ -156,13 +156,13 @@ func (c Consumer) cancelled(ctx context.Context, tx pgx.Tx, q *store.Queries, te
 
 // received tính lại khoản phải hoàn của đơn id sau khi có tiền về. Đơn đã hủy: khoản order_cancel tăng tới đúng số tiền khách
 // còn trả mà chưa khoản nào hoàn (chưa có thì mở), không bao giờ giảm. Đơn khác: như resync. Giao lại không đổi gì thêm.
-func (c Consumer) received(ctx context.Context, tx pgx.Tx, q *store.Queries, id uuid.UUID) error {
+func (c Consumer) received(ctx context.Context, tx pgx.Tx, q *store.Queries, tenantID, id uuid.UUID) error {
 	snap, err := lockOrder(ctx, tx, q, id)
 	if err != nil {
 		return err
 	}
 	if snap.Status != order.StatusCancelled {
-		return c.resync(ctx, tx, id)
+		return c.resync(ctx, tx, tenantID, id)
 	}
 	net, returns, err := cancelMoney(ctx, q, id)
 	due := net - returns

@@ -42,10 +42,13 @@ type refundKey struct {
 
 // resync tính lại ba khoản order_excess, partial_delivery, exchange của đơn id theo tình trạng hiện tại. Gọi lại bao nhiêu lần cũng ra
 // cùng kết quả, nên sự kiện tới muộn hay giao lại không sao.
-func (c Consumer) resync(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
+func (c Consumer) resync(ctx context.Context, tx pgx.Tx, tenantID, id uuid.UUID) error {
 	q := store.New(tx)
 	snap, err := lockOrder(ctx, tx, q, id)
 	if err != nil || snap.OrderType == order.OrderTypeCustomerReturn {
+		return err
+	}
+	if snap, err = c.applyLatePaid(ctx, tx, q, tenantID, snap); err != nil {
 		return err
 	}
 	if err := syncExcess(ctx, q, snap, c.now()); err != nil {
@@ -55,6 +58,28 @@ func (c Consumer) resync(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
 		return err
 	}
 	return syncExchange(ctx, q, snap, c.now())
+}
+
+// applyLatePaid đẩy về đơn snap (đã khóa) số tiền về lúc đơn đang ở hãng, khi vận đơn đã gỡ mà đơn vẫn đi tiếp: lúc tiền về thu
+// hộ không đổi được, giờ phải trừ để lần gửi sau không thu thêm lần nữa. Trả ảnh chụp sau khi đẩy. Đơn còn vận đơn, đơn đã
+// xong hay tiền đã khớp → giữ nguyên.
+func (c Consumer) applyLatePaid(ctx context.Context, tx pgx.Tx, q *store.Queries, tenantID uuid.UUID, snap order.Snapshot,
+) (order.Snapshot, error) {
+	if snap.CurrentShipmentID != nil || (snap.Status != order.StatusNew && snap.Status != order.StatusConfirmed) {
+		return snap, nil
+	}
+	sums, err := q.OrderTotals(ctx, snap.ID)
+	if err != nil {
+		return snap, fmt.Errorf("đọc tiền đã trả của đơn: %w", err)
+	}
+	if max(sums.Paid, 0) == snap.PrepaidTotal {
+		return snap, nil
+	}
+	a := order.Actor{TenantID: tenantID, Type: systemActor}
+	if err := c.Orders.ApplyPaymentTotals(ctx, tx, snap.SellerID, snap.ID, max(sums.Paid, 0), a, c.now()); err != nil {
+		return snap, fmt.Errorf("đẩy tiền về sau vào đơn: %w", err)
+	}
+	return lockOrder(ctx, tx, q, snap.ID)
 }
 
 // syncExcess tính lại khoản order_excess của đơn snap (đã khóa): tiền khách đã trả trừ tổng đơn, hay trừ 0 khi hàng giao
