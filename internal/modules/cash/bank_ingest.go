@@ -112,7 +112,7 @@ func normRef(ref string) string { return strings.ToUpper(strings.TrimSpace(ref))
 // tiền, cùng mã tham chiếu ngân hàng (normRef) trong twinWindow, hoặc đúng giờ và đúng nội dung (kể cả khi mã tham chiếu hai
 // đường khác nhau). Mỗi dòng chỉ ghép một mã, nên hai khoản tiền thật giống hệt nhau vẫn thành hai dòng. Dòng đang bị giữ vì
 // nghi trùng (ReviewPossibleDuplicate, chưa có phiếu thu) mà nay đường kia báo đúng nó với một mã riêng: đó là bằng chứng nó là
-// khoản tiền riêng, nên ghi tiền vào đơn trước rồi mới ghép mã (releaseHeld). Không có → pgx.ErrNoRows.
+// khoản tiền riêng, nên ghi tiền vào đơn trước rồi mới ghép mã. Không có → pgx.ErrNoRows.
 func (s *Service) matchTwin(ctx context.Context, tx pgx.Tx, q *store.Queries, c ingestCall, in Incoming) (store.CashBankTransaction, error) {
 	at := in.OccurredAt.UTC()
 	cand, err := q.TwinCandidate(ctx, store.TwinCandidateParams{

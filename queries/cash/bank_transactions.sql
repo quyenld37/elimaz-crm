@@ -57,7 +57,7 @@ RETURNING *;
 -- Còn dòng do đường kia ghi, chưa ghép mã nào, cùng tài khoản, cùng số tiền, giờ trong [from_at, to_at], mang cùng mã chuyển
 -- khoản hay cùng nội dung, mà TwinCandidate không ghép được? Có: chưa chứng minh được đây là khoản tiền khác, nên giao dịch
 -- đang ghi không được tự vào đơn (possible_duplicate). Hướng an toàn cho tiền: thà giữ lại một khoản thật còn hơn ghi một
--- khoản hai lần. Dòng bị giữ được ghi tiền khi đường kia báo đúng giao dịch đó với một mã riêng (Ingest, releaseHeld).
+-- khoản hai lần. Dòng bị giữ được ghi tiền khi đường kia báo đúng giao dịch đó với một mã riêng (Ingest, matchTwin).
 SELECT EXISTS (
     SELECT 1
     FROM cash.bank_transactions AS b
