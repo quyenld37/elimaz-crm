@@ -373,6 +373,8 @@ func TestImportCoupons_Invalid(t *testing.T) {
 func TestBatchStats(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
+	// Giờ đếm cố định trong hạn của mã mẫu: đồng hồ thật qua 01/01/2027 thì mọi mã mẫu đều hết hạn.
+	statNow := template().ValidFrom.Add(2 * time.Hour)
 	b, err := e.ensure(birthdayInput("Đếm", 10))
 	if err != nil {
 		t.Fatal(err)
@@ -391,14 +393,14 @@ func TestBatchStats(t *testing.T) {
 		}
 	}
 	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
-		_, err := tx.Exec(t.Context(), `UPDATE promotion.coupons SET valid_from = now() - interval '2 day',
-			valid_to = now() - interval '1 day' WHERE code = ANY($1)`, b.codes[8:10])
+		_, err := tx.Exec(t.Context(), `UPDATE promotion.coupons SET valid_from = $2::timestamptz - interval '2 day',
+			valid_to = $2::timestamptz - interval '1 day' WHERE code = ANY($1)`, b.codes[8:10], statNow)
 		return err //nolint:wrapcheck // test
 	})
 	var st promotion.BatchStats
 	if err := e.app(func(tx pgx.Tx) error {
 		var err error
-		st, err = promotion.GetBatchStats(t.Context(), tx, b.batch.ID, time.Now())
+		st, err = promotion.GetBatchStats(t.Context(), tx, b.batch.ID, statNow)
 		return err //nolint:wrapcheck // test
 	}); err != nil {
 		t.Fatal(err)

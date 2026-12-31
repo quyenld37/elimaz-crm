@@ -127,6 +127,8 @@ func TestPreviewSamples_SKU(t *testing.T) {
 func TestListBatchStats_UsedOrders(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
+	// Giờ đếm cố định trong hạn của mã mẫu: đồng hồ thật qua 01/01/2027 thì mọi mã mẫu đều hết hạn.
+	statNow := template().ValidFrom.Add(2 * time.Hour)
 	b, err := e.ensure(birthdayInput("Đếm", 6))
 	if err != nil {
 		t.Fatal(err)
@@ -146,8 +148,8 @@ func TestListBatchStats_UsedOrders(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
-		_, err := tx.Exec(t.Context(), `UPDATE promotion.coupons SET valid_from = now() - interval '2 day',
-			valid_to = now() - interval '1 day' WHERE code = ANY($1)`, b.codes[4:6])
+		_, err := tx.Exec(t.Context(), `UPDATE promotion.coupons SET valid_from = $2::timestamptz - interval '2 day',
+			valid_to = $2::timestamptz - interval '1 day' WHERE code = ANY($1)`, b.codes[4:6], statNow)
 		return err //nolint:wrapcheck // test
 	})
 	var stats map[uuid.UUID]promotion.BatchStats
@@ -157,10 +159,10 @@ func TestListBatchStats_UsedOrders(t *testing.T) {
 	if err := e.app(func(tx pgx.Tx) error {
 		var err error
 		if stats, err = promotion.ListBatchStats(t.Context(), tx, []uuid.UUID{b.batch.ID, quiet.batch.ID, uuid.New()},
-			time.Now()); err != nil {
+			statNow); err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		if one, err = promotion.GetBatchStats(t.Context(), tx, b.batch.ID, time.Now()); err != nil {
+		if one, err = promotion.GetBatchStats(t.Context(), tx, b.batch.ID, statNow); err != nil {
 			return err //nolint:wrapcheck // test
 		}
 		for _, code := range b.codes[:3] {
