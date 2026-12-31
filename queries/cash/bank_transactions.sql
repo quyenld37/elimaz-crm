@@ -132,7 +132,7 @@ JOIN cash.refund_obligations AS ob
      ON ob.order_id = b.order_id AND ob.source = 'order_cancel' AND ob.reopened_at IS NOT NULL
 CROSS JOIN LATERAL (SELECT coalesce(-sum(p.amount), 0)::bigint AS paid
                     FROM cash.payments AS p
-                    WHERE p.refund_obligation_id = ob.id AND p.id > b.payment_id) AS spent
+                    WHERE p.order_id = b.order_id AND p.refund_obligation_id = ob.id AND p.id > b.payment_id) AS spent
 WHERE b.order_id = @order_id::uuid
   AND b.payment_id IS NOT NULL
   AND spent.paid > 0
@@ -140,7 +140,7 @@ WHERE b.order_id = @order_id::uuid
                      FROM cash.payments AS r
                      WHERE r.order_id = b.order_id AND r.amount > 0 AND r.method <> 'exchange_credit' AND r.id >= b.payment_id
                        AND EXISTS (SELECT 1 FROM cash.payments AS x
-                                   WHERE x.refund_obligation_id = ob.id AND x.id > r.id));
+                                   WHERE x.order_id = b.order_id AND x.refund_obligation_id = ob.id AND x.id > r.id));
 
 -- name: SetBankTransactionOrder :one
 -- Gắn dòng không khớp vào đơn sau khi đã ghi phiếu thu (đã khóa, đã kiểm version). state resolved thì resolution là attached;

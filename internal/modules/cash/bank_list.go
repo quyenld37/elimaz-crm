@@ -196,7 +196,10 @@ func (*Service) GetBankTxnItem(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Ba
 		return BankTxnItem{}, ErrBankTxnNotFound
 	}
 	items := []BankTxnItem{bankTxnItem(rows[0])}
-	return items[0], markRefunded(ctx, store.New(tx), items)
+	if err := markRefunded(ctx, store.New(tx), items); err != nil {
+		return BankTxnItem{}, err
+	}
+	return items[0], nil
 }
 
 // CountBankTxns đếm dòng của bốn tab theo bộ lọc f.
