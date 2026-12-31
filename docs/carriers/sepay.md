@@ -62,14 +62,16 @@ Webhook kiểu HMAC-SHA256, định dạng JSON, một giao dịch giả lập 1
 | `GET /transactions` nhận `transaction_date_from`, `transaction_date_to` dạng `YYYY-MM-DD HH:MM:SS` **giờ Việt Nam**, tính cả hai đầu | khoảng hỏi | hỏi lệch 7 giờ: sót hoặc thừa giao dịch. CRM hỏi rộng thêm 5 phút mỗi đầu, không đủ bù 7 giờ |
 | `transfer_type=in` lọc tiền vào; dòng có `transfer_type`, `amount_in` | chỉ lấy tiền vào | tham số bị bỏ qua thì vẫn lọc lại theo từng dòng |
 | `timestamp_format=iso8601` làm `transaction_date` kèm múi giờ (`2026-03-18T09:00:00+07:00`) | giờ giao dịch | không kèm múi giờ thì đọc là giờ Việt Nam |
-| Trường của một giao dịch: `id` (UUID), `transaction_date`, `account_number`, `amount_in`, `transaction_content`, `reference_number`, `code` | `cash.Incoming` | thiếu `id` hay giờ: dòng bị bỏ, log cảnh báo "bỏ giao dịch không đọc được" kèm số dòng |
-| `reference_number` của API bằng `referenceCode` của webhook cho cùng khoản tiền | ghép hai mã của một khoản tiền | không bằng: chỉ còn ghép khi cả giờ lẫn nội dung trùng khít; không thì một khoản tiền thành **hai dòng**, dòng sau vào Cần xử lý (thừa tiền), không mất tiền |
+| Trường của một giao dịch: `id` (UUID), `transaction_date`, `account_number`, `amount_in`, `transaction_content`, `reference_number`, `code` | `cash.Incoming` | thiếu `id`, giờ hay số tiền vào: dòng bị bỏ, log cảnh báo "sepay: bỏ giao dịch không đọc được" kèm số dòng. **Không đọc được dòng nào** thì cả lần hỏi là lỗi `bad_shape` (`last_error = poll_bank_failed`), đơn quá hạn chưa bị hủy ngay |
+| `reference_number` của API bằng `referenceCode` của webhook cho cùng khoản tiền | ghép hai mã của một khoản tiền | không bằng: vẫn ghép khi giờ và nội dung trùng khít. Lệch cả giờ: một khoản tiền thành **hai dòng**, dòng sau vào Cần xử lý với lý do `possible_duplicate` và **không ghi tiền vào đơn** (không tạo phiếu thu), nên đơn không bị tính tiền hai lần |
 | `transaction_content` của API bằng `content` của webhook | ghép khi thiếu mã tham chiếu; tách mã chuyển khoản | như trên |
-| Số tiền là số nguyên (đọc được cả chuỗi `"45000.00"`) | số tiền | phần lẻ khác 0: dòng bị bỏ như tiền ra |
+| Số tiền là số nguyên (đọc được cả chuỗi `"45000.00"`) | số tiền | phần lẻ khác 0: dòng bị bỏ như dòng không đọc được |
 | Không lọc được theo số tài khoản (chỉ có `bank_account_id` là UUID của SePay): CRM lấy mọi tài khoản của công ty rồi lọc theo `account_number` từng dòng | giao dịch của đúng tài khoản | dòng không có `account_number` vẫn được nhận (thà dư việc Cần xử lý) |
 | Phân trang: `page`, `per_page` (tối đa 100), `meta.pagination.has_more` hoặc `last_page` | đọc hết các trang | thiếu cả hai: trang đủ 100 dòng thì đọc tiếp; trần 100 trang |
 | `GET /bank-accounts` trả `data[].account_number` | kiểm kết nối: thấy tài khoản | tên trường khác: báo `sepay_account_missing` dù khóa đúng |
 | 429 kèm `Retry-After` hoặc `x-sepay-userapi-retry-after` (giây) | chờ rồi hỏi lại, tối đa 2 lần, mỗi lần tối đa 5 giây | không có header: chờ 1 giây |
 
 **Việc phải làm khi có khóa Test mode:** bấm Kiểm tra kết nối; chuyển thử một khoản, chờ webhook, rồi bấm Kiểm tra lại
-trên đơn và xem `cash.bank_transactions` còn **một** dòng có `twin_txn_id`. Hai dòng là giả định về `reference_number` sai.
+trên đơn và xem `cash.bank_transactions` còn **một** dòng có `twin_txn_id`. Hai dòng (dòng sau `possible_duplicate`) là giả
+định về `reference_number` hay giờ sai: sửa `api_shape.go` trước khi dùng thật. Xem log worker có dòng "sepay: bỏ giao dịch không
+đọc được" không.

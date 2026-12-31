@@ -111,9 +111,9 @@ func pageQuery(page int) url.Values {
 
 // Lý do bỏ một dòng của GET /transactions (chỉ đếm vào log, không kèm nội dung).
 const (
-	dropOut          = "out"           // tiền ra, số tiền vào không dương
+	dropOut          = "out"           // tiền ra (transfer_type=out)
 	dropOtherAccount = "other_account" // tài khoản khác của cùng công ty
-	dropShape        = "bad_shape"     // thiếu id hay giờ không đọc được: hình dạng khác giả định
+	dropShape        = "bad_shape"     // thiếu id, giờ không đọc được, không có số tiền vào: hình dạng khác giả định
 )
 
 // incoming đổi một dòng sang cash.Incoming khi là tiền vào của tài khoản account. Dòng không có account_number được nhận: thà
@@ -121,11 +121,11 @@ const (
 func (t apiTransaction) incoming(account string) (cash.Incoming, string) {
 	at, ok := parseAPITime(string(t.TransactionDate))
 	switch {
-	case t.TransferType == typeOut || t.AmountIn <= 0:
+	case t.TransferType == typeOut:
 		return cash.Incoming{}, dropOut
 	case t.AccountNumber != "" && digits(string(t.AccountNumber)) != digits(account):
 		return cash.Incoming{}, dropOtherAccount
-	case t.ID == "" || !ok:
+	case t.ID == "" || !ok || t.AmountIn <= 0: // không ghi là tiền ra mà không có số tiền vào: tên trường khác giả định
 		return cash.Incoming{}, dropShape
 	}
 	return cash.Incoming{

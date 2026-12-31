@@ -94,6 +94,10 @@ func (c *Client) ListIncoming(ctx context.Context, cred cash.Credentials, from, 
 	}
 	if n := dropped[dropShape]; n > 0 { // hình dạng khác giả định: phải có người xem (api_shape.go)
 		c.o.Logger.WarnContext(ctx, "sepay: bỏ giao dịch không đọc được", slog.Int("count", n), slog.Int("kept", len(out)))
+		if len(out) == 0 {
+			// Không đọc được dòng nào thì không được coi là "không có tiền về": bên gọi phải thấy lỗi (đơn quá hạn chưa hủy ngay).
+			return nil, unknown(http.StatusOK, dropShape)
+		}
 	}
 	return out, nil
 }

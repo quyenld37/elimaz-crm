@@ -253,7 +253,8 @@ func TestPoll_SameTxnAsWebhook_NoRefAndRace(t *testing.T) {
 }
 
 // Hai khoản tiền thật giống nhau (khách chuyển hai lần) vẫn là hai dòng; nhà cung cấp trả hai mã khác nhau cho cùng mã tham
-// chiếu thì dòng của webhook chỉ ghép một mã, mã còn lại thành dòng riêng (thà dư một việc Cần xử lý còn hơn mất tiền).
+// chiếu thì dòng của webhook chỉ ghép một mã, mã còn lại thành dòng riêng (không còn dòng nào của đường kia chưa ghép, nên
+// không bị coi là nghi trùng).
 func TestPoll_TwoRealTransfersStayTwo(t *testing.T) {
 	t.Parallel()
 	e := newAttemptEnv(t)
@@ -271,6 +272,47 @@ func TestPoll_TwoRealTransfersStayTwo(t *testing.T) {
 	}
 	if n := e.count("SELECT count(*) FROM cash.bank_transactions WHERE order_id = $1", o.ID); e.paymentsTotal(o.ID) != 3*630000 || n != 3 {
 		t.Errorf("ghi %d đồng, %d dòng", e.paymentsTotal(o.ID), n)
+	}
+}
+
+// Giả định "mã tham chiếu của API bằng của webhook" sai: hai bên khác mã tham chiếu. Cùng giờ, cùng nội dung thì vẫn là một
+// dòng. Lệch cả giờ thì không biết là một khoản tiền hay khách chuyển thêm: dòng tới sau vào Cần xử lý (possible_duplicate) và
+// KHÔNG ghi tiền vào đơn. Ca nguy hiểm: đơn 630000, khách chuyển 315000; ghi hai lần thì đơn thành đủ tiền và được gửi đi.
+func TestPoll_DifferentRef_NoDoubleMoney(t *testing.T) {
+	t.Parallel()
+	e := newAttemptEnv(t)
+	o, at := e.waiting()
+	hook := e.transfer("69350", at.TransferCode, 315000)
+	if v := e.mustIngest(at.AccountID, hook); v.ReviewReason != cash.ReviewUnderpaid {
+		t.Fatalf("chuyển thiếu: %+v", v)
+	}
+	same := apiTxn(hook)
+	same.BankRef = "REF-KHAC-1"
+	e.bank.set(nil, same)
+	if res := e.poll(); res.Added != 0 || res.Skipped != 1 {
+		t.Errorf("khác mã tham chiếu, cùng giờ và nội dung: %+v", res)
+	}
+
+	o2, at2 := e.waiting()
+	hook2 := e.transfer("69351", at2.TransferCode, 315000)
+	e.mustIngest(at2.AccountID, hook2)
+	shifted := apiTxn(hook2)
+	shifted.BankRef, shifted.OccurredAt = "REF-KHAC-2", hook2.OccurredAt.Add(7*time.Hour)
+	e.bank.set(nil, same, shifted)
+	e.now = e.now.Add(7 * time.Hour) // khoảng hỏi phủ tới giờ của dòng lệch
+	e.waiting()
+	for range 2 {
+		e.poll()
+	}
+	for _, id := range []uuid.UUID{o.ID, o2.ID} {
+		if got := e.get(id); e.paymentsTotal(id) != 315000 || got.PendingReason != order.PendingAwaitingPayment {
+			t.Errorf("đơn nhận nửa tiền mà ghi %d đồng, chờ %q", e.paymentsTotal(id), got.PendingReason)
+		}
+	}
+	if n := e.count(`SELECT count(*) FROM cash.bank_transactions WHERE provider_txn_id = $1 AND state = 'review'
+		AND review_reason = 'possible_duplicate' AND payment_id IS NULL AND order_id IS NULL AND transfer_code = $2`,
+		shifted.ProviderTxnID, at2.TransferCode); n != 1 {
+		t.Error("dòng nghi trùng không vào Cần xử lý với lý do possible_duplicate")
 	}
 }
 
@@ -314,6 +356,9 @@ func TestExpire_ProviderDown_Waits(t *testing.T) {
 		e.now = e.now.Add(14 * time.Minute) // quá hạn 15 phút
 		if n := e.expire(); n != 1 || e.get(o.ID).Status != order.StatusCancelled || e.status(at.TransferCode) != cash.AttemptExpired {
 			t.Fatalf("%v: quá 15 phút mà đóng %d lượt, đơn %s", down, n, e.get(o.ID).Status)
+		}
+		if e.alerts.key != "payment-provider-down:"+e.tenant.String() {
+			t.Errorf("%v: hủy khi chưa hỏi được mà không cảnh báo (key %q)", down, e.alerts.key)
 		}
 		counted := int64(0)
 		for _, r := range e.metrics.Drain() {

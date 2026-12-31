@@ -155,7 +155,9 @@ trước (sự kiện vận đơn đổi đơn và tồn) khóa dòng nhóm trư
   một giao dịch). Webhook và lần hỏi lại của cùng một khoản tiền mang hai mã khác nhau nên phải lần lượt đi qua bước ghép.
   Sau khóa: đọc dòng đã mang mã → không có thì `MatchBankTransactionTwin` khóa `FOR UPDATE` đúng một dòng
   `cash.bank_transactions` của đường kia và ghi `twin_txn_id`; ghép được thì **dừng, không khóa gì thêm** (không tới đơn,
-  lượt). Không ghép được mới chèn dòng mới rồi khóa đơn (nhóm 7), lượt như TT-5. Lệnh xử lý giao dịch có sẵn (TT-7) khóa
+  lượt). Không ghép được: đọc không khóa xem còn dòng của đường kia có thể là cùng khoản tiền không
+  (`PossibleBankTransactionTwin`), chèn dòng mới; nghi trùng thì dừng (lý do `possible_duplicate`, không khóa đơn, lượt),
+  không nghi mới khóa đơn (nhóm 7), lượt như TT-5. Lệnh xử lý giao dịch có sẵn (TT-7) khóa
   đơn, lượt rồi mới khóa giao dịch và không lấy khóa tư vấn này: bước ghép có thể chờ nó ở dòng giao dịch, nhưng lúc đó
   bước ghép chỉ giữ khóa tư vấn mà TT-7 không cần, nên không thành vòng. Lịch `cash.poll_bank`, hỏi trước khi đóng lượt
   quá hạn, Kiểm tra lại, Tải giao dịch đều gọi nhà cung cấp **ngoài** transaction rồi ghi từng giao dịch trong transaction

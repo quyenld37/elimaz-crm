@@ -33,8 +33,9 @@ LIMIT 1;
 
 -- name: MatchBankTransactionTwin :one
 -- Ghép mã twin_txn_id (của đường đang ghi) vào dòng cùng khoản tiền do đường kia ghi trước: cùng tài khoản, cùng số tiền, chưa
--- ghép mã nào; cùng mã tham chiếu ngân hàng và giờ trong khoảng [from_at, to_at], hoặc một bên không có mã tham chiếu thì
--- đúng giờ occurred_at và đúng nội dung. Nhiều dòng khớp: lấy dòng cũ nhất. Không có → 0 dòng. Index bank_transactions_match.
+-- ghép mã nào; cùng mã tham chiếu ngân hàng và giờ trong khoảng [from_at, to_at], hoặc đúng giờ occurred_at và đúng nội dung
+-- (kể cả khi hai mã tham chiếu khác nhau: nhà cung cấp có thể đặt mã tham chiếu khác nhau ở hai đường). Nhiều dòng khớp: ưu
+-- tiên dòng cùng mã tham chiếu, rồi dòng cũ nhất. Không có → 0 dòng. Index bank_transactions_match.
 UPDATE cash.bank_transactions
 SET twin_txn_id = @twin_txn_id::text
 WHERE id = (
@@ -44,13 +45,25 @@ WHERE id = (
       AND (b.source = 'webhook') <> (@from_webhook::boolean)
       AND ((@bank_ref::text <> '' AND b.bank_ref = @bank_ref::text
             AND b.occurred_at BETWEEN @from_at::timestamptz AND @to_at::timestamptz)
-        OR ((@bank_ref::text = '' OR b.bank_ref = '')
-            AND b.occurred_at = @occurred_at::timestamptz AND b.content = @content::text))
-    ORDER BY b.occurred_at, b.id
+        OR (b.occurred_at = @occurred_at::timestamptz AND b.content = @content::text))
+    ORDER BY (@bank_ref::text <> '' AND b.bank_ref = @bank_ref::text) DESC, b.occurred_at, b.id
     LIMIT 1
     FOR UPDATE
 )
 RETURNING *;
+
+-- name: PossibleBankTransactionTwin :one
+-- Còn dòng do đường kia ghi, chưa ghép mã nào, cùng tài khoản, cùng số tiền, giờ trong [from_at, to_at], mang cùng mã chuyển
+-- khoản hay cùng nội dung, mà MatchBankTransactionTwin không ghép được (mã tham chiếu và giờ đều lệch)? Có: không biết đây là
+-- khoản tiền đó tới lần hai hay khách chuyển thêm, nên giao dịch đang ghi không được tự vào đơn (possible_duplicate).
+SELECT EXISTS (
+    SELECT 1
+    FROM cash.bank_transactions AS b
+    WHERE b.account_id = @account_id AND b.amount = @amount AND b.twin_txn_id IS NULL
+      AND (b.source = 'webhook') <> (@from_webhook::boolean)
+      AND b.occurred_at BETWEEN @from_at::timestamptz AND @to_at::timestamptz
+      AND (b.transfer_code = sqlc.narg(transfer_code)::text OR b.content = @content::text)
+) AS found;
 
 -- name: SetBankTransactionVerdict :one
 -- Kết quả quyết của giao dịch vừa chèn trong cùng transaction (không tăng version: chưa ai thấy bản trước).

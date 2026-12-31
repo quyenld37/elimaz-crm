@@ -55,7 +55,10 @@ type SyncResult struct{ Added, Skipped int }
 // qua Ingest. Tự mở transaction; gọi mạng ngoài transaction. Chạy lại an toàn. Lỗi: ErrPaymentAccountNotReady (không có tài
 // khoản nào có khóa API), ErrProviderUnavailable, ErrProviderRejected, ErrKeysMissing.
 func (s *Service) syncBank(ctx context.Context, tenantID uuid.UUID, from, to time.Time, source string) (SyncResult, error) {
-	var res SyncResult
+	var (
+		res    SyncResult
+		failed error
+	)
 	srcs, err := s.bankSources(ctx, tenantID)
 	if err != nil {
 		return res, err
@@ -75,8 +78,10 @@ func (s *Service) syncBank(ctx context.Context, tenantID uuid.UUID, from, to tim
 		for _, in := range list {
 			added, err := s.ingestOne(ctx, tenantID, src.id, in, source)
 			switch {
-			case err != nil:
-				return res, err
+			case err != nil && ctx.Err() != nil:
+				return res, errors.Join(failed, err)
+			case err != nil: // một dòng lỗi không chặn các dòng sau; lỗi vẫn trả về để lần sau hỏi lại cùng khoảng
+				failed = errors.Join(failed, err)
 			case added:
 				res.Added++
 			default:
@@ -84,7 +89,7 @@ func (s *Service) syncBank(ctx context.Context, tenantID uuid.UUID, from, to tim
 			}
 		}
 	}
-	return res, nil
+	return res, failed
 }
 
 // ingestOne ghi một giao dịch trong transaction riêng; added: dòng mới. Giao dịch sai dạng (ErrInvalidInput) bị bỏ qua.

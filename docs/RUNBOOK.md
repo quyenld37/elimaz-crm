@@ -1201,7 +1201,8 @@ Chạy lần đầu thì chép kết quả vào đây. Hình dạng câu trả l
 
 `docker/compose.prod.yml` chỉ chuyển `HOOKS_PUBLIC_BASE_URL` cho `crm-api`. **Đừng đặt biến này cho `crm-ingest`** khi chưa bật
 Facebook: ở `ingest` có biến này là bật kênh Facebook, thiếu `META_APP_SECRET`, `META_VERIFY_TOKEN` thì `ingest` không khởi động.
-Migration 0909 thêm một cột và hai index trên `cash.bank_transactions`. Thứ tự deploy: migrate → worker → api.
+Migration 0909 thêm một cột và hai index trên `cash.bank_transactions`; 0910 nới danh sách lý do Cần xử lý (thêm
+`possible_duplicate`). Thứ tự deploy: migrate → worker → api.
 
 ### Kiểm sau khi deploy
 
@@ -1230,14 +1231,16 @@ UPDATE platform.schedules SET next_run_at = now() WHERE name = 'cash.poll_bank';
 SELECT status, result, last_error, finished_at FROM platform.jobs WHERE kind = 'cash.poll_bank' ORDER BY created_at DESC LIMIT 5;
 ```
 
-`result` là `{"added": n, "skipped": m}`. `last_error = poll_bank_failed`: chưa hỏi được SePay, kỳ sau hỏi lại cùng khoảng nên
-không mất giao dịch. Hỏi cho một đơn: nút Kiểm tra lại (`POST /api/v1/orders/{id}/payment-recheck`). Lấy cả một khoảng ngày:
+`result` là `{"added": n, "skipped": m}`. `last_error = poll_bank_failed`: chưa hỏi được SePay, hoặc SePay trả dòng mà không
+dòng nào đọc được (log worker có "sepay: bỏ giao dịch không đọc được": hình dạng API khác giả định, báo người làm máy chủ);
+kỳ sau hỏi lại cùng khoảng nên không mất giao dịch. Hỏi cho một đơn: nút Kiểm tra lại (`POST /api/v1/orders/{id}/payment-recheck`). Lấy cả một khoảng ngày:
 Xác nhận thanh toán → Tải giao dịch (`POST /api/v1/bank-transactions/pull`, tối đa 31 ngày); tải lại không ghi trùng.
 
 ### SePay ngừng trả lời
 
 Lượt quá hạn không bị hủy ngay: hệ thống hỏi SePay trước. Hỏi lỗi thì giữ đơn thêm tối đa 15 phút, sau đó vẫn hủy; chỉ số
-`bank_expire_unchecked` (nhãn `provider_down`) đếm số lượt bị đóng khi chưa hỏi được. Tiền về sau đó vào Xác nhận thanh
+`bank_expire_unchecked` (nhãn `provider_down`) đếm số lượt bị đóng khi chưa hỏi được, và worker gửi cảnh báo Telegram
+"Chưa hỏi được nhà cung cấp thanh toán…" (khóa `payment-provider-down:<mã shop>`, cùng khóa 10 phút một lần). Tiền về sau đó vào Xác nhận thanh
 toán → Cần xử lý (lý do `order_cancelled`), không mất. Webhook không phụ thuộc đường này.
 
 ### Một khoản tiền thành hai dòng
@@ -1253,8 +1256,11 @@ FROM cash.bank_transactions ORDER BY occurred_at DESC LIMIT 20;
 COMMIT;
 ```
 
-Hai dòng cùng số tiền, cùng giờ, một dòng `webhook` một dòng `poll`/`pull`, cả hai `twin_txn_id` rỗng: giả định ghép sai
-(xem `docs/carriers/sepay.md`). Tiền không mất: dòng sau là "thừa tiền" ở Cần xử lý. Báo người làm máy chủ kèm hai `bank_ref`.
+Hai dòng cùng số tiền, cùng mã chuyển khoản, một dòng `webhook` một dòng `poll`/`pull`, cả hai `twin_txn_id` rỗng, dòng sau
+`review_reason = possible_duplicate`: CRM không ghép chắc được (mã tham chiếu và giờ đều lệch) nên dòng sau **không ghi tiền
+vào đơn** (`payment_id`, `order_id` rỗng). Đối chiếu sao kê ngân hàng: chỉ có một khoản thì dòng sau là bản lặp, đóng lại là
+"không phải tiền đơn"; có hai khoản thật thì gắn dòng sau vào đơn. Lặp lại nhiều lần là giả định ghép sai (xem
+`docs/carriers/sepay.md`): báo người làm máy chủ kèm hai `bank_ref`.
 
 ## Hóa đơn điện tử: đặt ca lỗi của Hãng thử (máy chủ thử, HD-7)
 

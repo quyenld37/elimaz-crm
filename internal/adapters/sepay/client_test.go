@@ -29,6 +29,32 @@ func cred() cash.Credentials {
 	return cash.Credentials{APIKey: apiToken, AccountNumber: accountNo, BankBin: "970422"}
 }
 
+// SePay trả dòng mà không dòng nào đọc được (tên trường khác giả định ở api_shape.go): phải là lỗi, không phải "không có giao
+// dịch nào", để đơn quá hạn không bị hủy ngay khi tiền có thể đã về. Có dòng đọc được thì dòng hỏng chỉ ghi log.
+func TestSePayClient_UnreadableRows(t *testing.T) {
+	t.Parallel()
+	srv, c, buf := newClient(t)
+	from := time.Date(2026, 12, 31, 3, 0, 0, 0, time.UTC)
+	for _, body := range []string{
+		`{"status":"success","data":[{"transaction_id":"u-1","date":"2026-12-31 10:26:41","amount":1000000}]}`,
+		`{"status":"success","data":[{"id":"u-2","transaction_date":"2026-12-31 10:26:41","money_in":1000000}]}`,
+	} {
+		srv.Next(sepaytest.Reply{Status: http.StatusOK, Body: body})
+		got, err := c.ListIncoming(t.Context(), cred(), from, from.Add(time.Hour))
+		var se *sepay.Error
+		if !errors.As(err, &se) || se.Code != "bad_shape" || !errors.Is(err, cash.ErrProviderUnavailable) || got != nil {
+			t.Errorf("mọi dòng không đọc được mà trả %v, %v", got, err)
+		}
+	}
+	srv.Next(sepaytest.Reply{Status: http.StatusOK, Body: `{"status":"success","data":[
+		{"id":"u-3","transaction_date":"2026-12-31 10:26:41","amount_in":1000,"transfer_type":"in"},
+		{"transaction_id":"u-4","date":"x","amount_in":5}]}`})
+	got, err := c.ListIncoming(t.Context(), cred(), from, from.Add(time.Hour))
+	if err != nil || len(got) != 1 || !strings.Contains(buf.String(), "bỏ giao dịch không đọc được") {
+		t.Errorf("một dòng hỏng, một dòng đọc được: %v, %v, log %q", got, err, buf.String())
+	}
+}
+
 // newClient dựng máy chủ SePay giả và lớp nối trỏ vào nó; log của lớp nối vào buf.
 func newClient(t *testing.T) (*sepaytest.Server, *sepay.Client, *bytes.Buffer) {
 	t.Helper()
