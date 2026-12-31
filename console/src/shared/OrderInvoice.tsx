@@ -83,8 +83,9 @@ export function useOrderInvoiceMenu(
     }
     void reloadInvoices(qc);
     const made = r.data;
-    toast.success(
-      made.status === "todo" ? `Hóa đơn của đơn ${o.code} nằm ở Cần xử lý` : `Đã tạo hóa đơn nháp cho đơn ${o.code}`,
+    const todo = made.status === "todo";
+    (todo ? toast.warning : toast.success)(
+      todo ? `Hóa đơn của đơn ${o.code} nằm ở Cần xử lý` : `Đã tạo hóa đơn nháp cho đơn ${o.code}`,
       {
         ...(made.error === undefined ? {} : { description: made.error }),
         ...(reads
