@@ -83,10 +83,15 @@ export function TemplateImages({
   const problems = [...new Set(images.items.flatMap((x) => x.message ?? []))];
   return (
     <div role="group" aria-label="Ảnh kèm theo" className="flex flex-col gap-1.5">
-      <span className="text-sm font-medium">Ảnh kèm theo</span>
+      <span className="text-small font-semibold text-foreground-mid">
+        Ảnh kèm theo{" "}
+        <span className="ml-1 font-normal tabular-nums">
+          {images.items.length}/{TEMPLATE_IMAGES_MAX}
+        </span>
+      </span>
       <div className="flex flex-wrap items-center gap-2">
         {images.items.map((x, i) => (
-          <div key={x.key} className="relative size-16 rounded-lg border bg-muted">
+          <div key={x.key} className="relative size-20 rounded-lg border bg-muted">
             {x.url === undefined ? (
               <ImageOff aria-hidden className="absolute inset-0 m-auto size-5 text-muted-foreground" />
             ) : (
@@ -136,7 +141,7 @@ export function TemplateImages({
             />
             <Button
               variant="outline"
-              className="max-md:h-11"
+              className="size-20 flex-col gap-1.5 rounded-lg border-dashed text-xs"
               disabled={disabled}
               onClick={() => input.current?.click()}
             >
@@ -146,7 +151,7 @@ export function TemplateImages({
         )}
       </div>
       <p className="text-xs text-muted-foreground">
-        Tối đa {TEMPLATE_IMAGES_MAX} ảnh, khách nhận ảnh trước rồi tới chữ.
+        Chọn mẫu trong chat thì chữ và ảnh vào ô soạn để xem lại, chưa gửi. Khách nhận ảnh trước, chữ sau.
       </p>
       {problems.map((p) => (
         <p key={p} role="alert" className="text-xs text-destructive">
