@@ -125,7 +125,9 @@ func TestOrderRead_ListTimelineM3(t *testing.T) {
 		t.Fatalf("timeline: %d %s", rec.Code, rec.Body.String())
 	}
 	want := []struct{ kind, actorType, actor string }{
-		{"shipment", "staff", readSale}, {"shipment", "carrier", ""}, {"shipment", "system", ""},
+		{"shipment", "staff", readSale},
+		{"shipment", "carrier", ""},
+		{"shipment", "system", ""},
 		{"status", "staff", orderClerk},
 	}
 	for i, w := range want {
