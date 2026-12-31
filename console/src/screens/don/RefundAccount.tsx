@@ -6,8 +6,8 @@ import { Eye, Landmark, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import {
   putCustomerBankAccount,
-  putRefundCustomerBankAccount,
-  revealCustomerBankAccount,
+  putRefundBankAccount,
+  revealRefundBankAccount,
   type CustomerBankAccountInput,
   type RefundObligation,
 } from "../../api";
@@ -94,7 +94,7 @@ export function AccountLine({ d }: { d: RefundObligation }) {
         </span>
       )}
       {job === "edit" && <AccountForm d={d} customerId={customerId} onClose={close} />}
-      {job === "reveal" && <AccountReveal d={d} customerId={customerId} onClose={close} />}
+      {job === "reveal" && <AccountReveal d={d} onClose={close} />}
     </div>
   );
 }
@@ -123,9 +123,14 @@ function AccountForm({ d, customerId, onClose }: { d: RefundObligation; customer
   );
   // Mỗi quyền một đường của máy chủ: người sửa hồ sơ khách đi đường của khách, người ghi hoàn tiền đi đường của hoàn tiền.
   const byCustomer = can(PERM.customerUpdate);
-  const write = useWriteAction((key, b: { customerId: string; body: CustomerBankAccountInput }) => {
-    const call = { path: { id: b.customerId }, body: b.body, headers: { "Idempotency-Key": key } };
-    return unwrap(byCustomer ? putCustomerBankAccount(call) : putRefundCustomerBankAccount(call));
+  // Đường của hoàn tiền đi theo khoản hoàn: máy chủ tự lấy khách của đơn.
+  const write = useWriteAction((key, body: CustomerBankAccountInput) => {
+    const headers = { "Idempotency-Key": key };
+    return unwrap(
+      byCustomer
+        ? putCustomerBankAccount({ path: { id: customerId }, body, headers })
+        : putRefundBankAccount({ path: { id: d.id }, body, headers }),
+    );
   });
   const busy = write.pending;
   const errors = accountProblems(draft);
@@ -140,7 +145,7 @@ function AccountForm({ d, customerId, onClose }: { d: RefundObligation; customer
     setTried(true);
     const body = accountInput(draft);
     if (body === null) return;
-    void write.run({ customerId, body }).then((r) => {
+    void write.run(body).then((r) => {
       if (!r.ok) {
         failToast("Chưa lưu được tài khoản", r.error);
         return;
@@ -205,7 +210,7 @@ function AccountForm({ d, customerId, onClose }: { d: RefundObligation; customer
   );
 }
 
-function AccountReveal({ d, customerId, onClose }: { d: RefundObligation; customerId: string; onClose: () => void }) {
+function AccountReveal({ d, onClose }: { d: RefundObligation; onClose: () => void }) {
   return (
     <RevealPopup
       title="Xem số tài khoản của khách"
@@ -222,7 +227,7 @@ function AccountReveal({ d, customerId, onClose }: { d: RefundObligation; custom
       }
       hint="Số tài khoản hiện trong 60 giây rồi tự đóng. Đóng hộp là mất, không lưu trên máy."
       load={(key, signal) =>
-        unwrap(revealCustomerBankAccount({ path: { id: customerId }, headers: { "Idempotency-Key": key }, signal }))
+        unwrap(revealRefundBankAccount({ path: { id: d.id }, headers: { "Idempotency-Key": key }, signal }))
       }
       rows={(x) => [
         { label: "Ngân hàng", value: bankOf(x.bankBin)?.name ?? x.bankName },

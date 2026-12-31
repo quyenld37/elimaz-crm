@@ -411,18 +411,23 @@ func (q *Queries) RefundObligationCounts(ctx context.Context, sellerID uuid.UUID
 }
 
 const refundObligationCustomer = `-- name: RefundObligationCustomer :one
-SELECT o.customer_id
+SELECT o.customer_id, r.status
 FROM cash.refund_obligations r
 JOIN ord.orders_v o ON o.id = r.order_id
 WHERE r.id = $1
 `
 
+type RefundObligationCustomerRow struct {
+	CustomerID uuid.UUID
+	Status     string
+}
+
 // Khách của đơn của nghĩa vụ (không khóa): bên gọi khóa khách (nhóm 5) trước khi chi (đơn nhóm 7, nghĩa vụ nhóm 9).
-func (q *Queries) RefundObligationCustomer(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+func (q *Queries) RefundObligationCustomer(ctx context.Context, id uuid.UUID) (RefundObligationCustomerRow, error) {
 	row := q.db.QueryRow(ctx, refundObligationCustomer, id)
-	var customer_id uuid.UUID
-	err := row.Scan(&customer_id)
-	return customer_id, err
+	var i RefundObligationCustomerRow
+	err := row.Scan(&i.CustomerID, &i.Status)
+	return i, err
 }
 
 const refundObligationOrder = `-- name: RefundObligationOrder :one

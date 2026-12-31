@@ -11586,7 +11586,7 @@ func (s *Server) decodePutPaymentSettingsRequest(r *http.Request) (
 	}
 }
 
-func (s *Server) decodePutRefundCustomerBankAccountRequest(r *http.Request) (
+func (s *Server) decodePutRefundBankAccountRequest(r *http.Request) (
 	req *CustomerBankAccountInput,
 	rawBody []byte,
 	close func() error,

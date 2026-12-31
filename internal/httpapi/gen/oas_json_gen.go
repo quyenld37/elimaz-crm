@@ -57803,6 +57803,10 @@ func (s *CustomerBankAccount) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *CustomerBankAccount) encodeFields(e *jx.Encoder) {
 	{
+		e.FieldStart("id")
+		json.EncodeUUID(e, s.ID)
+	}
+	{
 		e.FieldStart("bankBin")
 		e.Str(s.BankBin)
 	}
@@ -57824,12 +57828,13 @@ func (s *CustomerBankAccount) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCustomerBankAccount = [5]string{
-	0: "bankBin",
-	1: "bankName",
-	2: "bankLast4",
-	3: "accountHolder",
-	4: "savedAt",
+var jsonFieldsNameOfCustomerBankAccount = [6]string{
+	0: "id",
+	1: "bankBin",
+	2: "bankName",
+	3: "bankLast4",
+	4: "accountHolder",
+	5: "savedAt",
 }
 
 // Decode decodes CustomerBankAccount from json.
@@ -57841,8 +57846,20 @@ func (s *CustomerBankAccount) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "bankBin":
+		case "id":
 			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := json.DecodeUUID(d)
+				s.ID = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "bankBin":
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				v, err := d.Str()
 				s.BankBin = string(v)
@@ -57854,7 +57871,7 @@ func (s *CustomerBankAccount) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"bankBin\"")
 			}
 		case "bankName":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.BankName = string(v)
@@ -57866,7 +57883,7 @@ func (s *CustomerBankAccount) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"bankName\"")
 			}
 		case "bankLast4":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.BankLast4 = string(v)
@@ -57878,7 +57895,7 @@ func (s *CustomerBankAccount) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"bankLast4\"")
 			}
 		case "accountHolder":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Str()
 				s.AccountHolder = string(v)
@@ -57890,7 +57907,7 @@ func (s *CustomerBankAccount) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"accountHolder\"")
 			}
 		case "savedAt":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.SavedAt = v
@@ -57911,7 +57928,7 @@ func (s *CustomerBankAccount) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00011111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -57967,6 +57984,10 @@ func (s *CustomerBankAccountFull) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *CustomerBankAccountFull) encodeFields(e *jx.Encoder) {
 	{
+		e.FieldStart("id")
+		json.EncodeUUID(e, s.ID)
+	}
+	{
 		e.FieldStart("bankBin")
 		e.Str(s.BankBin)
 	}
@@ -57992,13 +58013,14 @@ func (s *CustomerBankAccountFull) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCustomerBankAccountFull = [6]string{
-	0: "bankBin",
-	1: "bankName",
-	2: "bankLast4",
-	3: "accountHolder",
-	4: "savedAt",
-	5: "bankAccount",
+var jsonFieldsNameOfCustomerBankAccountFull = [7]string{
+	0: "id",
+	1: "bankBin",
+	2: "bankName",
+	3: "bankLast4",
+	4: "accountHolder",
+	5: "savedAt",
+	6: "bankAccount",
 }
 
 // Decode decodes CustomerBankAccountFull from json.
@@ -58010,8 +58032,20 @@ func (s *CustomerBankAccountFull) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "bankBin":
+		case "id":
 			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := json.DecodeUUID(d)
+				s.ID = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "bankBin":
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				v, err := d.Str()
 				s.BankBin = string(v)
@@ -58023,7 +58057,7 @@ func (s *CustomerBankAccountFull) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"bankBin\"")
 			}
 		case "bankName":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.BankName = string(v)
@@ -58035,7 +58069,7 @@ func (s *CustomerBankAccountFull) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"bankName\"")
 			}
 		case "bankLast4":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.BankLast4 = string(v)
@@ -58047,7 +58081,7 @@ func (s *CustomerBankAccountFull) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"bankLast4\"")
 			}
 		case "accountHolder":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Str()
 				s.AccountHolder = string(v)
@@ -58059,7 +58093,7 @@ func (s *CustomerBankAccountFull) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"accountHolder\"")
 			}
 		case "savedAt":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.SavedAt = v
@@ -58071,7 +58105,7 @@ func (s *CustomerBankAccountFull) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"savedAt\"")
 			}
 		case "bankAccount":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := d.Str()
 				s.BankAccount = string(v)
@@ -58092,7 +58126,7 @@ func (s *CustomerBankAccountFull) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00111111,
+		0b01111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -114421,12 +114455,19 @@ func (s *PayRefundObligationRequest) encodeFields(e *jx.Encoder) {
 			s.Method.Encode(e)
 		}
 	}
+	{
+		if s.BankAccountId.Set {
+			e.FieldStart("bankAccountId")
+			s.BankAccountId.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfPayRefundObligationRequest = [3]string{
+var jsonFieldsNameOfPayRefundObligationRequest = [4]string{
 	0: "amount",
 	1: "reference",
 	2: "method",
+	3: "bankAccountId",
 }
 
 // Decode decodes PayRefundObligationRequest from json.
@@ -114467,6 +114508,16 @@ func (s *PayRefundObligationRequest) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"method\"")
+			}
+		case "bankAccountId":
+			if err := func() error {
+				s.BankAccountId.Reset()
+				if err := s.BankAccountId.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"bankAccountId\"")
 			}
 		default:
 			return errors.Errorf("unexpected field %q", k)

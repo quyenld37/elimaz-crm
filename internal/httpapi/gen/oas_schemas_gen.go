@@ -25492,11 +25492,19 @@ func (s *CustomerAddressInput) SetIsDefault(val OptBool) {
 // Tài khoản nhận tiền hoàn của khách, dạng che (không có số đầy đủ).
 // Ref: #/components/schemas/CustomerBankAccount
 type CustomerBankAccount struct {
+	// Mã bản tài khoản đang dùng; sửa tài khoản là ra mã mới. Gửi lại ở
+	// payRefundObligation (bankAccountId).
+	ID            uuid.UUID `json:"id"`
 	BankBin       string    `json:"bankBin"`
 	BankName      string    `json:"bankName"`
 	BankLast4     string    `json:"bankLast4"`
 	AccountHolder string    `json:"accountHolder"`
 	SavedAt       time.Time `json:"savedAt"`
+}
+
+// GetID returns the value of ID.
+func (s *CustomerBankAccount) GetID() uuid.UUID {
+	return s.ID
 }
 
 // GetBankBin returns the value of BankBin.
@@ -25524,6 +25532,11 @@ func (s *CustomerBankAccount) GetSavedAt() time.Time {
 	return s.SavedAt
 }
 
+// SetID sets the value of ID.
+func (s *CustomerBankAccount) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
 // SetBankBin sets the value of BankBin.
 func (s *CustomerBankAccount) SetBankBin(val string) {
 	s.BankBin = val
@@ -25549,11 +25562,12 @@ func (s *CustomerBankAccount) SetSavedAt(val time.Time) {
 	s.SavedAt = val
 }
 
-func (*CustomerBankAccount) putCustomerBankAccountRes()       {}
-func (*CustomerBankAccount) putRefundCustomerBankAccountRes() {}
+func (*CustomerBankAccount) putCustomerBankAccountRes() {}
+func (*CustomerBankAccount) putRefundBankAccountRes()   {}
 
 // Ref: #/components/schemas/CustomerBankAccountFull
 type CustomerBankAccountFull struct {
+	ID            uuid.UUID `json:"id"`
 	BankBin       string    `json:"bankBin"`
 	BankName      string    `json:"bankName"`
 	BankLast4     string    `json:"bankLast4"`
@@ -25561,6 +25575,11 @@ type CustomerBankAccountFull struct {
 	SavedAt       time.Time `json:"savedAt"`
 	// Số tài khoản đầy đủ. Không ghi log, không lưu ở màn hình.
 	BankAccount string `json:"bankAccount"`
+}
+
+// GetID returns the value of ID.
+func (s *CustomerBankAccountFull) GetID() uuid.UUID {
+	return s.ID
 }
 
 // GetBankBin returns the value of BankBin.
@@ -25593,6 +25612,11 @@ func (s *CustomerBankAccountFull) GetBankAccount() string {
 	return s.BankAccount
 }
 
+// SetID sets the value of ID.
+func (s *CustomerBankAccountFull) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
 // SetBankBin sets the value of BankBin.
 func (s *CustomerBankAccountFull) SetBankBin(val string) {
 	s.BankBin = val
@@ -25623,7 +25647,7 @@ func (s *CustomerBankAccountFull) SetBankAccount(val string) {
 	s.BankAccount = val
 }
 
-func (*CustomerBankAccountFull) revealCustomerBankAccountRes() {}
+func (*CustomerBankAccountFull) revealRefundBankAccountRes() {}
 
 // Ref: #/components/schemas/CustomerBankAccountInput
 type CustomerBankAccountInput struct {
@@ -30066,7 +30090,7 @@ func (*ErrorStatusCode) putLoyaltySettingsRes()             {}
 func (*ErrorStatusCode) putOrderInvoiceBuyerRes()           {}
 func (*ErrorStatusCode) putPaymentAccountCredentialsRes()   {}
 func (*ErrorStatusCode) putPaymentSettingsRes()             {}
-func (*ErrorStatusCode) putRefundCustomerBankAccountRes()   {}
+func (*ErrorStatusCode) putRefundBankAccountRes()           {}
 func (*ErrorStatusCode) putShopProfileRes()                 {}
 func (*ErrorStatusCode) putViewLimitsRes()                  {}
 func (*ErrorStatusCode) quoteStaffCampaignsRes()            {}
@@ -30123,7 +30147,7 @@ func (*ErrorStatusCode) restoreSupplierRes()                {}
 func (*ErrorStatusCode) retireAffiliateCommissionRuleRes()  {}
 func (*ErrorStatusCode) retryJobRes()                       {}
 func (*ErrorStatusCode) revealAffiliatePayoutProfileRes()   {}
-func (*ErrorStatusCode) revealCustomerBankAccountRes()      {}
+func (*ErrorStatusCode) revealRefundBankAccountRes()        {}
 func (*ErrorStatusCode) reviewAffiliateAttributionRes()     {}
 func (*ErrorStatusCode) revokeMySessionRes()                {}
 func (*ErrorStatusCode) revokeServiceKeyRes()               {}
@@ -62816,6 +62840,10 @@ type PayRefundObligationRequest struct {
 	// Cách trả; transfer thì phiếu chi giữ ảnh chụp tài khoản nhận tiền hoàn đang
 	// lưu của khách (nếu có).
 	Method OptPayRefundObligationRequestMethod `json:"method"`
+	// Chỉ dùng khi method là transfer: mã bản tài khoản người ghi đã xem (bankAccount.id
+	// của khoản hoàn); không gửi nghĩa là đã thấy "chưa có tài khoản". Khác tài
+	// khoản đang lưu của khách lúc ghi → 409 version_conflict.
+	BankAccountId OptUUID `json:"bankAccountId"`
 }
 
 // GetAmount returns the value of Amount.
@@ -62833,6 +62861,11 @@ func (s *PayRefundObligationRequest) GetMethod() OptPayRefundObligationRequestMe
 	return s.Method
 }
 
+// GetBankAccountId returns the value of BankAccountId.
+func (s *PayRefundObligationRequest) GetBankAccountId() OptUUID {
+	return s.BankAccountId
+}
+
 // SetAmount sets the value of Amount.
 func (s *PayRefundObligationRequest) SetAmount(val Money) {
 	s.Amount = val
@@ -62846,6 +62879,11 @@ func (s *PayRefundObligationRequest) SetReference(val OptString) {
 // SetMethod sets the value of Method.
 func (s *PayRefundObligationRequest) SetMethod(val OptPayRefundObligationRequestMethod) {
 	s.Method = val
+}
+
+// SetBankAccountId sets the value of BankAccountId.
+func (s *PayRefundObligationRequest) SetBankAccountId(val OptUUID) {
+	s.BankAccountId = val
 }
 
 // Cách trả; transfer thì phiếu chi giữ ảnh chụp tài khoản nhận tiền hoàn đang
@@ -71547,9 +71585,9 @@ type RefundObligation struct {
 	WaiveReason OptString              `json:"waiveReason"`
 	CreatedAt   time.Time              `json:"createdAt"`
 	Version     int64                  `json:"version"`
-	// Hồ sơ gốc của khách của đơn, dùng để lưu và xem tài khoản nhận tiền hoàn.
-	// Chỉ có ở danh sách, khi hồ sơ còn lưu được tài khoản (chưa xóa, không phải
-	// "Khách lẻ").
+	// Hồ sơ gốc của khách của đơn, dùng để lưu tài khoản nhận tiền hoàn qua
+	// putCustomerBankAccount. Chỉ có ở danh sách, khi hồ sơ còn lưu được tài khoản
+	// (chưa xóa, không phải "Khách lẻ").
 	CustomerId  OptUUID                `json:"customerId"`
 	BankAccount OptCustomerBankAccount `json:"bankAccount"`
 }

@@ -150,13 +150,16 @@ func (w Writer) SaveBankAccount(ctx context.Context, tx pgx.Tx, customerID uuid.
 }
 
 // RevealBankAccount giải mã số tài khoản đang dùng của khách customerID và ghi audit customer.bank_account.revealed
-// ({"revealed": true}, không giá trị). Chưa có tài khoản hay không có khách → ErrNotFound.
+// ({"revealed": true}, không giá trị). Chưa có tài khoản, không có khách, hồ sơ đã xóa hay là "Khách lẻ" → ErrNotFound.
 func (w Writer) RevealBankAccount(ctx context.Context, tx pgx.Tx, customerID uuid.UUID, a Actor) (BankAccount, string, error) {
 	if w.Keys == nil {
 		return BankAccount{}, "", ErrKeysMissing
 	}
 	root, err := RootOf(ctx, tx, customerID)
 	if err != nil {
+		return BankAccount{}, "", err
+	}
+	if err := bankOwnerStorable(ctx, tx, root); err != nil {
 		return BankAccount{}, "", err
 	}
 	row, err := store.New(tx).CurrentBankAccount(ctx, root)
@@ -178,10 +181,14 @@ func (w Writer) RevealBankAccount(ctx context.Context, tx pgx.Tx, customerID uui
 }
 
 // LockBankAccount khóa hồ sơ gốc của customerID (ADR-46 nhóm 5; bên gọi sau đó mới khóa đơn, tiền) và trả tài khoản đang
-// dùng dạng che; chưa có → nil. Không có khách → ErrNotFound.
+// dùng dạng che; chưa có → nil. Không có khách, hồ sơ đã xóa hay là "Khách lẻ" → ErrNotFound (danh sách cũng không hiện
+// tài khoản của các hồ sơ này).
 func LockBankAccount(ctx context.Context, tx pgx.Tx, customerID uuid.UUID) (*BankAccount, error) {
 	root, err := lockRoot(ctx, tx, customerID)
 	if err != nil {
+		return nil, err
+	}
+	if err := bankOwnerStorable(ctx, tx, root.rootID); err != nil {
 		return nil, err
 	}
 	row, err := store.New(tx).CurrentBankAccount(ctx, root.rootID)
@@ -222,6 +229,18 @@ func BankAccountsOf(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.U
 		out[r.CustomerID] = slot
 	}
 	return out, nil
+}
+
+// bankOwnerStorable: hồ sơ gốc rootID còn dùng được tài khoản (chưa xóa, không phải "Khách lẻ"); không thì ErrNotFound.
+func bankOwnerStorable(ctx context.Context, tx pgx.Tx, rootID uuid.UUID) error {
+	o, err := store.New(tx).BankAccountOwner(ctx, rootID)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !o.Storable) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("đọc hồ sơ giữ tài khoản: %w", err)
+	}
+	return nil
 }
 
 func bankAccountAAD(tenantID, accountID uuid.UUID) fieldcrypt.AAD {

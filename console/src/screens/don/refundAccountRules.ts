@@ -1,5 +1,11 @@
 // Luật của tài khoản ngân hàng nhận tiền hoàn của khách và của việc ghi đã trả nhiều khoản một lần.
-import type { CustomerBankAccount, CustomerBankAccountInput, RefundObligation } from "../../api";
+import type {
+  CustomerBankAccount,
+  CustomerBankAccountInput,
+  PayRefundObligationRequest,
+  RefundObligation,
+} from "../../api";
+import type { PayMethod } from "./refund";
 import { bankOf } from "../../shared/nganHang";
 import { remaining } from "./refundRules";
 
@@ -41,6 +47,23 @@ export function accountInput(d: AccountDraft): CustomerBankAccountInput | null {
 
 /** "Vietcombank ••••5678": tên ngắn theo danh sách ngân hàng, mã lạ thì dùng tên máy chủ lưu. */
 export const accountLabel = (a: CustomerBankAccount) => `${bankOf(a.bankBin)?.name ?? a.bankName} ••••${a.bankLast4}`;
+
+/**
+ * Thân của lệnh ghi đã trả. Chuyển khoản thì gửi kèm mã bản tài khoản đang thấy trên màn (không có = đang thấy "chưa có
+ * tài khoản"): máy chủ chỉ chép đúng tài khoản người ghi đã xem, khách vừa đổi tài khoản thì từ chối (409).
+ */
+export function payBody(d: RefundObligation, amount: number, method: PayMethod): PayRefundObligationRequest {
+  if (method === "Tiền mặt") return { amount, reference: method, method: "cash" };
+  return {
+    amount,
+    reference: method,
+    method: "transfer",
+    ...(d.bankAccount === undefined ? {} : { bankAccountId: d.bankAccount.id }),
+  };
+}
+
+/** Câu khi máy chủ từ chối vì khoản hoàn hay tài khoản nhận hoàn vừa đổi. */
+export const TEXT_DEBT_CHANGED = "Khoản hoàn hoặc tài khoản nhận hoàn của khách vừa đổi. Xem lại rồi ghi lại.";
 
 /** Các khoản ghi đã trả được trong một lượt: đang mở và còn tiền phải hoàn. */
 export const payable = (rows: readonly RefundObligation[]) => rows.filter((d) => remaining(d) > 0);

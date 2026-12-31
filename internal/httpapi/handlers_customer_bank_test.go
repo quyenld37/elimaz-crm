@@ -57,9 +57,10 @@ func (e *m3Env) snapshots(id string, amount int64, last4 string) int {
 		  AND (refund_account_id IS NULL) = ($3 = '')`, id, -amount, last4)
 }
 
-// Quyền từng chiều: customer.write lưu qua đường của khách, cash.refunds.record lưu qua đường của hoàn tiền, đổi chéo → 403;
-// xem số đầy đủ chỉ cash.refunds.record. Danh sách "Cần hoàn khách" kèm hồ sơ khách và tài khoản dạng che, không bao giờ
-// có số đầy đủ. Xem số ghi một dòng audit không giá trị. Khách lạ → 404; số tài khoản sai dạng → 400.
+// Quyền từng chiều: customer.write lưu qua đường của khách, cash.refunds.record lưu và xem số qua khoản hoàn đang mở, đổi
+// chéo → 403. Không còn đường xem số theo mã khách: người ghi hoàn tiền chỉ chạm được khách của khoản hoàn có thật. Danh
+// sách "Cần hoàn khách" kèm hồ sơ khách và tài khoản dạng che, không bao giờ có số đầy đủ. Xem số ghi một dòng audit không
+// giá trị. Khách lạ, khoản hoàn lạ → 404; số tài khoản sai dạng → 400.
 func TestCustomerBankAccountAPI_PermissionsAndMasking(t *testing.T) {
 	t.Parallel()
 	e := newBankEnv(t)
@@ -68,18 +69,23 @@ func TestCustomerBankAccountAPI_PermissionsAndMasking(t *testing.T) {
 	if ob["customerId"] != o.CustomerID.String() || ob["bankAccount"] != nil {
 		t.Fatalf("chưa có tài khoản: %v", ob)
 	}
+	id, _ := ob["id"].(string)
 	byCustomer := "/api/v1/customers/" + o.CustomerID.String() + "/bank-account"
-	byRefund := "/api/v1/refund-obligations/customers/" + o.CustomerID.String() + "/bank-account"
+	byRefund := "/api/v1/refund-obligations/" + id + "/bank-account"
+	strange := "/api/v1/refund-obligations/" + uuid.NewString() + "/bank-account"
 	for _, c := range []struct {
 		name, method, path, email, body string
 		status                          int
 	}{
 		{"kế toán lưu qua đường của khách", http.MethodPut, byCustomer, m3Accounter, bankBodyA, http.StatusForbidden},
-		{"CSKH lưu qua đường hoàn tiền", http.MethodPut, byRefund, bankCS, bankBodyA, http.StatusForbidden},
-		{"CSKH xem số", http.MethodPost, byCustomer + "/reveal", bankCS, "", http.StatusForbidden},
+		{"CSKH lưu qua khoản hoàn", http.MethodPut, byRefund, bankCS, bankBodyA, http.StatusForbidden},
+		{"CSKH xem số", http.MethodPost, byRefund + "/reveal", bankCS, "", http.StatusForbidden},
 		{"Kho lưu", http.MethodPut, byCustomer, m3Warehouse, bankBodyA, http.StatusForbidden},
-		{"xem khi chưa có", http.MethodPost, byCustomer + "/reveal", m3Accounter, "", http.StatusNotFound},
+		{"xem khi chưa có", http.MethodPost, byRefund + "/reveal", m3Accounter, "", http.StatusNotFound},
+		{"xem số theo mã khách: không có đường này", http.MethodPost, byCustomer + "/reveal", m3Accounter, "", http.StatusNotFound},
 		{"khách lạ", http.MethodPut, "/api/v1/customers/" + uuid.NewString() + "/bank-account", bankCS, bankBodyA, http.StatusNotFound},
+		{"khoản hoàn lạ, lưu", http.MethodPut, strange, m3Accounter, bankBodyA, http.StatusNotFound},
+		{"khoản hoàn lạ, xem số", http.MethodPost, strange + "/reveal", m3Accounter, "", http.StatusNotFound},
 		{"số sai dạng", http.MethodPut, byCustomer, bankCS, strings.Replace(bankBodyA, bankNumberA, "12ab", 1), http.StatusBadRequest},
 	} {
 		if code, b := e.send(c.method, c.path, c.email, c.body); code != c.status {
@@ -87,26 +93,26 @@ func TestCustomerBankAccountAPI_PermissionsAndMasking(t *testing.T) {
 		}
 	}
 	code, saved := e.send(http.MethodPut, byCustomer, bankCS, bankBodyA)
-	if code != http.StatusOK || saved["bankLast4"] != "5678" || saved["accountHolder"] != "NGUYEN THI LAN" ||
+	if code != http.StatusOK || saved["bankLast4"] != "5678" || saved["accountHolder"] != "NGUYEN THI LAN" || saved["id"] == nil ||
 		saved["bankBin"] != "970436" || saved["bankName"] != "Vietcombank" || saved["savedAt"] == nil || saved["bankAccount"] != nil {
 		t.Fatalf("CSKH lưu: %d %v", code, saved)
 	}
 	ob, raw := e.openDebt()
 	acct, _ := ob["bankAccount"].(map[string]any)
-	if acct["bankLast4"] != "5678" || acct["accountHolder"] != "NGUYEN THI LAN" || acct["bankName"] != "Vietcombank" {
+	if acct["bankLast4"] != "5678" || acct["accountHolder"] != "NGUYEN THI LAN" || acct["bankName"] != "Vietcombank" || acct["id"] != saved["id"] {
 		t.Errorf("danh sách kèm tài khoản: %v", ob)
 	}
 	if strings.Contains(raw, bankNumberA) || strings.Contains(fmt.Sprint(saved), bankNumberA) {
 		t.Errorf("câu trả lời dạng che lộ số đầy đủ: %s %v", raw, saved)
 	}
-	code, full := e.send(http.MethodPost, byCustomer+"/reveal", m3Accounter, "")
+	code, full := e.send(http.MethodPost, byRefund+"/reveal", m3Accounter, "")
 	if code != http.StatusOK || full["bankAccount"] != bankNumberA || full["bankLast4"] != "5678" {
 		t.Fatalf("kế toán xem số: %d", code)
 	}
 	if n, revealed := e.auditAfter("customer.bank_account.revealed", o.CustomerID.String(), "revealed"); n != 1 || revealed != "true" {
 		t.Errorf("audit xem số: %d dòng, revealed %q", n, revealed)
 	}
-	if code, b := e.send(http.MethodPut, byRefund, m3Accounter, bankBodyB); code != http.StatusOK || b["bankLast4"] != "9888" {
+	if code, b := e.send(http.MethodPut, byRefund, m3Accounter, bankBodyB); code != http.StatusOK || b["bankLast4"] != "9888" || b["id"] == saved["id"] {
 		t.Fatalf("kế toán thay tài khoản: %d %v", code, b)
 	}
 	if ob, _ := e.openDebt(); ob["bankAccount"].(map[string]any)["bankLast4"] != "9888" { //nolint:forcetypeassert // test
@@ -123,25 +129,42 @@ func TestCustomerBankAccountAPI_PermissionsAndMasking(t *testing.T) {
 }
 
 // Ghi đã trả bằng chuyển khoản chụp tài khoản đang lưu vào phiếu chi; khách đổi tài khoản sau đó thì phiếu cũ giữ nguyên,
-// lần chuyển khoản sau chụp tài khoản mới. Tiền mặt, không gửi method: phiếu không có ảnh chụp, như trước. Audit của lần
-// chi chỉ thêm mã dòng tài khoản.
+// lần chuyển khoản sau chụp tài khoản mới. Người ghi phải gửi lại đúng mã bản tài khoản đã xem (bankAccountId): khách vừa
+// thêm hay đổi tài khoản → 409 version_conflict, không ghi phiếu. Tiền mặt, không gửi method: phiếu không có ảnh chụp, như
+// trước. Audit của lần chi chỉ thêm mã dòng tài khoản. Khoản đã đóng: không lưu, không xem số tài khoản qua nó nữa.
 func TestPaymentsAPI_RefundSnapshotsBankAccount(t *testing.T) {
 	t.Parallel()
 	e := newBankEnv(t)
-	o := e.cancelledDepositOrder(t)
+	e.cancelledDepositOrder(t)
 	ob, _ := e.openDebt()
 	id, _ := ob["id"].(string)
 	pay := "/api/v1/refund-obligations/" + id + "/payments"
-	byRefund := "/api/v1/refund-obligations/customers/" + o.CustomerID.String() + "/bank-account"
-	// Khách chưa có tài khoản: chuyển khoản vẫn ghi được, không có ảnh chụp.
-	if code, b := e.send(http.MethodPost, pay, m3Accounter, `{"amount":10000,"reference":"Chuyển khoản","method":"transfer"}`); code != http.StatusOK {
+	byRefund := "/api/v1/refund-obligations/" + id + "/bank-account"
+	transfer := func(amount int, account any) string {
+		if account == nil {
+			return fmt.Sprintf(`{"amount":%d,"reference":"Chuyển khoản","method":"transfer"}`, amount)
+		}
+		return fmt.Sprintf(`{"amount":%d,"reference":"Chuyển khoản","method":"transfer","bankAccountId":"%v"}`, amount, account)
+	}
+	conflict := func(what, body string) {
+		t.Helper()
+		if code, b := e.send(http.MethodPost, pay, m3Accounter, body); code != http.StatusConflict || b["error"] != "version_conflict" {
+			t.Errorf("%s: %d %v, mong 409 version_conflict", what, code, b)
+		}
+	}
+	// Khách chưa có tài khoản: chuyển khoản vẫn ghi được, không có ảnh chụp; gửi mã tài khoản lạ thì từ chối.
+	conflict("gửi mã tài khoản khi khách chưa có", transfer(10000, uuid.NewString()))
+	if code, b := e.send(http.MethodPost, pay, m3Accounter, transfer(10000, nil)); code != http.StatusOK {
 		t.Fatalf("chuyển khoản khi chưa có tài khoản: %d %v", code, b)
 	}
-	if code, b := e.send(http.MethodPut, byRefund, m3Accounter, bankBodyA); code != http.StatusOK {
-		t.Fatalf("lưu tài khoản: %d %v", code, b)
+	code, a := e.send(http.MethodPut, byRefund, m3Accounter, bankBodyA)
+	if code != http.StatusOK {
+		t.Fatalf("lưu tài khoản: %d %v", code, a)
 	}
+	// Màn còn thấy "chưa có tài khoản" mà khách vừa được thêm: không chép tài khoản người ghi chưa thấy.
+	conflict("khách vừa có tài khoản", transfer(50000, nil))
 	for _, body := range []string{
-		`{"amount":50000,"reference":"Chuyển khoản","method":"transfer"}`,
+		transfer(50000, a["id"]),
 		`{"amount":30000,"reference":"Tiền mặt","method":"cash"}`,
 		`{"amount":20000,"reference":"CK-HOAN"}`,
 	} {
@@ -149,10 +172,12 @@ func TestPaymentsAPI_RefundSnapshotsBankAccount(t *testing.T) {
 			t.Fatalf("chi %s: %d %v", body, code, b)
 		}
 	}
-	if code, b := e.send(http.MethodPut, byRefund, m3Accounter, bankBodyB); code != http.StatusOK {
-		t.Fatalf("đổi tài khoản: %d %v", code, b)
+	code, b2 := e.send(http.MethodPut, byRefund, m3Accounter, bankBodyB)
+	if code != http.StatusOK {
+		t.Fatalf("đổi tài khoản: %d %v", code, b2)
 	}
-	code, got := e.send(http.MethodPost, pay, m3Accounter, `{"amount":90000,"reference":"Chuyển khoản","method":"transfer"}`)
+	conflict("khách vừa đổi tài khoản", transfer(90000, a["id"]))
+	code, got := e.send(http.MethodPost, pay, m3Accounter, transfer(90000, b2["id"]))
 	if code != http.StatusOK || got["status"] != "paid" || got["paidAmount"] != float64(200000) {
 		t.Fatalf("chi nốt: %d %v", code, got)
 	}
@@ -164,6 +189,9 @@ func TestPaymentsAPI_RefundSnapshotsBankAccount(t *testing.T) {
 			t.Errorf("phiếu chi %d với ảnh chụp %q: %d dòng, muốn 1", c.amount, c.last4, n)
 		}
 	}
+	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM cash.payments WHERE refund_obligation_id = $1`, id); n != 5 {
+		t.Errorf("lần bị từ chối không được ghi phiếu: %d phiếu, muốn 5", n)
+	}
 	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM cash.payments p
 		JOIN customer.customer_bank_accounts b ON b.id = p.refund_account_id
 		WHERE p.refund_obligation_id = $1 AND b.bank_account_last4 = p.refund_account_last4
@@ -173,5 +201,13 @@ func TestPaymentsAPI_RefundSnapshotsBankAccount(t *testing.T) {
 	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM identity.audit_logs
 		WHERE action = 'cash.refund.pay' AND after->>'refund_account_id' IS NOT NULL`); n != 2 {
 		t.Errorf("audit chi có mã dòng tài khoản: %d, muốn 2", n)
+	}
+	// Khoản đã chi đủ: tài khoản của khách không còn lưu hay xem được qua khoản này.
+	for _, c := range []struct{ method, path, body string }{
+		{http.MethodPut, byRefund, bankBodyA}, {http.MethodPost, byRefund + "/reveal", ""},
+	} {
+		if code, b := e.send(c.method, c.path, m3Accounter, c.body); code != http.StatusConflict || b["error"] != "invalid_transition" {
+			t.Errorf("%s %s sau khi khoản đóng: %d %v, mong 409 invalid_transition", c.method, c.path, code, b)
+		}
 	}
 }

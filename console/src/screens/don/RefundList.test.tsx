@@ -13,6 +13,7 @@ afterEach(() => {
 
 const CUSTOMER = "0195f3b2-0001-7000-8000-00000000000c";
 const ACCOUNT = {
+  id: "0195f3b2-0002-7000-8000-0000000000a1",
   bankBin: "970436",
   bankName: "Vietcombank",
   bankLast4: "5678",
@@ -108,7 +109,7 @@ it("người ghi hoàn tiền (không sửa hồ sơ khách): sửa qua đườn
   fireEvent.click(within(box).getByRole("button", { name: "Xem số tài khoản" }));
   await within(box).findByText("190312345678");
   within(box).getByRole("button", { name: "Sao chép số tài khoản" });
-  expect(fake.writes[0]).toMatchObject({ method: "POST", path: `/api/v1/customers/${CUSTOMER}/bank-account/reveal` });
+  expect(fake.writes[0]).toMatchObject({ method: "POST", path: "/api/v1/refund-obligations/d1/bank-account/reveal" });
   fireEvent.click(within(box).getByRole("button", { name: "Đóng" }));
   await waitFor(() => {
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -124,7 +125,7 @@ it("người ghi hoàn tiền (không sửa hồ sơ khách): sửa qua đườn
   await waitFor(() => {
     expect(fake.writes).toHaveLength(2);
   });
-  expect(fake.writes[1]?.path).toBe(`/api/v1/refund-obligations/customers/${CUSTOMER}/bank-account`);
+  expect(fake.writes[1]?.path).toBe("/api/v1/refund-obligations/d1/bank-account");
 });
 
 it("khoản của khách lẻ (máy chủ không trả customerId): không có chỗ thêm tài khoản", async () => {
@@ -162,7 +163,10 @@ it("ghi đã trả 3 khoản, khoản giữa lỗi: mỗi khoản một khóa, k
     expect(fake.writes).toHaveLength(3);
   });
   expect(fake.writes.map((w) => [w.path, w.body])).toEqual([
-    ["/api/v1/refund-obligations/d1/payments", { amount: 100_000, reference: "Chuyển khoản", method: "transfer" }],
+    [
+      "/api/v1/refund-obligations/d1/payments",
+      { amount: 100_000, reference: "Chuyển khoản", method: "transfer", bankAccountId: ACCOUNT.id },
+    ],
     ["/api/v1/refund-obligations/d2/payments", { amount: 150_000, reference: "Chuyển khoản", method: "transfer" }],
     ["/api/v1/refund-obligations/d3/payments", { amount: 300_000, reference: "Chuyển khoản", method: "transfer" }],
   ]);
@@ -170,6 +174,7 @@ it("ghi đã trả 3 khoản, khoản giữa lỗi: mỗi khoản một khóa, k
   const alert = await within(box).findByRole("alert");
   within(alert).getByText("1 khoản chưa ghi được, vẫn còn tích");
   within(alert).getByText("Đơn DH2");
+  expect(alert.textContent).toContain("Khoản hoàn hoặc tài khoản nhận hoàn của khách vừa đổi");
   expect([ticked("DH1"), ticked("DH2"), ticked("DH3")]).toEqual(["false", "true", "false"]);
   // Bấm lại chỉ gửi khoản lỗi, giữ khóa cũ của khoản đó.
   fireEvent.click(within(box).getByRole("button", { name: "Ghi đã trả 1 khoản" }));

@@ -42,7 +42,9 @@ ALTER TABLE cash.payments
     ADD CONSTRAINT payments_refund_account_check CHECK (
         (refund_account_id IS NULL AND refund_bank_bin IS NULL AND refund_bank_name IS NULL
             AND refund_account_holder IS NULL AND refund_account_last4 IS NULL)
-        OR (method = 'refund' AND refund_account_id IS NOT NULL AND refund_bank_bin ~ '^[0-9]{6}$'
+        OR (method = 'refund' AND refund_account_id IS NOT NULL AND refund_bank_bin IS NOT NULL
+            AND refund_bank_name IS NOT NULL AND refund_account_holder IS NOT NULL AND refund_account_last4 IS NOT NULL
+            AND refund_bank_bin ~ '^[0-9]{6}$'
             AND length(refund_bank_name) BETWEEN 1 AND 120 AND length(refund_account_holder) BETWEEN 1 AND 120
             AND refund_account_last4 ~ '^[0-9]{4}$')) NOT VALID;
 ALTER TABLE cash.payments VALIDATE CONSTRAINT payments_refund_account_check;

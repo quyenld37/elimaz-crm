@@ -66962,14 +66962,14 @@ func decodePutPaymentSettingsParams(args [0]string, argsEscaped bool, r *http.Re
 	return params, nil
 }
 
-// PutRefundCustomerBankAccountParams is parameters of putRefundCustomerBankAccount operation.
-type PutRefundCustomerBankAccountParams struct {
+// PutRefundBankAccountParams is parameters of putRefundBankAccount operation.
+type PutRefundBankAccountParams struct {
 	ID uuid.UUID
 	// Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
 	IdempotencyKey string
 }
 
-func unpackPutRefundCustomerBankAccountParams(packed middleware.Parameters) (params PutRefundCustomerBankAccountParams) {
+func unpackPutRefundBankAccountParams(packed middleware.Parameters) (params PutRefundBankAccountParams) {
 	{
 		key := middleware.ParameterKey{
 			Name: "id",
@@ -66987,7 +66987,7 @@ func unpackPutRefundCustomerBankAccountParams(packed middleware.Parameters) (par
 	return params
 }
 
-func decodePutRefundCustomerBankAccountParams(args [1]string, argsEscaped bool, r *http.Request) (params PutRefundCustomerBankAccountParams, _ error) {
+func decodePutRefundBankAccountParams(args [1]string, argsEscaped bool, r *http.Request) (params PutRefundBankAccountParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
 	// Decode path: id.
 	if err := func() error {
@@ -74025,14 +74025,14 @@ func decodeRevealAffiliatePayoutProfileParams(args [1]string, argsEscaped bool, 
 	return params, nil
 }
 
-// RevealCustomerBankAccountParams is parameters of revealCustomerBankAccount operation.
-type RevealCustomerBankAccountParams struct {
+// RevealRefundBankAccountParams is parameters of revealRefundBankAccount operation.
+type RevealRefundBankAccountParams struct {
 	ID uuid.UUID
 	// Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
 	IdempotencyKey string
 }
 
-func unpackRevealCustomerBankAccountParams(packed middleware.Parameters) (params RevealCustomerBankAccountParams) {
+func unpackRevealRefundBankAccountParams(packed middleware.Parameters) (params RevealRefundBankAccountParams) {
 	{
 		key := middleware.ParameterKey{
 			Name: "id",
@@ -74050,7 +74050,7 @@ func unpackRevealCustomerBankAccountParams(packed middleware.Parameters) (params
 	return params
 }
 
-func decodeRevealCustomerBankAccountParams(args [1]string, argsEscaped bool, r *http.Request) (params RevealCustomerBankAccountParams, _ error) {
+func decodeRevealRefundBankAccountParams(args [1]string, argsEscaped bool, r *http.Request) (params RevealRefundBankAccountParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
 	// Decode path: id.
 	if err := func() error {

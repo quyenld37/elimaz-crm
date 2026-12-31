@@ -173,7 +173,11 @@ func (h *handler) PayRefundObligation(ctx context.Context, req *gen.PayRefundObl
 			var to *cash.RefundAccount
 			if req.Method.Or("") == gen.PayRefundObligationRequestMethodTransfer {
 				var err error
-				if to, err = h.refundAccount(ctx, tx, params.ID); err != nil {
+				var seen *uuid.UUID
+				if id, ok := req.BankAccountId.Get(); ok {
+					seen = &id
+				}
+				if to, err = h.refundAccount(ctx, tx, params.ID, seen); err != nil {
 					return nil, err
 				}
 			}

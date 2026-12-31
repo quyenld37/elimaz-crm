@@ -1132,6 +1132,7 @@ const BANK_ACCOUNTS = new Map<string, Obj>(
   [0, 2, 5].map((i) => [
     pick(PEOPLE_ROWS, i * 3 + 1).id,
     {
+      id: nextId(0x63),
       bankBin: pick(["970436", "970422", "970407"], i),
       bankName: pick(["Vietcombank", "MBBank", "Techcombank"], i),
       bankAccount: `19031234${String(5000 + i * 678)}`,
@@ -1156,6 +1157,7 @@ function saveAccount(customerId: string, body: Obj): Reply {
   const ok6 = /^\d{6}$/u.test(str(body.bankBin)) && /^\d{6,19}$/u.test(str(body.bankAccount));
   if (!ok6 || str(body.bankName) === "" || str(body.accountHolder).trim() === "") return err(422, "invalid_input");
   const a = {
+    id: nextId(0x63),
     bankBin: body.bankBin,
     bankName: body.bankName,
     bankAccount: body.bankAccount,
@@ -1916,19 +1918,26 @@ export function donGia(
     });
   }
 
-  // Lưu tài khoản nhận hoàn: người sửa hồ sơ khách đi đường của khách, người ghi hoàn tiền đi đường của hoàn tiền.
-  const bank = /^(\/refund-obligations)?\/customers\/([^/]+)\/bank-account(\/reveal)?$/u.exec(path);
+  // Lưu tài khoản nhận hoàn: người sửa hồ sơ khách đi đường của khách (customer.write).
+  const byCustomer = /^\/customers\/([^/]+)\/bank-account$/u.exec(path);
+  if (byCustomer !== null && method === "PUT") {
+    return can("customer.write") ? saveAccount(str(byCustomer[1]), body) : err(403, "forbidden");
+  }
+  // Người ghi hoàn tiền lưu và xem số qua khoản hoàn đang mở: máy chủ tự lấy khách của đơn.
+  const bank = /^\/refund-obligations\/([^/]+)\/bank-account(\/reveal)?$/u.exec(path);
   if (bank !== null) {
-    const customerId = str(bank[2]);
-    if (bank[3] !== undefined) {
-      if (method !== "POST" || bank[1] !== undefined) return undefined;
-      if (!can("cash.refunds.record")) return err(403, "forbidden");
-      const a = BANK_ACCOUNTS.get(customerId);
-      return a === undefined ? err(404, "not_found") : ok({ ...maskedAccount(a), bankAccount: a.bankAccount });
-    }
-    if (method !== "PUT") return undefined;
-    if (!can(bank[1] === undefined ? "customer.write" : "cash.refunds.record")) return err(403, "forbidden");
-    return saveAccount(customerId, body);
+    if (!can("cash.refunds.record")) return err(403, "forbidden");
+    const d = DEBTS.find((x) => x.id === bank[1]);
+    const r = ROWS.find((x) => x.order.id === d?.orderId);
+    if (d === undefined || r === undefined) return err(404, "not_found");
+    const no = denied(r, viewer, method);
+    if (no !== null) return no;
+    if (d.status !== "open") return err(409, "invalid_transition");
+    const customerId = str(r.order.customerId);
+    if (bank[2] === undefined) return method === "PUT" ? saveAccount(customerId, body) : undefined;
+    const a = BANK_ACCOUNTS.get(customerId);
+    if (method !== "POST") return undefined;
+    return a === undefined ? err(404, "not_found") : ok({ ...maskedAccount(a), bankAccount: a.bankAccount });
   }
 
   const debt = /^\/refund-obligations\/([^/]+)\/(payments|waive)$/u.exec(path);
@@ -1943,6 +1952,10 @@ export function donGia(
     if (no !== null) return no;
     if (debt[2] === "waive") {
       return ok(Object.assign(d, { status: "waived", waiveReason: body.reason, version: num(d.version) + 1 }));
+    }
+    // Chuyển khoản: mã tài khoản gửi lên phải là tài khoản đang lưu của khách (không gửi = chưa có), như máy chủ.
+    if (body.method === "transfer" && obj(withAccount(d).bankAccount).id !== body.bankAccountId) {
+      return err(409, "version_conflict");
     }
     const paidAmount = num(d.paidAmount) + num(body.amount);
     if (paidAmount > num(d.amount)) return err(422, "invalid_input");

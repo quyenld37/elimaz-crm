@@ -141,7 +141,7 @@ func orderRoutes() map[string]orderRule {
 			"recordCallbackOutcome", "getLabelBatch",
 		},
 		refRequest: {"getOrderRequest", "replyOrderRequest", "setOrderRequestStatus"},
-		refRefund:  {"payRefundObligation", "waiveRefundObligation"},
+		refRefund:  {"payRefundObligation", "waiveRefundObligation", "putRefundBankAccount", "revealRefundBankAccount"},
 		refAffiliate: {
 			"reviewAffiliateAttribution", "getAffiliateCommission",
 			"decideAffiliateChangeRequest", "cancelAffiliateChangeRequest",

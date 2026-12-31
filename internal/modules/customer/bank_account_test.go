@@ -262,7 +262,8 @@ func TestBankAccount_MergedProfilesUseRoot(t *testing.T) {
 	}
 }
 
-// LockBankAccount: chưa có → nil; có → tài khoản đang dùng dạng che; khách lạ → ErrNotFound.
+// LockBankAccount: chưa có → nil; có → tài khoản đang dùng dạng che; khách lạ → ErrNotFound. Xóa khách sau khi đã lưu:
+// không khóa ra tài khoản, không xem được số (danh sách cũng đã ẩn tài khoản của hồ sơ đã xóa).
 func TestLockBankAccount(t *testing.T) {
 	t.Parallel()
 	e := newBankEnv(t)
@@ -287,5 +288,17 @@ func TestLockBankAccount(t *testing.T) {
 	}
 	if _, err := lock(uuid.New()); !errors.Is(err, customer.ErrNotFound) {
 		t.Errorf("khách lạ: %v, muốn ErrNotFound", err)
+	}
+	if _, err := e.deleteCustomer(e.tenant, c.ID, e.get(c.ID).Version, e.now); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := lock(c.ID); !errors.Is(err, customer.ErrNotFound) || b != nil {
+		t.Errorf("khách đã xóa, khóa tài khoản: %#v, %v, muốn ErrNotFound", b, err)
+	}
+	if _, number, err := e.revealBank(e.tenant, c.ID); !errors.Is(err, customer.ErrNotFound) || number != "" {
+		t.Errorf("khách đã xóa, xem số: %v, muốn ErrNotFound và không có số", err)
+	}
+	if slot := e.bankSlots(e.tenant, c.ID)[c.ID]; slot.Storable {
+		t.Errorf("khách đã xóa không còn là chỗ lưu tài khoản: %#v", slot)
 	}
 }

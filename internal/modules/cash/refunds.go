@@ -47,6 +47,8 @@ var (
 	ErrObligationNotFound = errors.New("cash: không có nghĩa vụ hoàn")
 	// ErrObligationClosed: nghĩa vụ đã chi đủ hay đã miễn.
 	ErrObligationClosed = errors.New("cash: nghĩa vụ hoàn đã đóng")
+	// ErrRefundAccountChanged: tài khoản nhận hoàn của khách lúc ghi khác tài khoản người ghi đã xem.
+	ErrRefundAccountChanged = errors.New("cash: tài khoản nhận hoàn vừa đổi")
 	// ErrRefundExceedsRemaining: số chi vượt số còn phải hoàn.
 	ErrRefundExceedsRemaining = errors.New("cash: số chi vượt số còn phải hoàn")
 	// ErrReasonRequired: miễn hoàn không có lý do.
@@ -142,14 +144,29 @@ func (s *Service) PayRefundTo(ctx context.Context, tx pgx.Tx, tenantID, obligati
 // RefundCustomer trả khách của đơn của nghĩa vụ obligationID (không khóa gì), để bên gọi khóa khách trước khi chi. Không
 // có nghĩa vụ (hay của tenant khác) → ErrObligationNotFound.
 func (*Service) RefundCustomer(ctx context.Context, tx pgx.Tx, obligationID uuid.UUID) (uuid.UUID, error) {
-	id, err := store.New(tx).RefundObligationCustomer(ctx, obligationID)
+	id, _, err := refundCustomer(ctx, tx, obligationID)
+	return id, err
+}
+
+// OpenRefundCustomer như RefundCustomer nhưng chỉ cho nghĩa vụ đang mở: tài khoản nhận hoàn của khách chỉ được lưu, xem
+// qua khoản còn phải hoàn. Nghĩa vụ đã chi đủ hay đã miễn → ErrObligationClosed.
+func (*Service) OpenRefundCustomer(ctx context.Context, tx pgx.Tx, obligationID uuid.UUID) (uuid.UUID, error) {
+	id, status, err := refundCustomer(ctx, tx, obligationID)
+	if err == nil && status != RefundOpen {
+		return uuid.Nil, ErrObligationClosed
+	}
+	return id, err
+}
+
+func refundCustomer(ctx context.Context, tx pgx.Tx, obligationID uuid.UUID) (customerID uuid.UUID, status string, err error) {
+	row, err := store.New(tx).RefundObligationCustomer(ctx, obligationID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return uuid.Nil, ErrObligationNotFound
+		return uuid.Nil, "", ErrObligationNotFound
 	}
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("đọc khách của nghĩa vụ hoàn: %w", err)
+		return uuid.Nil, "", fmt.Errorf("đọc khách của nghĩa vụ hoàn: %w", err)
 	}
-	return id, nil
+	return row.CustomerID, row.Status, nil
 }
 
 func (s *Service) payRefund(ctx context.Context, tx pgx.Tx, tenantID, obligationID uuid.UUID, amount int64, reference string,

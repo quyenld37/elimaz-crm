@@ -228,7 +228,7 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `cash.statements.confirm` | none | M3 | owner, accounting | Chốt bảng kê COD (ghi tiền về sổ; Kế toán nhận từ DS-3, chủ shop 30/12/2026) |
 | `cash.adjust` | none | M3 | owner | Điều chỉnh sổ COD có xem trước và lý do |
 | `cash.payments.record` | none | M3 | owner, data_entry, controller, reconciler, store_manager, cashier, cs_lead, cs, stock_keeper, stock_staff, director | Ghi phiếu thu, cọc, chuyển khoản trên đơn |
-| `cash.refunds.record` | none | M3 | owner, accounting | Ghi phiếu chi trả khoản hoàn tiền cho khách; lưu và xem số đầy đủ tài khoản ngân hàng nhận tiền hoàn của khách (mỗi lần xem ghi nhật ký) |
+| `cash.refunds.record` | none | M3 | owner, accounting | Ghi phiếu chi trả khoản hoàn tiền cho khách; lưu và xem số đầy đủ tài khoản ngân hàng nhận tiền hoàn của khách của một khoản hoàn đang mở (mỗi lần xem ghi nhật ký) |
 | `cash.refunds.waive` | none | M3 | owner | Đóng khoản hoàn "không hoàn" kèm lý do (khách đồng ý mất cọc) |
 | `identity.service_keys.manage` | toàn shop | M5 | owner | Tạo, xem, thu hồi khóa dịch vụ của website (khóa hiện một lần) |
 | `order.web_intake.manage` | toàn shop | M5 | owner, director | Tạm dừng (kèm lý do), mở lại nhận đơn web; xem trạng thái cần quyền này hoặc `order.read` |

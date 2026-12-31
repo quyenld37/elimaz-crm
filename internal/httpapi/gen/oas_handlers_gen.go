@@ -39957,7 +39957,10 @@ func (s *Server) handlePageBackToReadOnlyRequest(args [1]string, argsEscaped boo
 // Method transfer và khách của đơn đang có tài khoản nhận tiền hoàn → phiếu chi
 // giữ ảnh chụp tài khoản đó (ngân hàng, chủ tài khoản, 4 số cuối, mã dòng tài
 // khoản); khách đổi tài khoản sau đó thì phiếu không đổi. Không gửi method,
-// method cash, hay khách chưa có tài khoản → ghi như trước, không có ảnh chụp.
+// method cash, hay khách chưa có tài khoản → ghi như trước, không có ảnh chụp. Với
+// method transfer, bankAccountId phải đúng là tài khoản đang lưu lúc ghi (không gửi =
+// chưa có tài khoản); khách vừa thêm hay đổi tài khoản → 409 version_conflict, không
+// ghi gì.
 //
 // POST /api/v1/refund-obligations/{id}/payments
 func (s *Server) handlePayRefundObligationRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -42719,13 +42722,14 @@ func (s *Server) handlePutPaymentSettingsRequest(args [0]string, argsEscaped boo
 	}
 }
 
-// handlePutRefundCustomerBankAccountRequest handles putRefundCustomerBankAccount operation.
+// handlePutRefundBankAccountRequest handles putRefundBankAccount operation.
 //
-// Người ghi hoàn tiền lưu tài khoản nhận tiền hoàn của khách (cùng việc với
-// putCustomerBankAccount, quyền khác).
+// Cùng việc với putCustomerBankAccount nhưng đi theo khoản hoàn: máy chủ tự lấy
+// khách của đơn, người gọi chỉ chạm được khách của khoản hoàn mình thấy.
+// Khoản đã đóng → 409 invalid_transition; khách đã xóa hay "Khách lẻ" → 404.
 //
-// PUT /api/v1/refund-obligations/customers/{id}/bank-account
-func (s *Server) handlePutRefundCustomerBankAccountRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// PUT /api/v1/refund-obligations/{id}/bank-account
+func (s *Server) handlePutRefundBankAccountRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
@@ -42733,11 +42737,11 @@ func (s *Server) handlePutRefundCustomerBankAccountRequest(args [1]string, argsE
 	var (
 		err          error
 		opErrContext = ogenerrors.OperationContext{
-			Name: PutRefundCustomerBankAccountOperation,
-			ID:   "putRefundCustomerBankAccount",
+			Name: PutRefundBankAccountOperation,
+			ID:   "putRefundBankAccount",
 		}
 	)
-	params, err := decodePutRefundCustomerBankAccountParams(args, argsEscaped, r)
+	params, err := decodePutRefundBankAccountParams(args, argsEscaped, r)
 	if err != nil {
 		err = &ogenerrors.DecodeParamsError{
 			OperationContext: opErrContext,
@@ -42749,7 +42753,7 @@ func (s *Server) handlePutRefundCustomerBankAccountRequest(args [1]string, argsE
 	}
 
 	var rawBody []byte
-	request, rawBody, close, err := s.decodePutRefundCustomerBankAccountRequest(r)
+	request, rawBody, close, err := s.decodePutRefundBankAccountRequest(r)
 	if err != nil {
 		err = &ogenerrors.DecodeRequestError{
 			OperationContext: opErrContext,
@@ -42765,13 +42769,13 @@ func (s *Server) handlePutRefundCustomerBankAccountRequest(args [1]string, argsE
 		}
 	}()
 
-	var response PutRefundCustomerBankAccountRes
+	var response PutRefundBankAccountRes
 	if m := s.cfg.Middleware; m != nil {
 		mreq := middleware.Request{
 			Context:          ctx,
-			OperationName:    PutRefundCustomerBankAccountOperation,
-			OperationSummary: "Người ghi hoàn tiền lưu tài khoản nhận tiền hoàn của khách (cùng việc với putCustomerBankAccount, quyền khác)",
-			OperationID:      "putRefundCustomerBankAccount",
+			OperationName:    PutRefundBankAccountOperation,
+			OperationSummary: "Người ghi hoàn tiền lưu tài khoản nhận tiền hoàn cho khách của một khoản hoàn đang mở",
+			OperationID:      "putRefundBankAccount",
 			Body:             request,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
@@ -42789,8 +42793,8 @@ func (s *Server) handlePutRefundCustomerBankAccountRequest(args [1]string, argsE
 
 		type (
 			Request  = *CustomerBankAccountInput
-			Params   = PutRefundCustomerBankAccountParams
-			Response = PutRefundCustomerBankAccountRes
+			Params   = PutRefundBankAccountParams
+			Response = PutRefundBankAccountRes
 		)
 		response, err = middleware.HookMiddleware[
 			Request,
@@ -42799,14 +42803,14 @@ func (s *Server) handlePutRefundCustomerBankAccountRequest(args [1]string, argsE
 		](
 			m,
 			mreq,
-			unpackPutRefundCustomerBankAccountParams,
+			unpackPutRefundBankAccountParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.PutRefundCustomerBankAccount(ctx, request, params)
+				response, err = s.h.PutRefundBankAccount(ctx, request, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.PutRefundCustomerBankAccount(ctx, request, params)
+		response, err = s.h.PutRefundBankAccount(ctx, request, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -42814,7 +42818,7 @@ func (s *Server) handlePutRefundCustomerBankAccountRequest(args [1]string, argsE
 		return
 	}
 
-	if err := encodePutRefundCustomerBankAccountResponse(response, w); err != nil {
+	if err := encodePutRefundBankAccountResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -48455,13 +48459,13 @@ func (s *Server) handleRevealAffiliatePayoutProfileRequest(args [1]string, argsE
 	}
 }
 
-// handleRevealCustomerBankAccountRequest handles revealCustomerBankAccount operation.
+// handleRevealRefundBankAccountRequest handles revealRefundBankAccount operation.
 //
-// Xem số tài khoản đầy đủ của khách một lần để chuyển tiền hoàn (ghi nhật
-// ký).
+// Chỉ xem được qua khoản hoàn đang mở mà người gọi thấy; khoản đã đóng →
+// 409 invalid_transition; khách chưa có tài khoản, đã xóa hay "Khách lẻ" → 404.
 //
-// POST /api/v1/customers/{id}/bank-account/reveal
-func (s *Server) handleRevealCustomerBankAccountRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /api/v1/refund-obligations/{id}/bank-account/reveal
+func (s *Server) handleRevealRefundBankAccountRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	ctx := r.Context()
@@ -48469,11 +48473,11 @@ func (s *Server) handleRevealCustomerBankAccountRequest(args [1]string, argsEsca
 	var (
 		err          error
 		opErrContext = ogenerrors.OperationContext{
-			Name: RevealCustomerBankAccountOperation,
-			ID:   "revealCustomerBankAccount",
+			Name: RevealRefundBankAccountOperation,
+			ID:   "revealRefundBankAccount",
 		}
 	)
-	params, err := decodeRevealCustomerBankAccountParams(args, argsEscaped, r)
+	params, err := decodeRevealRefundBankAccountParams(args, argsEscaped, r)
 	if err != nil {
 		err = &ogenerrors.DecodeParamsError{
 			OperationContext: opErrContext,
@@ -48486,13 +48490,13 @@ func (s *Server) handleRevealCustomerBankAccountRequest(args [1]string, argsEsca
 
 	var rawBody []byte
 
-	var response RevealCustomerBankAccountRes
+	var response RevealRefundBankAccountRes
 	if m := s.cfg.Middleware; m != nil {
 		mreq := middleware.Request{
 			Context:          ctx,
-			OperationName:    RevealCustomerBankAccountOperation,
-			OperationSummary: "Xem số tài khoản đầy đủ của khách một lần để chuyển tiền hoàn (ghi nhật ký)",
-			OperationID:      "revealCustomerBankAccount",
+			OperationName:    RevealRefundBankAccountOperation,
+			OperationSummary: "Xem số tài khoản đầy đủ của khách của một khoản hoàn đang mở, để chuyển tiền (ghi nhật ký)",
+			OperationID:      "revealRefundBankAccount",
 			Body:             nil,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
@@ -48510,8 +48514,8 @@ func (s *Server) handleRevealCustomerBankAccountRequest(args [1]string, argsEsca
 
 		type (
 			Request  = struct{}
-			Params   = RevealCustomerBankAccountParams
-			Response = RevealCustomerBankAccountRes
+			Params   = RevealRefundBankAccountParams
+			Response = RevealRefundBankAccountRes
 		)
 		response, err = middleware.HookMiddleware[
 			Request,
@@ -48520,14 +48524,14 @@ func (s *Server) handleRevealCustomerBankAccountRequest(args [1]string, argsEsca
 		](
 			m,
 			mreq,
-			unpackRevealCustomerBankAccountParams,
+			unpackRevealRefundBankAccountParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.RevealCustomerBankAccount(ctx, params)
+				response, err = s.h.RevealRefundBankAccount(ctx, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.RevealCustomerBankAccount(ctx, params)
+		response, err = s.h.RevealRefundBankAccount(ctx, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -48535,7 +48539,7 @@ func (s *Server) handleRevealCustomerBankAccountRequest(args [1]string, argsEsca
 		return
 	}
 
-	if err := encodeRevealCustomerBankAccountResponse(response, w); err != nil {
+	if err := encodeRevealRefundBankAccountResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

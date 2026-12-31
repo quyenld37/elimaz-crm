@@ -1404,9 +1404,9 @@ import type {
   PutPaymentSettingsData,
   PutPaymentSettingsErrors,
   PutPaymentSettingsResponses,
-  PutRefundCustomerBankAccountData,
-  PutRefundCustomerBankAccountErrors,
-  PutRefundCustomerBankAccountResponses,
+  PutRefundBankAccountData,
+  PutRefundBankAccountErrors,
+  PutRefundBankAccountResponses,
   PutShopProfileData,
   PutShopProfileErrors,
   PutShopProfileResponses,
@@ -1575,9 +1575,9 @@ import type {
   RevealAffiliatePayoutProfileData,
   RevealAffiliatePayoutProfileErrors,
   RevealAffiliatePayoutProfileResponses,
-  RevealCustomerBankAccountData,
-  RevealCustomerBankAccountErrors,
-  RevealCustomerBankAccountResponses,
+  RevealRefundBankAccountData,
+  RevealRefundBankAccountErrors,
+  RevealRefundBankAccountResponses,
   ReviewAffiliateAttributionData,
   ReviewAffiliateAttributionErrors,
   ReviewAffiliateAttributionResponses,
@@ -4759,17 +4759,6 @@ export const putCustomerBankAccount = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Xem số tài khoản đầy đủ của khách một lần để chuyển tiền hoàn (ghi nhật ký)
- */
-export const revealCustomerBankAccount = <ThrowOnError extends boolean = false>(
-  options: Options<RevealCustomerBankAccountData, ThrowOnError>,
-): RequestResult<RevealCustomerBankAccountResponses, RevealCustomerBankAccountErrors, ThrowOnError> =>
-  (options.client ?? client).post<RevealCustomerBankAccountResponses, RevealCustomerBankAccountErrors, ThrowOnError>({
-    url: "/api/v1/customers/{id}/bank-account/reveal",
-    ...options,
-  });
-
-/**
  * Thêm địa chỉ giao cho khách; mã tỉnh, xã kiểm theo danh mục (Task M2-09)
  */
 export const addCustomerAddress = <ThrowOnError extends boolean = false>(
@@ -7080,17 +7069,15 @@ export const countRefundObligations = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Người ghi hoàn tiền lưu tài khoản nhận tiền hoàn của khách (cùng việc với putCustomerBankAccount, quyền khác)
+ * Người ghi hoàn tiền lưu tài khoản nhận tiền hoàn cho khách của một khoản hoàn đang mở
+ *
+ * Cùng việc với putCustomerBankAccount nhưng đi theo khoản hoàn: máy chủ tự lấy khách của đơn, người gọi chỉ chạm được khách của khoản hoàn mình thấy. Khoản đã đóng → 409 invalid_transition; khách đã xóa hay "Khách lẻ" → 404.
  */
-export const putRefundCustomerBankAccount = <ThrowOnError extends boolean = false>(
-  options: Options<PutRefundCustomerBankAccountData, ThrowOnError>,
-): RequestResult<PutRefundCustomerBankAccountResponses, PutRefundCustomerBankAccountErrors, ThrowOnError> =>
-  (options.client ?? client).put<
-    PutRefundCustomerBankAccountResponses,
-    PutRefundCustomerBankAccountErrors,
-    ThrowOnError
-  >({
-    url: "/api/v1/refund-obligations/customers/{id}/bank-account",
+export const putRefundBankAccount = <ThrowOnError extends boolean = false>(
+  options: Options<PutRefundBankAccountData, ThrowOnError>,
+): RequestResult<PutRefundBankAccountResponses, PutRefundBankAccountErrors, ThrowOnError> =>
+  (options.client ?? client).put<PutRefundBankAccountResponses, PutRefundBankAccountErrors, ThrowOnError>({
+    url: "/api/v1/refund-obligations/{id}/bank-account",
     ...options,
     headers: {
       "Content-Type": "application/json",
@@ -7099,9 +7086,22 @@ export const putRefundCustomerBankAccount = <ThrowOnError extends boolean = fals
   });
 
 /**
+ * Xem số tài khoản đầy đủ của khách của một khoản hoàn đang mở, để chuyển tiền (ghi nhật ký)
+ *
+ * Chỉ xem được qua khoản hoàn đang mở mà người gọi thấy; khoản đã đóng → 409 invalid_transition; khách chưa có tài khoản, đã xóa hay "Khách lẻ" → 404.
+ */
+export const revealRefundBankAccount = <ThrowOnError extends boolean = false>(
+  options: Options<RevealRefundBankAccountData, ThrowOnError>,
+): RequestResult<RevealRefundBankAccountResponses, RevealRefundBankAccountErrors, ThrowOnError> =>
+  (options.client ?? client).post<RevealRefundBankAccountResponses, RevealRefundBankAccountErrors, ThrowOnError>({
+    url: "/api/v1/refund-obligations/{id}/bank-account/reveal",
+    ...options,
+  });
+
+/**
  * Ghi một lần hoàn tiền cho khách; vượt số còn phải hoàn → 409 (Task M3-30)
  *
- * method transfer và khách của đơn đang có tài khoản nhận tiền hoàn → phiếu chi giữ ảnh chụp tài khoản đó (ngân hàng, chủ tài khoản, 4 số cuối, mã dòng tài khoản); khách đổi tài khoản sau đó thì phiếu không đổi. Không gửi method, method cash, hay khách chưa có tài khoản → ghi như trước, không có ảnh chụp.
+ * method transfer và khách của đơn đang có tài khoản nhận tiền hoàn → phiếu chi giữ ảnh chụp tài khoản đó (ngân hàng, chủ tài khoản, 4 số cuối, mã dòng tài khoản); khách đổi tài khoản sau đó thì phiếu không đổi. Không gửi method, method cash, hay khách chưa có tài khoản → ghi như trước, không có ảnh chụp. Với method transfer, bankAccountId phải đúng là tài khoản đang lưu lúc ghi (không gửi = chưa có tài khoản); khách vừa thêm hay đổi tài khoản → 409 version_conflict, không ghi gì.
  */
 export const payRefundObligation = <ThrowOnError extends boolean = false>(
   options: Options<PayRefundObligationData, ThrowOnError>,

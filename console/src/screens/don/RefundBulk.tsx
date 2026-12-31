@@ -9,10 +9,10 @@ import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { Button } from "@/components/ui/button";
-import { Money, Popup, PopupBody, PopupFooter, formatCount } from "../../shared/khung";
+import { Money, Popup, PopupBody, PopupFooter, formatCount, isConflict } from "../../shared/khung";
 import { ORDER_TOPIC } from "./orderData";
-import { PAY_METHOD, PayMethodPick, type PayMethod } from "./refund";
-import { payable, totalRemaining } from "./refundAccountRules";
+import { PayMethodPick, type PayMethod } from "./refund";
+import { TEXT_DEBT_CHANGED, payBody, payable, totalRemaining } from "./refundAccountRules";
 import { debtKey } from "./refundKeys";
 import { remaining } from "./refundRules";
 
@@ -78,7 +78,7 @@ export function BulkPayBar({
 }
 
 function BulkPayDialog({
-  rows,
+  rows: chosen,
   onPicked,
   onClose,
 }: {
@@ -87,13 +87,16 @@ function BulkPayDialog({
   onClose: () => void;
 }) {
   const qc = useQueryClient();
+  // Đang ghi thì giữ nguyên các khoản của lượt: danh sách tự đọc lại giữa chừng không làm số khoản, tổng tiền nhảy.
+  const [running, setRunning] = useState<readonly RefundObligation[] | null>(null);
+  const rows = running ?? chosen;
   const [method, setMethod] = useState<PayMethod>("Chuyển khoản");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(0);
   const [failed, setFailed] = useState<readonly Failed[]>([]);
   // Khóa của khoản đang gửi: sinh sẵn cho cả lượt lúc bấm xác nhận, useWriteAction giữ nguyên khi tự gửi lại.
   const nextKey = useRef("");
-  // Bấm lại cho khoản vừa lỗi với cùng số tiền, cùng cách trả thì giữ khóa cũ: lần trước lỡ đã ghi thì không ghi hai lần.
+  // Bấm lại cho khoản vừa lỗi với cùng số tiền, cùng cách trả, cùng tài khoản thì giữ khóa cũ: lần trước lỡ đã ghi thì không ghi hai lần.
   const keys = useRef(new Map<string, string>());
   const keyOf = (slot: string) => {
     const key = keys.current.get(slot) ?? crypto.randomUUID();
@@ -111,22 +114,27 @@ function BulkPayDialog({
   const payAll = async () => {
     const batch = rows.map((d) => ({
       d,
-      key: keyOf(`${d.id}|${method}|${String(remaining(d))}`),
-      amount: remaining(d),
+      key: keyOf(`${d.id}|${method}|${String(remaining(d))}|${d.bankAccount?.id ?? ""}`),
+      body: payBody(d, remaining(d), method),
     }));
+    setRunning(rows);
     setBusy(true);
     setDone(0);
     setFailed([]);
     const errors: Failed[] = [];
     let ok = 0;
-    for (const { d, key, amount } of batch) {
+    for (const { d, key, body } of batch) {
       nextKey.current = key;
-      const r = await write.run({ id: d.id, body: { amount, reference: method, method: PAY_METHOD[method] } });
+      const r = await write.run({ id: d.id, body });
       if (r.ok) ok++;
-      else errors.push({ id: d.id, code: d.orderCode ?? "", why: errorMessage(r.error) });
+      else {
+        const why = isConflict(r.error) ? TEXT_DEBT_CHANGED : errorMessage(r.error);
+        errors.push({ id: d.id, code: d.orderCode ?? "", why });
+      }
       setDone(ok + errors.length);
     }
     setBusy(false);
+    setRunning(null);
     setFailed(errors);
     onPicked(new Set(errors.map((x) => x.id)));
     void qc.invalidateQueries({ queryKey: debtKey() });

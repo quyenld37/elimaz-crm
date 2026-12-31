@@ -4933,25 +4933,6 @@ paths:
                 $ref: "#/components/schemas/CustomerBankAccount"
         default:
           $ref: "#/components/responses/Error"
-  /api/v1/customers/{id}/bank-account/reveal:
-    post:
-      operationId: revealCustomerBankAccount
-      summary: 'Xem số tài khoản đầy đủ của khách một lần để chuyển tiền hoàn (ghi nhật ký)'
-      x-permission: cash.refunds.record
-      x-idempotency: no-replay
-      x-idempotency-reason: "Trả số tài khoản đầy đủ một lần, không lưu thân"
-      parameters:
-        - $ref: "#/components/parameters/CustomerID"
-        - $ref: "#/components/parameters/IdempotencyKey"
-      responses:
-        "200":
-          description: Tài khoản kèm số đầy đủ
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CustomerBankAccountFull"
-        default:
-          $ref: "#/components/responses/Error"
   /api/v1/customers/{id}/addresses:
     post:
       operationId: addCustomerAddress
@@ -8725,13 +8706,16 @@ paths:
                 $ref: "#/components/schemas/RefundObligationCounts"
         default:
           $ref: "#/components/responses/Error"
-  /api/v1/refund-obligations/customers/{id}/bank-account:
+  /api/v1/refund-obligations/{id}/bank-account:
     put:
-      operationId: putRefundCustomerBankAccount
-      summary: 'Người ghi hoàn tiền lưu tài khoản nhận tiền hoàn của khách (cùng việc với putCustomerBankAccount, quyền khác)'
+      operationId: putRefundBankAccount
+      summary: 'Người ghi hoàn tiền lưu tài khoản nhận tiền hoàn cho khách của một khoản hoàn đang mở'
+      description: >-
+        Cùng việc với putCustomerBankAccount nhưng đi theo khoản hoàn: máy chủ tự lấy khách của đơn, người gọi chỉ chạm
+        được khách của khoản hoàn mình thấy. Khoản đã đóng → 409 invalid_transition; khách đã xóa hay "Khách lẻ" → 404.
       x-permission: cash.refunds.record
       parameters:
-        - $ref: "#/components/parameters/CustomerID"
+        - $ref: "#/components/parameters/RefundObligationID"
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
@@ -8748,6 +8732,28 @@ paths:
                 $ref: "#/components/schemas/CustomerBankAccount"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/refund-obligations/{id}/bank-account/reveal:
+    post:
+      operationId: revealRefundBankAccount
+      summary: 'Xem số tài khoản đầy đủ của khách của một khoản hoàn đang mở, để chuyển tiền (ghi nhật ký)'
+      description: >-
+        Chỉ xem được qua khoản hoàn đang mở mà người gọi thấy; khoản đã đóng → 409 invalid_transition; khách chưa có tài
+        khoản, đã xóa hay "Khách lẻ" → 404.
+      x-permission: cash.refunds.record
+      x-idempotency: no-replay
+      x-idempotency-reason: "Trả số tài khoản đầy đủ một lần, không lưu thân"
+      parameters:
+        - $ref: "#/components/parameters/RefundObligationID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Tài khoản kèm số đầy đủ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerBankAccountFull"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/refund-obligations/{id}/payments:
     post:
       operationId: payRefundObligation
@@ -8755,7 +8761,9 @@ paths:
       description: >-
         method transfer và khách của đơn đang có tài khoản nhận tiền hoàn → phiếu chi giữ ảnh chụp tài khoản đó (ngân hàng,
         chủ tài khoản, 4 số cuối, mã dòng tài khoản); khách đổi tài khoản sau đó thì phiếu không đổi. Không gửi method, method
-        cash, hay khách chưa có tài khoản → ghi như trước, không có ảnh chụp.
+        cash, hay khách chưa có tài khoản → ghi như trước, không có ảnh chụp. Với method transfer, bankAccountId phải đúng
+        là tài khoản đang lưu lúc ghi (không gửi = chưa có tài khoản); khách vừa thêm hay đổi tài khoản → 409
+        version_conflict, không ghi gì.
       x-permission: cash.refunds.record
       parameters:
         - $ref: "#/components/parameters/RefundObligationID"
@@ -28913,14 +28921,18 @@ components:
         customerId:
           type: string
           format: uuid
-          description: Hồ sơ gốc của khách của đơn, dùng để lưu và xem tài khoản nhận tiền hoàn. Chỉ có ở danh sách, khi hồ sơ còn lưu được tài khoản (chưa xóa, không phải "Khách lẻ")
+          description: Hồ sơ gốc của khách của đơn, dùng để lưu tài khoản nhận tiền hoàn qua putCustomerBankAccount. Chỉ có ở danh sách, khi hồ sơ còn lưu được tài khoản (chưa xóa, không phải "Khách lẻ")
         bankAccount:
           $ref: "#/components/schemas/CustomerBankAccount"
     CustomerBankAccount:
       description: Tài khoản nhận tiền hoàn của khách, dạng che (không có số đầy đủ)
       type: object
-      required: [bankBin, bankName, bankLast4, accountHolder, savedAt]
+      required: [id, bankBin, bankName, bankLast4, accountHolder, savedAt]
       properties:
+        id:
+          type: string
+          format: uuid
+          description: Mã bản tài khoản đang dùng; sửa tài khoản là ra mã mới. Gửi lại ở payRefundObligation (bankAccountId)
         bankBin:
           type: string
         bankName:
@@ -28934,8 +28946,11 @@ components:
           format: date-time
     CustomerBankAccountFull:
       type: object
-      required: [bankBin, bankName, bankLast4, accountHolder, savedAt, bankAccount]
+      required: [id, bankBin, bankName, bankLast4, accountHolder, savedAt, bankAccount]
       properties:
+        id:
+          type: string
+          format: uuid
         bankBin:
           type: string
         bankName:
@@ -28993,6 +29008,12 @@ components:
           type: string
           enum: [transfer, cash]
           description: Cách trả; transfer thì phiếu chi giữ ảnh chụp tài khoản nhận tiền hoàn đang lưu của khách (nếu có)
+        bankAccountId:
+          type: string
+          format: uuid
+          description: >-
+            Chỉ dùng khi method là transfer: mã bản tài khoản người ghi đã xem (bankAccount.id của khoản hoàn); không gửi
+            nghĩa là đã thấy "chưa có tài khoản". Khác tài khoản đang lưu của khách lúc ghi → 409 version_conflict
     WaiveRefundObligationRequest:
       type: object
       additionalProperties: false

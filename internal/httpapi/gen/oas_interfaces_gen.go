@@ -1857,8 +1857,8 @@ type PutPaymentSettingsRes interface {
 	putPaymentSettingsRes()
 }
 
-type PutRefundCustomerBankAccountRes interface {
-	putRefundCustomerBankAccountRes()
+type PutRefundBankAccountRes interface {
+	putRefundBankAccountRes()
 }
 
 type PutShopProfileRes interface {
@@ -2085,8 +2085,8 @@ type RevealAffiliatePayoutProfileRes interface {
 	revealAffiliatePayoutProfileRes()
 }
 
-type RevealCustomerBankAccountRes interface {
-	revealCustomerBankAccountRes()
+type RevealRefundBankAccountRes interface {
+	revealRefundBankAccountRes()
 }
 
 type ReviewAffiliateAttributionRes interface {

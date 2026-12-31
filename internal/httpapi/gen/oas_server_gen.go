@@ -3129,7 +3129,10 @@ type Handler interface {
 	// Method transfer và khách của đơn đang có tài khoản nhận tiền hoàn → phiếu chi
 	// giữ ảnh chụp tài khoản đó (ngân hàng, chủ tài khoản, 4 số cuối, mã dòng tài
 	// khoản); khách đổi tài khoản sau đó thì phiếu không đổi. Không gửi method,
-	// method cash, hay khách chưa có tài khoản → ghi như trước, không có ảnh chụp.
+	// method cash, hay khách chưa có tài khoản → ghi như trước, không có ảnh chụp. Với
+	// method transfer, bankAccountId phải đúng là tài khoản đang lưu lúc ghi (không gửi =
+	// chưa có tài khoản); khách vừa thêm hay đổi tài khoản → 409 version_conflict, không
+	// ghi gì.
 	//
 	// POST /api/v1/refund-obligations/{id}/payments
 	PayRefundObligation(ctx context.Context, req *PayRefundObligationRequest, params PayRefundObligationParams) (PayRefundObligationRes, error)
@@ -3339,13 +3342,14 @@ type Handler interface {
 	//
 	// PUT /api/v1/settings/payment
 	PutPaymentSettings(ctx context.Context, req *PutPaymentSettingsRequest, params PutPaymentSettingsParams) (PutPaymentSettingsRes, error)
-	// PutRefundCustomerBankAccount implements putRefundCustomerBankAccount operation.
+	// PutRefundBankAccount implements putRefundBankAccount operation.
 	//
-	// Người ghi hoàn tiền lưu tài khoản nhận tiền hoàn của khách (cùng việc với
-	// putCustomerBankAccount, quyền khác).
+	// Cùng việc với putCustomerBankAccount nhưng đi theo khoản hoàn: máy chủ tự lấy
+	// khách của đơn, người gọi chỉ chạm được khách của khoản hoàn mình thấy.
+	// Khoản đã đóng → 409 invalid_transition; khách đã xóa hay "Khách lẻ" → 404.
 	//
-	// PUT /api/v1/refund-obligations/customers/{id}/bank-account
-	PutRefundCustomerBankAccount(ctx context.Context, req *CustomerBankAccountInput, params PutRefundCustomerBankAccountParams) (PutRefundCustomerBankAccountRes, error)
+	// PUT /api/v1/refund-obligations/{id}/bank-account
+	PutRefundBankAccount(ctx context.Context, req *CustomerBankAccountInput, params PutRefundBankAccountParams) (PutRefundBankAccountRes, error)
 	// PutShopProfile implements putShopProfile operation.
 	//
 	// Tên rỗng hoặc toàn khoảng trắng, mã số thuế sai dạng → 422 setting_out_of_range;
@@ -3798,13 +3802,13 @@ type Handler interface {
 	//
 	// POST /api/v1/affiliates/{id}/payout-profile/reveal
 	RevealAffiliatePayoutProfile(ctx context.Context, params RevealAffiliatePayoutProfileParams) (RevealAffiliatePayoutProfileRes, error)
-	// RevealCustomerBankAccount implements revealCustomerBankAccount operation.
+	// RevealRefundBankAccount implements revealRefundBankAccount operation.
 	//
-	// Xem số tài khoản đầy đủ của khách một lần để chuyển tiền hoàn (ghi nhật
-	// ký).
+	// Chỉ xem được qua khoản hoàn đang mở mà người gọi thấy; khoản đã đóng →
+	// 409 invalid_transition; khách chưa có tài khoản, đã xóa hay "Khách lẻ" → 404.
 	//
-	// POST /api/v1/customers/{id}/bank-account/reveal
-	RevealCustomerBankAccount(ctx context.Context, params RevealCustomerBankAccountParams) (RevealCustomerBankAccountRes, error)
+	// POST /api/v1/refund-obligations/{id}/bank-account/reveal
+	RevealRefundBankAccount(ctx context.Context, params RevealRefundBankAccountParams) (RevealRefundBankAccountRes, error)
 	// ReviewAffiliateAttribution implements reviewAffiliateAttribution operation.
 	//
 	// Cho tính cần affiliate.attribution.release; không tính cần affiliate.attribution.manage.

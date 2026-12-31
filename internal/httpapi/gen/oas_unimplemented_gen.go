@@ -4445,7 +4445,10 @@ func (UnimplementedHandler) PageBackToReadOnly(ctx context.Context, req *PageBac
 // Method transfer và khách của đơn đang có tài khoản nhận tiền hoàn → phiếu chi
 // giữ ảnh chụp tài khoản đó (ngân hàng, chủ tài khoản, 4 số cuối, mã dòng tài
 // khoản); khách đổi tài khoản sau đó thì phiếu không đổi. Không gửi method,
-// method cash, hay khách chưa có tài khoản → ghi như trước, không có ảnh chụp.
+// method cash, hay khách chưa có tài khoản → ghi như trước, không có ảnh chụp. Với
+// method transfer, bankAccountId phải đúng là tài khoản đang lưu lúc ghi (không gửi =
+// chưa có tài khoản); khách vừa thêm hay đổi tài khoản → 409 version_conflict, không
+// ghi gì.
 //
 // POST /api/v1/refund-obligations/{id}/payments
 func (UnimplementedHandler) PayRefundObligation(ctx context.Context, req *PayRefundObligationRequest, params PayRefundObligationParams) (r PayRefundObligationRes, _ error) {
@@ -4739,13 +4742,14 @@ func (UnimplementedHandler) PutPaymentSettings(ctx context.Context, req *PutPaym
 	return r, ht.ErrNotImplemented
 }
 
-// PutRefundCustomerBankAccount implements putRefundCustomerBankAccount operation.
+// PutRefundBankAccount implements putRefundBankAccount operation.
 //
-// Người ghi hoàn tiền lưu tài khoản nhận tiền hoàn của khách (cùng việc với
-// putCustomerBankAccount, quyền khác).
+// Cùng việc với putCustomerBankAccount nhưng đi theo khoản hoàn: máy chủ tự lấy
+// khách của đơn, người gọi chỉ chạm được khách của khoản hoàn mình thấy.
+// Khoản đã đóng → 409 invalid_transition; khách đã xóa hay "Khách lẻ" → 404.
 //
-// PUT /api/v1/refund-obligations/customers/{id}/bank-account
-func (UnimplementedHandler) PutRefundCustomerBankAccount(ctx context.Context, req *CustomerBankAccountInput, params PutRefundCustomerBankAccountParams) (r PutRefundCustomerBankAccountRes, _ error) {
+// PUT /api/v1/refund-obligations/{id}/bank-account
+func (UnimplementedHandler) PutRefundBankAccount(ctx context.Context, req *CustomerBankAccountInput, params PutRefundBankAccountParams) (r PutRefundBankAccountRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -5369,13 +5373,13 @@ func (UnimplementedHandler) RevealAffiliatePayoutProfile(ctx context.Context, pa
 	return r, ht.ErrNotImplemented
 }
 
-// RevealCustomerBankAccount implements revealCustomerBankAccount operation.
+// RevealRefundBankAccount implements revealRefundBankAccount operation.
 //
-// Xem số tài khoản đầy đủ của khách một lần để chuyển tiền hoàn (ghi nhật
-// ký).
+// Chỉ xem được qua khoản hoàn đang mở mà người gọi thấy; khoản đã đóng →
+// 409 invalid_transition; khách chưa có tài khoản, đã xóa hay "Khách lẻ" → 404.
 //
-// POST /api/v1/customers/{id}/bank-account/reveal
-func (UnimplementedHandler) RevealCustomerBankAccount(ctx context.Context, params RevealCustomerBankAccountParams) (r RevealCustomerBankAccountRes, _ error) {
+// POST /api/v1/refund-obligations/{id}/bank-account/reveal
+func (UnimplementedHandler) RevealRefundBankAccount(ctx context.Context, params RevealRefundBankAccountParams) (r RevealRefundBankAccountRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

@@ -18159,7 +18159,7 @@ func encodePutPaymentSettingsResponse(response PutPaymentSettingsRes, w http.Res
 	}
 }
 
-func encodePutRefundCustomerBankAccountResponse(response PutRefundCustomerBankAccountRes, w http.ResponseWriter) error {
+func encodePutRefundBankAccountResponse(response PutRefundBankAccountRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *CustomerBankAccount:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -20375,7 +20375,7 @@ func encodeRevealAffiliatePayoutProfileResponse(response RevealAffiliatePayoutPr
 	}
 }
 
-func encodeRevealCustomerBankAccountResponse(response RevealCustomerBankAccountRes, w http.ResponseWriter) error {
+func encodeRevealRefundBankAccountResponse(response RevealRefundBankAccountRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *CustomerBankAccountFull:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")

@@ -164,7 +164,7 @@ WHERE (SELECT so.seller_id FROM ord.orders_v so WHERE so.id = r.order_id) = @sel
 
 -- name: RefundObligationCustomer :one
 -- Khách của đơn của nghĩa vụ (không khóa): bên gọi khóa khách (nhóm 5) trước khi chi (đơn nhóm 7, nghĩa vụ nhóm 9).
-SELECT o.customer_id
+SELECT o.customer_id, r.status
 FROM cash.refund_obligations r
 JOIN ord.orders_v o ON o.id = r.order_id
 WHERE r.id = @id;

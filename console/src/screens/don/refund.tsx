@@ -8,11 +8,6 @@ import { Lock } from "lucide-react";
 
 export type PayMethod = "Tiền mặt" | "Chuyển khoản";
 const METHODS: readonly PayMethod[] = ["Tiền mặt", "Chuyển khoản"];
-/** Cách trả gửi máy chủ: transfer thì phiếu chi giữ tài khoản nhận hoàn đang lưu của khách. */
-export const PAY_METHOD: Record<PayMethod, NonNullable<PayRefundObligationRequest["method"]>> = {
-  "Tiền mặt": "cash",
-  "Chuyển khoản": "transfer",
-};
 
 /** Trả khoản phải hoàn của phiếu; null: xong (hoặc không còn gì phải trả), chữ: câu lỗi. */
 export function usePayRefund() {

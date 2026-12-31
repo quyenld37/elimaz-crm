@@ -27,15 +27,16 @@ import {
   PopupError,
   PopupFooter,
   Section,
+  isConflict,
   moneyInput,
   parseMoney,
   usePerms,
 } from "../../shared/khung";
 import { failToast } from "./orderActions";
 import { ORDER_TOPIC, reloadOrder } from "./orderData";
-import { PAY_METHOD, PayMethodPick, type PayMethod } from "./refund";
+import { PayMethodPick, type PayMethod } from "./refund";
 import { AccountLine } from "./RefundAccount";
-import { accountLabel } from "./refundAccountRules";
+import { TEXT_DEBT_CHANGED, accountLabel, payBody } from "./refundAccountRules";
 import { DEBT_REFRESH, debtKey } from "./refundKeys";
 import { DEBT_REASON, payProblem, remaining } from "./refundRules";
 
@@ -214,10 +215,11 @@ function PayDebt({ d, onClose }: { d: RefundObligation; onClose: () => void }) {
         disabled={problem !== undefined}
         onCancel={onClose}
         onConfirm={() =>
-          void write.run({ amount, reference: method, method: PAY_METHOD[method] }).then((r) => {
+          void write.run(payBody(d, amount, method)).then((r) => {
             reload(qc, d.orderId);
             if (!r.ok) {
-              failToast("Chưa ghi được khoản hoàn", r.error);
+              if (isConflict(r.error)) toast.error(TEXT_DEBT_CHANGED);
+              else failToast("Chưa ghi được khoản hoàn", r.error);
               return;
             }
             toast.success(`Đã ghi trả tiền cho khách, đơn ${d.orderCode ?? ""}`);
