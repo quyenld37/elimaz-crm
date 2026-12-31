@@ -45,8 +45,13 @@ const segments = (text: string) =>
     .map((s) => s.trim())
     .filter((s) => s !== "");
 
-const PHONE_TEXT =
-  /(?:(?<!\p{L})(?:số điện thoại|điện thoại|sđt|sdt|đt|dt)[ .:]*)?(?<!\d)(?:\+?84|0)[ .-]?[35789](?:[ .-]?\d){8}(?!\d)/giu;
+/** Lời báo ngay trước số: "sđt em", "số đt của mình là:", "gọi em số". Chỉ bỏ khi liền sau là SĐT. */
+const PHONE_LABEL = String.raw`(?:số điện thoại|điện thoại|so dien thoai|dien thoai|số đt|so dt|sđt|sdt|đt|dt|liên hệ|lien he|lh|gọi|goi)`;
+const PHONE_OWNER = String.raw`(?:của|cua|em|e|mình|minh|mk|chị|chi|anh|số|so|là|la)`;
+const PHONE_TEXT = new RegExp(
+  String.raw`(?:(?<!\p{L})${PHONE_LABEL}(?:[ .:]+${PHONE_OWNER}(?!\p{L})){0,4}[ .:]*)?(?<!\d)(?:\+?84|0)[ .-]?[35789](?:[ .-]?\d){8}(?!\d)`,
+  "giu",
+);
 const localPhone = (s: string) => s.replace(/\D/gu, "").replace(/^84/u, "0");
 /** Khách hay ghi SĐT chung tin với địa chỉ: tách ra để số không nằm trong dòng số nhà, đường. */
 function splitPhone(text: string): { text: string; phone?: string; manyPhones?: true } {
