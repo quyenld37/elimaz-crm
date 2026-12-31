@@ -257,6 +257,32 @@ func TestHealth_RecoveryPull_CutMidway(t *testing.T) {
 	}
 }
 
+// Một đoạn tải bù lỗi giữa chừng (một dòng ghi được, một dòng database từ chối): khoản đã ghi vẫn có audit với đúng số, mốc
+// giữ nguyên để kỳ sau tải lại, có cảnh báo.
+func TestHealth_RecoveryPull_PartialChunk(t *testing.T) {
+	t.Parallel()
+	e := newAttemptEnv(t)
+	id := e.latestAccount()
+	start := e.now.Add(-2 * time.Hour)
+	e.staff.ExecSQL(t, e.tenant, `UPDATE cash.payment_provider_accounts SET last_check_result = 'ok', pull_pending_since = $1`, start)
+	good, bad := apiTxn(e.transfer("1", "khong co ma", 50000)), apiTxn(e.transfer("2", "khong co ma", 70000))
+	bad.BankRef = "FT\x00" // PostgreSQL không nhận byte 0 trong text: dòng này luôn ghi lỗi
+	e.bank.set(nil, good, bad)
+	run := e.nextRun()
+	audits := e.audits.of(id)
+	if !run.PullPending || run.Pulled != 1 || e.txnCount() != 1 || len(audits) != 1 || audits[0].After["added"] != 1 ||
+		audits[0].After["failed"] != true || e.pullMark() == nil || !e.pullMark().Equal(start) {
+		t.Fatalf("đoạn lỗi giữa chừng: %+v, audit %+v, mốc %v", run, audits, e.pullMark())
+	}
+	if len(e.alertsWith("payment-catchup-failed:")) != 1 {
+		t.Errorf("tải bù lỗi phải có cảnh báo: %v", e.alerts.sent)
+	}
+	// Kỳ sau: dòng đã ghi là bỏ qua, không thêm audit (không ghi thêm tiền), mốc vẫn giữ vì dòng kia còn lỗi.
+	if run := e.nextRun(); run.Pulled != 0 || !run.PullPending || len(e.audits.of(id)) != 1 || e.txnCount() != 1 {
+		t.Errorf("kỳ sau: %+v, %d audit", run, len(e.audits.of(id)))
+	}
+}
+
 // Nút Kiểm tra kết nối có hiệu lực ngay cả hai chiều: bấm gặp lỗi (dù chỉ là chưa gọi được) thì dựng băng ngay, bấm đạt thì
 // băng mất ngay; kỳ tự kiểm kế tải bù khoảng đã mất. Sửa khóa lúc đang mất: băng hạ như trước nay, mốc tải bù được giữ.
 func TestHealth_ManualCheckBothWays(t *testing.T) {

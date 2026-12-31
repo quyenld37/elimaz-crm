@@ -267,7 +267,7 @@ func (s *Service) notify(ctx context.Context, key, severity, text string) {
 
 // catchUp tải bù giao dịch từ mốc since trừ pollLead tới giờ qua PullBank, từng đoạn pullChunk; xong đoạn nào thì trong một
 // transaction dời mốc của tài khoản id tới cuối đoạn đó (xong hết thì bỏ mốc) và ghi một dòng audit AuditBankAutoPull, nên lần
-// sau chỉ tải phần còn lại. Khoảng dài hơn MaxPullDays bị cắt còn MaxPullDays gần nhất (như nút Tải giao dịch). done false: một
+// sau chỉ tải phần còn lại. Đoạn lỗi mà đã ghi được vài giao dịch: vẫn ghi audit, mốc giữ nguyên. Khoảng dài hơn MaxPullDays bị cắt còn MaxPullDays gần nhất (như nút Tải giao dịch). done false: một
 // đoạn lỗi hay lệnh hết giờ, mốc còn đó cho kỳ sau. Lỗi trả về là lỗi ghi database.
 func (s *Service) catchUp(ctx context.Context, tenantID, id uuid.UUID, since time.Time) (added int, done bool, err error) {
 	now := s.d.Now().UTC()
@@ -282,27 +282,50 @@ func (s *Service) catchUp(ctx context.Context, tenantID, id uuid.UUID, since tim
 		}
 		res, pullErr := s.PullBank(ctx, tenantID, from, to)
 		added += res.Added
-		if pullErr != nil { // đoạn lỗi: mốc giữ nguyên, kỳ sau tải lại; bên gọi báo qua kết quả kỳ và cảnh báo
-			return added, false, nil
+		// Đoạn lỗi: mốc giữ nguyên, kỳ sau tải lại (bên gọi báo qua kết quả kỳ và cảnh báo); phần đã ghi tiền vẫn có audit.
+		failed := pullErr != nil
+		if !failed || res.Added > 0 {
+			if err := s.chunkPulled(ctx, tenantID, id, since, from, to, pullMove(failed, done), res); err != nil {
+				return added, false, err
+			}
 		}
-		if err := s.chunkPulled(ctx, tenantID, id, since, from, to, done, res); err != nil {
-			return added, false, err
+		if failed {
+			return added, false, nil
 		}
 		from, since = to, to
 	}
 	return added, done, nil
 }
 
-// chunkPulled ghi một đoạn tải bù [from, to] đã xong: dời mốc since của tài khoản id tới to (last: bỏ mốc) và ghi audit, cùng
-// một transaction. Tiền của đoạn đã vào sổ, nên lệnh vừa hết giờ vẫn ghi cho xong (context tách khỏi hạn của lệnh, hạn riêng).
-func (s *Service) chunkPulled(ctx context.Context, tenantID, id uuid.UUID, since, from, to time.Time, last bool, res SyncResult) error {
+// Cách dời mốc sau một đoạn tải bù.
+const (
+	pullKeep  = iota // đoạn lỗi giữa chừng: giữ mốc, chỉ ghi audit phần đã ghi tiền
+	pullNext         // đoạn xong, còn đoạn sau: mốc tới cuối đoạn
+	pullClear        // đoạn cuối xong: bỏ mốc
+)
+
+func pullMove(failed, last bool) int {
+	switch {
+	case failed:
+		return pullKeep
+	case last:
+		return pullClear
+	}
+	return pullNext
+}
+
+// chunkPulled ghi kết quả một đoạn tải bù [from, to]: dời mốc since của tài khoản id theo move và ghi audit, cùng một
+// transaction. Tiền của đoạn đã vào sổ, nên lệnh vừa hết giờ vẫn ghi cho xong (context tách khỏi hạn của lệnh, hạn riêng).
+func (s *Service) chunkPulled(ctx context.Context, tenantID, id uuid.UUID, since, from, to time.Time, move int, res SyncResult) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), detachedWriteTimeout)
 	defer cancel()
 	err := tenancy.WithTenant(ctx, s.d.DB, tenantID, func(tx pgx.Tx) error {
-		if err := store.New(tx).SetProviderPull(ctx, store.SetProviderPullParams{
-			Next: pgtype.Timestamptz{Time: to, Valid: !last}, ID: id, Since: since,
-		}); err != nil {
-			return fmt.Errorf("dời mốc tải bù giao dịch: %w", err)
+		if move != pullKeep {
+			if err := store.New(tx).SetProviderPull(ctx, store.SetProviderPullParams{
+				Next: pgtype.Timestamptz{Time: to, Valid: move == pullNext}, ID: id, Since: since,
+			}); err != nil {
+				return fmt.Errorf("dời mốc tải bù giao dịch: %w", err)
+			}
 		}
 		if s.d.Audit == nil {
 			return nil
@@ -310,7 +333,7 @@ func (s *Service) chunkPulled(ctx context.Context, tenantID, id uuid.UUID, since
 		return s.d.Audit(ctx, tx, AuditRecord{
 			TenantID: tenantID, EntityID: id, Action: AuditBankAutoPull, EntityType: auditEntityBankTxns,
 			After: map[string]any{
-				"added": res.Added, "skipped": res.Skipped, "done": last,
+				"added": res.Added, "skipped": res.Skipped, "done": move == pullClear, "failed": move == pullKeep,
 				"from": from.Format(time.RFC3339), "to": to.Format(time.RFC3339),
 			},
 		})
