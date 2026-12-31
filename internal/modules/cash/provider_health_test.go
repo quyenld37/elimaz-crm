@@ -252,11 +252,8 @@ func TestHealth_ManualCheckBothWays(t *testing.T) {
 	e.nextRun()
 	t1 := e.now
 	e.wantAlerts("khóa sai", 1, 0)
+	version := e.count("SELECT version FROM cash.payment_provider_accounts WHERE id = $1", id)
 	e.must(func(ctx context.Context, tx pgx.Tx) error {
-		var version int64
-		if err := tx.QueryRow(ctx, "SELECT version FROM cash.payment_provider_accounts WHERE id = $1", id).Scan(&version); err != nil {
-			return err //nolint:wrapcheck // test
-		}
 		_, err := e.svc.PutProviderKeys(ctx, tx, id, version, cash.ProviderKeys{API: "khoa-api-moi"})
 		return err //nolint:wrapcheck // test
 	})

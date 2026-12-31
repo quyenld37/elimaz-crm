@@ -41,7 +41,15 @@ func TestHealthAfter(t *testing.T) {
 	if h.lostSince.Valid || h.pullFrom != ts(at(0)) {
 		t.Errorf("mốc tải bù cũ hơn bị mất: %+v", h)
 	}
+}
 
+// Câu trả lời hỏng rõ của nhà cung cấp và lần bấm kiểm của người dùng có hiệu lực ngay, không chờ đủ 3 lần.
+func TestHealthAfter_AtOnce(t *testing.T) {
+	t.Parallel()
+	t0 := time.Date(2026, 12, 31, 3, 0, 0, 0, time.UTC)
+	at := func(min int) time.Time { return t0.Add(time.Duration(min) * time.Minute) }
+	ts := func(x time.Time) pgtype.Timestamptz { return pgtype.Timestamptz{Time: x, Valid: true} }
+	down := ProviderSePay + checkUnavailable
 	for _, code := range []string{ProviderSePay + checkCredentials, ProviderSePay + checkAccountMissing, ProviderSePay + checkBankInactive} {
 		if got := (health{}).after(code, at(0), false); got.lostSince != ts(at(0)) {
 			t.Errorf("%s phải mất ngay: %+v", code, got)

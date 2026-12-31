@@ -117,26 +117,9 @@ func (s *Service) CheckProviders(ctx context.Context, tenantID uuid.UUID) (Healt
 	if len(s.d.Providers) == 0 {
 		return run, nil
 	}
-	srcs, err := s.bankSources(ctx, tenantID)
-	if err != nil {
+	var err error
+	if run.Checked, err = s.pingSources(ctx, tenantID); err != nil {
 		return run, err
-	}
-	for _, src := range srcs {
-		if !src.active || s.d.Now().Sub(src.checkedAt) < healthMinGap {
-			continue
-		}
-		ping, cancel := context.WithTimeout(ctx, healthPingTimeout)
-		code := s.pingCode(ping, src)
-		cancel()
-		if err := ctx.Err(); err != nil { // lệnh bị dừng (worker tắt, hết hạn) không phải là nhà cung cấp lỗi
-			return run, fmt.Errorf("kiểm kết nối nhà cung cấp: %w", err)
-		}
-		if err := tenancy.WithTenant(ctx, s.d.DB, tenantID, func(tx pgx.Tx) error {
-			return s.recordCheck(ctx, tx, src.id, src.version, code, false)
-		}); err != nil {
-			return run, err //nolint:wrapcheck // recordCheck đã bọc
-		}
-		run.Checked++
 	}
 	var rows []store.ProviderHealthRowsRow
 	if err := tenancy.WithTenant(ctx, s.d.DB, tenantID, func(tx pgx.Tx) (err error) {
@@ -148,31 +131,71 @@ func (s *Service) CheckProviders(ctx context.Context, tenantID uuid.UUID) (Healt
 		return run, err //nolint:wrapcheck // đã bọc ở trên
 	}
 	for _, r := range rows {
-		if r.LostSince.Valid {
-			run.Lost++
-		}
-		sent, err := s.alertHealth(ctx, tenantID, r)
-		if err != nil {
+		if err := s.settleHealth(ctx, tenantID, r, &run); err != nil {
 			return run, err
-		}
-		run.AlertFailed = run.AlertFailed || !sent
-		if !r.PullPendingSince.Valid || r.LostSince.Valid || r.LastCheckResult.String != checkOK {
-			run.PullPending = run.PullPending || r.PullPendingSince.Valid
-			continue
-		}
-		added, done, err := s.catchUp(ctx, tenantID, r.ID, r.PullPendingSince.Time)
-		if err != nil {
-			return run, err
-		}
-		run.Pulled += added
-		if !done {
-			run.PullPending = true
-			s.notify(ctx, "payment-catchup-failed:"+tenantID.String(), alertSeverityUsual,
-				"Đã nối lại với nhà cung cấp thanh toán nhưng tải bù giao dịch chưa xong; hệ thống tự thử lại mỗi 2 phút. "+
-					"Còn báo thì vào Xác nhận thanh toán bấm Tải giao dịch cho khoảng ngày mất kết nối.")
 		}
 	}
 	return run, nil
+}
+
+// pingSources gọi Ping cho từng tài khoản đang dùng có khóa API của tenantID (bỏ tài khoản vừa kiểm trong healthMinGap) và ghi
+// kết quả; trả số tài khoản đã kiểm. Mỗi tài khoản một lời gọi, hạn healthPingTimeout, ngoài transaction.
+func (s *Service) pingSources(ctx context.Context, tenantID uuid.UUID) (int, error) {
+	srcs, err := s.bankSources(ctx, tenantID)
+	if err != nil {
+		return 0, err
+	}
+	checked := 0
+	for _, src := range srcs {
+		if !src.active || s.d.Now().Sub(src.checkedAt) < healthMinGap {
+			continue
+		}
+		ping, cancel := context.WithTimeout(ctx, healthPingTimeout)
+		code := s.pingCode(ping, src)
+		cancel()
+		if err := ctx.Err(); err != nil { // lệnh bị dừng (worker tắt, hết hạn) không phải là nhà cung cấp lỗi
+			return checked, fmt.Errorf("kiểm kết nối nhà cung cấp: %w", err)
+		}
+		if err := tenancy.WithTenant(ctx, s.d.DB, tenantID, func(tx pgx.Tx) error {
+			return s.recordCheck(ctx, tx, src.id, src.version, code, false)
+		}); err != nil {
+			return checked, err //nolint:wrapcheck // recordCheck đã bọc
+		}
+		checked++
+	}
+	return checked, nil
+}
+
+// settleHealth làm việc còn nợ của tài khoản r sau khi kiểm: gửi cảnh báo, và tải bù khi tài khoản đang nối (lần kiểm gần nhất
+// đạt) mà còn mốc; cộng kết quả vào run. Lỗi trả về là lỗi ghi database.
+func (s *Service) settleHealth(ctx context.Context, tenantID uuid.UUID, r store.ProviderHealthRowsRow, run *HealthRun) error {
+	if r.LostSince.Valid {
+		run.Lost++
+	}
+	sent, err := s.alertHealth(ctx, tenantID, r)
+	if err != nil {
+		return err
+	}
+	run.AlertFailed = run.AlertFailed || !sent
+	if !r.PullPendingSince.Valid {
+		return nil
+	}
+	if r.LostSince.Valid || r.LastCheckResult.String != checkOK {
+		run.PullPending = true
+		return nil
+	}
+	added, done, err := s.catchUp(ctx, tenantID, r.ID, r.PullPendingSince.Time)
+	if err != nil {
+		return err
+	}
+	run.Pulled += added
+	if !done {
+		run.PullPending = true
+		s.notify(ctx, "payment-catchup-failed:"+tenantID.String(), alertSeverityUsual,
+			"Đã nối lại với nhà cung cấp thanh toán nhưng tải bù giao dịch chưa xong; hệ thống tự thử lại mỗi 2 phút. "+
+				"Còn báo thì vào Xác nhận thanh toán bấm Tải giao dịch cho khoảng ngày mất kết nối.")
+	}
+	return nil
 }
 
 // alertHealth gửi cảnh báo còn nợ của tài khoản r: tin mất kết nối khi đợt mất này chưa báo, tin nối lại khi đợt đã báo nay hết
@@ -200,8 +223,8 @@ func (s *Service) alertHealth(ctx context.Context, tenantID uuid.UUID, r store.P
 	if s.d.Alerter == nil { // tiến trình không nối cảnh báo: không có gì để gửi lại
 		return true, nil
 	}
-	if s.d.Alerter.Notify(ctx, key, severity, text) != nil {
-		return false, nil //nolint:nilerr // gửi lỗi: mốc chưa ghi, kỳ sau gửi lại; kết quả lệnh ghi alertFailed
+	if s.d.Alerter.Notify(ctx, key, severity, text) != nil { // gửi lỗi: mốc chưa ghi, kỳ sau gửi lại; kết quả kỳ ghi alertFailed
+		return false, nil
 	}
 	err := tenancy.WithTenant(ctx, s.d.DB, tenantID, func(tx pgx.Tx) error {
 		return store.New(tx).SetProviderAlerted(ctx, store.SetProviderAlertedParams{Since: r.LostSince, ID: r.ID})
