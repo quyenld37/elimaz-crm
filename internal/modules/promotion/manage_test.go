@@ -16,13 +16,14 @@ import (
 
 func (e *env) actor() promotion.Actor { return promotion.Actor{TenantID: e.tenant, UserID: e.user} }
 
-// sale10 là mã KM01: 10%, trần 50.000, 01/12–31/12/2026 (hết hạn lúc 00:00 01/01/2027 giờ Việt Nam), 2 lượt.
+// sale10 là mã KM01: 10%, trần 50.000, từ 01/12/2026, 2 lượt. Hạn đặt thật xa (00:00 01/01/2099 giờ Việt Nam): vài test đếm
+// "hết hạn" theo giờ thật, hạn 01/01/2027 cũ làm chúng đỏ từ ngày đó.
 func sale10(code string) promotion.CouponInput {
 	vn := time.FixedZone("ICT", 7*3600)
 	return promotion.CouponInput{
 		Code: code, Name: "Giảm 10% tháng 12", DiscountKind: promotion.KindPercent, Value: 1000,
 		MaxDiscount: ptr(int64(50000)), MaxUses: ptr(int32(2)), ReleaseOnCancel: true,
-		ValidFrom: time.Date(2026, 12, 1, 0, 0, 0, 0, vn), ValidTo: time.Date(2027, 1, 1, 0, 0, 0, 0, vn),
+		ValidFrom: time.Date(2026, 12, 1, 0, 0, 0, 0, vn), ValidTo: time.Date(2099, 1, 1, 0, 0, 0, 0, vn),
 	}
 }
 
