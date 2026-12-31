@@ -28,6 +28,7 @@ import (
 	"elimaz.com.vn/crm/internal/platform/schedules"
 	"elimaz.com.vn/crm/internal/platform/tenancy"
 	"elimaz.com.vn/crm/internal/platform/webhooks"
+	"elimaz.com.vn/crm/tests/e2e/m3hooks"
 )
 
 // m3Wiring là hai module M3 nối như cmd/crm (wire_m3.go, modules.go) trên hãng giả thật (tools/fakecarrier) và kho tệp
@@ -105,8 +106,7 @@ func (w *m3Wiring) apiDeps(d httpapi.Deps) httpapi.Deps {
 // worker trả nguồn webhook (tách gói), handler vào, lệnh và việc nền của M3 cho worker, như cmd/crm: nguồn
 // /hooks/fake/<route_key> (worker không kiểm chữ ký), lệnh của hai module cùng lệnh sửa địa chỉ ở hãng.
 func (w *m3Wiring) worker() ([]webhooks.Source, []webhooks.InboundHandler, []commands.Handler, []queue.Handler, error) {
-	sources := append([]webhooks.Source{carrier.WebhookSource(w.client, "")}, w.ful.WebhookSources()...)
-	inbound := background.Collect(w.ful.InboundHandlers(), w.csh.InboundHandlers())
+	sources, inbound := m3hooks.Worker(w.client, w.ful, w.csh)
 	cmds := background.Collect(w.ful.CommandHandlers(), w.csh.CommandHandlers())
 	addr, err := w.ful.AddressCommand(httpapi.RecordFulfillmentAudit)
 	if err != nil {
