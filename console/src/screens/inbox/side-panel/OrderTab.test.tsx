@@ -356,3 +356,28 @@ it("SĐT đang che, không xem được hồ sơ: vẫn lên được đơn có 
   expect(screen.getByText(/\*{6}0001/)).toBeTruthy();
   await savedWithoutPhone();
 });
+
+it("khách mới lên đơn đầu xong: đơn kế tiếp tự điền SĐT, địa chỉ vừa ghi vào hồ sơ", async () => {
+  extra = ["customer.detail"];
+  cardPhones = () => [];
+  const id = customerOf(A).id;
+  const stats = { deliveredCount: 0, returnedCount: 0 };
+  profile = { id, fullName: "Khách A", identities: [], addresses: [], stats };
+  answer = () => {
+    const address = { name: "Khách A", phone: "0900000789", line: "8 Lê Lợi", provinceCode: "01", wardCode: "001" };
+    profile = {
+      id,
+      fullName: "Khách A",
+      identities: [{ id: "i1", kind: "phone", value: "+84900000789" }],
+      addresses: [{ id: "a1", customerId: id, isDefault: true, version: 1, address }],
+      stats,
+    };
+    return created();
+  };
+  open();
+  await line();
+  await pickNew();
+  await save();
+  expect(await screen.findByText(/8 Lê Lợi/)).toBeTruthy();
+  expect(screen.getByText(/0900 000 789/)).toBeTruthy();
+});

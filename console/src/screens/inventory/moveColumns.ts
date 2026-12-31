@@ -1,4 +1,5 @@
-// Các cột của bảng phiếu (máy tính), đúng thứ tự của Nhanh.
+// Các cột của bảng phiếu (máy tính), đúng thứ tự của Nhanh. Cột tiền Nhanh gọi "Tổng tiền thanh toán"; CRM gọi "Tiền hàng"
+// (chủ shop 31/12/2026): số này là giá trị hàng của phiếu, chưa trừ phí trả hàng, nên khác tiền trả khách.
 import type { ColumnSpec, LaterColumn } from "../../shared/khung";
 
 export const MOVE_COLUMNS_KEY = "crm.kho.phieu.cot";
@@ -12,7 +13,7 @@ export const MOVE_COLUMNS: readonly ColumnSpec<MoveColumnId>[] = [
   { id: "kind", label: "Loại và kiểu", width: 144 },
   { id: "skus", label: "SP", width: 52 },
   { id: "units", label: "SL", width: 68 },
-  { id: "total", label: "Tổng tiền thanh toán", width: 124 },
+  { id: "total", label: "Tiền hàng", width: 124 },
   { id: "by", label: "Người tạo", width: 104 },
   { id: "customer", label: "Khách hàng", width: 132 },
   { id: "note", label: "Ghi chú", width: 160, flex: true },
