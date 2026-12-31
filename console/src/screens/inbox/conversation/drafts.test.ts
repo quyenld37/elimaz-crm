@@ -357,6 +357,18 @@ describe("ảnh của mẫu trả lời", () => {
     ]);
   });
 
+  it("tải lại trang giữa lúc gửi nhiều ảnh: chỉ tin đầu chưa rõ, phần sau vẫn đợi nó", () => {
+    const storage = memory();
+    open(storage).queueFollowUp("A", "Dạ chị ơi", pictures, "k1");
+    const d = open(storage);
+    expect(d.outbox("A").map((o) => [o.phase, o.held])).toEqual([
+      ["unknown", undefined],
+      ["failed", true],
+    ]);
+    d.retry(d.outbox("A")[0]?.key ?? "", "k2");
+    expect(d.outbox("A").map((o) => o.phase)).toEqual(["queued", "queued"]);
+  });
+
   it("nhắn lại: chỉ ghi giờ khi chữ đã gửi, bấm Bỏ thì không", () => {
     const d = open();
     d.queueFollowUp("A", "Dạ chị ơi", [], "k1");

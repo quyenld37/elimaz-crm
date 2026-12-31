@@ -65,7 +65,7 @@ const slot = (conversationId: string, box: Box) => `${box}:${conversationId}`;
 
 type SavedItem = Pick<
   Outgoing,
-  "key" | "conversationId" | "box" | "commentId" | "text" | "at" | "image" | "followUp"
+  "key" | "conversationId" | "box" | "commentId" | "text" | "at" | "image" | "batch" | "followUp"
 > & { media: boolean };
 interface Saved {
   owner: string;
@@ -86,6 +86,7 @@ const isItem = (v: unknown): v is SavedItem =>
   (v.commentId === undefined || typeof v.commentId === "string") &&
   typeof v.at === "number" &&
   (v.image === undefined || isImage(v.image)) &&
+  (v.batch === undefined || typeof v.batch === "string") &&
   (v.followUp === undefined || v.followUp === true) &&
   typeof v.media === "boolean";
 
@@ -167,7 +168,7 @@ export function createDrafts(storage: DraftStorage) {
           owner,
           texts: kept,
           privates: [...privates],
-          items: all().map(({ key, conversationId, box, commentId, text, at, media, image, followUp }) => ({
+          items: all().map(({ key, conversationId, box, commentId, text, at, media, image, batch, followUp }) => ({
             key,
             conversationId,
             box,
@@ -176,6 +177,7 @@ export function createDrafts(storage: DraftStorage) {
             at,
             media: media !== undefined,
             ...(image === undefined ? {} : { image }),
+            ...(batch === undefined ? {} : { batch }),
             ...(followUp === undefined ? {} : { followUp }),
           })),
         };
@@ -239,7 +241,15 @@ export function createDrafts(storage: DraftStorage) {
     for (const k of saved.privates ?? []) privates.add(k);
     for (const { media, ...o } of saved.items) {
       if (media) giveBack(o.conversationId, o.box, o.text);
-      else setItems(o.conversationId, [...(items.get(o.conversationId) ?? NONE), { ...o, phase: "unknown" }]);
+      else {
+        const list = items.get(o.conversationId) ?? NONE;
+        // Trong một lần bấm chỉ tin đứng đầu từng được gửi đi; các tin sau còn chờ nó.
+        const after = o.batch !== undefined && list.some((p) => p.batch === o.batch);
+        setItems(o.conversationId, [
+          ...list,
+          after ? { ...o, phase: "failed", held: true, why: HELD } : { ...o, phase: "unknown" },
+        ]);
+      }
     }
   }
 
