@@ -450,7 +450,7 @@ func TestVerifyProviderWebhook(t *testing.T) {
 	verify := func(s *cash.Service, route string, answer bool) (bool, logging.Secret, error) {
 		var seen logging.Secret
 		ok, err := s.VerifyProviderWebhook(t.Context(), cash.ProviderSePay, route, func(k logging.Secret) bool { seen = k; return answer })
-		return ok, seen, err
+		return ok, seen, err //nolint:wrapcheck // test
 	}
 	seenAt := func() int64 {
 		return e.count("SELECT count(*) FROM cash.payment_provider_accounts WHERE last_webhook_at = $1 AND version = 2", e.now)

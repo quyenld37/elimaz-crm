@@ -41,7 +41,7 @@ type Source struct {
 // Key là tên nguồn trong đường dẫn và cột source.
 func (Source) Key() string { return cash.ProviderSePay }
 
-// Challenge: SePay không có bước GET xác minh.
+// Challenge luôn trả sai: SePay không có bước GET xác minh.
 func (Source) Challenge(url.Values) (string, bool) { return "", false }
 
 // VerifySignature luôn sai: đường không có khóa tuyến không biết khóa của tài khoản nào.
