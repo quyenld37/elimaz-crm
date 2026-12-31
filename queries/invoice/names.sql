@@ -34,7 +34,9 @@ WHERE id = @id
 RETURNING id, name, active, version;
 
 -- name: ListNames :many
--- Tên mới trước (id là uuidv7). q đã viết thường, giữ dấu (foldName), đã thoát % và _ (rỗng: mọi tên). matched: true chỉ tên đang
+-- Tên mới trước (id là uuidv7). q đã bỏ dấu, viết thường (textnorm.Fold), đã thoát % và _ (rỗng: mọi tên); tìm không
+-- phân biệt dấu (chủ shop 31/12/2026): name_fold (NFC, viết thường) bỏ dấu bằng translate rồi so, bảng chữ khớp
+-- textnorm.Fold. Trùng tên vẫn phân biệt dấu (name_fold). matched: true chỉ tên đang
 -- có sản phẩm ghép, false chỉ tên chưa có, NULL mọi tên. matched_count đếm như danh sách ghép: sản phẩm chưa xóa của
 -- người bán. id khác NULL: chỉ tên đó (đọc lại một tên sau khi ghi).
 SELECT n.id, n.name, n.active, n.version, c.matched_count
@@ -47,7 +49,8 @@ CROSS JOIN LATERAL (
     WHERE m.name_id = n.id AND p.deleted_at IS NULL
 ) AS c
 WHERE (sqlc.narg(id)::uuid IS NULL OR n.id = sqlc.narg(id)::uuid)
-  AND (@q::text = '' OR n.name_fold LIKE '%' || @q::text || '%' ESCAPE '\')
+  AND (@q::text = '' OR translate(n.name_fold, 'àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ',
+                                  'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd') LIKE '%' || @q::text || '%' ESCAPE '\')
   AND (sqlc.narg(active)::bool IS NULL OR n.active = sqlc.narg(active)::bool)
   AND (sqlc.narg(matched)::bool IS NULL OR (c.matched_count > 0) = sqlc.narg(matched)::bool)
   AND (sqlc.narg(cursor)::uuid IS NULL OR n.id < sqlc.narg(cursor)::uuid)

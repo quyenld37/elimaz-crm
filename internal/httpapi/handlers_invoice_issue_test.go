@@ -142,8 +142,8 @@ func TestInvoiceAPI_IssueFlow(t *testing.T) {
 	expect(t, "hãng không nhận tài khoản", e.as(viewSeller, http.MethodPost, issuePath, idsBody(other)), http.StatusConflict, "invoice_entity_inactive")
 }
 
-// invoiceFile: người đủ quyền tải được tệp PDF của hóa đơn đã phát hành ở đường one; người không có quyền xem SĐT bị 403
-// khi hóa đơn có SĐT người mua, tải được khi hóa đơn không có SĐT.
+// invoiceFile: người đủ quyền tải được tệp PDF của hóa đơn đã phát hành ở đường one; người chỉ có quyền xem danh sách
+// hóa đơn, không có quyền xem SĐT khách, vẫn tải được hóa đơn có SĐT người mua (chủ shop 31/12/2026).
 func (e *invoiceIssueEnv) invoiceFile(one string) {
 	t := e.t
 	t.Helper()
@@ -153,10 +153,8 @@ func (e *invoiceIssueEnv) invoiceFile(one string) {
 		!strings.Contains(rec.Header().Get("Content-Disposition"), ".pdf") || !bytes.HasPrefix(rec.Body.Bytes(), []byte("%PDF")) {
 		t.Fatalf("tải tệp: %d, %v, %d byte", rec.Code, rec.Header(), rec.Body.Len())
 	}
-	expect(t, "không có quyền xem SĐT", e.as(issueReader, http.MethodGet, one+"/file", ""), http.StatusForbidden, "forbidden")
-	e.staff.ExecSQL(t, e.shop.Tenant, `UPDATE invoice.invoices SET buyer_phone = '' WHERE id = $1`, strings.TrimPrefix(one, invoicesPath+"/"))
 	if rec := e.as(issueReader, http.MethodGet, one+"/file", ""); rec.Code != http.StatusOK {
-		t.Errorf("hóa đơn không có SĐT người mua: %d %s", rec.Code, rec.Body.String())
+		t.Errorf("người không có quyền xem SĐT tải hóa đơn có SĐT người mua: %d %s", rec.Code, rec.Body.String())
 	}
 }
 

@@ -199,8 +199,14 @@ func TestNames_DuplicateFolded(t *testing.T) {
 	if got := e.names(e.a, invoice.NameFilter{Q: "SƠ  MI"}); len(got) != 1 || got[0].ID != shirt.ID {
 		t.Errorf("tìm \"SƠ  MI\": %+v", got)
 	}
-	if got := e.names(e.a, invoice.NameFilter{Q: "váy bó"}); len(got) != 1 || got[0].Name != "Váy bó" {
-		t.Errorf("tìm \"váy bó\" phân biệt dấu: %+v", got)
+	// Tìm không phân biệt dấu (chủ shop 31/12/2026): gõ không dấu hay có dấu đều ra mọi tên cùng chữ gốc.
+	for _, q := range []string{"vay bo", "váy bó", "VAY  BO"} {
+		if got := e.names(e.a, invoice.NameFilter{Q: q}); len(got) != 2 {
+			t.Errorf("tìm %q không phân biệt dấu: %+v, mong 2 tên", q, got)
+		}
+	}
+	if got := e.names(e.a, invoice.NameFilter{Q: "so mi"}); len(got) != 1 || got[0].ID != shirt.ID {
+		t.Errorf("tìm \"so mi\": %+v", got)
 	}
 }
 

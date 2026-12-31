@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"elimaz.com.vn/crm/internal/modules/invoice/internal/store"
+	"elimaz.com.vn/crm/internal/platform/textnorm"
 )
 
 // Tên xuất hóa đơn (plan hoa-don-dien-tu-may-chu, PR HD-2): tên sản phẩm in trên hóa đơn điện tử, nhiều sản phẩm (màu,
@@ -62,7 +63,7 @@ type NamePatch struct {
 func ListNames(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, f NameFilter) (items []Name, next *uuid.UUID, err error) {
 	limit := pageLimit(f.Limit)
 	rows, err := store.New(tx).ListNames(ctx, store.ListNamesParams{
-		SellerID: sellerID, Q: likePattern(foldName(f.Q)), Active: optBool(f.Active), Matched: optBool(f.Matched),
+		SellerID: sellerID, Q: likePattern(textnorm.Fold(f.Q)), Active: optBool(f.Active), Matched: optBool(f.Matched),
 		Cursor: f.Cursor, Lim: int32(limit + 1), //nolint:gosec // G115: limit ≤ MaxPage
 	})
 	if err != nil {
