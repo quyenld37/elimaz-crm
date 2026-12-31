@@ -85,6 +85,13 @@ type Address string
 // LogValue che địa chỉ.
 func (Address) LogValue() slog.Value { return slog.StringValue(redacted) }
 
+// Text là chữ do khách viết hay có thể chứa tên, SĐT của khách (nội dung chuyển khoản, tên người chuyển); ghi log luôn ra
+// "[Redacted]".
+type Text string
+
+// LogValue che nội dung.
+func (Text) LogValue() slog.Value { return slog.StringValue(redacted) }
+
 // Secret là bí mật (token, mật khẩu, khóa); ghi log luôn ra "[Redacted]".
 type Secret string
 

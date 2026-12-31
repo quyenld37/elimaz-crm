@@ -213,8 +213,8 @@ func (in *Ingest) receiveRouted(w http.ResponseWriter, r *http.Request) {
 }
 
 // accept nhận một POST của nguồn src: địa chỉ đang bị chặn 429 (trước khi đọc thân); quá MaxInFlight 503; thân quá
-// MaxBody 413; chữ ký sai 401 (đếm cho Lockout). Hợp lệ: lưu vào database, lỗi thì ghi tệp tạm, cả hai lỗi thì 503;
-// còn lại 200 {"received":true}.
+// MaxBody 413; chữ ký sai 401 (đếm cho Lockout), không kiểm được chữ ký 503. Hợp lệ: lưu vào database, lỗi thì ghi tệp
+// tạm, cả hai lỗi thì 503; còn lại 200 {"received":true}, hay thân của Acker.
 func (in *Ingest) accept(w http.ResponseWriter, r *http.Request, src Source, routeKey string) {
 	srcKey := src.Key()
 	ip := ClientIP(r)
@@ -240,7 +240,14 @@ func (in *Ingest) accept(w http.ResponseWriter, r *http.Request, src Source, rou
 		writeError(w, http.StatusBadRequest, codeBadRequest)
 		return
 	}
-	if !src.VerifySignature(raw, r.Header) {
+	valid, err := verify(r.Context(), src, raw, r.Header, routeKey)
+	if err != nil {
+		in.inc("hooks_verify_failed", srcKey)
+		in.o.Logger.ErrorContext(r.Context(), "không kiểm được chữ ký webhook", slog.String("source", srcKey), logging.Err(err))
+		writeError(w, http.StatusServiceUnavailable, codeUnavailable)
+		return
+	}
+	if !valid {
 		in.o.Lockout.NoteFailure(ip)
 		in.inc("hooks_bad_signature", srcKey)
 		writeError(w, http.StatusUnauthorized, codeBadSignature)
@@ -255,7 +262,21 @@ func (in *Ingest) accept(w http.ResponseWriter, r *http.Request, src Source, rou
 		writeError(w, http.StatusServiceUnavailable, codeUnavailable)
 		return
 	}
-	writeJSON(w, http.StatusOK, `{"received":true}`)
+	ack := `{"received":true}`
+	if a, ok := src.(Acker); ok {
+		ack = string(a.AckBody())
+	}
+	writeJSON(w, http.StatusOK, ack)
+}
+
+// verify kiểm chữ ký của một gói: bằng RoutedVerifier khi có routeKey và nguồn có, còn lại bằng VerifySignature.
+func verify(ctx context.Context, src Source, raw []byte, h http.Header, routeKey string) (bool, error) {
+	if v, ok := src.(RoutedVerifier); ok && routeKey != "" {
+		ctx, cancel := context.WithTimeout(ctx, saveTimeout)
+		defer cancel()
+		return v.VerifyRouted(ctx, raw, h, routeKey) //nolint:wrapcheck // accept ghi log kèm tên nguồn
+	}
+	return src.VerifySignature(raw, h), nil
 }
 
 // unexpectedDBError: database đã trả lời bằng một lỗi (PgError) không thuộc nhóm "database ngừng hay quá tải": lỗi
