@@ -1570,9 +1570,8 @@ type Handler interface {
 	// GetInvoiceFile implements getInvoiceFile operation.
 	//
 	// Hóa đơn chưa phát hành → 409 invoice_not_issued; không có → 404 not_found; hãng không
-	// trả tệp → 502 invoice_provider_unavailable. Tệp do hãng dựng nên CRM không che được
-	// SĐT trong tệp: người không có quyền xem SĐT khách tải hóa đơn có SĐT người mua
-	// → 403 forbidden.
+	// trả tệp → 502 invoice_provider_unavailable. Có quyền invoice.read là tải được, kể
+	// cả khi tệp có SĐT người mua (chủ shop 31/12/2026).
 	//
 	// GET /api/v1/invoice/invoices/{id}/file
 	GetInvoiceFile(ctx context.Context, params GetInvoiceFileParams) (GetInvoiceFileRes, error)

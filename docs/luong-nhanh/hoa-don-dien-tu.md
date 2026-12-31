@@ -227,3 +227,14 @@ Nguồn: tài liệu SInvoice (`docs.google.com/document/d/1pnLbebmPQBmIuEo0iOhb
 | **Chữ ký số** loại nào: USB token hay tập trung? | USB token: CRM chỉ tạo nháp, phát hành phải bấm bên trang của hãng. Tập trung: phát hành thẳng từ CRM, tự động được | Tập trung nếu shop đăng ký được; không thì làm luồng nháp trước |
 | Mặc định **Áp dụng xuất**: nháp tự động, phát hành tự động hay thủ công? | Phát hành rồi không sửa được | Tự động xuất hóa đơn nháp, người có quyền xem rồi bấm phát hành |
 | Tạo hóa đơn khi đơn ở trạng thái nào? | Nhanh đang để Thành công | Thành công, như Nhanh |
+
+## Chủ shop chốt 31/12/2026
+
+- Chạy bằng Hãng thử trước; hãng thật chưa chọn, cắm vào sau.
+- Tìm tên xuất hóa đơn: không phân biệt dấu ("vay nu" ra "Váy nữ"). Trùng tên vẫn phân biệt dấu.
+- Phí ship báo khách không ghi vào hóa đơn, kể cả đơn giao một phần (theo Nhanh).
+- Tải tệp hóa đơn: có quyền Danh sách hóa đơn điện tử là tải được, không xét quyền xem SĐT khách (theo Nhanh).
+- Đổi hãng, mã số thuế khi còn hóa đơn Đang phát hành: chặn.
+- Đổi hàng: chưa dùng, chưa làm gì riêng cho hóa đơn.
+- Khách trả hàng khi hóa đơn còn nháp: giữ cách của CRM, khác Nhanh. Kho nhận hàng trả thì nháp tự dựng lại theo số
+  khách còn giữ; trả hết thì xóa nháp. Nhanh giữ nguyên nháp và bắt phát hành đủ rồi phát hành hóa đơn điều chỉnh.

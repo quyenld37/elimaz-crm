@@ -14664,7 +14664,7 @@ export type ListInvoiceNamesData = {
     path?: never;
     query?: {
         /**
-         * Lọc theo tên chứa q, không phân biệt hoa thường, có phân biệt dấu
+         * Lọc theo tên chứa q, không phân biệt hoa thường và dấu
          */
         q?: string;
         active?: boolean;

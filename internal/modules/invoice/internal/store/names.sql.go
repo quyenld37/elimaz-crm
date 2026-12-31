@@ -65,7 +65,8 @@ CROSS JOIN LATERAL (
     WHERE m.name_id = n.id AND p.deleted_at IS NULL
 ) AS c
 WHERE ($2::uuid IS NULL OR n.id = $2::uuid)
-  AND ($3::text = '' OR n.name_fold LIKE '%' || $3::text || '%' ESCAPE '\')
+  AND ($3::text = '' OR translate(n.name_fold, 'àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ',
+                                  'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd') LIKE '%' || $3::text || '%' ESCAPE '\')
   AND ($4::bool IS NULL OR n.active = $4::bool)
   AND ($5::bool IS NULL OR (c.matched_count > 0) = $5::bool)
   AND ($6::uuid IS NULL OR n.id < $6::uuid)
@@ -91,7 +92,9 @@ type ListNamesRow struct {
 	MatchedCount int64
 }
 
-// Tên mới trước (id là uuidv7). q đã viết thường, giữ dấu (foldName), đã thoát % và _ (rỗng: mọi tên). matched: true chỉ tên đang
+// Tên mới trước (id là uuidv7). q đã bỏ dấu, viết thường (textnorm.Fold), đã thoát % và _ (rỗng: mọi tên); tìm không
+// phân biệt dấu (chủ shop 31/12/2026): name_fold (NFC, viết thường) bỏ dấu bằng translate rồi so, bảng chữ khớp
+// textnorm.Fold. Trùng tên vẫn phân biệt dấu (name_fold). matched: true chỉ tên đang
 // có sản phẩm ghép, false chỉ tên chưa có, NULL mọi tên. matched_count đếm như danh sách ghép: sản phẩm chưa xóa của
 // người bán. id khác NULL: chỉ tên đó (đọc lại một tên sau khi ghi).
 func (q *Queries) ListNames(ctx context.Context, arg ListNamesParams) ([]ListNamesRow, error) {

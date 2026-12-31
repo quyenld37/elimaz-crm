@@ -57,8 +57,8 @@ func (h *handler) RefreshInvoices(ctx context.Context, req *gen.InvoiceIdsReques
 	return out, nil
 }
 
-// GetInvoiceFile (GET /api/v1/invoice/invoices/{id}/file): tệp hãng giữ của hóa đơn đã phát hành. Tệp của hãng không che
-// được SĐT: người không có quyền xem SĐT khách chỉ tải được hóa đơn không có SĐT người mua.
+// GetInvoiceFile (GET /api/v1/invoice/invoices/{id}/file): tệp hãng giữ của hóa đơn đã phát hành. Ai có quyền
+// xem danh sách hóa đơn (invoice.read) là tải được, kể cả khi tệp có SĐT người mua (chủ shop 31/12/2026, theo Nhanh).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) GetInvoiceFile(ctx context.Context, params gen.GetInvoiceFileParams) (gen.GetInvoiceFileRes, error) {
@@ -76,8 +76,6 @@ func (h *handler) GetInvoiceFile(ctx context.Context, params gen.GetInvoiceFileP
 	switch {
 	case inv.Status != invoice.StatusIssued:
 		return nil, fmt.Errorf("tải tệp hóa đơn: %w", invoice.ErrNotIssued)
-	case inv.Buyer.Phone != "" && !canReadPhone(ctx):
-		return nil, fmt.Errorf("tải tệp hóa đơn có SĐT người mua: %w", errForbiddenTarget)
 	case h.d.Invoice == nil:
 		return nil, errInvoiceNotWired
 	}

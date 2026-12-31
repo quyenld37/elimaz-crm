@@ -1173,7 +1173,7 @@ paths:
         - name: q
           in: query
           required: false
-          description: Lọc theo tên chứa q, không phân biệt hoa thường, có phân biệt dấu
+          description: Lọc theo tên chứa q, không phân biệt hoa thường và dấu
           schema: {type: string, maxLength: 200}
         - name: active
           in: query
@@ -1607,8 +1607,8 @@ paths:
       summary: 'Tệp hóa đơn hãng giữ (PDF) của một hóa đơn đã phát hành (HD-4)'
       description: |
         Hóa đơn chưa phát hành → 409 invoice_not_issued; không có → 404 not_found; hãng không trả tệp → 502
-        invoice_provider_unavailable. Tệp do hãng dựng nên CRM không che được SĐT trong tệp: người không có quyền xem SĐT
-        khách tải hóa đơn có SĐT người mua → 403 forbidden.
+        invoice_provider_unavailable. Có quyền invoice.read là tải được, kể cả khi tệp có SĐT người mua (chủ shop
+        31/12/2026).
       x-permission: invoice.read
       parameters:
         - name: id
