@@ -127,6 +127,7 @@ WHERE c.kind = 'inbox'
         AND o.conversation_id = c.id
         AND o.deleted_at IS NULL
         AND o.status <> 'cancelled'
+        AND o.order_type <> 'customer_return'
         AND (o.status = 'draft' OR o.created_at > c.last_customer_message_at - interval '1 day'))
   AND NOT EXISTS (
       SELECT 1 FROM conversation.reminders AS rm

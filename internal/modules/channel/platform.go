@@ -69,10 +69,12 @@ const (
 
 // MessageWindow trả cửa sổ gửi tin thường của nền tảng p.
 func MessageWindow(p Platform) time.Duration {
-	if p == PlatformZalo {
+	switch p {
+	case PlatformZalo:
 		return ZaloWindow
+	default:
+		return StandardWindow
 	}
-	return StandardWindow
 }
 
 // ZaloUser trả mã OA và mã khách của OA cho người nhắn userID của tài khoản Zalo OA, để khách tới qua Pancake và qua
