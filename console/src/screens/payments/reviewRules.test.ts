@@ -4,6 +4,7 @@ import { ApiError } from "../../app/errors";
 import { PERM } from "../../shared/khung";
 import type { BankTxn, ReviewReason } from "./txnApi";
 import {
+  ackText,
   actionsFor,
   attachOutcome,
   isStale,
@@ -53,6 +54,21 @@ describe("nút theo lý do", () => {
       "Khôi phục đơn",
       "Hoàn tiền khách",
     ]);
+  });
+  it("hộp Đã xem, đóng dòng: tiền đã hoàn cho khách trước khi đơn mở lại thì không nói tiền đã nằm trong đơn", () => {
+    const inOrder = "Tiền này đã nằm trong đơn từ lúc về, bấm xong tiền của đơn không đổi";
+    expect(ackText({ reviewReason: "old_code" })).toEqual({
+      why: "Khách chuyển theo mã chuyển khoản đã được thay bằng mã mới",
+      money: inOrder,
+    });
+    expect(ackText({ reviewReason: "order_cancelled" })).toEqual({
+      why: "Tiền về lúc đơn đã hủy, sau đó đơn được mở lại",
+      money: inOrder,
+    });
+    expect(ackText({ reviewReason: "order_cancelled", refundedBeforeReopen: true })).toEqual({
+      why: "Tiền về lúc đơn đã hủy, shop đã hoàn lại cho khách, sau đó đơn được mở lại",
+      money: "Tiền này đã hoàn cho khách, đơn không nhận khoản này. Bấm xong tiền của đơn không đổi",
+    });
   });
   it("hủy đơn cần quyền hủy, gắn vào đơn cần quyền xem đơn", () => {
     expect(texts(txn(), without(PERM.orderCancel))).toEqual(["Chờ khách chuyển thêm", "Chuyển phần còn lại sang COD"]);

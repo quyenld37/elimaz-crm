@@ -7735,8 +7735,12 @@ type BankTransaction struct {
 	// Đơn của dòng đang ở đã hủy (chuyển thiếu rồi quá hạn: đổi sang Khôi phục
 	// đơn).
 	OrderCancelled OptBool `json:"orderCancelled"`
+	// Chỉ có (true) ở dòng order_cancelled còn ở Cần xử lý: tiền này đã hoàn hết cho
+	// khách trước khi đơn được mở lại, đơn không nhận tiền này.
+	RefundedBeforeReopen OptBool `json:"refundedBeforeReopen"`
 	// Paid_later: dòng chuyển thiếu, hệ thống tự đóng khi đơn đã đủ tiền (không có
-	// confirmedBy).
+	// confirmedBy). to_cod không có confirmedBy: dòng chuyển thiếu, hệ thống tự đóng khi
+	// đơn gửi hãng (phần còn lại là thu hộ của vận đơn).
 	Resolution OptBankTransactionResolution `json:"resolution"`
 	// Tên nhân viên đã xử lý; hệ thống tự khớp hay tự đóng thì vắng.
 	ConfirmedBy OptString `json:"confirmedBy"`
@@ -7808,6 +7812,11 @@ func (s *BankTransaction) GetReviewReason() OptBankTransactionReviewReason {
 // GetOrderCancelled returns the value of OrderCancelled.
 func (s *BankTransaction) GetOrderCancelled() OptBool {
 	return s.OrderCancelled
+}
+
+// GetRefundedBeforeReopen returns the value of RefundedBeforeReopen.
+func (s *BankTransaction) GetRefundedBeforeReopen() OptBool {
+	return s.RefundedBeforeReopen
 }
 
 // GetResolution returns the value of Resolution.
@@ -7893,6 +7902,11 @@ func (s *BankTransaction) SetReviewReason(val OptBankTransactionReviewReason) {
 // SetOrderCancelled sets the value of OrderCancelled.
 func (s *BankTransaction) SetOrderCancelled(val OptBool) {
 	s.OrderCancelled = val
+}
+
+// SetRefundedBeforeReopen sets the value of RefundedBeforeReopen.
+func (s *BankTransaction) SetRefundedBeforeReopen(val OptBool) {
+	s.RefundedBeforeReopen = val
 }
 
 // SetResolution sets the value of Resolution.
@@ -8186,7 +8200,8 @@ func (s *BankTransactionPage) SetNextCursor(val OptString) {
 func (*BankTransactionPage) listBankTransactionsRes() {}
 
 // Paid_later: dòng chuyển thiếu, hệ thống tự đóng khi đơn đã đủ tiền (không có
-// confirmedBy).
+// confirmedBy). to_cod không có confirmedBy: dòng chuyển thiếu, hệ thống tự đóng khi
+// đơn gửi hãng (phần còn lại là thu hộ của vận đơn).
 type BankTransactionResolution string
 
 const (

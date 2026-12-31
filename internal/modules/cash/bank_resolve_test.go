@@ -346,6 +346,141 @@ func TestRestore_OutOfStock(t *testing.T) {
 	}
 }
 
+// refundedBeforeReopen đọc cờ "tiền đã hoàn hết trước khi đơn mở lại" của dòng id ở tab Cần xử lý.
+func (e *attemptEnv) refundedBeforeReopen(id uuid.UUID) bool {
+	e.t.Helper()
+	items, _ := e.listTxns("review", cash.BankTxnFilter{}, nil, 10)
+	for _, it := range items {
+		if it.ID == id {
+			return it.RefundedBeforeReopen
+		}
+	}
+	e.t.Fatalf("tab Cần xử lý không có dòng %s", id)
+	return false
+}
+
+// Tiền 630.000 về lúc đơn đã hủy, shop chi hoàn đủ cho khách ở màn khoản phải hoàn, rồi đơn mới được mở lại ở màn đơn: đơn
+// không nhận tiền này (đã trả 0, thu hộ 630.000), dòng mang cờ RefundedBeforeReopen và đóng với refunded (không vào Đã thanh
+// toán) dù lệnh gửi lên là acknowledged. Trước khi mở lại, hay mở lại khi khoản hoàn chưa chi: không có cờ.
+func TestResolve_AcknowledgeReopenedOrder_RefundedBefore(t *testing.T) {
+	t.Parallel()
+	e := newAttemptEnv(t)
+	o, v := e.paidAfterCancel(true)
+	if _, err := e.pay(e.obligations(o.ID)[0].ID, 630000); err != nil {
+		t.Fatal(err)
+	}
+	if e.refundedBeforeReopen(v.ID) {
+		t.Error("đơn còn hủy mà dòng đã mang cờ hoàn trước khi mở lại")
+	}
+	e.reopen(o.ID)
+	if got := e.get(o.ID); got.PrepaidTotal != 0 || got.CODAmount != 630000 {
+		t.Fatalf("đơn mở lại sau khi hoàn đủ: đã trả %d, thu hộ %d; muốn 0, 630000", got.PrepaidTotal, got.CODAmount)
+	}
+	if !e.refundedBeforeReopen(v.ID) {
+		t.Error("tiền đã hoàn hết trước khi đơn mở lại mà dòng không mang cờ")
+	}
+	paid := e.paymentsTotal(o.ID)
+	if _, err := e.resolve(v, cash.ResolutionAcknowledged, ""); err != nil {
+		t.Fatal(err)
+	}
+	e.wantClosed(v.ID, cash.ResolutionRefunded)
+	if c := e.countTxns(cash.BankTxnFilter{}); c.Paid != 0 || c.Review != 0 || e.paymentsTotal(o.ID) != paid {
+		t.Errorf("sau khi đóng: %+v, phiếu %d → %d; muốn Đã thanh toán 0, Cần xử lý 0", c, paid, e.paymentsTotal(o.ID))
+	}
+
+	// Khoản hoàn chưa chi lúc mở lại: tiền nằm trong đơn, đóng với acknowledged như cũ.
+	o2, at := e.waiting()
+	e.cancel(o2.ID)
+	e.mustDeliver(e.orderEvent(o2.ID, "order.cancelled"))
+	v2 := e.mustIngest(at.AccountID, e.transfer("2", at.TransferCode, 630000))
+	e.moneyIn(v2)
+	e.reopen(o2.ID)
+	if got := e.get(o2.ID); e.refundedBeforeReopen(v2.ID) || got.PrepaidTotal != 630000 {
+		t.Errorf("khoản hoàn chưa chi: cờ %v, đã trả %d", e.refundedBeforeReopen(v2.ID), got.PrepaidTotal)
+	}
+	if _, err := e.resolve(v2, cash.ResolutionAcknowledged, ""); err != nil {
+		t.Fatal(err)
+	}
+	e.wantClosed(v2.ID, cash.ResolutionAcknowledged)
+}
+
+// Khoản hoàn do hủy đã chi đủ 630.000, rồi khách chuyển thêm 100.000 và đơn được mở lại: tiền mới nằm trong đơn (đã trả
+// 100.000), dòng của nó không mang cờ và đóng với acknowledged; dòng đầu (đã hoàn) vẫn mang cờ. Đúng cả khi bộ tính khoản hoàn
+// đã chạy (khoản hoàn bị nâng lên 730.000, mở lại, rồi khép "không hoàn" lúc đơn mở lại) lẫn khi chưa kịp chạy.
+func TestResolve_AcknowledgeReopenedOrder_MoneyAfterRefund(t *testing.T) {
+	t.Parallel()
+	for name, consumerRan := range map[string]bool{"bộ tính đã chạy": true, "bộ tính chưa chạy": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			moneyAfterRefund(t, consumerRan)
+		})
+	}
+}
+
+// moneyAfterRefund là thân của TestResolve_AcknowledgeReopenedOrder_MoneyAfterRefund; consumerRan: bộ tính khoản hoàn đã nhận
+// payment.received của lần chuyển sau trước khi đơn mở lại.
+func moneyAfterRefund(t *testing.T, consumerRan bool) {
+	t.Helper()
+	e := newAttemptEnv(t)
+	o, first := e.paidAfterCancel(true)
+	if _, err := e.pay(e.obligations(o.ID)[0].ID, 630000); err != nil {
+		t.Fatal(err)
+	}
+	late := e.mustIngest(first.AccountID, e.transfer("2", first.TransferCode, 100000))
+	if late.ReviewReason != cash.ReviewOrderCancelled {
+		t.Fatalf("tiền về sau khi hoàn: %s/%s", late.State, late.ReviewReason)
+	}
+	if consumerRan {
+		e.moneyIn(late)
+		e.wantRefund(o.ID, cash.RefundOrderCancel, 730000)
+	}
+	e.reopen(o.ID)
+	if got := e.get(o.ID); got.PrepaidTotal != 100000 || got.CODAmount != 530000 {
+		t.Fatalf("đơn mở lại: đã trả %d, thu hộ %d; muốn 100000, 530000", got.PrepaidTotal, got.CODAmount)
+	}
+	if !e.refundedBeforeReopen(first.ID) || e.refundedBeforeReopen(late.ID) {
+		t.Errorf("cờ hoàn trước khi mở lại: dòng đã hoàn %v, dòng về sau %v; muốn true, false",
+			e.refundedBeforeReopen(first.ID), e.refundedBeforeReopen(late.ID))
+	}
+	for _, c := range []struct {
+		v    cash.BankTxnView
+		want string
+	}{{late, cash.ResolutionAcknowledged}, {first, cash.ResolutionRefunded}} {
+		if _, err := e.resolve(c.v, cash.ResolutionAcknowledged, ""); err != nil {
+			t.Fatal(err)
+		}
+		e.wantClosed(c.v.ID, c.want)
+	}
+}
+
+// Đơn có cọc 200.000 bị hủy (khoản hoàn 200.000), khách chuyển 630.000, nhân viên chi khoản 200.000 trước khi bộ tính nâng
+// khoản hoàn, rồi mở lại đơn: 630.000 vẫn nằm trong đơn, dòng không mang cờ dù khoản hoàn ở tình trạng đã chi đủ.
+func TestResolve_AcknowledgeReopenedOrder_RefundOfEarlierMoney(t *testing.T) {
+	t.Parallel()
+	e := newAttemptEnv(t)
+	o := e.orderD2()
+	at := e.mustLink(o.ID).Attempt
+	e.mustRecord(o.ID, cash.MethodDeposit, 200000)
+	e.cancel(o.ID)
+	e.mustDeliver(e.orderEvent(o.ID, "order.cancelled"))
+	e.wantRefund(o.ID, cash.RefundOrderCancel, 200000)
+	v := e.mustIngest(at.AccountID, e.transfer("1", at.TransferCode, 630000))
+	if v.ReviewReason != cash.ReviewOrderCancelled {
+		t.Fatalf("tiền về lúc đơn hủy: %s/%s", v.State, v.ReviewReason)
+	}
+	if _, err := e.pay(e.obligations(o.ID)[0].ID, 200000); err != nil {
+		t.Fatal(err)
+	}
+	e.reopen(o.ID)
+	if got := e.get(o.ID); got.PrepaidTotal != 630000 || e.refundedBeforeReopen(v.ID) {
+		t.Errorf("đã trả %d, cờ %v; muốn 630000, false", got.PrepaidTotal, e.refundedBeforeReopen(v.ID))
+	}
+	if _, err := e.resolve(v, cash.ResolutionAcknowledged, ""); err != nil {
+		t.Fatal(err)
+	}
+	e.wantClosed(v.ID, cash.ResolutionAcknowledged)
+}
+
 // Tiền về lúc đơn đã hủy, rồi nhân viên mở lại đơn ở màn đơn: dòng không khôi phục, không hoàn được nữa nhưng vẫn đóng được
 // bằng acknowledged (tiền đã nằm trong đơn). Đơn còn hủy thì không cho đóng kiểu này.
 func TestResolve_AcknowledgeReopenedOrder(t *testing.T) {

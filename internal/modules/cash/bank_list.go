@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -50,6 +51,8 @@ type BankTxnCursor struct {
 
 // BankTxnItem là một dòng của màn. Lượt đang chờ: State TxnWaiting, ID là mã lượt, At là lúc tạo, ExpiresAt có, các ô của giao
 // dịch rỗng. Expected: số đơn cần theo lượt của giao dịch (0: không biết). OrderCancelled: đơn của dòng đang ở đã hủy.
+// RefundedBeforeReopen: dòng "đơn đã hủy" còn ở Cần xử lý mà tiền của nó đã hoàn hết cho khách trước khi đơn mở lại (đơn
+// mở lại không nhận tiền này; refundedTxns). Chỉ ListBankTxns và GetBankTxnItem điền.
 type BankTxnItem struct {
 	ID                              uuid.UUID
 	Waiting                         bool
@@ -59,6 +62,7 @@ type BankTxnItem struct {
 	OrderID                         *uuid.UUID
 	OrderCode                       string
 	OrderCancelled                  bool
+	RefundedBeforeReopen            bool
 	ProviderTxnID                   string
 	Content, PayerAccount           logging.Text
 	PayerName                       logging.Text
@@ -121,7 +125,38 @@ func (*Service) ListBankTxns(ctx context.Context, tx pgx.Tx, tab string, f BankT
 		items = items[:limit]
 		next = &BankTxnCursor{At: items[limit-1].At, ID: items[limit-1].ID}
 	}
-	return items, next, nil
+	return items, next, markRefunded(ctx, store.New(tx), items)
+}
+
+// refundedTxns là các giao dịch của đơn orderID (đang không hủy) mà tiền đã hoàn hết cho khách trước khi đơn mở lại
+// (store.RefundedTxnsOfOrder).
+func refundedTxns(ctx context.Context, q *store.Queries, orderID uuid.UUID) ([]uuid.UUID, error) {
+	ids, err := q.RefundedTxnsOfOrder(ctx, orderID)
+	if err != nil {
+		return nil, fmt.Errorf("đọc giao dịch đã hoàn của đơn mở lại: %w", err)
+	}
+	return ids, nil
+}
+
+// markRefunded điền RefundedBeforeReopen cho các dòng "đơn đã hủy" còn ở Cần xử lý mà đơn đã được mở lại (ca hiếm: mỗi đơn
+// như vậy một câu đọc).
+func markRefunded(ctx context.Context, q *store.Queries, items []BankTxnItem) error {
+	seen := map[uuid.UUID][]uuid.UUID{}
+	for i, it := range items {
+		if it.State != TxnReview || it.ReviewReason != ReviewOrderCancelled || it.OrderCancelled || it.OrderID == nil {
+			continue
+		}
+		ids, ok := seen[*it.OrderID]
+		if !ok {
+			var err error
+			if ids, err = refundedTxns(ctx, q, *it.OrderID); err != nil {
+				return err
+			}
+			seen[*it.OrderID] = ids
+		}
+		items[i].RefundedBeforeReopen = slices.Contains(ids, it.ID)
+	}
+	return nil
 }
 
 // ExportBankTxns đọc tối đa ExportLimit dòng mới nhất của tab theo bộ lọc f, cho tệp xuất.
@@ -161,7 +196,11 @@ func (*Service) GetBankTxnItem(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Ba
 	if len(rows) == 0 {
 		return BankTxnItem{}, ErrBankTxnNotFound
 	}
-	return bankTxnItem(rows[0]), nil
+	items := []BankTxnItem{bankTxnItem(rows[0])}
+	if err := markRefunded(ctx, store.New(tx), items); err != nil {
+		return BankTxnItem{}, err
+	}
+	return items[0], nil
 }
 
 // CountBankTxns đếm dòng của bốn tab theo bộ lọc f.

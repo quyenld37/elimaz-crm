@@ -255,14 +255,7 @@ func TestIngest_ShipmentDetached_AppliesMoney(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		e.must(func(ctx context.Context, tx pgx.Tx) error {
-			snap, err := order.LockSnapshot(ctx, tx, e.seller, o.ID)
-			if err != nil {
-				return err //nolint:wrapcheck // test
-			}
-			_, err = e.w.DetachShipment(ctx, tx, e.seller, o.ID, *snap.CurrentShipmentID, e.orderActor(), e.now)
-			return err //nolint:wrapcheck // test
-		})
+		e.detachShipment(o.ID)
 		e.mustDeliver(e.orderEvent(o.ID, order.TopicOrderUpdated))
 		if got := e.get(o.ID); got.PrepaidTotal != 630000-refunded || got.CODAmount != refunded {
 			t.Errorf("đã hoàn %d: đã trả %d, thu hộ %d", refunded, got.PrepaidTotal, got.CODAmount)

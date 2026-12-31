@@ -205,7 +205,7 @@ func (s *Service) SyncAttempt(ctx context.Context, tx pgx.Tx, tenantID, orderID 
 	}
 	q, now := store.New(tx), s.d.Now().UTC()
 	if orderPaid(&snap) { // đơn sửa rẻ đi tới đúng số khách đã trả: không qua applyTotals
-		if err := s.closeUnderpaid(ctx, tx, tenantID, orderID, now); err != nil {
+		if err := s.closeUnderpaid(ctx, tx, tenantID, orderID, ResolutionPaidLater, now); err != nil {
 			return err
 		}
 	}

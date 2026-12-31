@@ -169,7 +169,9 @@ trước (sự kiện vận đơn đổi đơn và tồn) khóa dòng nhóm trư
   `internal/modules/cash/bank_autoclose.go` `closeUnderpaid`, gọi từ `applyTotals`, `ReopenOrder`, `SyncAttempt` và consumer
   `cash_refunds` qua `closeUnderpaidIfPaid`): đường làm đơn đủ tiền (báo có, gắn tay, ghi dòng nghi trùng, phiếu thu tay, sửa
   tiền trả trước, chi hoàn, mở lại đơn, sửa đơn rẻ đi, consumer tính lại sau `order.updated`, `payment.received`) đang giữ khóa
-  đơn (nhóm 7) thì `UPDATE` các dòng `review/underpaid` **của chính đơn đó** (`CloseUnderpaidOfOrder`). Có đường tới đây sau khi đã khóa
+  đơn (nhóm 7) thì `UPDATE` các dòng `review/underpaid` **của chính đơn đó** (`CloseUnderpaidOfOrder`). Gửi hãng cũng đi đường này
+  (`CloseUnderpaidShipped` trong móc `fulfillment.Deps.OnShipped`: đơn đã khóa, vận đơn đã ghi, rồi mới tới dòng chuyển thiếu của
+  đơn và lượt đang chờ). Có đường tới đây sau khi đã khóa
   lượt, phiếu thu, mã giảm giá, tồn (nhóm 9, 10, 11), tức dòng giao dịch bị khóa trễ hơn chỗ của nó; không thành vòng vì dòng
   chuyển thiếu luôn có `order_id`, mọi lệnh xử lý tay chạm nó đều đã giữ khóa đúng đơn đó trước, còn `SetBankTransactionTwin`
   giữ dòng mà không chờ khóa nào khác. Đường này không lấy khóa tư vấn của dòng bị đóng (khác số tiền với giao dịch đang ghi):
