@@ -412,36 +412,44 @@ func TestResolve_AcknowledgeReopenedOrder_MoneyAfterRefund(t *testing.T) {
 	for name, consumerRan := range map[string]bool{"bộ tính đã chạy": true, "bộ tính chưa chạy": false} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			e := newAttemptEnv(t)
-			o, first := e.paidAfterCancel(true)
-			if _, err := e.pay(e.obligations(o.ID)[0].ID, 630000); err != nil {
-				t.Fatal(err)
-			}
-			late := e.mustIngest(first.AccountID, e.transfer("2", first.TransferCode, 100000))
-			if late.ReviewReason != cash.ReviewOrderCancelled {
-				t.Fatalf("tiền về sau khi hoàn: %s/%s", late.State, late.ReviewReason)
-			}
-			if consumerRan {
-				e.moneyIn(late)
-				e.wantRefund(o.ID, cash.RefundOrderCancel, 730000)
-			}
-			e.reopen(o.ID)
-			if got := e.get(o.ID); got.PrepaidTotal != 100000 || got.CODAmount != 530000 {
-				t.Fatalf("đơn mở lại: đã trả %d, thu hộ %d; muốn 100000, 530000", got.PrepaidTotal, got.CODAmount)
-			}
-			if !e.refundedBeforeReopen(first.ID) || e.refundedBeforeReopen(late.ID) {
-				t.Errorf("cờ hoàn trước khi mở lại: dòng đã hoàn %v, dòng về sau %v; muốn true, false",
-					e.refundedBeforeReopen(first.ID), e.refundedBeforeReopen(late.ID))
-			}
-			if _, err := e.resolve(late, cash.ResolutionAcknowledged, ""); err != nil {
-				t.Fatal(err)
-			}
-			e.wantClosed(late.ID, cash.ResolutionAcknowledged)
-			if _, err := e.resolve(first, cash.ResolutionAcknowledged, ""); err != nil {
-				t.Fatal(err)
-			}
-			e.wantClosed(first.ID, cash.ResolutionRefunded)
+			moneyAfterRefund(t, consumerRan)
 		})
+	}
+}
+
+// moneyAfterRefund là thân của TestResolve_AcknowledgeReopenedOrder_MoneyAfterRefund; consumerRan: bộ tính khoản hoàn đã nhận
+// payment.received của lần chuyển sau trước khi đơn mở lại.
+func moneyAfterRefund(t *testing.T, consumerRan bool) {
+	t.Helper()
+	e := newAttemptEnv(t)
+	o, first := e.paidAfterCancel(true)
+	if _, err := e.pay(e.obligations(o.ID)[0].ID, 630000); err != nil {
+		t.Fatal(err)
+	}
+	late := e.mustIngest(first.AccountID, e.transfer("2", first.TransferCode, 100000))
+	if late.ReviewReason != cash.ReviewOrderCancelled {
+		t.Fatalf("tiền về sau khi hoàn: %s/%s", late.State, late.ReviewReason)
+	}
+	if consumerRan {
+		e.moneyIn(late)
+		e.wantRefund(o.ID, cash.RefundOrderCancel, 730000)
+	}
+	e.reopen(o.ID)
+	if got := e.get(o.ID); got.PrepaidTotal != 100000 || got.CODAmount != 530000 {
+		t.Fatalf("đơn mở lại: đã trả %d, thu hộ %d; muốn 100000, 530000", got.PrepaidTotal, got.CODAmount)
+	}
+	if !e.refundedBeforeReopen(first.ID) || e.refundedBeforeReopen(late.ID) {
+		t.Errorf("cờ hoàn trước khi mở lại: dòng đã hoàn %v, dòng về sau %v; muốn true, false",
+			e.refundedBeforeReopen(first.ID), e.refundedBeforeReopen(late.ID))
+	}
+	for _, c := range []struct {
+		v    cash.BankTxnView
+		want string
+	}{{late, cash.ResolutionAcknowledged}, {first, cash.ResolutionRefunded}} {
+		if _, err := e.resolve(c.v, cash.ResolutionAcknowledged, ""); err != nil {
+			t.Fatal(err)
+		}
+		e.wantClosed(c.v.ID, c.want)
 	}
 }
 
