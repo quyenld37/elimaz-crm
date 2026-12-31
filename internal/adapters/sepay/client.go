@@ -103,16 +103,23 @@ func (c *Client) ListIncoming(ctx context.Context, cred cash.Credentials, from, 
 }
 
 // Ping kiểm token bằng cách liệt kê tài khoản ngân hàng; accountSeen: có tài khoản mang số tài khoản của cred. Số tài khoản
-// không gửi đi, chỉ so ở đây. Lỗi là *Error.
+// không gửi đi, chỉ so ở đây. Thấy tài khoản nhưng mọi dòng mang số đó đều ghi rõ active tắt → cash.ErrBankLinkInactive.
+// Lỗi khác là *Error.
 func (c *Client) Ping(ctx context.Context, cred cash.Credentials) (bool, error) {
-	seen, want := false, digits(string(cred.AccountNumber))
+	seen, on, want := false, false, digits(string(cred.AccountNumber))
 	err := c.pages(ctx, cred.APIKey, pathBankAccounts, pageQuery, func(raw json.RawMessage) {
 		var a apiBankAccount
 		if json.Unmarshal(raw, &a) == nil && want != "" && digits(string(a.AccountNumber)) == want {
-			seen = true
+			seen, on = true, on || !bool(a.Off)
 		}
 	})
-	return seen && err == nil, err
+	switch {
+	case err != nil:
+		return false, err
+	case seen && !on:
+		return true, cash.ErrBankLinkInactive
+	}
+	return seen, nil
 }
 
 // pages đọc lần lượt các trang của path, giao từng phần tử cho each; nghỉ PageWait giữa hai trang.

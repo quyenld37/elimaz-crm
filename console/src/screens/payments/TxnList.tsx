@@ -40,7 +40,7 @@ import { PullDialog } from "./PullDialog";
 import { ReviewJob } from "./ReviewActions";
 import type { ReviewAct } from "./reviewRules";
 import { TxnFilters } from "./TxnFilters";
-import { TXN_TABS, TXN_TOPIC, filterOf, periodOf, queryOf } from "./txnRules";
+import { TXN_TABS, TXN_TOPIC, filterOf, lostText, periodOf, queryOf } from "./txnRules";
 import { REVIEW_COLUMNS, TXN_COLUMNS, TXN_LATER, TxnRows } from "./TxnTable";
 
 const NO_FILTER = { ky: "", tu: "", den: "", tien_tu: "", tien_den: "", ma: "" };
@@ -234,6 +234,9 @@ export function TxnList() {
   );
 }
 
+/** Nhịp hỏi lại tình trạng nối: băng tự hiện khi mất, tự mất khi nối lại (máy chủ tự kiểm 2 phút một lần). Tab ẩn thì nghỉ. */
+const CONNECTION_REFRESH = 60_000;
+
 /** Mất kết nối SePay. Đọc trạng thái lỗi thì không vẽ: không biết thì không báo là mất. */
 function LostNote() {
   const { can } = usePerms();
@@ -241,15 +244,15 @@ function LostNote() {
   const status = useQuery({
     queryKey: queryKey(TXN_TOPIC, "connection"),
     queryFn: getPaymentConnectionStatus,
+    refetchInterval: CONNECTION_REFRESH,
   });
   if (status.isError || status.data?.connected !== false) return null;
-  const { since } = status.data;
+  const { since, cause } = status.data;
   return (
     <p role="alert" className="flex items-start gap-2 rounded-lg bg-st-amber-bg px-3 py-2 text-sm text-st-amber-fg">
       <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
       <span>
-        Đang mất kết nối với SePay{since === undefined ? "" : ` từ ${formatDateTime(since, now)}`}. Tiền về sẽ không tự
-        ghi vào đơn.
+        {lostText(cause, since === undefined ? "" : ` từ ${formatDateTime(since, now)}`)}
         {can(PERM.paymentSettings) && (
           <>
             {" "}

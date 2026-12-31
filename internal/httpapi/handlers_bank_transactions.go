@@ -169,6 +169,9 @@ func (h *handler) GetPaymentConnectionStatus(ctx context.Context) (gen.GetPaymen
 	if s.Since != nil {
 		out.Since = gen.NewOptDateTime(*s.Since)
 	}
+	if s.Cause != "" {
+		out.Cause = gen.NewOptPaymentConnectionStatusCause(gen.PaymentConnectionStatusCause(s.Cause))
+	}
 	if s.LastTransactionAt != nil {
 		out.LastTransactionAt = gen.NewOptDateTime(*s.LastTransactionAt)
 	}

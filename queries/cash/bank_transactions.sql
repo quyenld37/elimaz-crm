@@ -223,13 +223,16 @@ WHERE (r.scope_order_id IS NULL OR ord.order_visible(r.scope_order_id))
   AND (@account::text = '' OR strpos(r.payer_account, @account::text) > 0);
 
 -- name: PaymentConnection :one
--- Tình trạng nối với nhà cung cấp cho băng đầu màn Xác nhận thanh toán: tài khoản đang dùng có lần kiểm gần nhất báo lỗi
--- không, từ lúc nào, và lúc ghi giao dịch gần nhất (epoch: không có). Không trả số tài khoản, khóa, tên nhà cung cấp.
-SELECT EXISTS (SELECT 1 FROM cash.payment_provider_accounts
-               WHERE status = 'active' AND COALESCE(last_check_result, 'ok') <> 'ok')             AS lost,
-       COALESCE((SELECT min(last_check_at) FROM cash.payment_provider_accounts
-                 WHERE status = 'active' AND COALESCE(last_check_result, 'ok') <> 'ok'), 'epoch')::timestamptz AS since,
-       COALESCE((SELECT max(created_at) FROM cash.bank_transactions), 'epoch')::timestamptz          AS last_txn_at;
+-- Tình trạng nối với nhà cung cấp cho băng đầu màn Xác nhận thanh toán: tài khoản đang dùng mất kết nối lâu nhất (lost_since,
+-- do lịch cash.check_providers và nút Kiểm tra kết nối ghi) từ lúc nào, mã kết quả lần kiểm gần nhất của nó, và lúc ghi giao
+-- dịch gần nhất (epoch: không có). Không trả số tài khoản, khóa.
+SELECT COALESCE((SELECT a.lost_since FROM cash.payment_provider_accounts AS a
+                 WHERE a.status = 'active' AND a.lost_since IS NOT NULL
+                 ORDER BY a.lost_since, a.id LIMIT 1), 'epoch')::timestamptz                AS since,
+       COALESCE((SELECT a.last_check_result FROM cash.payment_provider_accounts AS a
+                 WHERE a.status = 'active' AND a.lost_since IS NOT NULL
+                 ORDER BY a.lost_since, a.id LIMIT 1), '')::text                             AS result,
+       COALESCE((SELECT max(created_at) FROM cash.bank_transactions), 'epoch')::timestamptz AS last_txn_at;
 
 -- name: BankTxnVisibleToCaller :one
 -- Giao dịch @id có trong giới hạn xem đơn của người gọi không: xét đơn của dòng, dòng chưa có đơn thì xét đơn của lượt mang

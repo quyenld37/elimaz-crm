@@ -50,6 +50,15 @@ func TestBankTransactions_HTTP(t *testing.T) {
 		strings.Contains(body, "sepay") {
 		t.Errorf("tình trạng nối: %d %s", conn.Code, body)
 	}
+	// Mất kết nối: trả nguyên nhân cho băng, vẫn không có tên nhà cung cấp hay số tài khoản.
+	e.staff.ExecSQL(t, e.shop.Tenant, `UPDATE cash.payment_provider_accounts SET last_check_result = 'sepay_bank_inactive', lost_since = now()`)
+	lost := serveAs(e.srv, e.keys, http.MethodGet, "/api/v1/payments/connection-status", opsCashier, "", "")
+	if body := lost.Body.String(); lost.Code != http.StatusOK || !strings.Contains(body, `"connected":false`) ||
+		!strings.Contains(body, `"cause":"bank_inactive"`) || !strings.Contains(body, `"since":`) || strings.Contains(body, "sepay") ||
+		strings.Contains(body, payAccountNo) {
+		t.Errorf("tình trạng nối khi mất: %d %s", lost.Code, body)
+	}
+	e.staff.ExecSQL(t, e.shop.Tenant, `UPDATE cash.payment_provider_accounts SET last_check_result = 'ok', lost_since = NULL`)
 
 	row := e.pulled(bank, "bt1", 70000, "khong co ma don")
 	if row["state"] != "review" || row["reviewReason"] != "unmatched" || row["content"] != "khong co ma don" || row["amount"] != float64(70000) {

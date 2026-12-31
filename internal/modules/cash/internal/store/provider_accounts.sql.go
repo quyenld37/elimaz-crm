@@ -225,6 +225,35 @@ func (q *Queries) LockProviderAccount(ctx context.Context, id uuid.UUID) (LockPr
 	return i, err
 }
 
+const lockProviderHealth = `-- name: LockProviderHealth :one
+SELECT version, check_fail_streak, check_fail_since, lost_since, pull_pending_since
+FROM cash.payment_provider_accounts
+WHERE id = $1
+FOR UPDATE
+`
+
+type LockProviderHealthRow struct {
+	Version          int64
+	CheckFailStreak  int32
+	CheckFailSince   pgtype.Timestamptz
+	LostSince        pgtype.Timestamptz
+	PullPendingSince pgtype.Timestamptz
+}
+
+// Khóa dòng tài khoản (ADR-46 nhóm 9) và đọc tình trạng nối trước khi ghi kết quả một lần kiểm.
+func (q *Queries) LockProviderHealth(ctx context.Context, id uuid.UUID) (LockProviderHealthRow, error) {
+	row := q.db.QueryRow(ctx, lockProviderHealth, id)
+	var i LockProviderHealthRow
+	err := row.Scan(
+		&i.Version,
+		&i.CheckFailStreak,
+		&i.CheckFailSince,
+		&i.LostSince,
+		&i.PullPendingSince,
+	)
+	return i, err
+}
+
 const providerAccountByRoute = `-- name: ProviderAccountByRoute :one
 SELECT id, tenant_id, webhook_key_enc, webhook_key_kid
 FROM cash.payment_provider_accounts
@@ -338,11 +367,55 @@ func (q *Queries) ProviderAccountsWithAPIKey(ctx context.Context) ([]ProviderAcc
 	return items, nil
 }
 
+const providerHealthRows = `-- name: ProviderHealthRows :many
+SELECT id, provider, last_check_result, lost_since, lost_alerted_since, pull_pending_since
+FROM cash.payment_provider_accounts
+ORDER BY id
+`
+
+type ProviderHealthRowsRow struct {
+	ID               uuid.UUID
+	Provider         string
+	LastCheckResult  pgtype.Text
+	LostSince        pgtype.Timestamptz
+	LostAlertedSince pgtype.Timestamptz
+	PullPendingSince pgtype.Timestamptz
+}
+
+// Tình trạng nối của mọi tài khoản của shop, cho bước cảnh báo và tải bù của lịch cash.check_providers.
+func (q *Queries) ProviderHealthRows(ctx context.Context) ([]ProviderHealthRowsRow, error) {
+	rows, err := q.db.Query(ctx, providerHealthRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProviderHealthRowsRow{}
+	for rows.Next() {
+		var i ProviderHealthRowsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Provider,
+			&i.LastCheckResult,
+			&i.LostSince,
+			&i.LostAlertedSince,
+			&i.PullPendingSince,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setProviderAccountKeys = `-- name: SetProviderAccountKeys :exec
 UPDATE cash.payment_provider_accounts
 SET api_key_enc = $1, api_key_kid = $2, webhook_key_enc = $3,
-    webhook_key_kid = $4, last_check_at = NULL, last_check_result = NULL, version = version + 1,
-    updated_at = now()
+    webhook_key_kid = $4, last_check_at = NULL, last_check_result = NULL, check_fail_streak = 0,
+    check_fail_since = NULL, pull_pending_since = LEAST(pull_pending_since, lost_since), lost_since = NULL,
+    version = version + 1, updated_at = now()
 WHERE id = $5
 `
 
@@ -354,7 +427,8 @@ type SetProviderAccountKeysParams struct {
 	ID            uuid.UUID
 }
 
-// Ghi cả hai cặp khóa đã niêm (bên gọi truyền lại bản đang lưu của khóa không đổi); bỏ kết quả kiểm của khóa cũ.
+// Ghi cả hai cặp khóa đã niêm (bên gọi truyền lại bản đang lưu của khóa không đổi); bỏ kết quả kiểm của khóa cũ như
+// UpdateProviderAccount.
 func (q *Queries) SetProviderAccountKeys(ctx context.Context, arg SetProviderAccountKeysParams) error {
 	_, err := q.db.Exec(ctx, setProviderAccountKeys,
 		arg.ApiKeyEnc,
@@ -366,28 +440,73 @@ func (q *Queries) SetProviderAccountKeys(ctx context.Context, arg SetProviderAcc
 	return err
 }
 
-const setProviderCheckResult = `-- name: SetProviderCheckResult :exec
+const setProviderAlerted = `-- name: SetProviderAlerted :exec
 UPDATE cash.payment_provider_accounts
-SET last_check_at = $1::timestamptz, last_check_result = $2::text
-WHERE id = $3 AND version = $4
+SET lost_alerted_since = $1::timestamptz
+WHERE id = $2 AND lost_since IS NOT DISTINCT FROM $1::timestamptz
 `
 
-type SetProviderCheckResultParams struct {
-	Now     time.Time
-	Result  string
-	ID      uuid.UUID
-	Version int64
+type SetProviderAlertedParams struct {
+	Since pgtype.Timestamptz
+	ID    uuid.UUID
 }
 
-// Kết quả kiểm kết nối (TT-6), chỉ khi tài khoản chưa đổi từ lúc bấm kiểm (version khớp); không tăng version: không phải
-// người dùng sửa.
-func (q *Queries) SetProviderCheckResult(ctx context.Context, arg SetProviderCheckResultParams) error {
-	_, err := q.db.Exec(ctx, setProviderCheckResult,
+// Ghi đợt mất kết nối đã gửi cảnh báo (@since khác NULL) hay đã gửi tin nối lại (NULL), chỉ khi tình trạng chưa đổi từ lúc đọc.
+func (q *Queries) SetProviderAlerted(ctx context.Context, arg SetProviderAlertedParams) error {
+	_, err := q.db.Exec(ctx, setProviderAlerted, arg.Since, arg.ID)
+	return err
+}
+
+const setProviderHealth = `-- name: SetProviderHealth :exec
+UPDATE cash.payment_provider_accounts
+SET last_check_at = $1::timestamptz, last_check_result = $2::text, check_fail_streak = $3,
+    check_fail_since = $4::timestamptz, lost_since = $5::timestamptz,
+    pull_pending_since = $6::timestamptz
+WHERE id = $7 AND version = $8
+`
+
+type SetProviderHealthParams struct {
+	Now              time.Time
+	Result           string
+	FailStreak       int32
+	FailSince        pgtype.Timestamptz
+	LostSince        pgtype.Timestamptz
+	PullPendingSince pgtype.Timestamptz
+	ID               uuid.UUID
+	Version          int64
+}
+
+// Kết quả một lần kiểm kết nối (bấm tay hay lịch cash.check_providers) cùng tình trạng nối tính từ nó, chỉ khi tài khoản chưa
+// đổi từ lúc kiểm (version khớp); không tăng version: không phải người dùng sửa.
+func (q *Queries) SetProviderHealth(ctx context.Context, arg SetProviderHealthParams) error {
+	_, err := q.db.Exec(ctx, setProviderHealth,
 		arg.Now,
 		arg.Result,
+		arg.FailStreak,
+		arg.FailSince,
+		arg.LostSince,
+		arg.PullPendingSince,
 		arg.ID,
 		arg.Version,
 	)
+	return err
+}
+
+const setProviderPull = `-- name: SetProviderPull :exec
+UPDATE cash.payment_provider_accounts
+SET pull_pending_since = $1::timestamptz
+WHERE id = $2 AND pull_pending_since = $3::timestamptz
+`
+
+type SetProviderPullParams struct {
+	Next  pgtype.Timestamptz
+	ID    uuid.UUID
+	Since time.Time
+}
+
+// Dời mốc tải bù sau một đoạn tải xong (@next NULL: đã tải tới hiện tại), chỉ khi mốc chưa đổi từ lúc đọc.
+func (q *Queries) SetProviderPull(ctx context.Context, arg SetProviderPullParams) error {
+	_, err := q.db.Exec(ctx, setProviderPull, arg.Next, arg.ID, arg.Since)
 	return err
 }
 
@@ -411,7 +530,8 @@ func (q *Queries) TouchProviderWebhook(ctx context.Context, arg TouchProviderWeb
 const updateProviderAccount = `-- name: UpdateProviderAccount :exec
 UPDATE cash.payment_provider_accounts
 SET bank_bin = $1, bank_name = $2, account_number = $3, account_name = $4,
-    status = $5, last_check_at = NULL, last_check_result = NULL, version = version + 1, updated_at = now()
+    status = $5, last_check_at = NULL, last_check_result = NULL, check_fail_streak = 0, check_fail_since = NULL,
+    pull_pending_since = LEAST(pull_pending_since, lost_since), lost_since = NULL, version = version + 1, updated_at = now()
 WHERE id = $6
 `
 
@@ -424,7 +544,8 @@ type UpdateProviderAccountParams struct {
 	ID            uuid.UUID
 }
 
-// Kết quả kiểm kết nối cũ không còn đúng với tài khoản mới nên bỏ; khóa giữ nguyên.
+// Kết quả kiểm kết nối cũ không còn đúng với tài khoản mới nên bỏ (kể cả chuỗi lỗi, băng mất kết nối); khóa giữ nguyên. Đang
+// mất kết nối mà sửa thì giữ mốc tải bù: khoảng trống vẫn được tự tải khi lần kiểm kế đạt.
 func (q *Queries) UpdateProviderAccount(ctx context.Context, arg UpdateProviderAccountParams) error {
 	_, err := q.db.Exec(ctx, updateProviderAccount,
 		arg.BankBin,

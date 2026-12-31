@@ -4461,8 +4461,10 @@ func (s *Server) handleCheckOrderDuplicatesRequest(args [0]string, argsEscaped b
 // Kết quả ghi vào lastCheckAt, lastCheckResult của tài khoản: ok; sepay_credentials (nhà
 // cung cấp không nhận khóa); sepay_account_missing (khóa đúng nhưng nhà cung cấp không
 // có tài khoản ngân hàng mang số tài khoản này); sepay_unavailable (chưa gọi được,
-// thử lại sau). Tài khoản đổi trong lúc kiểm thì kết quả bị bỏ. Chưa lưu khóa
-// API → 409 payment_account_not_ready.
+// thử lại sau); sepay_bank_inactive (thấy tài khoản nhưng kết nối ngân hàng của nó
+// đang tắt bên nhà cung cấp). Lịch tự kiểm 2 phút một lần cũng ghi hai ô này.
+// Tài khoản đổi trong lúc kiểm thì kết quả bị bỏ. Chưa lưu khóa API → 409
+// payment_account_not_ready.
 //
 // POST /api/v1/payment-accounts/{id}/check
 func (s *Server) handleCheckPaymentAccountRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -22608,9 +22610,12 @@ func (s *Server) handleGetPageSettingsRequest(args [1]string, argsEscaped bool, 
 
 // handleGetPaymentConnectionStatusRequest handles getPaymentConnectionStatus operation.
 //
-// Mất kết nối khi tài khoản nhận tiền đang dùng có lần Kiểm tra kết nối gần
-// nhất báo lỗi. Không trả số tài khoản, khóa hay tên nhà cung cấp: ai mở được
-// màn cũng đọc được.
+// Hệ thống tự kiểm kết nối 2 phút một lần. Mất kết nối khi tài khoản nhận
+// tiền đang dùng có 3 lần tự kiểm liên tiếp không hỏi được nhà cung cấp,
+// hoặc một lần kiểm (tự động hay bấm Kiểm tra kết nối) nhận câu trả lời
+// hỏng rõ (khóa sai, không có tài khoản, ngân hàng mất kết nối), hoặc một lần
+// bấm Kiểm tra kết nối báo lỗi; một lần kiểm đạt là hết. Không trả số tài
+// khoản, khóa hay tên nhà cung cấp: ai mở được màn cũng đọc được.
 //
 // GET /api/v1/payments/connection-status
 func (s *Server) handleGetPaymentConnectionStatusRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {

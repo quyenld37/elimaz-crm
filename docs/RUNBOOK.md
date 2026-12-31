@@ -1243,6 +1243,48 @@ Lượt quá hạn không bị hủy ngay: hệ thống hỏi SePay trước. H�
 "Chưa hỏi được nhà cung cấp thanh toán…" (khóa `payment-provider-down:<mã shop>`, cùng khóa 10 phút một lần). Tiền về sau đó vào Xác nhận thanh
 toán → Cần xử lý (lý do `order_cancelled`), không mất. Webhook không phụ thuộc đường này.
 
+**Tự kiểm kết nối (từ 31/12/2026).** Lịch `cash.check_providers` chạy 2 phút một lần cho từng shop: gọi `GET /bank-accounts`
+của SePay cho tài khoản nhận tiền đang dùng (hạn 10 giây, một lời gọi một kỳ), ghi `last_check_at`, `last_check_result` và
+chuỗi lỗi. Không cần biến môi trường mới.
+
+| `last_check_result` | Nghĩa | Khi nào dựng băng "mất kết nối" |
+|---|---|---|
+| `sepay_unavailable` | CRM không hỏi được SePay (mạng, quá hạn, 429, 5xx) | sau 3 kỳ liền lỗi (chừng 4 phút); bấm Kiểm tra kết nối gặp lỗi thì ngay |
+| `sepay_credentials` | SePay không nhận khóa API (sai, hết hạn) | ngay |
+| `sepay_account_missing` | khóa đúng, SePay không có tài khoản mang số này | ngay |
+| `sepay_bank_inactive` | SePay ghi `active = 0` cho tài khoản: kết nối ngân hàng bên SePay đang tắt, tiền về sẽ không được báo | ngay |
+
+- Mất kết nối bắt đầu từ lần lỗi đầu tiên của chuỗi (`lost_since`). Một lần kiểm đạt (lịch hay nút Kiểm tra kết nối) là hết,
+  băng ở màn Xác nhận thanh toán tự mất trong vòng một phút. Sửa tài khoản hay nhập khóa mới cũng hạ băng như trước; lần kiểm
+  kế quyết định lại.
+- Telegram: một tin `[GẤP]` khi mất (khóa `payment-provider-lost:<mã tài khoản>:<mốc>`, kèm nguyên nhân, không có khóa hay số
+  tài khoản), một tin khi nối lại (`payment-provider-recovered:…`). Gửi lỗi thì kỳ sau gửi lại.
+- Nối lại thì hệ thống **tự tải bù** giao dịch từ `lost_since` trừ 5 phút tới hiện tại, qua đúng đường của nút Tải giao dịch
+  (nguồn `pull`, chống ghi trùng như mọi lần tải), từng đoạn một ngày, tối đa 31 ngày gần nhất. Mốc còn phải tải nằm ở
+  `pull_pending_since`; tải lỗi thì mốc giữ nguyên, kỳ sau (2 phút) tải lại, và có tin `payment-catchup-failed:<mã shop>`.
+  Mỗi lần tải được ghi audit `cash.bank_transactions.auto_pull` (người làm: hệ thống).
+- `sepay_bank_inactive`: vào my.sepay.vn → Ngân hàng, nối lại tài khoản. Tiền khách chuyển trong lúc đó **không** tự về qua
+  webhook; sau khi nối lại, CRM tự tải bù những giao dịch SePay còn liệt kê được. Giao dịch SePay không ghi nhận thì đối
+  chiếu sao kê ngân hàng và gắn tay.
+
+Xem tình trạng, kết quả các kỳ gần nhất, và cho kỳ kế chạy ngay:
+
+```sql
+BEGIN READ ONLY;
+SELECT set_config('app.tenant_id', '<mã shop>', true);
+SELECT status, last_check_at, last_check_result, check_fail_streak, check_fail_since, lost_since, lost_alerted_since,
+       pull_pending_since
+FROM cash.payment_provider_accounts;
+COMMIT;
+SELECT status, result, last_error, finished_at FROM platform.jobs WHERE kind = 'cash.check_providers' ORDER BY created_at DESC LIMIT 5;
+UPDATE platform.schedules SET next_run_at = now() WHERE name = 'cash.check_providers';
+```
+
+`result` là `{"checked": n, "lost": n, "pulled": n, "pullPending": bool, "alertFailed": bool}`. `pullPending` còn `true` qua
+nhiều kỳ dù `lost = 0`: tải bù đang lỗi, xem tin Telegram; có thể bấm Tải giao dịch theo từng khoảng ngày ngắn ở màn Xác nhận
+thanh toán (mốc tự động vẫn tự hết khi một kỳ tải được). Lùi: deploy lại bản trước; migration 0914 chỉ thêm cột nên bản cũ
+chạy được trên database mới, băng khi đó lại chỉ đổi theo nút Kiểm tra kết nối.
+
 ### Một khoản tiền thành hai dòng
 
 Webhook và API của SePay đặt hai mã khác nhau cho cùng một khoản tiền; CRM ghép bằng mã tham chiếu ngân hàng, số tiền, tài

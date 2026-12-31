@@ -6384,7 +6384,7 @@ export type PaymentAccount = {
      */
     lastCheckAt?: string;
     /**
-     * ok, hoặc mã lỗi của lần kiểm gần nhất: sepay_credentials, sepay_account_missing, sepay_unavailable (checkPaymentAccount)
+     * ok, hoặc mã lỗi của lần kiểm gần nhất: sepay_credentials, sepay_account_missing, sepay_unavailable, sepay_bank_inactive (checkPaymentAccount và lịch tự kiểm)
      */
     lastCheckResult?: string;
     /**
@@ -6516,9 +6516,13 @@ export type ResolveBankTransactionRequest = {
 export type PaymentConnectionStatus = {
     connected: boolean;
     /**
-     * Mất kết nối từ lần kiểm này
+     * Mất kết nối từ lần kiểm lỗi đầu tiên của đợt này
      */
     since?: string;
+    /**
+     * Có khi connected là false. unavailable: CRM không hỏi được nhà cung cấp (webhook không đi đường này, tiền có thể ghi chậm); credentials: nhà cung cấp không nhận khóa API; account_missing: nhà cung cấp không có tài khoản nhận; bank_inactive: tài khoản ngân hàng đang mất kết nối bên nhà cung cấp, tiền không về cho tới khi nối lại
+     */
+    cause?: 'unavailable' | 'credentials' | 'account_missing' | 'bank_inactive';
     /**
      * Lúc ghi giao dịch gần nhất
      */

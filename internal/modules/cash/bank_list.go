@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -179,20 +180,39 @@ func (*Service) CountBankTxns(ctx context.Context, tx pgx.Tx, f BankTxnFilter) (
 // khóa hay tên nhà cung cấp: ai mở được màn cũng đọc được.
 type ConnectionStatus struct {
 	Connected         bool
-	Since             *time.Time // mất kết nối từ lần kiểm này
+	Since             *time.Time // mất kết nối từ lần kiểm lỗi đầu tiên của đợt này
+	Cause             string     // Cause*; rỗng khi đang nối
 	LastTransactionAt *time.Time // lúc ghi giao dịch gần nhất
 }
 
-// PaymentConnection đọc tình trạng nối: mất kết nối khi một tài khoản đang dùng có lần Kiểm tra kết nối gần nhất báo lỗi.
-// Shop chưa có tài khoản, hay tài khoản chưa kiểm lần nào, thì không báo là mất.
+// Nguyên nhân mất kết nối cho băng đầu màn (ConnectionStatus.Cause), suy từ mã kết quả lần kiểm gần nhất.
+const (
+	CauseUnavailable    = "unavailable"     // CRM không hỏi được nhà cung cấp
+	CauseCredentials    = "credentials"     // nhà cung cấp không nhận khóa API
+	CauseAccountMissing = "account_missing" // nhà cung cấp không có tài khoản nhận
+	CauseBankInactive   = "bank_inactive"   // tài khoản ngân hàng mất kết nối bên nhà cung cấp
+)
+
+// lostCause đổi mã kết quả kiểm (<nhà cung cấp>_<hậu tố>) sang nguyên nhân; mã lạ coi như chưa hỏi được.
+func lostCause(code string) string {
+	for _, c := range []string{CauseCredentials, CauseAccountMissing, CauseBankInactive} {
+		if strings.HasSuffix(code, "_"+c) {
+			return c
+		}
+	}
+	return CauseUnavailable
+}
+
+// PaymentConnection đọc tình trạng nối: mất kết nối khi một tài khoản đang dùng có lost_since (lịch cash.check_providers và
+// nút Kiểm tra kết nối ghi, xem provider_health.go). Shop chưa có tài khoản, hay tài khoản chưa kiểm lần nào, thì không báo mất.
 func (*Service) PaymentConnection(ctx context.Context, tx pgx.Tx) (ConnectionStatus, error) {
 	r, err := store.New(tx).PaymentConnection(ctx)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return ConnectionStatus{}, fmt.Errorf("đọc tình trạng nối nhà cung cấp thanh toán: %w", err)
 	}
-	out := ConnectionStatus{Connected: !r.Lost}
-	if r.Lost && r.Since.Unix() > 0 {
-		out.Since = new(r.Since.UTC())
+	out := ConnectionStatus{Connected: r.Since.Unix() <= 0}
+	if !out.Connected {
+		out.Since, out.Cause = new(r.Since.UTC()), lostCause(r.Result)
 	}
 	if r.LastTxnAt.Unix() > 0 {
 		out.LastTransactionAt = new(r.LastTxnAt.UTC())

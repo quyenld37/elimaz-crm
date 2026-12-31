@@ -21,23 +21,30 @@ import (
 	"elimaz.com.vn/crm/internal/platform/queue"
 )
 
-// fakeBank là nhà cung cấp giả: trả txns nằm trong khoảng hỏi, hay err; đếm số lần bị gọi và giữ khóa đã nhận.
+// fakeBank là nhà cung cấp giả: trả txns nằm trong khoảng hỏi, hay err; đếm số lần bị gọi và giữ khóa đã nhận. listErr: chỉ
+// ListIncoming lỗi (Ping vẫn đạt); lists là số lần ListIncoming bị gọi, firstFrom là đầu khoảng của lần gọi đầu tiên.
 type fakeBank struct {
-	mu       sync.Mutex
-	txns     []cash.Incoming
-	err      error
-	seen     bool
-	calls    int
-	from, to time.Time
-	cred     cash.Credentials
+	mu        sync.Mutex
+	txns      []cash.Incoming
+	err       error
+	listErr   error
+	lists     int
+	firstFrom time.Time
+	seen      bool
+	calls     int
+	from, to  time.Time
+	cred      cash.Credentials
 }
 
 func (b *fakeBank) ListIncoming(_ context.Context, cred cash.Credentials, from, to time.Time) ([]cash.Incoming, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.calls, b.from, b.to, b.cred = b.calls+1, from, to, cred
-	if b.err != nil {
-		return nil, b.err
+	if b.lists++; b.lists == 1 {
+		b.firstFrom = from
+	}
+	if err := errors.Join(b.err, b.listErr); err != nil {
+		return nil, err
 	}
 	var out []cash.Incoming
 	for _, t := range b.txns {

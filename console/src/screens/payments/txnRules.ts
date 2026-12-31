@@ -10,7 +10,7 @@ import {
   type Period,
 } from "../../shared/khung";
 import { addDays, daysBetween } from "../../shared/khung/period";
-import type { BankTxn, ReviewReason, TxnQuery } from "./txnApi";
+import type { BankTxn, PaymentConnectionCause, ReviewReason, TxnQuery } from "./txnApi";
 
 export const TXN_TOPIC = "bank_transaction.changed";
 export const TXN_PATH = "/don/xac-nhan-thanh-toan";
@@ -109,3 +109,20 @@ export const pullPeriod = ({ from, to }: { from: string; to: string }) => ({
   from: daysBetween(from, to) > PULL_DAYS ? addDays(to, 1 - PULL_DAYS) : from,
   to,
 });
+
+/** Câu của băng theo nguyên nhân máy chủ trả. Webhook không đi đường CRM hỏi SePay, nên chỉ khi ngân hàng mất kết nối bên
+ * SePay mới nói tiền không về. */
+export function lostText(cause: PaymentConnectionCause | undefined, since: string): string {
+  const late = "CRM chưa kiểm lại được tiền về, tiền có thể ghi vào đơn chậm.";
+  switch (cause) {
+    case "bank_inactive":
+      return `Tài khoản ngân hàng đang mất kết nối bên SePay${since}. Tiền về sẽ không ghi vào đơn cho tới khi nối lại tài khoản trong SePay.`;
+    case "credentials":
+      return `Khóa API SePay sai hoặc hết hạn${since}. ${late}`;
+    case "account_missing":
+      return `SePay không thấy tài khoản nhận tiền của shop${since}. ${late}`;
+    case "unavailable":
+    case undefined:
+      return `CRM không hỏi được SePay${since}. ${late}`;
+  }
+}

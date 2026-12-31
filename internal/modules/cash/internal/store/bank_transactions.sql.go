@@ -562,25 +562,28 @@ func (q *Queries) OrderVisibleToCaller(ctx context.Context, orderID uuid.UUID) (
 }
 
 const paymentConnection = `-- name: PaymentConnection :one
-SELECT EXISTS (SELECT 1 FROM cash.payment_provider_accounts
-               WHERE status = 'active' AND COALESCE(last_check_result, 'ok') <> 'ok')             AS lost,
-       COALESCE((SELECT min(last_check_at) FROM cash.payment_provider_accounts
-                 WHERE status = 'active' AND COALESCE(last_check_result, 'ok') <> 'ok'), 'epoch')::timestamptz AS since,
-       COALESCE((SELECT max(created_at) FROM cash.bank_transactions), 'epoch')::timestamptz          AS last_txn_at
+SELECT COALESCE((SELECT a.lost_since FROM cash.payment_provider_accounts AS a
+                 WHERE a.status = 'active' AND a.lost_since IS NOT NULL
+                 ORDER BY a.lost_since, a.id LIMIT 1), 'epoch')::timestamptz                AS since,
+       COALESCE((SELECT a.last_check_result FROM cash.payment_provider_accounts AS a
+                 WHERE a.status = 'active' AND a.lost_since IS NOT NULL
+                 ORDER BY a.lost_since, a.id LIMIT 1), '')::text                             AS result,
+       COALESCE((SELECT max(created_at) FROM cash.bank_transactions), 'epoch')::timestamptz AS last_txn_at
 `
 
 type PaymentConnectionRow struct {
-	Lost      bool
 	Since     time.Time
+	Result    string
 	LastTxnAt time.Time
 }
 
-// Tình trạng nối với nhà cung cấp cho băng đầu màn Xác nhận thanh toán: tài khoản đang dùng có lần kiểm gần nhất báo lỗi
-// không, từ lúc nào, và lúc ghi giao dịch gần nhất (epoch: không có). Không trả số tài khoản, khóa, tên nhà cung cấp.
+// Tình trạng nối với nhà cung cấp cho băng đầu màn Xác nhận thanh toán: tài khoản đang dùng mất kết nối lâu nhất (lost_since,
+// do lịch cash.check_providers và nút Kiểm tra kết nối ghi) từ lúc nào, mã kết quả lần kiểm gần nhất của nó, và lúc ghi giao
+// dịch gần nhất (epoch: không có). Không trả số tài khoản, khóa.
 func (q *Queries) PaymentConnection(ctx context.Context) (PaymentConnectionRow, error) {
 	row := q.db.QueryRow(ctx, paymentConnection)
 	var i PaymentConnectionRow
-	err := row.Scan(&i.Lost, &i.Since, &i.LastTxnAt)
+	err := row.Scan(&i.Since, &i.Result, &i.LastTxnAt)
 	return i, err
 }
 
