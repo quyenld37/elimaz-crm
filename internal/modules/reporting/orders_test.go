@@ -274,7 +274,7 @@ func TestOrdersReport_NineOrdersCompletedAndScope(t *testing.T) {
 	for _, p := range []OrdersParams{
 		{SalesFilterParams: SalesFilterParams{PeriodParams: PeriodParams{From: nineDay, To: nineDay}}, GroupBy: "foo"},
 		{SalesFilterParams: SalesFilterParams{PeriodParams: PeriodParams{From: nineDay, To: nineDay}, Basis: "x"}},
-		{SalesFilterParams: SalesFilterParams{PeriodParams: PeriodParams{From: nineDay, To: nineDay}, Channels: []string{"zalo"}}},
+		{SalesFilterParams: SalesFilterParams{PeriodParams: PeriodParams{From: nineDay, To: nineDay}, Channels: []string{"tiktok"}}},
 		{SalesFilterParams: SalesFilterParams{PeriodParams: PeriodParams{From: nineDay, To: nineDay}, CarrierKeys: []string{"VTP"}}},
 	} {
 		if err := p.Validate(); !errors.Is(err, ErrBadParams) {

@@ -44,6 +44,7 @@ func TestReportsAPI_Overview(t *testing.T) {
 	const zero = "map[items:0 orders:0 revenue:0]"
 	const now, prev = "map[items:2 orders:1 revenue:250000]", "map[items:1 orders:1 revenue:100000]"
 	want := "map[channels:[map[channel:facebook now:" + now + " previous:" + zero + "]" +
+		" map[channel:zalo now:" + zero + " previous:" + zero + "]" +
 		" map[channel:web now:" + zero + " previous:" + zero + "]" +
 		" map[channel:manual now:" + zero + " previous:" + prev + "]" +
 		" map[channel:store now:" + zero + " previous:" + zero + "]]" +
@@ -118,7 +119,7 @@ func TestReportsAPI_OverviewProfit(t *testing.T) {
 	const prev = "map[items:1 missingCost:0 orders:1 profit:-30000 revenue:100000]"
 	check("có giá vốn", "gia@elimaz.test", "total", "map[now:"+now+" previous:"+prev+"]")
 	check("có giá vốn", "gia@elimaz.test", "channels", "[map[channel:facebook now:"+now+" previous:"+zero+"]"+
-		" map[channel:web now:"+zero+" previous:"+zero+"] map[channel:manual now:"+zero+" previous:"+prev+"]"+
+		" map[channel:zalo now:"+zero+" previous:"+zero+"] map[channel:web now:"+zero+" previous:"+zero+"] map[channel:manual now:"+zero+" previous:"+prev+"]"+
 		" map[channel:store now:"+zero+" previous:"+zero+"]]")
 	check("thiếu catalog.cost.read", "bc@elimaz.test", "total",
 		"map[now:map[items:2 orders:1 revenue:250000] previous:map[items:1 orders:1 revenue:100000]]")

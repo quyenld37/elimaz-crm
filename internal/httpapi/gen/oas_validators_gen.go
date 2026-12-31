@@ -40926,6 +40926,8 @@ func (s SalesOverviewChannelKey) Validate() error {
 	switch s {
 	case "facebook":
 		return nil
+	case "zalo":
+		return nil
 	case "web":
 		return nil
 	case "manual":

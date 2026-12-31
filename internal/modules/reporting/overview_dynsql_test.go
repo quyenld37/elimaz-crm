@@ -101,17 +101,21 @@ func TestOverview_CountsCancelled(t *testing.T) {
 	expectTrio(t, "kỳ trước", r.Total.Previous, OverviewTrio{Revenue: 500_000, Orders: 5, Items: 5})
 }
 
-// Đơn kênh store ghi được vào ord.orders (CHECK đã nới) và vào đúng dòng Cửa hàng.
+// Đơn kênh store, zalo ghi được vào ord.orders (CHECK đã nới) và vào đúng dòng của kênh.
 func TestOverview_StoreChannelOrder(t *testing.T) {
 	t.Parallel()
 	e := newSetEnv(t)
 	sale := reportseed.OrderSpec{Channel: "store", History: stepsAt(novAt(17, 9, 0, 0), "new")}
 	sale.Items = []reportseed.Item{{Variant: e.seed.Variant(e.seed.Own(), "Áo quầy", "AOQ-S"), Qty: 1, Price: 100_000}}
 	e.seed.Order(sale)
+	sale.Channel = "zalo"
+	e.seed.Order(sale)
 	r := e.overview(t, e.all, "2026-11-17", "2026-11-17")
-	want := OverviewChannel{Channel: "store", Now: OverviewTrio{100_000, 1, 1}}
-	if !slices.Contains(r.Channels, want) {
-		t.Errorf("Channels = %+v, mong có %+v", r.Channels, want)
+	for _, channel := range []string{"store", "zalo"} {
+		want := OverviewChannel{Channel: channel, Now: OverviewTrio{100_000, 1, 1}}
+		if !slices.Contains(r.Channels, want) {
+			t.Errorf("Channels = %+v, mong có %+v", r.Channels, want)
+		}
 	}
 }
 
@@ -157,7 +161,7 @@ func TestOverview_VietnamDay(t *testing.T) {
 	expectTrio(t, "24/11", one.Total.Previous, OverviewTrio{100_000, 1, 1})
 }
 
-// Kỳ 7 ngày 10–16/11, kỳ trước 03–09/11: đơn đúng biên hai đầu nằm đúng kỳ; tập rỗng ra 0, đủ bốn kênh, không unknown.
+// Kỳ 7 ngày 10–16/11, kỳ trước 03–09/11: đơn đúng biên hai đầu nằm đúng kỳ; tập rỗng ra 0, đủ năm kênh, không unknown.
 func TestOverview_Previous(t *testing.T) {
 	t.Parallel()
 	e := newSetEnv(t)
@@ -180,7 +184,7 @@ func TestOverview_Previous(t *testing.T) {
 	r := e.overview(t, e.all, "2026-11-10", "2026-11-16")
 	expectTrio(t, "kỳ này", r.Total.Now, OverviewTrio{11_000, 2, 2})
 	expectTrio(t, "kỳ trước", r.Total.Previous, OverviewTrio{110, 2, 2})
-	if len(r.Channels) != 4 || r.Channels[1] != (OverviewChannel{Channel: "web", Now: r.Total.Now, Previous: r.Total.Previous}) {
+	if len(r.Channels) != 5 || r.Channels[2] != (OverviewChannel{Channel: "web", Now: r.Total.Now, Previous: r.Total.Previous}) {
 		t.Errorf("Channels = %+v", r.Channels)
 	}
 	empty := e.overview(t, e.all, "2026-08-01", "2026-08-07")
@@ -296,8 +300,8 @@ func TestOverview_Cost(t *testing.T) {
 		name      string
 		got, want OverviewCost
 	}{
-		{"web", r.Channels[1].NowCost, OverviewCost{Total: 110_000, Lines: 1}},
-		{"manual", r.Channels[2].NowCost, OverviewCost{Total: 220_000, Lines: 2, Missing: 1}},
+		{"web", r.Channels[2].NowCost, OverviewCost{Total: 110_000, Lines: 1}},
+		{"manual", r.Channels[3].NowCost, OverviewCost{Total: 220_000, Lines: 2, Missing: 1}},
 		{"facebook không đơn", r.Channels[0].NowCost, OverviewCost{}},
 		{"Tổng", r.Total.NowCost, OverviewCost{Total: 330_000, Lines: 3, Missing: 1}},
 		{"kỳ trước", r.Total.PreviousCost, OverviewCost{Missing: 1}},

@@ -41,10 +41,10 @@ export interface OrderFormProps {
   onSaved: (o: { id: string; code: string }) => void;
   /** Không có: người dùng không xem được đơn. */
   onOpenOrder: ((id: string) => void) | undefined;
-  /** Vẽ trên các ô địa chỉ. `fill`: điền số nhà, tỉnh, xã; tên, SĐT giữ nguyên. */
+  /** Vẽ trên các ô địa chỉ. `fill`: điền số nhà, tỉnh, xã; tên giữ nguyên, SĐT chỉ đổi khi có gửi. */
   addressTool: (p: {
     address: OrderAddress;
-    fill: (a: Pick<OrderAddress, "line" | "provinceCode" | "wardCode" | "wardName">) => void;
+    fill: (a: Pick<OrderAddress, "line" | "provinceCode" | "wardCode" | "wardName"> & { phone?: string }) => void;
   }) => ReactNode;
 }
 

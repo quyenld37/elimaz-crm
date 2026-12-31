@@ -15,7 +15,13 @@ const ORDER_TYPE_TEXT: Readonly<Record<OrderType, string>> = {
   customer_return: "Khách trả hàng",
 };
 /** Tên kênh như bảng Kênh bán của Tổng quan. */
-const CHANNEL_TEXT = { manual: "Admin", facebook: "Facebook", web: "Website", store: "Cửa hàng" } as const;
+const CHANNEL_TEXT = {
+  manual: "Admin",
+  facebook: "Facebook",
+  zalo: "Zalo",
+  web: "Website",
+  store: "Cửa hàng",
+} as const;
 
 export interface LinkFilters {
   statusGroup?: OrderStatusGroup;
@@ -27,7 +33,7 @@ export interface LinkFilters {
 
 const STATUS_GROUPS = ["new", "packing", "shipping", "cancelled_returned"] as const;
 const ORDER_TYPES = ["ship", "exchange", "customer_return"] as const;
-const CHANNELS = ["manual", "facebook", "web", "store"] as const satisfies readonly OrderChannel[];
+const CHANNELS = ["manual", "facebook", "zalo", "web", "store"] as const satisfies readonly OrderChannel[];
 
 const startOf = (day: string) => Date.parse(`${day}T00:00:00+07:00`);
 

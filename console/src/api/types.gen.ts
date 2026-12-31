@@ -946,7 +946,7 @@ export type CreateOrderRequest = {
      */
     careBy?: string;
     /**
-     * Lên đơn trong khung chat (M4, Task 176): đơn lưu hội thoại này; máy chủ tự lấy Page của hội thoại, người bán của Page (áp làm người bán của đơn, ADR-29) và kênh facebook (thay channel đã gửi). Cần conversation.read trên Page của hội thoại, không thì 404 not_found. Khách của đơn phải là customerId cùng nhóm hồ sơ với khách của hội thoại (Task 501); gửi customer (khách mới, tìm theo SĐT) hay customerId nhóm khác → 422 conversation_customer_mismatch.
+     * Lên đơn trong khung chat (M4, Task 176): đơn lưu hội thoại này; máy chủ tự lấy Page của hội thoại, người bán của Page (áp làm người bán của đơn, ADR-29) và kênh theo nền tảng (facebook, zalo) (thay channel đã gửi). Cần conversation.read trên Page của hội thoại, không thì 404 not_found. Khách của đơn phải là customerId cùng nhóm hồ sơ với khách của hội thoại (Task 501); gửi customer (khách mới, tìm theo SĐT) hay customerId nhóm khác → 422 conversation_customer_mismatch.
      */
     conversationId?: string;
     channel?: OrderChannel;
@@ -3976,7 +3976,7 @@ export type CancelReason = 'customer_changed_mind' | 'out_of_stock' | 'unreachab
 export type CouponRejectReason = 'not_found' | 'disabled' | 'not_started' | 'expired' | 'exhausted' | 'min_subtotal' | 'channel' | 'bound_other' | 'customer_limit' | 'seller' | 'zero_discount';
 
 /**
- * Kênh của đơn (manual, facebook, web, store; mốc sau có thể thêm giá trị)
+ * Kênh của đơn (manual, facebook, zalo, web, store; mốc sau có thể thêm giá trị)
  */
 export type OrderChannel = string;
 
@@ -10448,7 +10448,7 @@ export type SalesDashboardReturnRate30 = {
 
 export type SalesDashboardChannelRow = {
     /**
-     * facebook, web, manual, store, unknown
+     * facebook, zalo, web, manual, store, unknown
      */
     channel: string;
     placed: ReportAmounts;
@@ -10474,7 +10474,7 @@ export type SalesOverviewTotal = {
     previous: SalesOverviewTrio;
 };
 
-export type SalesOverviewChannelKey = 'facebook' | 'web' | 'manual' | 'store' | 'unknown';
+export type SalesOverviewChannelKey = 'facebook' | 'zalo' | 'web' | 'manual' | 'store' | 'unknown';
 
 export type SalesOverviewChannelRow = {
     channel: SalesOverviewChannelKey;
@@ -10494,7 +10494,7 @@ export type SalesOverview = {
     to: string;
     total: SalesOverviewTotal;
     /**
-     * facebook, web, manual, store luôn có dòng (không có đơn thì 0); unknown chỉ có khi có đơn
+     * facebook, zalo, web, manual, store luôn có dòng (không có đơn thì 0); unknown chỉ có khi có đơn
      */
     channels: Array<SalesOverviewChannelRow>;
     /**
@@ -10558,7 +10558,7 @@ export type OrderStatusMatrix = {
  */
 export type OrderSourceFunnelRow = {
     /**
-     * facebook, web, manual, store, unknown; rỗng ở dòng Tổng
+     * facebook, zalo, web, manual, store, unknown; rỗng ở dòng Tổng
      */
     channel: string;
     /**

@@ -79,7 +79,7 @@ describe("số của sổ lấy từ máy chủ", () => {
     expect(parseLedger({ ...good, status: "queued" })).toBeNull();
     expect(parseLedger({ ...good, total: { amount: "1", shipping: 0 } })).toBeNull();
     expect(parseLedger({ ...good, rows: [{ ...good.rows[0], kind: "gift" }] })).toBeNull();
-    expect(parseLedger({ ...good, rows: [{ ...good.rows[0], channel: "zalo" }] })).toBeNull();
+    expect(parseLedger({ ...good, rows: [{ ...good.rows[0], channel: "tiktok" }] })).toBeNull();
     expect(parseLedger(null)).toBeNull();
   });
 });

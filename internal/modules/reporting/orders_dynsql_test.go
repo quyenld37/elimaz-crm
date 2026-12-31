@@ -389,7 +389,7 @@ func TestOrderSet_BadParams(t *testing.T) {
 		{"không có kỳ", OrderFilter{Basis: BasisPlaced}, MetricPlaced, nil},
 		{"khóa Page không phải uuid", ok, MetricPlaced, &Cell{Dimension: DimPage, Key: "1' OR '1'='1"}},
 		{"khóa hãng lạ", ok, MetricPlaced, &Cell{Dimension: DimCarrier, Key: "vtp' OR 1=1 --"}},
-		{"khóa kênh lạ", ok, MetricPlaced, &Cell{Dimension: DimChannel, Key: "zalo"}},
+		{"khóa kênh lạ", ok, MetricPlaced, &Cell{Dimension: DimChannel, Key: "tiktok"}},
 		{"khóa ngày sai", ok, MetricPlaced, &Cell{Dimension: DimDay, Key: "2026-02-30"}},
 		{"khóa trạng thái lạ", ok, MetricPlaced, &Cell{Dimension: DimStatus, Key: "x"}},
 		{"khóa rỗng", ok, MetricPlaced, &Cell{Dimension: DimSource, Key: ""}},

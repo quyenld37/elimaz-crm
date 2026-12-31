@@ -10,8 +10,8 @@ export type LedgerRow = SalesLedgerRow;
 /** Dòng và tổng của một sổ đã tạo. */
 export type LedgerResult = Pick<SalesLedgerReport, "rows" | "total">;
 
-const CHANNEL_IDS: readonly OrderChannel[] = ["facebook", "web", "manual", "store"];
-/** Kênh của đơn, đúng bốn kênh máy chủ có. */
+const CHANNEL_IDS: readonly OrderChannel[] = ["facebook", "zalo", "web", "manual", "store"];
+/** Kênh của đơn, đúng năm kênh máy chủ có. */
 export const LEDGER_CHANNELS: readonly { id: OrderChannel; name: string }[] = CHANNEL_IDS.map((id) => ({
   id,
   name: ORDER_CHANNEL_TEXT[id] ?? id,

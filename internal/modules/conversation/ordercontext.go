@@ -23,11 +23,12 @@ const vietnamOffset = 7 * 3600
 // Task 501).
 var ErrOrderCustomerMismatch = errors.New("khách của đơn không phải khách của hội thoại")
 
-// OrderContextResult là bối cảnh lên đơn từ một hội thoại (01 mục 2): Page, hội thoại, khách, người bán của Page, nguồn
+// OrderContextResult là bối cảnh lên đơn từ một hội thoại (01 mục 2): Page, nền tảng của Page, hội thoại, khách, người bán của Page, nguồn
 // đơn tự điền (nil: nền tảng không có nguồn sẵn, hay nguồn đã tắt).
 type OrderContextResult struct {
 	ChannelAccountID, ConversationID, CustomerID, SellerID uuid.UUID
 	TrafficSourceID                                        *uuid.UUID
+	Platform                                               channel.Platform
 }
 
 // OrderContext trả bối cảnh lên đơn của hội thoại id (cần conversation.read trên Page). Nguồn đơn theo cài đặt Page:
@@ -53,7 +54,7 @@ func OrderContext(ctx context.Context, tx pgx.Tx, actor identity.AuthUser, id uu
 	}
 	out := OrderContextResult{
 		ChannelAccountID: c.ChannelAccountID, ConversationID: c.ID, CustomerID: c.CustomerID, SellerID: page.SellerID,
-		TrafficSourceID: autoSource(s, c.Kind, start),
+		TrafficSourceID: autoSource(s, c.Kind, start), Platform: channel.PlatformOf(page.Channel, page.ExternalID),
 	}
 	if out.TrafficSourceID == nil {
 		if out.TrafficSourceID, err = defaultSource(ctx, tx, page, c.Kind); err != nil {

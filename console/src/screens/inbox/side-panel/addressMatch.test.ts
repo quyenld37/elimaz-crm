@@ -1,6 +1,6 @@
 // Tìm tỉnh, xã trong tin khách: thà để trống chứ không đoán sai.
 import { describe, expect, it } from "vitest";
-import { findProvince, findWard, readAddress, wardQueries, type Unit } from "./addressMatch";
+import { findProvince, findWard, phoneAdvice, readAddress, wardQueries, type Unit } from "./addressMatch";
 
 const units = (...names: string[]): Unit[] => names.map((name, i) => ({ code: String(i), name }));
 const PROVINCES = units(
@@ -74,6 +74,28 @@ describe("readAddress", () => {
       missing: null,
     });
   });
+  it.each([
+    ["số 8 Lê Lợi, phường Bến Thành, TP HCM, 0900000123", "0900000123"],
+    ["số 8 Lê Lợi, 0900 000 123, phường Bến Thành, TP HCM", "0900000123"],
+    ["sđt: 0900.000.123\nsố 8 Lê Lợi phường Bến Thành TP HCM", "0900000123"],
+    ["số 8 Lê Lợi, phường Bến Thành, TP HCM +84900000123", "0900000123"],
+  ])("tách SĐT khỏi địa chỉ: %s", async (text, phone) => {
+    const got = await readAddress(text, load);
+    expect(got).toMatchObject({ phone, provinceCode: "0", wardCode: "0" });
+    expect(got.line).toMatch(/^số 8 Lê Lợi/u);
+    expect(got.line).not.toMatch(/900|sđt/u);
+  });
+  it("hai SĐT khác nhau: không tự chọn", async () => {
+    const got = await readAddress("số 8 Lê Lợi, phường Bến Thành, TP HCM, 0900000123, 0900000456", load);
+    expect(got).toEqual({
+      line: "số 8 Lê Lợi",
+      provinceCode: "0",
+      wardCode: "0",
+      wardName: "Phường Bến Thành",
+      missing: null,
+      manyPhones: true,
+    });
+  });
   it("sai xã: giữ nguyên chữ của khách, xã trống", async () => {
     expect(await readAddress("số 8 Lê Lợi, phường 12, TP HCM", load)).toEqual({
       line: "số 8 Lê Lợi, phường 12",
@@ -93,5 +115,18 @@ describe("readAddress", () => {
   it("chưa tải được danh mục: vẫn lấy chữ của khách", async () => {
     const got = await readAddress("số 8 Lê Lợi, TP HCM", () => Promise.reject(new Error("mất mạng")));
     expect(got).toEqual({ line: "số 8 Lê Lợi, TP HCM", provinceCode: "", wardCode: "", missing: "units" });
+  });
+});
+
+describe("phoneAdvice", () => {
+  it.each([
+    ["", "0900000123", "fill"],
+    ["0900 000 123", "0900000123", null],
+    ["+84900000123", "0900000123", null],
+    ["0900000456", "0900000123", "differ"],
+    ["******0456", "0900000123", null],
+    ["", undefined, null],
+  ])("đơn %s, tin %s → %s", (inOrder, inMessage, want) => {
+    expect(phoneAdvice(inOrder, inMessage)).toBe(want);
   });
 });

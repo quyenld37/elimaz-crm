@@ -146,7 +146,7 @@ func TestCreateCoupon_Invalid(t *testing.T) {
 		{"trần 0", func(in *promotion.CouponInput) { in.MaxDiscount = ptr(int64(0)) }, promotion.ErrInvalidInput},
 		{"tối thiểu âm", func(in *promotion.CouponInput) { in.MinSubtotal = -1 }, promotion.ErrInvalidInput},
 		{"hạn ngược", func(in *promotion.CouponInput) { in.ValidTo = in.ValidFrom }, promotion.ErrInvalidInput},
-		{"kênh lạ", func(in *promotion.CouponInput) { in.Channels = []string{"zalo"} }, promotion.ErrInvalidInput},
+		{"kênh lạ", func(in *promotion.CouponInput) { in.Channels = []string{"tiktok"} }, promotion.ErrInvalidInput},
 		{"lượt 0", func(in *promotion.CouponInput) { in.MaxUses = ptr(int32(0)) }, promotion.ErrInvalidInput},
 		{"lượt mỗi khách 0", func(in *promotion.CouponInput) { in.PerCustomerLimit = ptr(int32(0)) }, promotion.ErrInvalidInput},
 		{"khách không có", func(in *promotion.CouponInput) { in.BoundCustomerID = uuid.New() }, promotion.ErrInvalidInput},
@@ -175,12 +175,12 @@ func TestCreateCoupon_Bound(t *testing.T) {
 	})
 	in := sale10("BOUND1")
 	in.BoundCustomerID, in.BoundPhone = child, "0901 234 567"
-	in.Channels, in.PerCustomerLimit = []string{"manual", "facebook", "store"}, ptr(int32(1))
+	in.Channels, in.PerCustomerLimit = []string{"manual", "facebook", "zalo", "store"}, ptr(int32(1))
 	c, err := e.create(in)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.BoundCustomerID != root || c.BoundPhone != logging.Phone("+84901234567") || len(c.Channels) != 3 ||
+	if c.BoundCustomerID != root || c.BoundPhone != logging.Phone("+84901234567") || len(c.Channels) != 4 ||
 		*c.PerCustomerLimit != 1 {
 		t.Fatalf("mã gắn khách: %+v", c)
 	}

@@ -45,7 +45,7 @@ type Pending struct {
 	CancelRequested int64 `json:"cancelRequested"`
 }
 
-// ChannelRow là số của một kênh (facebook, web, manual, store, unknown): đơn lên và đơn lên chưa hủy.
+// ChannelRow là số của một kênh (facebook, zalo, web, manual, store, unknown): đơn lên và đơn lên chưa hủy.
 type ChannelRow struct {
 	Channel string  `json:"channel"`
 	Placed  Amounts `json:"placed"`
@@ -199,7 +199,7 @@ const StatusReady = "ready"
 // channelOrder là thứ tự các dòng kênh (C03: kênh rỗng là unknown, không tự gán Facebook).
 //
 //nolint:gochecknoglobals // bảng hằng chỉ đọc
-var channelOrder = []string{"facebook", "web", "manual", "store", UnknownKey}
+var channelOrder = []string{"facebook", "zalo", "web", "manual", "store", UnknownKey}
 
 func dashboardDef() Def {
 	d := newDef[DashboardParams](KeyDashboard, FamilySales, permRevenueRead)

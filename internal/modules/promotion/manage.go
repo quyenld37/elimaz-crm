@@ -431,7 +431,7 @@ func validName(s string) bool {
 
 func validChannels(cs []string) bool {
 	for _, c := range cs {
-		if c != "facebook" && c != "web" && c != "manual" && c != "store" {
+		if c != "facebook" && c != "zalo" && c != "web" && c != "manual" && c != "store" {
 			return false
 		}
 	}

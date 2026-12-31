@@ -54,6 +54,7 @@ export const isCurrentMetric = (m: ReportMetric) =>
 
 const CHANNEL_NAME: Readonly<Record<string, string>> = {
   facebook: "Facebook",
+  zalo: "Zalo",
   web: "Website",
   manual: "Nhập tay",
   store: "Cửa hàng",

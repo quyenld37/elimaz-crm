@@ -18712,7 +18712,7 @@ components:
           format: uuid
           description: >-
             Lên đơn trong khung chat (M4, Task 176): đơn lưu hội thoại này; máy chủ tự lấy Page của hội thoại, người bán
-            của Page (áp làm người bán của đơn, ADR-29) và kênh facebook (thay channel đã gửi). Cần conversation.read
+            của Page (áp làm người bán của đơn, ADR-29) và kênh theo nền tảng (facebook, zalo) (thay channel đã gửi). Cần conversation.read
             trên Page của hội thoại, không thì 404 not_found. Khách của đơn phải là customerId cùng nhóm hồ sơ với khách
             của hội thoại (Task 501); gửi customer (khách mới, tìm theo SĐT) hay customerId nhóm khác → 422
             conversation_customer_mismatch.
@@ -23621,7 +23621,7 @@ components:
       enum: [not_found, disabled, not_started, expired, exhausted, min_subtotal, channel, bound_other, customer_limit, seller, zero_discount]
     OrderChannel:
       type: string
-      description: Kênh của đơn (manual, facebook, web, store; mốc sau có thể thêm giá trị)
+      description: Kênh của đơn (manual, facebook, zalo, web, store; mốc sau có thể thêm giá trị)
       pattern: "^[a-z][a-z0-9_]{0,31}$"
     AddressInput:
       type: object
@@ -33225,7 +33225,7 @@ components:
       properties:
         channel:
           type: string
-          description: facebook, web, manual, store, unknown
+          description: facebook, zalo, web, manual, store, unknown
         placed:
           $ref: "#/components/schemas/ReportAmounts"
         active:
@@ -33263,7 +33263,7 @@ components:
           $ref: "#/components/schemas/SalesOverviewTrio"
     SalesOverviewChannelKey:
       type: string
-      enum: [facebook, web, manual, store, unknown]
+      enum: [facebook, zalo, web, manual, store, unknown]
     SalesOverviewChannelRow:
       type: object
       required: [channel, now, previous]
@@ -33301,7 +33301,7 @@ components:
           $ref: "#/components/schemas/SalesOverviewTotal"
         channels:
           type: array
-          description: facebook, web, manual, store luôn có dòng (không có đơn thì 0); unknown chỉ có khi có đơn
+          description: facebook, zalo, web, manual, store luôn có dòng (không có đơn thì 0); unknown chỉ có khi có đơn
           items:
             $ref: "#/components/schemas/SalesOverviewChannelRow"
         days:
@@ -33392,7 +33392,7 @@ components:
       properties:
         channel:
           type: string
-          description: facebook, web, manual, store, unknown; rỗng ở dòng Tổng
+          description: facebook, zalo, web, manual, store, unknown; rỗng ở dòng Tổng
         sourceId:
           type: string
           description: Mã nguồn đơn, hay none (không rõ nguồn); không có ở dòng cả kênh và dòng Tổng

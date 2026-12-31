@@ -38,7 +38,7 @@ var statusLabels = map[orderview.LabelKey]string{
 // channelLabels: chữ của kênh đơn; kênh lạ giữ nguyên khóa.
 //
 //nolint:gochecknoglobals // bảng hằng chỉ đọc
-var channelLabels = map[string]string{"facebook": "Facebook", "web": "Website", "manual": "Nhập tay", "store": "Cửa hàng"}
+var channelLabels = map[string]string{"facebook": "Facebook", "zalo": "Zalo", "web": "Website", "manual": "Nhập tay", "store": "Cửa hàng"}
 
 // carrierLabels: tên hãng theo khóa; khóa lạ giữ nguyên.
 //
