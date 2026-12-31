@@ -25681,8 +25681,9 @@ func (s *Server) handleGetWebOrderPaymentRequest(args [1]string, argsEscaped boo
 // handleGetWebPaymentLinkRequest handles getWebPaymentLink operation.
 //
 // Chỉ mã đơn, số tiền, mã QR, tài khoản nhận, hạn, tình trạng; không tên, SĐT,
-// địa chỉ khách, món hàng. Token sai, của shop khác, link đã hủy → 404 not_found.
-// Token là bí mật: website không ghi vào log. Đọc thẳng database, không bộ đệm.
+// địa chỉ khách, món hàng. Token sai, của shop khác, link đã hủy → 404 not_found;
+// riêng link tự hủy vì đơn đã gửi hãng → 200, closedReason shipped. Token là bí
+// mật: website không ghi vào log. Đọc thẳng database, không bộ đệm.
 //
 // GET /api/v1/web/payment-links/{token}
 func (s *Server) handleGetWebPaymentLinkRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {

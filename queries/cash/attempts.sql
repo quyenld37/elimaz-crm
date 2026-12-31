@@ -20,7 +20,7 @@ RETURNING id;
 -- name: LatestAttempt :one
 -- Lượt mới nhất của đơn kèm tài khoản nhận.
 SELECT a.id, a.order_id, a.account_id, a.origin, a.amount, a.transfer_code, a.status, a.expires_at, a.paid_at,
-       a.created_at, a.version, p.bank_bin, p.bank_name, p.account_number, p.account_name
+       a.created_at, a.version, COALESCE(a.close_reason, '')::text AS close_reason, p.bank_bin, p.bank_name, p.account_number, p.account_name
 FROM cash.payment_attempts AS a
 JOIN cash.payment_provider_accounts AS p ON p.id = a.account_id
 WHERE a.order_id = @order_id
@@ -39,6 +39,12 @@ UPDATE cash.payment_attempts
 SET status = @status, closed_at = @now::timestamptz, version = version + 1
 WHERE id = ANY(@ids::uuid[]) AND status = 'pending'
 RETURNING order_id;
+
+-- name: CancelShippedLink :execrows
+-- Hủy link đang chờ của đơn vừa gửi hãng (đơn đã khóa); đơn không có link chờ thì 0 dòng.
+UPDATE cash.payment_attempts
+SET status = 'cancelled', close_reason = 'shipped', closed_at = @now::timestamptz, version = version + 1
+WHERE order_id = @order_id AND origin = 'order_link' AND status = 'pending';
 
 -- name: DueAttempts :many
 -- Lượt đang chờ đã quá hạn, quá hạn lâu nhất trước; không khóa. Index payment_attempts_due.
@@ -73,9 +79,10 @@ UPDATE cash.payment_attempts SET link_token_sha256 = @hash::bytea
 WHERE id = @id AND origin = 'order_link' AND status = 'pending';
 
 -- name: AttemptByLinkHash :one
--- Lượt của link khách mở, cùng cột với LatestAttempt; lượt đã hủy coi như không có. Index payment_attempts_link_token.
+-- Lượt của link khách mở, cùng cột với LatestAttempt; lượt đã hủy coi như không có, trừ khi hủy vì đơn đã gửi hãng. Index
+-- payment_attempts_link_token.
 SELECT a.id, a.order_id, a.account_id, a.origin, a.amount, a.transfer_code, a.status, a.expires_at, a.paid_at,
-       a.created_at, a.version, p.bank_bin, p.bank_name, p.account_number, p.account_name
+       a.created_at, a.version, COALESCE(a.close_reason, '')::text AS close_reason, p.bank_bin, p.bank_name, p.account_number, p.account_name
 FROM cash.payment_attempts AS a
 JOIN cash.payment_provider_accounts AS p ON p.id = a.account_id
-WHERE a.link_token_sha256 = @hash::bytea AND a.status <> 'cancelled';
+WHERE a.link_token_sha256 = @hash::bytea AND (a.status <> 'cancelled' OR a.close_reason = 'shipped');

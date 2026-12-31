@@ -30,6 +30,13 @@ const (
 // ActionClaim là audit "nhận đơn": nhân viên mở tab Xác nhận của đơn, mỗi người mỗi đơn một dòng (xem Claim).
 const ActionClaim = "order.claim"
 
+// ActionLinkCancelShipped là audit "hệ thống hủy link thanh toán vì đơn đã gửi hãng"; lịch trình hiện nó thành ghi chú của hệ
+// thống mang câu noteLinkCancelShipped.
+const (
+	ActionLinkCancelShipped = "order.payment_link.cancel_shipped"
+	noteLinkCancelShipped   = "Hệ thống hủy link thanh toán: đơn đã gửi hãng"
+)
+
 // Bước của mục return (Summary["step"]): phiếu được tạo, hàng trả đã nhận.
 const (
 	returnStepCreated  = "created"
@@ -55,7 +62,8 @@ type AuditSource func(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) ([]Audi
 // OrderTimelineItem là một mục của lịch sử thao tác đơn. Kind là TimelineStatus (RefID: dòng lịch sử trạng thái),
 // TimelineEdit (RefID: dòng audit), TimelineNote (RefID: ghi chú), TimelineReturn (RefID: phiếu trả), TimelineClaim (RefID: dòng audit), TimelineShipment,
 // TimelinePayment (lớp HTTP trộn từ internal/queries). ActorID nil khi không rõ người làm; ActorType là staff, system,
-// carrier, customer, service (I09: mọi mục đều có nguồn; edit, note là staff). Summary chỉ mang trạng thái, lý do, tên trường đã đổi
+// carrier, customer, service (I09: mọi mục đều có nguồn; edit là staff; note là staff, hoặc system với
+// ActionLinkCancelShipped). Summary chỉ mang trạng thái, lý do, tên trường đã đổi
 // (giá trị "changed") — không giá trị dữ liệu cá nhân; Note là nội dung ghi chú (chỉ ở note).
 type OrderTimelineItem struct { //nolint:revive // tên theo Interfaces của kế hoạch M2 (Task M2-24), task sau dùng
 	At        time.Time
@@ -106,13 +114,8 @@ func Timeline(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, src AuditS
 		})
 	}
 	for _, a := range audits {
-		if it, ok := editItem(a); ok {
+		if it, ok := auditItem(a); ok {
 			out = append(out, it)
-		} else if a.Action == ActionClaim {
-			out = append(out, OrderTimelineItem{
-				At: a.At, Kind: TimelineClaim, RefID: a.ID, ActorID: a.ActorID, ActorType: inventory.ActorStaff,
-				Summary: map[string]string{},
-			})
 		}
 	}
 	for _, n := range notes {
@@ -167,6 +170,23 @@ func returnItem(id uuid.UUID, code, kind, status, step string, at time.Time, act
 		it.ActorType = inventory.ActorSystem
 	}
 	return it
+}
+
+// auditItem dựng mục của audit a: nhận đơn, hệ thống hủy link thanh toán, hay lần sửa đơn (editItem); audit khác → false.
+func auditItem(a AuditChange) (OrderTimelineItem, bool) {
+	switch a.Action {
+	case ActionClaim:
+		return OrderTimelineItem{
+			At: a.At, Kind: TimelineClaim, RefID: a.ID, ActorID: a.ActorID, ActorType: inventory.ActorStaff,
+			Summary: map[string]string{},
+		}, true
+	case ActionLinkCancelShipped:
+		return OrderTimelineItem{
+			At: a.At, Kind: TimelineNote, RefID: a.ID, ActorType: inventory.ActorSystem,
+			Summary: map[string]string{}, Note: noteLinkCancelShipped,
+		}, true
+	}
+	return editItem(a)
 }
 
 // editItem dựng mục edit từ audit a: chỉ audit có liệt kê trường đã sửa.

@@ -55458,6 +55458,24 @@ func (s *WebPaymentLink) Validate() error {
 
 	var failures []validate.FieldError
 	if err := func() error {
+		if value, ok := s.ClosedReason.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "closedReason",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Payment.Validate(); err != nil {
 			return err
 		}
@@ -55472,6 +55490,15 @@ func (s *WebPaymentLink) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s WebPaymentLinkClosedReason) Validate() error {
+	switch s {
+	case "shipped":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s WebPaymentStatus) Validate() error {

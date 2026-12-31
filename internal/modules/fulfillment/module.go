@@ -1,7 +1,11 @@
 package fulfillment
 
 import (
+	"context"
 	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/platform/db"
 	"elimaz.com.vn/crm/internal/platform/events"
@@ -35,6 +39,9 @@ type Deps struct {
 	Files   files.FileStore
 	Alerter observability.Alerter
 	Metrics *metrics.Registry
+	// OnShipped chạy trong transaction của Ship, đơn đã khóa, vận đơn đã gắn vào đơn; lỗi làm lùi cả lần gửi. cmd/crm nối việc
+	// hủy link thanh toán của cash (fulfillment không nhập cash). nil: bỏ qua.
+	OnShipped func(ctx context.Context, tx pgx.Tx, tenantID, orderID uuid.UUID) error
 	// Now là đồng hồ (nil: time.Now).
 	Now func() time.Time
 }

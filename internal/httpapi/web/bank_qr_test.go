@@ -313,3 +313,34 @@ func TestWebPaymentLink_BadToken(t *testing.T) {
 		}
 	}
 }
+
+// Đơn đã gửi hãng: trang của link vẫn mở được, nói rõ link đóng vì đơn đã gửi, không có dữ liệu khách.
+func TestWebPaymentLink_ClosedByShipment(t *testing.T) {
+	t.Parallel()
+	e := newQREnv(t)
+	w := e.order(phone(10), "", quoteLine(e.variant, 1, 350000))
+	rec := e.place(w.ref, w)
+	c := created(t, rec.Code, rec.Body.Bytes())
+	token := e.link(w.ref)
+	var b struct {
+		OrderCode    string      `json:"orderCode"`
+		ClosedReason *string     `json:"closedReason"`
+		Payment      paymentBody `json:"payment"`
+	}
+	open := e.get(e.readKey, linksPath+token)
+	if open.Code != http.StatusOK || json.Unmarshal(open.Body.Bytes(), &b) != nil || b.ClosedReason != nil {
+		t.Fatalf("link đang mở: %d %s", open.Code, open.Body.String())
+	}
+	ship := httpapi.CancelLinkOnShip(e.svc)
+	e.app(func(tx pgx.Tx) error { return ship(t.Context(), tx, e.tenant, c.OrderID) })
+	got := e.get(e.readKey, linksPath+token)
+	if got.Code != http.StatusOK || json.Unmarshal(got.Body.Bytes(), &b) != nil || b.ClosedReason == nil || *b.ClosedReason != "shipped" ||
+		b.Payment.Status != cash.AttemptCancelled || b.OrderCode != c.Code {
+		t.Fatalf("link của đơn đã gửi: %d %s", got.Code, got.Body.String())
+	}
+	for _, private := range []string{"Mai", w.phone[1:], "Lê Lợi", c.OrderID.String(), w.ref, "PQR"} {
+		if strings.Contains(got.Body.String(), private) {
+			t.Errorf("câu trả lời lộ %q: %s", private, got.Body.String())
+		}
+	}
+}

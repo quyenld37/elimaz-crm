@@ -10235,7 +10235,8 @@ paths:
       summary: Lượt chuyển khoản của link nhân viên gửi khách (TT-8); website hỏi lại khi trang trả tiền đang mở
       description: |
         Chỉ mã đơn, số tiền, mã QR, tài khoản nhận, hạn, tình trạng; không tên, SĐT, địa chỉ khách, món hàng. Token sai, của
-        shop khác, link đã hủy → 404 not_found. Token là bí mật: website không ghi vào log. Đọc thẳng database, không bộ đệm.
+        shop khác, link đã hủy → 404 not_found; riêng link tự hủy vì đơn đã gửi hãng → 200,
+        closedReason shipped. Token là bí mật: website không ghi vào log. Đọc thẳng database, không bộ đệm.
       x-auth: service_key
       x-permission: web.orders.read
       parameters:
@@ -21465,6 +21466,10 @@ components:
       properties:
         orderCode:
           type: string
+        closedReason:
+          type: string
+          enum: [shipped]
+          description: Vì sao link đóng; shipped là đơn đã gửi hãng, khách thanh toán khi nhận hàng (payment.status là cancelled)
         payment:
           $ref: "#/components/schemas/WebOrderPayment"
     WebOrderLine:
@@ -23738,7 +23743,7 @@ components:
             type: string
         note:
           type: string
-          description: Nội dung ghi chú (chỉ có ở kind note)
+          description: Nội dung ghi chú (chỉ có ở kind note; actorType system là câu hệ thống ghi)
     TimelinePage:
       type: object
       required: [items]

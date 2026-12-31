@@ -134,7 +134,7 @@ func (d shipToDoc) address() Address {
 // (order.Writer.FillDefaultAddress), báo phí in.QuoteID (nếu có) còn khớp, địa chỉ khớp mã
 // địa giới của hãng (hãng có bảng địa giới), chèn vận đơn creating (mã NewShipmentCode, sinh lại khi trùng tối đa 3
 // lần, create_state pending, bản chụp địa chỉ, kiện), gắn làm vận đơn hiện hành (order.Writer.AttachShipmentBy), ghi
-// lệnh fulfillment.create_shipment (khóa create:<id>:1). Audit do bên gọi ghi.
+// lệnh fulfillment.create_shipment (khóa create:<id>:1), rồi gọi Deps.OnShipped. Audit do bên gọi ghi.
 //
 // Lỗi: không có đơn, hay Authorize từ chối → ErrOrderNotFound (hay lỗi của Authorize); đơn đã có vận đơn →
 // ErrShipmentExists; đơn không confirmed hay còn chờ lý do → ErrOrderNotShippable; không có tài khoản →
@@ -204,8 +204,19 @@ func (s *Service) Ship(ctx context.Context, tx pgx.Tx, in ShipInput, a order.Act
 	if err != nil {
 		return ShipmentView{}, err
 	}
+	if err := s.onShipped(ctx, tx, a.TenantID, o.ID); err != nil {
+		return ShipmentView{}, err
+	}
 	v.AddressFilled = full.AddressFilled
 	return v, nil
+}
+
+// onShipped gọi Deps.OnShipped khi có nối.
+func (s *Service) onShipped(ctx context.Context, tx pgx.Tx, tenant, orderID uuid.UUID) error {
+	if s.d.OnShipped == nil {
+		return nil
+	}
+	return s.d.OnShipped(ctx, tx, tenant, orderID)
 }
 
 // orderWithAddress điền địa chỉ mặc định của khách khi đơn o chưa có địa chỉ, rồi đọc đơn; AddressFilled của đơn trả về

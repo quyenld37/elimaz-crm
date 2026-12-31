@@ -35,6 +35,9 @@ const (
 	AttemptCancelled = "cancelled"
 )
 
+// CloseShipped là lý do đóng lượt (CHECK close_reason, migration 0907): hệ thống hủy link vì đơn đã gửi hãng.
+const CloseShipped = "shipped"
+
 // transferCodeTries: số lần sinh mã khác khi trùng mã đã có của shop (32^8 mã, trùng là rất hiếm).
 const transferCodeTries = 5
 
@@ -53,14 +56,16 @@ type AttemptView struct {
 	Origin                 string
 	Amount                 int64
 	TransferCode, Status   string
-	ExpiresAt              time.Time
-	PaidAt                 *time.Time
-	CreatedAt              time.Time
-	BankBin, BankName      string
-	AccountNumber          logging.Secret
-	AccountName            string
-	QRPayload              logging.Secret
-	Version                int64
+	// CloseReason: CloseShipped, hay rỗng khi Status đã nói đủ.
+	CloseReason       string
+	ExpiresAt         time.Time
+	PaidAt            *time.Time
+	CreatedAt         time.Time
+	BankBin, BankName string
+	AccountNumber     logging.Secret
+	AccountName       string
+	QRPayload         logging.Secret
+	Version           int64
 }
 
 // OpenAttempt mở lượt cho đơn in.OrderID trong tx (WriteTx của tenantID), người mở a: số tiền là phần còn phải thu của đơn
@@ -248,7 +253,8 @@ func attemptView(r store.LatestAttemptRow) (*AttemptView, error) {
 	}
 	v := &AttemptView{
 		ID: r.ID, OrderID: r.OrderID, AccountID: r.AccountID, Origin: r.Origin, Amount: r.Amount, TransferCode: r.TransferCode,
-		Status: r.Status, ExpiresAt: r.ExpiresAt.UTC(), CreatedAt: r.CreatedAt.UTC(), BankBin: r.BankBin, BankName: r.BankName,
+		Status: r.Status, CloseReason: r.CloseReason, ExpiresAt: r.ExpiresAt.UTC(), CreatedAt: r.CreatedAt.UTC(),
+		BankBin: r.BankBin, BankName: r.BankName,
 		AccountNumber: logging.Secret(r.AccountNumber), AccountName: r.AccountName, QRPayload: logging.Secret(qr), Version: r.Version,
 	}
 	if r.PaidAt.Valid {

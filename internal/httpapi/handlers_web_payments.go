@@ -81,7 +81,7 @@ func (h *handler) GetWebOrderPayment(ctx context.Context, params gen.GetWebOrder
 }
 
 // GetWebPaymentLink (GET /api/v1/web/payment-links/{token}, web.orders.read): lượt của link nhân viên gửi khách, kèm mã đơn.
-// Token sai, của shop khác, link đã hủy → 404. Không có dữ liệu khách, món hàng; token không vào lỗi, log, dấu vết.
+// Token sai, của shop khác, link đã hủy → 404; link hủy vì đơn đã gửi hãng → 200 kèm closedReason. Không có dữ liệu khách, món hàng; token không vào lỗi, log, dấu vết.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) GetWebPaymentLink(ctx context.Context, params gen.GetWebPaymentLinkParams) (gen.GetWebPaymentLinkRes, error) {
@@ -108,7 +108,11 @@ func (h *handler) GetWebPaymentLink(ctx context.Context, params gen.GetWebPaymen
 	}); err != nil {
 		return nil, fmt.Errorf("đọc link thanh toán: %w", err)
 	}
-	return &gen.WebPaymentLink{OrderCode: code, Payment: webPaymentOut(v)}, nil
+	out := &gen.WebPaymentLink{OrderCode: code, Payment: webPaymentOut(v)}
+	if v.CloseReason != "" {
+		out.ClosedReason = gen.NewOptWebPaymentLinkClosedReason(gen.WebPaymentLinkClosedReason(v.CloseReason))
+	}
+	return out, nil
 }
 
 func webPaymentOut(v cash.AttemptView) gen.WebOrderPayment {

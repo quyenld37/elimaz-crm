@@ -2894,6 +2894,10 @@ export type OrderPaymentLink = {
 
 export type WebPaymentLink = {
     orderCode: string;
+    /**
+     * Vì sao link đóng; shipped là đơn đã gửi hãng, khách thanh toán khi nhận hàng (payment.status là cancelled)
+     */
+    closedReason?: 'shipped';
     payment: WebOrderPayment;
 };
 
@@ -4389,7 +4393,7 @@ export type TimelineItem = {
         [key: string]: string;
     };
     /**
-     * Nội dung ghi chú (chỉ có ở kind note)
+     * Nội dung ghi chú (chỉ có ở kind note; actorType system là câu hệ thống ghi)
      */
     note?: string;
 };

@@ -106,5 +106,6 @@ Chủ shop duyệt nội dung tệp này và cả 8 đề xuất:
 11. **Đã hoàn tay trước rồi mới bấm Hoàn tiền khách** (chốt thêm 30/12): CRM tự đóng giao dịch, không báo lỗi.
 12. **Khôi phục đơn khi mã giảm giá đã hết** (chốt thêm 30/12): giữ giá cũ, khách không bị đòi thêm.
 13. **Chuyển thiếu rồi quá hạn** (chốt thêm 30/12): cho Khôi phục đơn, phần thiếu thu khi giao (COD); vẫn có Hoàn tiền khách.
+14. **Đơn gửi hãng khi link còn mở** (chốt thêm 31/12): CRM tự hủy link; trang khách báo đơn đã gửi, trả khi nhận hàng.
 
 Plan: `docs/plan/thanh-toan-truc-tuyen.md`.

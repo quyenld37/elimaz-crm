@@ -54846,6 +54846,52 @@ func (o OptWebOrderShipment) Or(d WebOrderShipment) WebOrderShipment {
 	return d
 }
 
+// NewOptWebPaymentLinkClosedReason returns new OptWebPaymentLinkClosedReason with value set to v.
+func NewOptWebPaymentLinkClosedReason(v WebPaymentLinkClosedReason) OptWebPaymentLinkClosedReason {
+	return OptWebPaymentLinkClosedReason{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptWebPaymentLinkClosedReason is optional WebPaymentLinkClosedReason.
+type OptWebPaymentLinkClosedReason struct {
+	Value WebPaymentLinkClosedReason
+	Set   bool
+}
+
+// IsSet returns true if OptWebPaymentLinkClosedReason was set.
+func (o OptWebPaymentLinkClosedReason) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptWebPaymentLinkClosedReason) Reset() {
+	var v WebPaymentLinkClosedReason
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptWebPaymentLinkClosedReason) SetTo(v WebPaymentLinkClosedReason) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptWebPaymentLinkClosedReason) Get() (v WebPaymentLinkClosedReason, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptWebPaymentLinkClosedReason) Or(d WebPaymentLinkClosedReason) WebPaymentLinkClosedReason {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptWebPaymentStatus returns new OptWebPaymentStatus with value set to v.
 func NewOptWebPaymentStatus(v WebPaymentStatus) OptWebPaymentStatus {
 	return OptWebPaymentStatus{
@@ -85435,7 +85481,7 @@ type TimelineItem struct {
 	// Tóm tắt máy đọc (mã, trạng thái, tên trường đã đổi); không giá trị dữ
 	// liệu cá nhân.
 	Summary OptTimelineItemSummary `json:"summary"`
-	// Nội dung ghi chú (chỉ có ở kind note).
+	// Nội dung ghi chú (chỉ có ở kind note; actorType system là câu hệ thống ghi).
 	Note OptString `json:"note"`
 }
 
@@ -97020,13 +97066,21 @@ func (*WebOrderView) webGetOrderRes() {}
 
 // Ref: #/components/schemas/WebPaymentLink
 type WebPaymentLink struct {
-	OrderCode string          `json:"orderCode"`
-	Payment   WebOrderPayment `json:"payment"`
+	OrderCode string `json:"orderCode"`
+	// Vì sao link đóng; shipped là đơn đã gửi hãng, khách thanh toán khi nhận hàng
+	// (payment.status là cancelled).
+	ClosedReason OptWebPaymentLinkClosedReason `json:"closedReason"`
+	Payment      WebOrderPayment               `json:"payment"`
 }
 
 // GetOrderCode returns the value of OrderCode.
 func (s *WebPaymentLink) GetOrderCode() string {
 	return s.OrderCode
+}
+
+// GetClosedReason returns the value of ClosedReason.
+func (s *WebPaymentLink) GetClosedReason() OptWebPaymentLinkClosedReason {
+	return s.ClosedReason
 }
 
 // GetPayment returns the value of Payment.
@@ -97039,12 +97093,53 @@ func (s *WebPaymentLink) SetOrderCode(val string) {
 	s.OrderCode = val
 }
 
+// SetClosedReason sets the value of ClosedReason.
+func (s *WebPaymentLink) SetClosedReason(val OptWebPaymentLinkClosedReason) {
+	s.ClosedReason = val
+}
+
 // SetPayment sets the value of Payment.
 func (s *WebPaymentLink) SetPayment(val WebOrderPayment) {
 	s.Payment = val
 }
 
 func (*WebPaymentLink) getWebPaymentLinkRes() {}
+
+// Vì sao link đóng; shipped là đơn đã gửi hãng, khách thanh toán khi nhận hàng
+// (payment.status là cancelled).
+type WebPaymentLinkClosedReason string
+
+const (
+	WebPaymentLinkClosedReasonShipped WebPaymentLinkClosedReason = "shipped"
+)
+
+// AllValues returns all WebPaymentLinkClosedReason values.
+func (WebPaymentLinkClosedReason) AllValues() []WebPaymentLinkClosedReason {
+	return []WebPaymentLinkClosedReason{
+		WebPaymentLinkClosedReasonShipped,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s WebPaymentLinkClosedReason) MarshalText() ([]byte, error) {
+	switch s {
+	case WebPaymentLinkClosedReasonShipped:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *WebPaymentLinkClosedReason) UnmarshalText(data []byte) error {
+	switch WebPaymentLinkClosedReason(data) {
+	case WebPaymentLinkClosedReasonShipped:
+		*s = WebPaymentLinkClosedReasonShipped
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // Tình trạng trả tiền của đơn; vắng khi đơn deleted.
 // Ref: #/components/schemas/WebPaymentStatus
