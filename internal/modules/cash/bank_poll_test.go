@@ -538,10 +538,11 @@ func TestPull_Twice_NoDup(t *testing.T) {
 
 // command là lệnh mang tên name của module.
 func (e *attemptEnv) command(name string) commands.Handler {
-	e.t.Helper()
+	t := e.t
+	t.Helper()
 	i := slices.IndexFunc(e.mod.CommandHandlers(), func(h commands.Handler) bool { return h.Kind().Name == name })
 	if i < 0 {
-		e.t.Fatalf("module chưa có lệnh %s", name)
+		t.Fatalf("module chưa có lệnh %s", name)
 	}
 	return e.mod.CommandHandlers()[i]
 }
