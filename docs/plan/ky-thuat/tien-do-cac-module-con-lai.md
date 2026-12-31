@@ -287,8 +287,8 @@ Plan: `../kenh-ban.md` Phần A, `kenh-ban-quay-may-chu.md`. Màn A1 đến A8: 
 | Q-3 | Lệnh bán, danh sách và chi tiết hóa đơn | Opus | ✅ Đã pass | 30/12 | Pull request 382: reviewer ĐẠT, CI xanh; đã gộp |
 | Q-4 | Trả hàng tại quầy, đổi hàng | Opus | ✅ Đã pass | 30/12 | Pull request 387: reviewer ĐẠT, CI xanh; đã gộp |
 | Q-5 | Kiểu phiếu kho, mẫu in | Sonnet | ✅ Đã pass | 30/12 | Pull request 390: reviewer đạt sau một lỗi đã sửa, CI xanh; đã gộp |
-| Q-6 | Nối màn | Opus | 🔄 Đang làm | 30/12 | Nhánh `feat/kenh-ban-q6-noi-man`; đã nối, chờ mở pull request |
-| Q-7 | Chạy thử trọn luồng trên trang thật | Opus | ⬜ Chưa | | |
+| Q-6 | Nối màn | Opus | ✅ Đã pass | 30/12 | Pull request 400: `pr-console` xanh, vitest 2185/2185; đã gộp |
+| Q-7 | Chạy thử trọn luồng trên trang thật | Opus | ✅ Đã pass | 31/12 | Bản `64e9737e5` lên 10:06 (CI toàn bộ run 52880406890 xanh). Trang thật: mở ca 500.000đ; DH50515077 tiền mặt 200.000đ; DH55959724 chuyển khoản 280.000đ (giảm hóa đơn 20.000đ); phiếu trả TH0000101 trả 190.000đ (phí 10.000đ); đổi hàng DH70437911 trừ 190.000đ, thu thêm 110.000đ; chi phí 30.000đ; kết ca 780.000đ, chênh lệch 0. Kho ra đúng kiểu Bán lẻ, Trả hàng. Chưa thử: in ra giấy, mã giảm giá, khách có SĐT, tài khoản thiếu quyền, cỡ 768 và 375 trên trang thật |
 
 ## Thanh toán trực tuyến
 
