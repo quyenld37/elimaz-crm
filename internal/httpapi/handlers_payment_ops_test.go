@@ -124,7 +124,7 @@ func TestPullBankTransactions_HTTP(t *testing.T) {
 		t.Errorf("không có cash.payments.record: %d %v", code, b)
 	}
 	for what, c := range map[string][2]string{"quá 31 ngày": {"2026-11-30", "2026-12-31"}, "ngược": {"2026-12-02", "2026-12-01"}} {
-		if code, b := pull(opsCashier, "p2-"+what, c[0], c[1]); code != http.StatusUnprocessableEntity || b["error"] != "invalid_input" {
+		if code, b := pull(opsCashier, "p2-"+c[0], c[0], c[1]); code != http.StatusUnprocessableEntity || b["error"] != "invalid_input" {
 			t.Errorf("%s: %d %v", what, code, b)
 		}
 	}

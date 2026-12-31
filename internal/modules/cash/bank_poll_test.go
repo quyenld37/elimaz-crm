@@ -372,6 +372,23 @@ func TestExpire_ChecksProviderFirst(t *testing.T) {
 	}
 }
 
+// wantUncheckedAlert đòi đúng một lượt được đếm là đóng khi chưa hỏi được nhà cung cấp, kèm cảnh báo của shop.
+func (e *attemptEnv) wantUncheckedAlert(down error) {
+	e.t.Helper()
+	if e.alerts.key != "payment-provider-down:"+e.tenant.String() {
+		e.t.Errorf("%v: hủy khi chưa hỏi được mà không cảnh báo (key %q)", down, e.alerts.key)
+	}
+	counted := int64(0)
+	for _, r := range e.metrics.Drain() {
+		if r.Name == cash.MetricExpireUnchecked {
+			counted += r.Count
+		}
+	}
+	if counted != 1 {
+		e.t.Errorf("%v: đếm %d lượt đóng khi chưa hỏi được, muốn 1", down, counted)
+	}
+}
+
 // Hỏi nhà cung cấp lỗi: không hủy, để kỳ sau. Quá hạn 15 phút mà vẫn lỗi: hủy, có đếm. Tiền về sau đó vào Cần xử lý.
 func TestExpire_ProviderDown_Waits(t *testing.T) {
 	t.Parallel()
@@ -389,18 +406,7 @@ func TestExpire_ProviderDown_Waits(t *testing.T) {
 		if n := e.expire(); n != 1 || e.get(o.ID).Status != order.StatusCancelled || e.status(at.TransferCode) != cash.AttemptExpired {
 			t.Fatalf("%v: quá 15 phút mà đóng %d lượt, đơn %s", down, n, e.get(o.ID).Status)
 		}
-		if e.alerts.key != "payment-provider-down:"+e.tenant.String() {
-			t.Errorf("%v: hủy khi chưa hỏi được mà không cảnh báo (key %q)", down, e.alerts.key)
-		}
-		counted := int64(0)
-		for _, r := range e.metrics.Drain() {
-			if r.Name == cash.MetricExpireUnchecked {
-				counted += r.Count
-			}
-		}
-		if counted != 1 {
-			t.Errorf("%v: đếm %d lượt đóng khi chưa hỏi được, muốn 1", down, counted)
-		}
+		e.wantUncheckedAlert(down)
 		late := e.mustIngest(at.AccountID, e.transfer("9", at.TransferCode, 630000))
 		if late.State != cash.TxnReview || late.ReviewReason != cash.ReviewOrderCancelled || late.PaymentID == nil {
 			t.Errorf("%v: tiền về sau khi hủy: %s/%s", down, late.State, late.ReviewReason)

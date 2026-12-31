@@ -251,15 +251,21 @@ func TestSePayClient_Errors(t *testing.T) {
 			if e.Kind != tc.kind || e.Status != tc.status || e.Code != tc.code || !errors.Is(err, tc.is) {
 				t.Errorf("lỗi %+v (%v), muốn %s %d %q, là %v", e, err, tc.kind, tc.status, tc.code, tc.is)
 			}
-			if errors.Is(err, cash.ErrProviderRejected) && errors.Is(err, cash.ErrProviderUnavailable) {
-				t.Error("một lỗi không thể vừa là khóa sai vừa là chưa gọi được")
-			}
-			for _, leak := range []string{apiToken, accountNo, "html", "xxxx"} {
-				if strings.Contains(err.Error(), leak) || strings.Contains(buf.String(), leak) {
-					t.Errorf("câu lỗi hay log lộ %q: %v | %s", leak, err, buf.String())
-				}
-			}
+			wantNoLeak(t, err, buf.String())
 		})
+	}
+}
+
+// wantNoLeak đòi lỗi err chỉ thuộc một loại và câu lỗi, log không mang khóa, số tài khoản hay thân trả lời.
+func wantNoLeak(t *testing.T, err error, logged string) {
+	t.Helper()
+	if errors.Is(err, cash.ErrProviderRejected) && errors.Is(err, cash.ErrProviderUnavailable) {
+		t.Error("một lỗi không thể vừa là khóa sai vừa là chưa gọi được")
+	}
+	for _, leak := range []string{apiToken, accountNo, "html", "xxxx"} {
+		if strings.Contains(err.Error(), leak) || strings.Contains(logged, leak) {
+			t.Errorf("câu lỗi hay log lộ %q: %v | %s", leak, err, logged)
+		}
 	}
 }
 

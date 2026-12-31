@@ -25,7 +25,7 @@ import (
 const (
 	// PollBankSchedule là tên lịch và tên loại lệnh tự hỏi lại nhà cung cấp.
 	PollBankSchedule = "cash.poll_bank"
-	// MaxPullDays: mỗi lần bấm lấy giao dịch tối đa chừng này ngày.
+	// MaxPullDays là số ngày tối đa của một lần bấm lấy giao dịch.
 	MaxPullDays = 31
 	// MetricExpireUnchecked đếm lượt quá hạn bị đóng khi chưa hỏi được nhà cung cấp (nhãn provider_down).
 	MetricExpireUnchecked = "bank_expire_unchecked"
@@ -45,7 +45,7 @@ const (
 	reasonPollFailed = "poll_bank_failed"
 )
 
-// ErrPullRange: khoảng ngày bấm lấy giao dịch sai (ngược, quá MaxPullDays).
+// ErrPullRange là lỗi khoảng ngày bấm lấy giao dịch sai (ngược, quá MaxPullDays).
 var ErrPullRange = fmt.Errorf("%w: khoảng ngày lấy giao dịch", ErrPaymentConfigInvalid)
 
 // SyncResult là kết quả một lần hỏi nhà cung cấp: Added giao dịch mới ghi, Skipped đã có từ trước (hay không đọc được).
