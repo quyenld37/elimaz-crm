@@ -179,15 +179,21 @@ func (h *handler) ConnectFacebookPage(ctx context.Context, req *gen.ConnectFaceb
 		return nil, fmt.Errorf("lấy token Page: %w", err)
 	}
 	return h.channelChange(ctx, "nối Page", func(tx pgx.Tx, w channel.Writer, u identity.AuthUser) (channel.ChannelAccount, error) {
-		seller, err := catalog.DefaultSeller(ctx, tx)
-		if err != nil {
-			return channel.ChannelAccount{}, fmt.Errorf("đọc người bán của shop: %w", err)
-		}
-		return w.Connect(ctx, tx, h.d.ChannelKeys, channel.ConnectInput{
-			Channel: facebookKey, PageID: req.PageId, Name: info.Name, PictureURL: info.PictureURL, SellerID: seller,
-			Token: pageToken, TokenKind: kind,
-		}, u)
+		return h.connectForShop(ctx, tx, w, u, channel.ConnectInput{
+			Channel: facebookKey, PageID: req.PageId, Name: info.Name, PictureURL: info.PictureURL, Token: pageToken, TokenKind: kind,
+		})
 	})
+}
+
+// connectForShop nối tài khoản kênh in (chưa có SellerID) cho người bán mặc định của shop.
+func (h *handler) connectForShop(ctx context.Context, tx pgx.Tx, w channel.Writer, u identity.AuthUser, in channel.ConnectInput,
+) (channel.ChannelAccount, error) {
+	seller, err := catalog.DefaultSeller(ctx, tx)
+	if err != nil {
+		return channel.ChannelAccount{}, fmt.Errorf("đọc người bán của shop: %w", err)
+	}
+	in.SellerID = seller
+	return w.Connect(ctx, tx, h.d.ChannelKeys, in, u) //nolint:wrapcheck // channel đã bọc
 }
 
 // pictureURL đọc URL ảnh Page (adapter đã kiểm an toàn) cho câu trả lời; rỗng hay không đọc được → không có ảnh.

@@ -10,7 +10,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
-	"elimaz.com.vn/crm/internal/modules/catalog"
 	"elimaz.com.vn/crm/internal/modules/channel"
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/platform/logging"
@@ -73,14 +72,9 @@ func (h *handler) ConnectPancakePage(ctx context.Context, req *gen.ConnectPancak
 	}
 	since := h.now().UTC().AddDate(0, 0, -pancakeHistoryDays)
 	return h.channelChange(ctx, "nối trang Pancake", func(tx pgx.Tx, w channel.Writer, u identity.AuthUser) (channel.ChannelAccount, error) {
-		seller, err := catalog.DefaultSeller(ctx, tx)
-		if err != nil {
-			return channel.ChannelAccount{}, fmt.Errorf("đọc người bán của shop: %w", err)
-		}
-		acc, err := w.Connect(ctx, tx, h.d.ChannelKeys, channel.ConnectInput{
-			Channel: channel.ChannelPancake, PageID: req.PageId, Name: name, SellerID: seller, Token: token,
-			TokenKind: channel.TokenPancakePage,
-		}, u)
+		acc, err := h.connectForShop(ctx, tx, w, u, channel.ConnectInput{
+			Channel: channel.ChannelPancake, PageID: req.PageId, Name: name, Token: token, TokenKind: channel.TokenPancakePage,
+		})
 		if err != nil {
 			return channel.ChannelAccount{}, err //nolint:wrapcheck // channel đã bọc
 		}
