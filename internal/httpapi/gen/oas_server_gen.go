@@ -3672,11 +3672,14 @@ type Handler interface {
 	// chỉ dòng unmatched, bắt buộc note 5 đến 300 ký tự (thiếu → 422 invalid_input).
 	// waiting_more: chỉ dòng underpaid, đơn chưa hủy. duplicate: chỉ dòng possible_duplicate
 	// (là khoản trùng, không ghi tiền). acknowledged: chỉ dòng old_code (tiền đã nằm trong
-	// đơn). Dòng underpaid mà đơn (chưa hủy) đã đủ tiền: waiting_more, refund_opened →
-	// 409 order_already_paid (dòng như vậy hệ thống tự đóng với resolution paid_later).
-	// version là version của giao dịch người bấm đã đọc: giao dịch vừa đổi (người
-	// khác xử lý, hệ thống vừa tự ghi tiền) → 409 version_conflict; giao dịch không ở
-	// Cần xử lý hay lý do của nó không làm được việc này → 409 invalid_transition.
+	// đơn) và dòng order_cancelled mà đơn đã được mở lại; dòng order_cancelled có
+	// refundedBeforeReopen (tiền đã hoàn hết cho khách trước khi đơn mở lại) thì giao
+	// dịch đóng với resolution refunded. Dòng underpaid mà đơn (chưa hủy) đã đủ tiền:
+	// waiting_more, refund_opened → 409 order_already_paid (dòng như vậy hệ thống tự đóng
+	// với resolution paid_later). version là version của giao dịch người bấm đã đọc: giao
+	// dịch vừa đổi (người khác xử lý, hệ thống vừa tự ghi tiền) → 409
+	// version_conflict; giao dịch không ở Cần xử lý hay lý do của nó không làm được
+	// việc này → 409 invalid_transition.
 	//
 	// POST /api/v1/bank-transactions/{id}/resolve
 	ResolveBankTransaction(ctx context.Context, req *ResolveBankTransactionRequest, params ResolveBankTransactionParams) (ResolveBankTransactionRes, error)

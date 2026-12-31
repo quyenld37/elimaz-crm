@@ -80,10 +80,14 @@ func (h *handler) SwitchOrderToCOD(ctx context.Context, req *gen.VersionRequest,
 	})
 }
 
-// CancelLinkOnShip là fulfillment.Deps.OnShipped của máy chủ: đơn vừa gửi hãng thì hủy link đang chờ của nó và ghi audit
+// CancelLinkOnShip là fulfillment.Deps.OnShipped của máy chủ: đơn vừa gửi hãng thì dòng chuyển thiếu còn ở Cần xử lý của nó
+// tự đóng (phần còn lại đã là thu hộ; cash ghi audit qua Deps.Audit), rồi hủy link đang chờ của nó và ghi audit
 // order.ActionLinkCancelShipped do hệ thống làm, lịch trình đơn hiện từ dòng đó.
 func CancelLinkOnShip(c *cash.Service) func(ctx context.Context, tx pgx.Tx, tenantID, orderID uuid.UUID) error {
 	return func(ctx context.Context, tx pgx.Tx, tenantID, orderID uuid.UUID) error {
+		if err := c.CloseUnderpaidShipped(ctx, tx, tenantID, orderID); err != nil {
+			return err //nolint:wrapcheck // cash đã bọc
+		}
 		v, err := c.CancelLinkShipped(ctx, tx, tenantID, orderID)
 		if err != nil || v == nil {
 			return err //nolint:wrapcheck // cash đã bọc

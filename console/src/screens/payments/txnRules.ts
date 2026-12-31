@@ -66,6 +66,15 @@ export function amountError(from: string, to: string): string | null {
 export const confirmedByText = (t: BankTxn): string | null =>
   t.confirmedBy ?? (t.state === "matched" || t.state === "resolved" ? "Hệ thống" : null);
 
+/** Nhãn của dòng đã đóng. Hệ thống tự đóng (không có người xác nhận) thì nhãn nói rõ vì sao. */
+function resolvedText(t: BankTxn): string {
+  // Chuyển thiếu rồi đơn đủ tiền: máy chủ tự đóng dòng, không ai bấm.
+  if (t.resolution === "paid_later") return "Khách đã chuyển đủ sau đó";
+  // Chuyển thiếu rồi đơn gửi hãng: phần còn lại đã là thu hộ của vận đơn. Nhân viên tự bấm chuyển sang COD thì có tên người bấm.
+  if (t.resolution === "to_cod" && t.confirmedBy === undefined) return "Phần còn lại thu hộ";
+  return "Đã xử lý";
+}
+
 /** Nhãn tình trạng của dòng; dòng đã khớp thì không cần nhãn. */
 export function rowTone(t: BankTxn): { hue: Hue; text: string } | null {
   switch (t.state) {
@@ -74,8 +83,7 @@ export function rowTone(t: BankTxn): { hue: Hue; text: string } | null {
     case "review":
       return { hue: "red", text: "Cần xử lý" };
     case "resolved":
-      // Chuyển thiếu rồi đơn đủ tiền: máy chủ tự đóng dòng, không ai bấm.
-      return { hue: "gray", text: t.resolution === "paid_later" ? "Khách đã chuyển đủ sau đó" : "Đã xử lý" };
+      return { hue: "gray", text: resolvedText(t) };
     case "matched":
       return null;
   }

@@ -87,7 +87,14 @@ describe("dòng giao dịch", () => {
     const closed = txn({ state: "resolved", reviewReason: "underpaid", resolution: "paid_later" });
     expect(confirmedByText(closed)).toBe("Hệ thống");
     expect(rowTone(closed)).toEqual({ hue: "gray", text: "Khách đã chuyển đủ sau đó" });
-    expect(rowTone(txn({ state: "resolved", resolution: "to_cod" }))).toEqual({ hue: "gray", text: "Đã xử lý" });
+  });
+  it("dòng chuyển thiếu tự đóng khi đơn gửi hãng: Hệ thống, Phần còn lại thu hộ; nhân viên tự chuyển sang COD thì giữ nhãn cũ", () => {
+    const shipped = txn({ state: "resolved", reviewReason: "underpaid", resolution: "to_cod" });
+    expect(confirmedByText(shipped)).toBe("Hệ thống");
+    expect(rowTone(shipped)).toEqual({ hue: "gray", text: "Phần còn lại thu hộ" });
+    const byHand = txn({ state: "resolved", reviewReason: "underpaid", resolution: "to_cod", confirmedBy: "Lan" });
+    expect(confirmedByText(byHand)).toBe("Lan");
+    expect(rowTone(byHand)).toEqual({ hue: "gray", text: "Đã xử lý" });
   });
   it("năm câu của cột Vì sao", () => {
     expect(

@@ -15,7 +15,7 @@ import { remaining } from "../don/refundRules";
 import { useOrderAttempt } from "./attemptData";
 import { Line } from "./PayLine";
 import { convertRemainderToCOD, recordBankTransaction, resolveBankTransaction, type BankTxn } from "./txnApi";
-import { NOTE_MAX, paidLaterWhy, refundDoneText, validateNote } from "./reviewRules";
+import { NOTE_MAX, ackText, paidLaterWhy, refundDoneText, validateNote } from "./reviewRules";
 import { OrderPart, TxnPopup, Warn, useTxnWrite, type JobProps } from "./TxnPopup";
 
 const LEAVES = "Dòng này rời tab Cần xử lý, vẫn xem được ở Tất cả thanh toán";
@@ -265,11 +265,12 @@ export function NoteDialog({ t, onClose, resolution }: JobProps & { resolution: 
 }
 
 /**
- * Trả theo mã chuyển khoản cũ, hay tiền về lúc đơn đã hủy rồi đơn được mở lại: tiền đã ghi vào đơn lúc về, dòng chỉ để báo.
- * Đóng dòng, không đổi tiền.
+ * Trả theo mã chuyển khoản cũ, hay tiền về lúc đơn đã hủy rồi đơn được mở lại: dòng chỉ để báo, câu theo `ackText` (tiền đã
+ * ghi vào đơn lúc về; hoặc shop đã hoàn hết cho khách trước khi mở lại đơn). Đóng dòng, không đổi tiền.
  */
 export function AckDialog({ t, onClose }: JobProps) {
   const reopened = t.reviewReason === "order_cancelled";
+  const { why, money } = ackText(t);
   const write = useTxnWrite(resolveBankTransaction, "Chưa đóng được dòng");
   const submit = async () => {
     const r = await write.run({ id: t.id, version: t.version, resolution: "acknowledged" });
@@ -282,12 +283,8 @@ export function AckDialog({ t, onClose }: JobProps) {
       t={t}
       icon={Check}
       title={reopened ? `Đơn ${t.orderCode ?? ""} đã được mở lại` : `Khách trả theo mã cũ, đơn ${t.orderCode ?? ""}`}
-      text={
-        reopened
-          ? "Tiền về lúc đơn đã hủy, sau đó đơn được mở lại"
-          : "Khách chuyển theo mã chuyển khoản đã được thay bằng mã mới"
-      }
-      after={["Tiền này đã nằm trong đơn từ lúc về, bấm xong tiền của đơn không đổi", LEAVES]}
+      text={why}
+      after={[money, LEAVES]}
       confirm="Đã xem, đóng dòng"
       write={write}
       onClose={onClose}

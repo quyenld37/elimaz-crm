@@ -278,7 +278,8 @@ func resolveRules() map[string]resolveRule {
 //   - refunded_manually, not_order_money (chỉ dòng không khớp): bắt buộc ghi chú 5 đến 300 ký tự → ErrReasonRequired.
 //   - waiting_more (chỉ chuyển thiếu, đơn chưa hủy); duplicate (chỉ dòng nghi trùng: không ghi tiền); acknowledged (dòng trả
 //     theo mã cũ; hay dòng "đơn đã hủy" mà đơn đã được mở lại ở chỗ khác: tiền đã nằm trong đơn, không còn gì để khôi phục
-//     hay hoàn, không cho đóng kiểu này khi đơn còn hủy).
+//     hay hoàn, không cho đóng kiểu này khi đơn còn hủy). Dòng "đơn đã hủy" mà tiền đã hoàn hết cho khách trước khi đơn mở
+//     lại (store.RefundedTxnsOfOrder): tiền không nằm trong đơn, giao dịch đóng với ResolutionRefunded.
 //
 // Dòng chuyển thiếu mà đơn (chưa hủy) đã đủ tiền → ErrOrderAlreadyPaid: không chờ thêm, không hoàn (dòng cũ, hay chạy đua
 // với lần tự đóng). Lỗi khác: ErrInvalidInput (cách đóng lạ), ErrBankTxnNotFound, ErrBankTxnChanged, ErrBankTxnState.
@@ -308,12 +309,23 @@ func (s *Service) ResolveBankTxn(ctx context.Context, tx pgx.Tx, tenantID uuid.U
 }
 
 // resolveCheck xét điều kiện riêng của từng cách đóng trên dòng cur đã khóa và ảnh đơn snap (nil: dòng chưa có đơn). Trả cách
-// đóng và ghi chú sẽ ghi: refund_opened mà khoản hoàn đã trả từ trước đổi thành ResolutionRefunded.
+// đóng và ghi chú sẽ ghi: refund_opened mà khoản hoàn đã trả từ trước, hay acknowledged trên dòng "đơn đã hủy" mà tiền đã
+// hoàn hết trước khi đơn mở lại, đổi thành ResolutionRefunded.
 func resolveCheck(ctx context.Context, q *store.Queries, cur store.CashBankTransaction, snap *order.Snapshot, resolution, note string) (string, string, error) {
 	switch resolution {
 	case ResolutionAcknowledged:
-		if cur.ReviewReason.String == ReviewOrderCancelled && (snap == nil || snap.Status == order.StatusCancelled) {
+		if cur.ReviewReason.String != ReviewOrderCancelled {
+			break
+		}
+		if snap == nil || snap.Status == order.StatusCancelled {
 			return resolution, note, fmt.Errorf("%w: đơn còn hủy, khôi phục đơn hoặc hoàn tiền", ErrBankTxnState)
+		}
+		refunded, err := refundedTxns(ctx, q, snap.ID)
+		if err != nil {
+			return resolution, note, err
+		}
+		if slices.Contains(refunded, cur.ID) { // tiền đã trả lại khách trước khi đơn mở lại: không nằm trong đơn, dòng không vào Đã thanh toán
+			resolution, note = ResolutionRefunded, noteRefundedBefore
 		}
 	case ResolutionWaitingMore:
 		if snap == nil || snap.Status == order.StatusCancelled {

@@ -108,15 +108,39 @@ WHERE id = @id AND state = 'review'
 RETURNING *;
 
 -- name: CloseUnderpaidOfOrder :many
--- Đơn order_id vừa đủ tiền (bên gọi đang giữ khóa đơn, ADR-46 nhóm 7): mọi dòng chuyển thiếu còn ở Cần xử lý của đơn tự đóng
--- với paid_later, không có người đóng (hệ thống). version tăng để lệnh xử lý tay đang mở nhận 409. Index bank_transactions_order.
+-- Mọi dòng chuyển thiếu còn ở Cần xử lý của đơn order_id (bên gọi đang giữ khóa đơn, ADR-46 nhóm 7) tự đóng với resolution,
+-- không có người đóng (hệ thống): paid_later khi đơn vừa đủ tiền, to_cod khi đơn vừa gửi hãng (phần còn lại đã là thu hộ).
+-- Dòng có mã trong refunded (RefundedTxnsOfOrder: tiền của nó đã hoàn hết cho khách) đóng với refunded, không vào Đã thanh
+-- toán. version tăng để lệnh xử lý tay đang mở nhận 409. Index bank_transactions_order.
 UPDATE cash.bank_transactions
 SET state       = 'resolved',
-    resolution  = 'paid_later',
+    resolution  = CASE WHEN id = ANY (@refunded::uuid[]) THEN 'refunded' ELSE @resolution::text END,
     resolved_at = @now::timestamptz,
     version     = version + 1
 WHERE order_id = @order_id::uuid AND state = 'review' AND review_reason = 'underpaid'
-RETURNING id;
+RETURNING id, resolution::text AS resolution;
+
+-- name: RefundedTxnsOfOrder :many
+-- Giao dịch của đơn order_id mà tiền của nó đã được hoàn hết cho khách qua khoản hoàn do hủy, rồi đơn được mở lại (ADR-51):
+-- đơn mở lại không nhận tiền đó (ReopenOrder đẩy tổng phiếu đã trừ chi hoàn). Xét theo thứ tự ghi phiếu (mã uuidv7): tổng chi
+-- hoàn của khoản order_cancel ghi sau phiếu thu của giao dịch phải đủ cho mọi phiếu thu của đơn ghi từ phiếu đó tới lần chi
+-- cuối. Tiền về sau lần chi cuối, chi hoàn dở, khoản hoàn chưa chi: không tính (tiền còn trong đơn, hoặc không chắc). Bên gọi
+-- chỉ dùng khi đơn đang không hủy.
+SELECT b.id
+FROM cash.bank_transactions AS b
+JOIN cash.refund_obligations AS ob
+     ON ob.order_id = b.order_id AND ob.source = 'order_cancel' AND ob.reopened_at IS NOT NULL
+CROSS JOIN LATERAL (SELECT coalesce(-sum(p.amount), 0)::bigint AS paid
+                    FROM cash.payments AS p
+                    WHERE p.order_id = b.order_id AND p.refund_obligation_id = ob.id AND p.id > b.payment_id) AS spent
+WHERE b.order_id = @order_id::uuid
+  AND b.payment_id IS NOT NULL
+  AND spent.paid > 0
+  AND spent.paid >= (SELECT coalesce(sum(r.amount), 0)
+                     FROM cash.payments AS r
+                     WHERE r.order_id = b.order_id AND r.amount > 0 AND r.method <> 'exchange_credit' AND r.id >= b.payment_id
+                       AND EXISTS (SELECT 1 FROM cash.payments AS x
+                                   WHERE x.order_id = b.order_id AND x.refund_obligation_id = ob.id AND x.id > r.id));
 
 -- name: SetBankTransactionOrder :one
 -- Gắn dòng không khớp vào đơn sau khi đã ghi phiếu thu (đã khóa, đã kiểm version). state resolved thì resolution là attached;

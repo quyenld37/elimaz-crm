@@ -54,8 +54,25 @@ const ACTIONS: Readonly<Record<ReviewReason, readonly Action[]>> = {
   ],
 };
 
-/** Tiền về lúc đơn đã hủy, sau đó đơn được mở lại ở màn đơn: tiền đã nằm trong đơn, không còn gì để khôi phục hay hoàn. */
+/**
+ * Tiền về lúc đơn đã hủy, sau đó đơn được mở lại ở màn đơn: không còn gì để khôi phục hay hoàn. Tiền đã nằm trong đơn, trừ khi
+ * shop đã hoàn hết cho khách trước khi mở lại (`refundedBeforeReopen`): khi đó đơn không nhận tiền này.
+ */
 const REOPENED: readonly Action[] = [{ act: "ack", text: "Đã xem, đóng dòng" }];
+
+const IN_ORDER = "Tiền này đã nằm trong đơn từ lúc về, bấm xong tiền của đơn không đổi";
+
+/** Hai câu của hộp Đã xem, đóng dòng: vì sao có dòng này, và tiền của nó đang ở đâu. */
+export function ackText(t: Pick<BankTxn, "reviewReason" | "refundedBeforeReopen">): { why: string; money: string } {
+  if (t.reviewReason !== "order_cancelled")
+    return { why: "Khách chuyển theo mã chuyển khoản đã được thay bằng mã mới", money: IN_ORDER };
+  if (t.refundedBeforeReopen === true)
+    return {
+      why: "Tiền về lúc đơn đã hủy, shop đã hoàn lại cho khách, sau đó đơn được mở lại",
+      money: "Tiền này đã hoàn cho khách, đơn không nhận khoản này. Bấm xong tiền của đơn không đổi",
+    };
+  return { why: "Tiền về lúc đơn đã hủy, sau đó đơn được mở lại", money: IN_ORDER };
+}
 
 /** Nút của một dòng; rỗng: đã xử lý hoặc người xem không có quyền ghi tiền. */
 export function actionsFor(t: BankTxn, can: (p: string) => boolean): readonly Action[] {

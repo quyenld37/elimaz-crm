@@ -81,33 +81,47 @@ func (q *Queries) BankTxnVisibleToCaller(ctx context.Context, id uuid.UUID) (boo
 const closeUnderpaidOfOrder = `-- name: CloseUnderpaidOfOrder :many
 UPDATE cash.bank_transactions
 SET state       = 'resolved',
-    resolution  = 'paid_later',
-    resolved_at = $1::timestamptz,
+    resolution  = CASE WHEN id = ANY ($1::uuid[]) THEN 'refunded' ELSE $2::text END,
+    resolved_at = $3::timestamptz,
     version     = version + 1
-WHERE order_id = $2::uuid AND state = 'review' AND review_reason = 'underpaid'
-RETURNING id
+WHERE order_id = $4::uuid AND state = 'review' AND review_reason = 'underpaid'
+RETURNING id, resolution::text AS resolution
 `
 
 type CloseUnderpaidOfOrderParams struct {
-	Now     time.Time
-	OrderID uuid.UUID
+	Refunded   []uuid.UUID
+	Resolution string
+	Now        time.Time
+	OrderID    uuid.UUID
 }
 
-// Đơn order_id vừa đủ tiền (bên gọi đang giữ khóa đơn, ADR-46 nhóm 7): mọi dòng chuyển thiếu còn ở Cần xử lý của đơn tự đóng
-// với paid_later, không có người đóng (hệ thống). version tăng để lệnh xử lý tay đang mở nhận 409. Index bank_transactions_order.
-func (q *Queries) CloseUnderpaidOfOrder(ctx context.Context, arg CloseUnderpaidOfOrderParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, closeUnderpaidOfOrder, arg.Now, arg.OrderID)
+type CloseUnderpaidOfOrderRow struct {
+	ID         uuid.UUID
+	Resolution string
+}
+
+// Mọi dòng chuyển thiếu còn ở Cần xử lý của đơn order_id (bên gọi đang giữ khóa đơn, ADR-46 nhóm 7) tự đóng với resolution,
+// không có người đóng (hệ thống): paid_later khi đơn vừa đủ tiền, to_cod khi đơn vừa gửi hãng (phần còn lại đã là thu hộ).
+// Dòng có mã trong refunded (RefundedTxnsOfOrder: tiền của nó đã hoàn hết cho khách) đóng với refunded, không vào Đã thanh
+// toán. version tăng để lệnh xử lý tay đang mở nhận 409. Index bank_transactions_order.
+func (q *Queries) CloseUnderpaidOfOrder(ctx context.Context, arg CloseUnderpaidOfOrderParams) ([]CloseUnderpaidOfOrderRow, error) {
+	rows, err := q.db.Query(ctx, closeUnderpaidOfOrder,
+		arg.Refunded,
+		arg.Resolution,
+		arg.Now,
+		arg.OrderID,
+	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []CloseUnderpaidOfOrderRow{}
 	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
+		var i CloseUnderpaidOfOrderRow
+		if err := rows.Scan(&i.ID, &i.Resolution); err != nil {
 			return nil, err
 		}
-		items = append(items, id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -622,6 +636,49 @@ func (q *Queries) PossibleBankTransactionTwin(ctx context.Context, arg PossibleB
 	var found bool
 	err := row.Scan(&found)
 	return found, err
+}
+
+const refundedTxnsOfOrder = `-- name: RefundedTxnsOfOrder :many
+SELECT b.id
+FROM cash.bank_transactions AS b
+JOIN cash.refund_obligations AS ob
+     ON ob.order_id = b.order_id AND ob.source = 'order_cancel' AND ob.reopened_at IS NOT NULL
+CROSS JOIN LATERAL (SELECT coalesce(-sum(p.amount), 0)::bigint AS paid
+                    FROM cash.payments AS p
+                    WHERE p.order_id = b.order_id AND p.refund_obligation_id = ob.id AND p.id > b.payment_id) AS spent
+WHERE b.order_id = $1::uuid
+  AND b.payment_id IS NOT NULL
+  AND spent.paid > 0
+  AND spent.paid >= (SELECT coalesce(sum(r.amount), 0)
+                     FROM cash.payments AS r
+                     WHERE r.order_id = b.order_id AND r.amount > 0 AND r.method <> 'exchange_credit' AND r.id >= b.payment_id
+                       AND EXISTS (SELECT 1 FROM cash.payments AS x
+                                   WHERE x.order_id = b.order_id AND x.refund_obligation_id = ob.id AND x.id > r.id))
+`
+
+// Giao dịch của đơn order_id mà tiền của nó đã được hoàn hết cho khách qua khoản hoàn do hủy, rồi đơn được mở lại (ADR-51):
+// đơn mở lại không nhận tiền đó (ReopenOrder đẩy tổng phiếu đã trừ chi hoàn). Xét theo thứ tự ghi phiếu (mã uuidv7): tổng chi
+// hoàn của khoản order_cancel ghi sau phiếu thu của giao dịch phải đủ cho mọi phiếu thu của đơn ghi từ phiếu đó tới lần chi
+// cuối. Tiền về sau lần chi cuối, chi hoàn dở, khoản hoàn chưa chi: không tính (tiền còn trong đơn, hoặc không chắc). Bên gọi
+// chỉ dùng khi đơn đang không hủy.
+func (q *Queries) RefundedTxnsOfOrder(ctx context.Context, orderID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, refundedTxnsOfOrder, orderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const resolveBankTransaction = `-- name: ResolveBankTransaction :one
