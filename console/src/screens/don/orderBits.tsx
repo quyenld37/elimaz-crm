@@ -6,7 +6,7 @@ import { chipNote, chipText, shownLabel } from "./labels";
 
 type ChipInput = Omit<Parameters<typeof chipText>[0], "label"> & {
   label?: OrderLabel | undefined;
-  /** Vận đơn đang tạo: "unknown" là chưa rõ hãng đã nhận. */
+  /** Vận đơn đang tạo: "unknown" là chưa rõ hãng đã nhận, "not_sent" là chưa gửi được, chờ gửi lại. */
   createState?: string | undefined;
   needsReview?: boolean | undefined;
   payNote?: string | null | undefined;
