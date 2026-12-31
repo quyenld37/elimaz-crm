@@ -1166,6 +1166,8 @@ Các ca: `ok`, `reject`, `timeout_after_send`, `no_tax_code`, `auth_failed`, `fa
 
 Bản chỉ đổi màn hình trên nền bản đang chạy (31/12/2026, `fda5e5821` = `64e9737e5` + PR 415): `dung-fda5e5821.sh`,
 `deploy-3112-fda5e5821.sh` (ngừng 44 giây, không migration), lùi `lui-3112-fda5e5821.sh` (chưa chạy thử, giữ database).
+Sau đó cùng ngày lên `bc08dc3d3` = `fda5e5821` + PR 418 (nhánh `deploy/fda5e5821-thong-bao`): `deploy-3112-bc08dc3d3.sh`
+(ngừng 40 giây, không migration), lùi `lui-3112-bc08dc3d3.sh` về `fda5e5821` (chưa chạy thử, giữ database).
 
 ## Đổi khóa mã hóa trường (`FIELD_ENC_KEYS`, Task M2-33)
 
