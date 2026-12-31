@@ -19,10 +19,14 @@ export function receivedText(o: Pick<OrderListItem, "customerDeliveredCount" | "
 /** Đơn đang chờ khách chuyển khoản: máy chủ từ chối xác nhận, gửi hãng; in thì màn không cho. */
 export const awaitsPayment = (o: Pick<OrderListItem, "label">) => o.label === "awaiting_payment";
 
-/** Vì sao thanh chọn nhiều đang khóa Xác nhận, Gửi sang hãng. */
+/** Dòng báo của thanh chọn nhiều: bao nhiêu đơn chờ chuyển khoản bị bỏ qua; chờ hết thì vì sao các nút khóa. */
 export function bulkHold(chosen: readonly OrderListItem[]): string | undefined {
   const n = chosen.filter(awaitsPayment).length;
-  return n === 0 ? undefined : `${formatCount(n)} đơn chờ khách chuyển khoản, bỏ chọn để xác nhận hay gửi hãng`;
+  if (n === 0) return undefined;
+  const waiting = `${formatCount(n)} đơn chờ khách chuyển khoản`;
+  return n === chosen.length
+    ? `${waiting}, chưa xác nhận, gửi hãng hay in được`
+    : `Bỏ qua ${waiting} khi xác nhận, gửi hãng, in`;
 }
 
 // Đơn làm được từng việc của thanh chọn nhiều (máy chủ vẫn kiểm từng đơn).
