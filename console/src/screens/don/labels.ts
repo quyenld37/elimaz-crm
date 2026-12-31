@@ -109,7 +109,12 @@ export function chipNote(o: {
   /** Dòng của lượt thanh toán: đang chờ chuyển khoản, đã chuyển khoản. */
   payNote?: string | null | undefined;
 }): string | null {
-  if (o.label === "sending") return o.createState === "unknown" ? "Chưa rõ hãng đã nhận" : "Đang gửi hãng";
+  if (o.label === "sending") {
+    if (o.createState === "unknown") return "Chưa rõ hãng đã nhận";
+    // Đã thôi gửi, chờ nhân viên bấm "Gửi lại hãng".
+    if (o.createState === "not_sent") return "Chưa gửi được hãng";
+    return "Đang gửi hãng";
+  }
   if (o.label === "cancel_requested") return "Đã báo hãng hủy";
   if (o.needsReview === true) return "Sự cố giao hàng";
   return o.payNote ?? null;
