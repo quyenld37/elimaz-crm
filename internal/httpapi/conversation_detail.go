@@ -40,7 +40,7 @@ func (h *handler) conversationDetail(ctx context.Context, tx pgx.Tx, u identity.
 	pol := adapter.SendPolicy(channel.ConversationState{
 		Purpose: channel.PurposeMessage, Kind: c.Kind, LastCustomerMessageAt: c.LastCustomerMessageAt,
 		BlockedByUser: c.BlockedByUser, ReadOnly: page.SendMode == channel.SendModeReadOnly,
-		HumanAgentEnabled: page.HumanAgentEnabled,
+		HumanAgentEnabled: page.HumanAgentEnabled, Platform: channel.PlatformOf(page.Channel, page.ExternalID),
 	}, h.now())
 	dnc, err := customer.IsDoNotContact(ctx, tx, c.CustomerID)
 	if err != nil {

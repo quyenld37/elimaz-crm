@@ -34,7 +34,8 @@ export function lockText(reason: LockReason, channel: string): string {
     case "no_permission":
       return "Trang chưa có quyền gửi tin, nhờ quản lý kết nối lại";
     case "window_closed":
-      return `Đã quá 24 giờ từ tin cuối của khách, ${channel} không cho gửi tới khi khách nhắn lại`;
+      // Facebook 24 giờ, Zalo OA 48 giờ (máy chủ quyết): câu không ghi số giờ.
+      return `Đã quá hạn trả lời trên ${channel} kể từ tin cuối của khách, chờ khách nhắn lại`;
     case "private_reply_used":
       return "Bình luận này đã được nhắn riêng một lần";
     case "private_reply_expired":
