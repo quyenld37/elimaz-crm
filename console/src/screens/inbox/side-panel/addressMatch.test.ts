@@ -96,6 +96,18 @@ describe("readAddress", () => {
       manyPhones: true,
     });
   });
+  it.each([
+    ["số 8 Lê Lợi, phường Bến Thành, TP HCM 0900000123 hoặc 0900000456", "số 8 Lê Lợi"],
+    ["số 8 Lê Lợi, phường Bến Thành, TP HCM. Sđt 0900000123 nhé shop", "số 8 Lê Lợi"],
+    ["Chị ơi ship cho em về số 8 Lê Lợi, phường Bến Thành, TP HCM, số điện thoại 0900.000.123 ạ", "số 8 Lê Lợi"],
+    ["Dạ, địa chỉ của em là: số 8 Lê Lợi, phường Bến Thành, TP HCM", "số 8 Lê Lợi"],
+    ["ship cho em ve so 8 le loi, phuong ben thanh, tp hcm", "so 8 le loi"],
+    ["Giao Thủy 3, phường Bến Thành, TP HCM", "Giao Thủy 3"],
+    ["den lu 2 lo a, phuong ben thanh, tp hcm", "den lu 2 lo a"],
+    ["shop Hoa Em 8 Lê Lợi, phường Bến Thành, TP HCM", "shop Hoa Em 8 Lê Lợi"],
+  ])("bỏ lời nhắn quanh địa chỉ, giữ tên đường: %s", async (text, line) => {
+    expect(await readAddress(text, load)).toMatchObject({ line, provinceCode: "0", wardCode: "0" });
+  });
   it("sai xã: giữ nguyên chữ của khách, xã trống", async () => {
     expect(await readAddress("số 8 Lê Lợi, phường 12, TP HCM", load)).toEqual({
       line: "số 8 Lê Lợi, phường 12",

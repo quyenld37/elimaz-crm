@@ -86,6 +86,52 @@ function trimTail(list: readonly Word[]): Word[] {
   return out;
 }
 
+/** Lời chào, lời dặn quanh địa chỉ. "về", "đến", "địa chỉ" mở đầu phần địa chỉ. */
+const TALK = [
+  "dạ",
+  "chị",
+  "anh",
+  "em",
+  "bạn",
+  "shop",
+  "mình",
+  "ơi",
+  "cho",
+  "ship",
+  "gửi",
+  "giao",
+  "hàng",
+  "nhé",
+  "nha",
+  "ạ",
+];
+const TAIL = ["nhé", "nha", "ạ", "ơi", "shop", "em", "chị", "mình", "hoặc"].map((w) => word(w).exact);
+const LINK = ["hoặc", "hay", "và", "là"];
+/** Bỏ lời nhắn khỏi một đoạn của dòng số nhà, đường; đoạn chỉ toàn lời nhắn thì thành rỗng. */
+function dropTalk(segment: string): string {
+  const typed = segment.split(/\s+/u).map((raw) => ({ raw, w: words(raw)[0] }));
+  if (typed.every(({ w }) => w === undefined || is(w, ...TALK, ...LINK))) return "";
+  let start = 0;
+  while (is(typed[start]?.w, ...TALK)) start++;
+  const at = typed[start]?.w;
+  const two = is(at, "địa") && is(typed[start + 1]?.w, "chỉ");
+  // Gõ không dấu thì "den" có thể là "đền": chỉ bỏ khi trước đó có lời nhắn.
+  const opens = two || (is(at, "về", "đến", "tới") && (start > 0 || at?.exact !== at?.plain));
+  let from = 0;
+  if (opens) {
+    from = start + (two ? 2 : 1);
+    while (is(typed[from]?.w, "của", "em", "mình", "chị", "anh", "là")) from++;
+  }
+  let end = typed.length;
+  // Chữ cuối phải khớp cả dấu: "lô a" không phải "ạ".
+  while (end > from && TAIL.includes(typed[end - 1]?.w?.exact ?? "")) end--;
+  return typed
+    .slice(from, end)
+    .map((t) => t.raw)
+    .join(" ")
+    .replace(/^[\s:.-]+|[\s:-]+$/gu, "");
+}
+
 const PROVINCE_HEAD = /^(tỉnh|thành phố)\s+/iu;
 const provinceNames = (u: Unit): Word[][] => {
   const core = words(
@@ -214,7 +260,9 @@ export async function readAddress(
   const all = segments(text);
   const lineOf = (drop: (list: Word[]) => boolean) => {
     const kept = all.filter((s) => !drop(words(s)));
-    return (kept.length === 0 ? all : kept).join(", ").slice(0, LINE_MAX);
+    const list = kept.length === 0 ? all : kept;
+    const clean = list.map(dropTalk).filter((x) => x !== "");
+    return (clean.length === 0 ? list : clean).join(", ").slice(0, LINE_MAX);
   };
   const none = { ...found, provinceCode: "", wardCode: "" };
   try {
