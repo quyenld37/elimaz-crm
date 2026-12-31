@@ -52,9 +52,9 @@ TT-1, TT-2, TT-3 không chờ nhau, không chờ TT-0. TT-5 và TT-6 chỉ viế
 
 **Model:** Opus. Không đổi mã CRM. **Tệp:** tạo `docs/carriers/sepay.md`, `internal/adapters/sepay/testdata/*.json` (đã thay hết dữ liệu thật).
 
-- [ ] Chủ shop cho: ngân hàng, loại đăng ký kinh doanh, OK tạo tài khoản SePay. Mật khẩu và mã xác nhận do chủ shop tự nhập.
-- [ ] Trỏ webhook về một địa chỉ thu tạm; chuyển thật 10.000đ theo QR tự dựng (tài khoản chính, mã trong nội dung). Chép nguyên văn header và thân.
-- [ ] Trả lời bằng kết quả thật, ghi vào `sepay.md`:
+- [x] Chủ shop cho: ngân hàng, loại đăng ký kinh doanh, OK tạo tài khoản SePay. Mật khẩu và mã xác nhận do chủ shop tự nhập.
+- [ ] Trỏ webhook về một địa chỉ thu tạm; chuyển thật 10.000đ theo QR tự dựng (tài khoản chính, mã trong nội dung). Chép nguyên văn header và thân. *(31/12: mới chép header và thân của giao dịch giả lập ở Test mode; chưa chuyển thật.)*
+- [x] Trả lời bằng kết quả thật, ghi vào `sepay.md` (31/12, Test mode). Đã thấy thật: header và thân webhook, `id` giữ nguyên khi phát lại thủ công, câu trả lời `{"success": true}`, có sandbox. **Chưa kiểm:** công thức chữ ký, tự gửi lại khi lỗi, `id` có trùng giữa Test mode và Live, QR tự dựng có sinh webhook, ngân hàng đổi nội dung thế nào, API tra giao dịch, chuyển thiếu, độ trễ thật (mới đo một lần ở Test mode):
   - QR tự dựng theo chuẩn VietQR có sinh webhook không (tài liệu ghi QR tĩnh NAPAS của cổng thanh toán thì không).
   - Kiểu xác thực webhook (header nào), thân có những trường nào, `id` giao dịch có ổn định giữa các lần gửi lại.
   - Câu trả lời SePay đòi (`{"success": true}`?), hạn trả lời, lịch gửi lại.
