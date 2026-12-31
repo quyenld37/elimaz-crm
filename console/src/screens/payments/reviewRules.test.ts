@@ -44,6 +44,13 @@ describe("nút theo lý do", () => {
     expect(texts(txn({ reviewReason }), without(PERM.paymentRecord))).toEqual([]);
     expect(texts(txn({ reviewReason, state: "resolved" }), all)).toEqual([]);
   });
+  it("tiền về lúc đơn hủy, đơn đã được mở lại ở màn đơn: chỉ còn đóng dòng", () => {
+    expect(texts(txn({ reviewReason: "order_cancelled", orderCancelled: false }), all)).toEqual(["Đã xem, đóng dòng"]);
+    expect(texts(txn({ reviewReason: "order_cancelled", orderCancelled: true }), all)).toEqual([
+      "Khôi phục đơn",
+      "Hoàn tiền khách",
+    ]);
+  });
   it("hủy đơn cần quyền hủy, gắn vào đơn cần quyền xem đơn", () => {
     expect(texts(txn(), without(PERM.orderCancel))).toEqual(["Chờ khách chuyển thêm", "Chuyển phần còn lại sang COD"]);
     expect(texts(txn({ reviewReason: "unmatched" }), without(PERM.orderRead))).toEqual([

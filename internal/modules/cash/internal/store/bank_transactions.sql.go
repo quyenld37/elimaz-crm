@@ -58,14 +58,37 @@ func (q *Queries) BankTransactionByProviderID(ctx context.Context, arg BankTrans
 	return i, err
 }
 
+const bankTxnVisibleToCaller = `-- name: BankTxnVisibleToCaller :one
+SELECT COALESCE(NOT EXISTS (
+    SELECT 1
+    FROM cash.bank_transactions AS b
+    LEFT JOIN cash.payment_attempts AS x ON x.transfer_code = b.transfer_code
+    WHERE b.id = $1
+      AND COALESCE(b.order_id, x.order_id) IS NOT NULL
+      AND NOT COALESCE(ord.order_visible(COALESCE(b.order_id, x.order_id)), false)
+), false)::boolean AS visible
+`
+
+// Giao dịch @id có trong giới hạn xem đơn của người gọi không: xét đơn của dòng, dòng chưa có đơn thì xét đơn của lượt mang
+// mã chuyển khoản của dòng (cùng luật với ListBankTxnRows). Không dẫn tới đơn nào → thấy.
+func (q *Queries) BankTxnVisibleToCaller(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, bankTxnVisibleToCaller, id)
+	var visible bool
+	err := row.Scan(&visible)
+	return visible, err
+}
+
 const countBankTxnRows = `-- name: CountBankTxnRows :one
 WITH rows AS (
     SELECT b.id, b.occurred_at AS at, b.amount, b.state, COALESCE(b.resolution, '')::text AS resolution, b.order_id,
-           b.provider_txn_id, b.content, b.payer_account, COALESCE(b.transfer_code, '')::text AS transfer_code
+           b.provider_txn_id, b.content, b.payer_account, COALESCE(b.transfer_code, '')::text AS transfer_code,
+           COALESCE(b.order_id, (SELECT x.order_id FROM cash.payment_attempts AS x
+                                 WHERE x.transfer_code = b.transfer_code)) AS scope_order_id
     FROM cash.bank_transactions AS b
     UNION ALL
     SELECT p.id, p.created_at AS at, p.amount, 'waiting'::text AS state, ''::text AS resolution, p.order_id,
-           ''::text AS provider_txn_id, ''::text AS content, ''::text AS payer_account, p.transfer_code
+           ''::text AS provider_txn_id, ''::text AS content, ''::text AS payer_account, p.transfer_code,
+           p.order_id AS scope_order_id
     FROM cash.payment_attempts AS p
     WHERE p.status = 'pending'
 )
@@ -76,7 +99,7 @@ SELECT count(*)                                    AS total,
        count(*) FILTER (WHERE r.state = 'review')  AS review
 FROM rows AS r
 LEFT JOIN ord.orders_v AS o ON o.id = r.order_id
-WHERE (r.order_id IS NULL OR ord.order_visible(r.order_id))
+WHERE (r.scope_order_id IS NULL OR ord.order_visible(r.scope_order_id))
   AND ($1::timestamptz IS NULL OR r.at >= $1::timestamptz)
   AND ($2::timestamptz IS NULL OR r.at < $2::timestamptz)
   AND ($3::bigint IS NULL OR r.amount >= $3::bigint)
@@ -270,7 +293,9 @@ WITH rows AS (
     SELECT b.id, b.occurred_at AS at, b.amount, 'txn'::text AS kind, b.state, COALESCE(b.review_reason, '')::text AS review_reason,
            COALESCE(b.resolution, '')::text AS resolution, b.order_id, b.provider_txn_id, b.content, b.payer_account,
            b.payer_name, COALESCE(b.transfer_code, '')::text AS transfer_code, b.resolved_by, b.version,
-           COALESCE(a.amount, 0)::bigint AS expected, 'epoch'::timestamptz AS expires_at
+           COALESCE(a.amount, 0)::bigint AS expected, 'epoch'::timestamptz AS expires_at,
+           COALESCE(b.order_id, (SELECT x.order_id FROM cash.payment_attempts AS x
+                                 WHERE x.transfer_code = b.transfer_code)) AS scope_order_id
     FROM cash.bank_transactions AS b
     LEFT JOIN cash.payment_attempts AS a ON a.id = b.attempt_id
     WHERE $12::text <> 'waiting'
@@ -280,7 +305,8 @@ WITH rows AS (
     UNION ALL
     SELECT p.id, p.created_at AS at, p.amount, 'attempt'::text AS kind, 'waiting'::text AS state, ''::text AS review_reason,
            ''::text AS resolution, p.order_id, ''::text AS provider_txn_id, ''::text AS content, ''::text AS payer_account,
-           ''::text AS payer_name, p.transfer_code, NULL::uuid AS resolved_by, p.version, p.amount AS expected, p.expires_at
+           ''::text AS payer_name, p.transfer_code, NULL::uuid AS resolved_by, p.version, p.amount AS expected, p.expires_at,
+           p.order_id AS scope_order_id
     FROM cash.payment_attempts AS p
     WHERE p.status = 'pending' AND $12::text IN ('all', 'waiting')
 )
@@ -289,7 +315,7 @@ SELECT r.id, r.at, r.amount, r.kind, r.state, r.review_reason, r.resolution, r.o
        COALESCE(o.code, '')::text AS order_code, COALESCE(o.status, '')::text AS order_status
 FROM rows AS r
 LEFT JOIN ord.orders_v AS o ON o.id = r.order_id
-WHERE (r.order_id IS NULL OR ord.order_visible(r.order_id))
+WHERE (r.scope_order_id IS NULL OR ord.order_visible(r.scope_order_id))
   AND ($1::uuid IS NULL OR r.id = $1::uuid)
   AND ($2::timestamptz IS NULL OR r.at >= $2::timestamptz)
   AND ($3::timestamptz IS NULL OR r.at < $3::timestamptz)
@@ -345,7 +371,8 @@ type ListBankTxnRowsRow struct {
 // Dòng của màn Xác nhận thanh toán: giao dịch tiền vào và lượt đang chờ khách chuyển (kind attempt, state waiting). tab: all |
 // waiting | paid | review; paid là tiền đã nằm trong đơn. Mới nhất trước theo (at, id); trang sau: dòng đứng sau (before_at,
 // before_id). only_id: chỉ đọc một dòng (câu trả lời của lệnh ghi). Đơn ngoài phạm vi xem của người gọi thì không có dòng
-// (ord.order_visible, PQ-5). Tên người xác nhận do lớp HTTP tra.
+// (ord.order_visible, PQ-5); dòng chưa có đơn nhưng mã chuyển khoản tra ra lượt của một đơn (nghi trùng, đang giữ) thì xét
+// theo đơn đó (scope_order_id). Dòng thật sự không dẫn tới đơn nào thì ai có quyền cũng thấy. Tên người xác nhận do lớp HTTP tra.
 func (q *Queries) ListBankTxnRows(ctx context.Context, arg ListBankTxnRowsParams) ([]ListBankTxnRowsRow, error) {
 	rows, err := q.db.Query(ctx, listBankTxnRows,
 		arg.OnlyID,

@@ -160,9 +160,12 @@ trước (sự kiện vận đơn đổi đơn và tồn) khóa dòng nhóm trư
   giao dịch. Không ghép được: đọc không khóa xem đường kia còn dòng chưa ghép cùng mã chuyển khoản không
   (`PossibleBankTransactionTwin`), chèn dòng mới; có thì dừng (lý do `possible_duplicate`, không khóa đơn, lượt), không có
   mới khóa đơn (nhóm 7), lượt như TT-5. Đường xử lý tay một dòng `possible_duplicate` (TT-7) phải lấy khóa tư vấn này trước,
-  để không gắn tay cùng lúc với lần tự ghi. Lệnh xử lý giao dịch có sẵn (TT-7) khóa
-  đơn, lượt rồi mới khóa giao dịch và không lấy khóa tư vấn này: bước ghép có thể chờ nó ở dòng giao dịch, nhưng lúc đó
-  bước ghép chỉ giữ khóa tư vấn mà TT-7 không cần, nên không thành vòng. Lịch `cash.poll_bank`, hỏi trước khi đóng lượt
+  để không gắn tay cùng lúc với lần tự ghi. Mọi lệnh xử lý tay của TT-7 (`internal/modules/cash/bank_resolve.go`
+  `lockReviewTxn`: gắn, ghi dòng nghi trùng, đóng dòng, chuyển sang COD, khôi phục đơn) đều lấy khóa tư vấn này trước, rồi
+  đơn (nhóm 7), rồi **dòng giao dịch** để kiểm lại `version`, `state`, `payment_id`, sau đó mới tới lượt, phiếu thu, khoản
+  phải hoàn. Dòng giao dịch vì thế bị khóa sớm hơn chỗ của nó trong bảng nhóm 9; không thành vòng vì mọi đường chạm một dòng
+  giao dịch (`Ingest`, các lệnh này) đã xếp hàng ở khóa tư vấn cùng (tài khoản, số tiền), và mọi đường chạm lượt, phiếu thu,
+  khoản phải hoàn của một đơn đã xếp hàng ở khóa đơn. Lịch `cash.poll_bank`, hỏi trước khi đóng lượt
   quá hạn, Kiểm tra lại, Tải giao dịch đều gọi nhà cung cấp **ngoài** transaction rồi ghi từng giao dịch trong transaction
   riêng qua `Ingest`. Lệnh kiểm kết nối `cash.check_provider`: bấm kiểm khóa dòng `payment_provider_accounts` `FOR UPDATE`
   rồi ghi lệnh vào `platform.jobs` (nhóm 13); kết quả ghi bằng một câu `UPDATE` có điều kiện `version`, trong transaction

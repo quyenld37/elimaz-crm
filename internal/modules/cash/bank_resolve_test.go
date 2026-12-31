@@ -12,7 +12,10 @@ import (
 
 	"elimaz.com.vn/crm/internal/modules/cash"
 	"elimaz.com.vn/crm/internal/modules/order"
+	"elimaz.com.vn/crm/internal/platform/db"
 	"elimaz.com.vn/crm/internal/platform/logging"
+	"elimaz.com.vn/crm/internal/platform/tenancy"
+	"elimaz.com.vn/crm/internal/queries"
 )
 
 // Xử lý tay giao dịch ở Cần xử lý (TT-7).
@@ -314,25 +317,139 @@ func TestRestore_OutOfStock(t *testing.T) {
 	t.Parallel()
 	e := newAttemptEnv(t)
 	o, at := e.waiting()
+	// Đơn web không được bán âm (đơn nhân viên lên thì được): chỉ đơn web mới bị từ chối khi hết hàng.
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `UPDATE ord.orders SET channel = 'web' WHERE id = $1`, o.ID)
+		return err //nolint:wrapcheck // test
+	})
 	e.cancel(o.ID)
 	e.mustDeliver(e.orderEvent(o.ID, "order.cancelled"))
 	v := e.mustIngest(at.AccountID, e.transfer("1", at.TransferCode, 630000))
+	e.wantRefund(o.ID, "order_cancel", 630000)
 	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
 		_, err := tx.Exec(t.Context(), `UPDATE inventory.stock_balances SET on_hand = 0 WHERE variant_id = $1`, o.Items[0].VariantID)
 		return err //nolint:wrapcheck // test
 	})
 	_, _, err := e.restore(v)
-	if e.get(o.ID).Channel == order.ChannelWeb {
-		if _, ok := errors.AsType[*order.OutOfStockError](err); !ok {
-			t.Fatalf("hết hàng: %v", err)
-		}
-		if n := e.count(`SELECT count(*) FROM cash.bank_transactions WHERE id = $1 AND state = 'review'`, v.ID); n != 1 || e.get(o.ID).Status != order.StatusCancelled {
-			t.Error("bị từ chối mà giao dịch hay đơn đổi")
-		}
-		return
+	if _, ok := errors.AsType[*order.OutOfStockError](err); !ok {
+		t.Fatalf("hết hàng: %v", err)
 	}
-	if err != nil { // đơn nhân viên lên được bán âm: khôi phục được
-		t.Fatalf("khôi phục đơn nhân viên: %v", err)
+	if n := e.count(`SELECT count(*) FROM cash.bank_transactions WHERE id = $1 AND state = 'review'`, v.ID); n != 1 || e.get(o.ID).Status != order.StatusCancelled {
+		t.Error("bị từ chối mà giao dịch hay đơn đổi")
+	}
+	if n := e.count(`SELECT count(*) FROM cash.refund_obligations WHERE order_id = $1 AND status = 'open'`, o.ID); n != 1 {
+		t.Errorf("bị từ chối mà khoản phải hoàn không còn mở: %d", n)
+	}
+}
+
+// Tiền về lúc đơn đã hủy, rồi nhân viên mở lại đơn ở màn đơn: dòng không khôi phục, không hoàn được nữa nhưng vẫn đóng được
+// bằng acknowledged (tiền đã nằm trong đơn). Đơn còn hủy thì không cho đóng kiểu này.
+func TestResolve_AcknowledgeReopenedOrder(t *testing.T) {
+	t.Parallel()
+	e := newAttemptEnv(t)
+	o, at := e.waiting()
+	e.cancel(o.ID)
+	e.mustDeliver(e.orderEvent(o.ID, "order.cancelled"))
+	v := e.mustIngest(at.AccountID, e.transfer("1", at.TransferCode, 630000))
+	if v.ReviewReason != cash.ReviewOrderCancelled {
+		t.Fatalf("lý do %s", v.ReviewReason)
+	}
+	if _, err := e.resolve(v, cash.ResolutionAcknowledged, ""); !errors.Is(err, cash.ErrBankTxnState) {
+		t.Fatalf("đóng dòng khi đơn còn hủy: %v", err)
+	}
+	e.reopen(o.ID)
+	paid := e.paymentsTotal(o.ID)
+	if _, err := e.resolve(v, cash.ResolutionAcknowledged, ""); err != nil {
+		t.Fatal(err)
+	}
+	e.wantClosed(v.ID, cash.ResolutionAcknowledged)
+	if e.paymentsTotal(o.ID) != paid {
+		t.Errorf("đóng dòng mà tiền đổi: %d", e.paymentsTotal(o.ID))
+	}
+}
+
+// Người bị giới hạn xem đơn (PQ-5): dòng của đơn ngoài phạm vi, kể cả dòng nghi trùng chưa có đơn nhưng mã chuyển khoản dẫn
+// tới đơn đó, không hiện, không đếm, không xử lý được (như không có). Dòng thật sự không dẫn tới đơn nào thì vẫn thấy.
+func TestBankTxn_OrderViewScope(t *testing.T) {
+	t.Parallel()
+	e := newAttemptEnv(t)
+	o, _, _, held := e.heldTwin()
+	loose := e.unmatched(uuid.NewString(), 111000)
+	other := uuid.New() // phạm vi: chỉ đơn do người khác (không ai) tạo → đơn o nằm ngoài
+	value, err := queries.OrderView{CreatedBy: &other}.SettingValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := tenancy.WithSetting(t.Context(), db.Setting{Name: queries.OrderViewSetting, Value: value})
+	scoped := func(fn func(tx pgx.Tx) error) error {
+		return tenancy.WithTenant(ctx, e.staff.App, e.tenant, fn) //nolint:wrapcheck // test
+	}
+	all := e.countTxns(cash.BankTxnFilter{})
+	if err := scoped(func(tx pgx.Tx) error {
+		items, _, err := e.svc.ListBankTxns(ctx, tx, cash.TxnTabAll, cash.BankTxnFilter{}, nil, 50)
+		if err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		if len(items) != 1 || items[0].ID != loose.ID {
+			t.Errorf("người bị giới hạn thấy %d dòng, muốn đúng dòng không dẫn tới đơn nào", len(items))
+		}
+		c, err := e.svc.CountBankTxns(ctx, tx, cash.BankTxnFilter{})
+		if err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		if c.All != 1 || c.Review != 1 || all.All <= c.All {
+			t.Errorf("số đếm của người bị giới hạn %+v, của người thấy hết %+v", c, all)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	matched := e.count(`SELECT count(*) FROM cash.bank_transactions WHERE order_id = $1`, o.ID)
+	if matched == 0 {
+		t.Fatal("thiếu dòng đã khớp của đơn để thử")
+	}
+	var first cash.BankTxnView
+	e.must(func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT id, version FROM cash.bank_transactions WHERE order_id = $1 LIMIT 1`, o.ID).Scan(&first.ID, &first.Version) //nolint:wrapcheck // test
+	})
+	paid := e.paymentsTotal(o.ID)
+	cmds := map[string]func(tx pgx.Tx, v cash.BankTxnView) error{
+		"record": func(tx pgx.Tx, v cash.BankTxnView) error {
+			_, err := e.svc.RecordHeldBankTxn(ctx, tx, e.tenant, ref(v), e.actor())
+			return err //nolint:wrapcheck // test
+		},
+		"resolve": func(tx pgx.Tx, v cash.BankTxnView) error {
+			_, err := e.svc.ResolveBankTxn(ctx, tx, e.tenant, ref(v), cash.ResolutionDuplicate, "", e.actor())
+			return err //nolint:wrapcheck // test
+		},
+		"restore": func(tx pgx.Tx, v cash.BankTxnView) error {
+			_, _, err := e.svc.RestoreOrderFromBankTxn(ctx, tx, e.tenant, ref(v), e.actor())
+			return err //nolint:wrapcheck // test
+		},
+		"to_cod": func(tx pgx.Tx, v cash.BankTxnView) error {
+			_, err := e.svc.ConvertBankTxnToCOD(ctx, tx, e.tenant, ref(v), e.actor())
+			return err //nolint:wrapcheck // test
+		},
+	}
+	for name, cmd := range cmds {
+		for _, v := range []cash.BankTxnView{held, first} {
+			if err := scoped(func(tx pgx.Tx) error { return cmd(tx, v) }); !errors.Is(err, cash.ErrBankTxnNotFound) {
+				t.Errorf("%s dòng của đơn ngoài phạm vi: %v", name, err)
+			}
+		}
+	}
+	// Gắn dòng không dẫn tới đơn nào vào đơn ngoài phạm vi: như đơn không có.
+	if err := scoped(func(tx pgx.Tx) error {
+		_, err := e.svc.AttachBankTxn(ctx, tx, e.tenant, ref(loose), o.ID, e.actor())
+		return err //nolint:wrapcheck // test
+	}); !errors.Is(err, cash.ErrOrderNotFound) {
+		t.Errorf("gắn vào đơn ngoài phạm vi: %v", err)
+	}
+	if e.paymentsTotal(o.ID) != paid {
+		t.Errorf("lệnh bị từ chối mà tiền của đơn đổi: %d", e.paymentsTotal(o.ID))
+	}
+	if n := e.count(`SELECT count(*) FROM cash.bank_transactions WHERE id = $1 AND state = 'review' AND payment_id IS NULL`, held.ID); n != 1 {
+		t.Error("lệnh bị từ chối mà dòng nghi trùng đổi")
 	}
 }
 

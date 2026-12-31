@@ -811,6 +811,15 @@ func (e *editRun) applyCoupon(ctx context.Context, base int64, blocked bool) (in
 		}
 		return 0, nil
 	case e.p.coupon != "" && (blocked || e.hadBlocked() || base != oldBase):
+		// Đơn khôi phục từ giao dịch ngân hàng giữ tiền giảm của mã mà không còn lượt mã đang hiệu lực (ReopenInput.KeepCoupon,
+		// chủ shop 30/12/2026): Reprice không thấy lượt sẽ trả 0 và đơn lặng lẽ đắt lên. Giữ số đã ghi, không vượt nền mới.
+		holds, err := promotion.HoldsCoupon(ctx, e.tx, e.cur.ID)
+		if err != nil {
+			return 0, fmt.Errorf("đọc lượt mã của đơn: %w", err)
+		}
+		if !holds {
+			return min(e.cur.CouponDiscount, base), nil
+		}
 		// Giữ mã đã áp: chỉ tính lại theo tiền (mã tắt, hết hạn sau lúc áp vẫn giữ; Task 433, C-03). Đơn có dòng cấm mã
 		// luôn tính lại (oldBase là cả tạm tính, không so được với nền chỉ gồm dòng được áp).
 		d, err := promotion.Reprice(ctx, e.tx, e.cur.ID, base)

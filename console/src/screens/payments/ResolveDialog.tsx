@@ -264,8 +264,12 @@ export function NoteDialog({ t, onClose, resolution }: JobProps & { resolution: 
   );
 }
 
-/** Trả theo mã chuyển khoản cũ: tiền đã ghi vào đơn lúc về, dòng chỉ để báo. Đóng dòng, không đổi tiền. */
+/**
+ * Trả theo mã chuyển khoản cũ, hay tiền về lúc đơn đã hủy rồi đơn được mở lại: tiền đã ghi vào đơn lúc về, dòng chỉ để báo.
+ * Đóng dòng, không đổi tiền.
+ */
 export function AckDialog({ t, onClose }: JobProps) {
+  const reopened = t.reviewReason === "order_cancelled";
   const write = useTxnWrite(resolveBankTransaction, "Chưa đóng được dòng");
   const submit = async () => {
     const r = await write.run({ id: t.id, version: t.version, resolution: "acknowledged" });
@@ -277,8 +281,12 @@ export function AckDialog({ t, onClose }: JobProps) {
     <TxnPopup
       t={t}
       icon={Check}
-      title={`Khách trả theo mã cũ, đơn ${t.orderCode ?? ""}`}
-      text="Khách chuyển theo mã chuyển khoản đã được thay bằng mã mới"
+      title={reopened ? `Đơn ${t.orderCode ?? ""} đã được mở lại` : `Khách trả theo mã cũ, đơn ${t.orderCode ?? ""}`}
+      text={
+        reopened
+          ? "Tiền về lúc đơn đã hủy, sau đó đơn được mở lại"
+          : "Khách chuyển theo mã chuyển khoản đã được thay bằng mã mới"
+      }
       after={["Tiền này đã nằm trong đơn từ lúc về, bấm xong tiền của đơn không đổi", LEAVES]}
       confirm="Đã xem, đóng dòng"
       write={write}

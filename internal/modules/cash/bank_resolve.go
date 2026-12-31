@@ -63,7 +63,8 @@ type BankTxnRef struct {
 	Version int64
 }
 
-// peekTxn đọc giao dịch id không khóa; không có → ErrBankTxnNotFound.
+// peekTxn đọc giao dịch id không khóa cho một lệnh xử lý tay; không có, hay dòng dẫn tới một đơn ngoài giới hạn xem đơn của
+// người gọi (đơn của dòng, hoặc đơn của lượt mang mã chuyển khoản của dòng; PQ-5) → ErrBankTxnNotFound, như không có.
 func peekTxn(ctx context.Context, q *store.Queries, id uuid.UUID) (store.CashBankTransaction, error) {
 	r, err := q.GetBankTransaction(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -71,6 +72,13 @@ func peekTxn(ctx context.Context, q *store.Queries, id uuid.UUID) (store.CashBan
 	}
 	if err != nil {
 		return r, fmt.Errorf("đọc giao dịch ngân hàng: %w", err)
+	}
+	visible, err := q.BankTxnVisibleToCaller(ctx, id)
+	if err != nil {
+		return r, fmt.Errorf("xét giới hạn xem đơn của giao dịch: %w", err)
+	}
+	if !visible {
+		return r, ErrBankTxnNotFound
 	}
 	return r, nil
 }
@@ -251,7 +259,7 @@ func resolveRules() map[string]resolveRule {
 		ResolutionNotOrderMoney:  {reasons: []string{ReviewUnmatched}, note: true},
 		ResolutionWaitingMore:    {reasons: []string{ReviewUnderpaid}},
 		ResolutionDuplicate:      {reasons: []string{ReviewPossibleDuplicate}},
-		ResolutionAcknowledged:   {reasons: []string{ReviewOldCode}},
+		ResolutionAcknowledged:   {reasons: []string{ReviewOldCode, ReviewOrderCancelled}},
 	}
 }
 
@@ -260,8 +268,9 @@ func resolveRules() map[string]resolveRule {
 //     khoản hoàn đã được ghi trả sau lúc giao dịch tới thì chỉ đóng giao dịch với ResolutionRefunded (chủ shop 30/12/2026);
 //     không có gì → ErrRefundNotOpen.
 //   - refunded_manually, not_order_money (chỉ dòng không khớp): bắt buộc ghi chú 5 đến 300 ký tự → ErrReasonRequired.
-//   - waiting_more (chỉ chuyển thiếu, đơn chưa hủy); duplicate (chỉ dòng nghi trùng: không ghi tiền); acknowledged (chỉ dòng trả
-//     theo mã cũ: tiền đã nằm trong đơn).
+//   - waiting_more (chỉ chuyển thiếu, đơn chưa hủy); duplicate (chỉ dòng nghi trùng: không ghi tiền); acknowledged (dòng trả
+//     theo mã cũ; hay dòng "đơn đã hủy" mà đơn đã được mở lại ở chỗ khác: tiền đã nằm trong đơn, không còn gì để khôi phục
+//     hay hoàn, không cho đóng kiểu này khi đơn còn hủy).
 //
 // Lỗi khác: ErrInvalidInput (cách đóng lạ), ErrBankTxnNotFound, ErrBankTxnChanged, ErrBankTxnState.
 func (s *Service) ResolveBankTxn(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, ref BankTxnRef, resolution, note string, a Actor) (BankTxnView, error) {
@@ -286,6 +295,10 @@ func (s *Service) ResolveBankTxn(ctx context.Context, tx pgx.Tx, tenantID uuid.U
 		return BankTxnView{}, err
 	}
 	switch resolution {
+	case ResolutionAcknowledged:
+		if cur.ReviewReason.String == ReviewOrderCancelled && (snap == nil || snap.Status == order.StatusCancelled) {
+			return BankTxnView{}, fmt.Errorf("%w: đơn còn hủy, khôi phục đơn hoặc hoàn tiền", ErrBankTxnState)
+		}
 	case ResolutionWaitingMore:
 		if snap == nil || snap.Status == order.StatusCancelled {
 			return BankTxnView{}, fmt.Errorf("%w: đơn đã hủy, không còn chờ chuyển thêm", ErrBankTxnState)

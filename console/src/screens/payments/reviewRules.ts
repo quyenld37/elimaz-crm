@@ -54,10 +54,18 @@ const ACTIONS: Readonly<Record<ReviewReason, readonly Action[]>> = {
   ],
 };
 
+/** Tiền về lúc đơn đã hủy, sau đó đơn được mở lại ở màn đơn: tiền đã nằm trong đơn, không còn gì để khôi phục hay hoàn. */
+const REOPENED: readonly Action[] = [{ act: "ack", text: "Đã xem, đóng dòng" }];
+
 /** Nút của một dòng; rỗng: đã xử lý hoặc người xem không có quyền ghi tiền. */
 export function actionsFor(t: BankTxn, can: (p: string) => boolean): readonly Action[] {
   if (t.state !== "review" || t.reviewReason === undefined || !can(PERM.paymentRecord)) return [];
-  const list = t.reviewReason === "underpaid" && t.orderCancelled ? UNDERPAID_CANCELLED : ACTIONS[t.reviewReason];
+  const list =
+    t.reviewReason === "underpaid" && t.orderCancelled
+      ? UNDERPAID_CANCELLED
+      : t.reviewReason === "order_cancelled" && t.orderCancelled === false
+        ? REOPENED
+        : ACTIONS[t.reviewReason];
   return list.filter((a) => allowed(a.need, can));
 }
 

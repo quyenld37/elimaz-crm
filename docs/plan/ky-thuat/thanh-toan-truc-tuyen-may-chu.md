@@ -340,7 +340,9 @@ Khác plan, theo mã (migration 0909, 0910):
 - "Mất kết nối" của `getPaymentConnectionStatus` lấy từ lần kiểm tay gần nhất của tài khoản (`last_check_result`); lượt hỏi định kỳ lỗi chưa ghi vào đó.
 - Khoản hoàn "đã trả trước đó" nhận theo `updated_at` của khoản hoàn không sớm hơn giờ tạo giao dịch.
 - Khôi phục đơn giữ mã giảm giá đã ghi trên đơn mà không trừ thêm lượt (`ReopenInput.KeepCoupon`); điểm đã tiêu không đủ để trừ lại thì lệnh từ chối.
-- Gắn tay chỉ vào đơn người gọi nhìn thấy (`ord.order_visible`).
+- Gắn tay chỉ vào đơn người gọi nhìn thấy (`ord.order_visible`). Danh sách, số đếm, xuất tệp và mọi lệnh xử lý xét cả đơn mà mã chuyển khoản của dòng dẫn tới (dòng nghi trùng chưa có đơn): ngoài phạm vi thì như không có dòng. Test `TestBankTxn_OrderViewScope`.
+- Dòng "đơn đã hủy" mà đơn đã được mở lại ở màn đơn: đóng bằng `acknowledged` (tiền đã trong đơn), để dòng không kẹt. Test `TestResolve_AcknowledgeReopenedOrder`.
+- Sửa đơn đã khôi phục giữ mã: tiền giảm của mã giữ nguyên (không vượt nền mới) thay vì về 0. Test `TestReopen_KeepCoupon_EditKeepsDiscount`.
 - "Tải giao dịch" lỗi giữa chừng: ghi audit `cash.bank_transactions.pull_failed` ở transaction riêng. Lượt tự ghi được dòng đang giữ đếm vào `added`.
 
 ## PR TT-8. Link thanh toán, Chuyển sang COD
