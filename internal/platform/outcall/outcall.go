@@ -1,4 +1,4 @@
-// Package outcall là phần chung của các adapter gọi API ngoài qua HTTP (adapter kênh Facebook, Zalo OA): gửi một yêu
+// Package outcall là phần chung của các adapter gọi API ngoài qua HTTP (adapter kênh Facebook, Pancake, SePay): gửi một yêu
 // cầu có hạn, đọc thân trả lời có trần, và cho biết lỗi mạng xảy ra trước hay sau khi yêu cầu đã ghi trọn lên kết nối
 // ("chắc chắn chưa gửi" hay "có thể đã gửi" — nền của not_sent/in_doubt, 04 mục 5.3); kèm vài việc nhỏ cùng mục đích
 // (dựng yêu cầu JSON, che bí mật trong câu lỗi, nhãn lỗi cho chỉ số). Không tự gửi lại, không biết vỏ trả lời của bên

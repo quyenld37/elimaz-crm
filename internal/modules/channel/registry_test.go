@@ -44,8 +44,7 @@ func TestRegistry(t *testing.T) {
 }
 
 // Task 149: vùng đăng ký webhook có hai lệnh (đăng ký, hủy đăng ký); Task 150: sức khỏe kênh thêm ba lệnh chỉ đọc và
-// bốn lịch (mỗi lịch một việc nền cùng Kind; channel.graph_version không theo tenant); Task 673: lệnh làm mới token OA
-// và lịch channel.token_refresh (30 phút, theo tenant).
+// bốn lịch (mỗi lịch một việc nền cùng Kind; channel.graph_version không theo tenant).
 func TestWiringCommands(t *testing.T) {
 	t.Parallel()
 	var names []string
@@ -54,7 +53,7 @@ func TestWiringCommands(t *testing.T) {
 	}
 	if !slices.Equal(names, []string{
 		channel.SubscribePageKind, channel.UnsubscribePageKind, channel.HealthCheckKind,
-		channel.BackfillKind, channel.CommentPollKind, channel.TokenRefreshKind,
+		channel.BackfillKind, channel.CommentPollKind,
 	}) {
 		t.Errorf("lệnh của channel = %v", names)
 	}
@@ -69,11 +68,10 @@ func TestWiringCommands(t *testing.T) {
 		"channel.health task.channel.health 1h0m0s true", "channel.silence task.channel.silence 5m0s true",
 		"channel.backfill task.channel.backfill 10m0s true", "channel.pancake_poll task.channel.pancake_poll 15s true",
 		"channel.graph_version task.channel.graph_version 24h0m0s false",
-		"channel.token_refresh task.channel.token_refresh 30m0s true",
 	}
 	if !slices.Equal(sch, want) || !slices.Equal(jobs, []string{
 		"task.channel.health", "task.channel.silence",
-		"task.channel.backfill", "task.channel.pancake_poll", "task.channel.graph_version", "task.channel.token_refresh",
+		"task.channel.backfill", "task.channel.pancake_poll", "task.channel.graph_version",
 	}) {
 		t.Errorf("lịch = %v, việc nền = %v", sch, jobs)
 	}

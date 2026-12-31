@@ -179,8 +179,6 @@ type Config struct {
 
 	// Meta là cấu hình kênh Facebook (M4, Task 143): ingest, api, worker; rỗng với migrate.
 	Meta MetaConfig
-	// Zalo là cấu hình kênh Zalo OA (Task 670): ingest đọc mã xác thực tên miền.
-	Zalo ZaloConfig
 	// ConversationRetentionMonths (worker; CONVERSATION_RETENTION_MONTHS, mặc định 24, trong [6, 60]; Q17 của M4): lệnh
 	// đọc lịch sử tin không nhập tin cũ hơn bấy nhiêu tháng. Không còn việc dọn xóa hội thoại theo mốc này (Task 713).
 	ConversationRetentionMonths int
@@ -301,7 +299,6 @@ func (c Config) LogValue() slog.Value {
 		slog.Bool("valkey_gate_configured", c.ValkeyGateURL != ""),
 		slog.Bool("meta_enabled", c.Meta.Enabled),
 		slog.String("meta_graph_version", c.Meta.GraphVersion),
-		slog.Bool("zalo_site_verification_set", c.Zalo.SiteVerification != ""),
 	)
 }
 
@@ -387,7 +384,6 @@ func Load(role Role, getenv func(string) string) (Config, error) {
 		r.invoiceFake(&cfg)
 		r.spxApp(&cfg, role)
 		r.m4(&cfg)
-		r.zalo(&cfg)
 		r.report(&cfg)
 		r.sepay(&cfg)
 	}

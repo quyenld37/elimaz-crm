@@ -14,10 +14,12 @@ import (
 	"elimaz.com.vn/crm/internal/platform/logging"
 )
 
-// Loại token Page (cột token_kind).
+// Loại token (cột token_kind).
 const (
 	TokenPageUser   = "page_user"
 	TokenSystemUser = "system_user"
+	// TokenPancakePage là page_access_token của Pancake (không hết hạn tới khi tạo lại trên Pancake).
+	TokenPancakePage = "pancake_page"
 )
 
 // AAD của token: gắn bản mã với đúng ô channel.channel_accounts.credential_enc của dòng (chép sang dòng khác không mở).
@@ -31,7 +33,7 @@ var (
 	ErrNoKeyring = errors.New("channel: chưa có khóa mã hóa token")
 	// ErrNoCredentials báo tài khoản chưa có token (chưa kết nối hoặc đã ngắt).
 	ErrNoCredentials = errors.New("channel: tài khoản kênh chưa có token")
-	// ErrInvalidTokenKind báo loại token không phải page_user, system_user, zalo_oa.
+	// ErrInvalidTokenKind báo loại token không phải page_user, system_user, pancake_page.
 	ErrInvalidTokenKind = errors.New("channel: loại token không hợp lệ")
 	// ErrInvalidCredentials báo token rỗng.
 	ErrInvalidCredentials = errors.New("channel: token rỗng")
@@ -42,14 +44,14 @@ func credentialAAD(tenantID, id uuid.UUID) fieldcrypt.AAD {
 }
 
 // StoreCredentials mã hóa token (AES-GCM, khóa hiện hành của kr, AAD theo tenant và dòng) rồi ghi vào tài khoản id
-// cùng loại kind (page_user, system_user, zalo_oa, pancake_page), trong tx của bên gọi. Token không bao giờ ra log, audit, view.
+// cùng loại kind (page_user, system_user, pancake_page), trong tx của bên gọi. Token không bao giờ ra log, audit, view.
 func StoreCredentials(ctx context.Context, tx pgx.Tx, kr *fieldcrypt.Keyring, id uuid.UUID, token logging.Secret, kind string) error {
 	switch {
 	case kr == nil:
 		return ErrNoKeyring
 	case token == "":
 		return ErrInvalidCredentials
-	case kind != TokenPageUser && kind != TokenSystemUser && kind != TokenZaloOA && kind != TokenPancakePage:
+	case kind != TokenPageUser && kind != TokenSystemUser && kind != TokenPancakePage:
 		return ErrInvalidTokenKind
 	}
 	q := store.New(tx)
