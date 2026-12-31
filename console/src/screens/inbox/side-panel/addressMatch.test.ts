@@ -99,6 +99,13 @@ describe("readAddress", () => {
   it.each([
     ["số 8 Lê Lợi, phường Bến Thành, TP HCM 0900000123 hoặc 0900000456", "số 8 Lê Lợi"],
     ["số 8 Lê Lợi, phường Bến Thành, TP HCM. Sđt 0900000123 nhé shop", "số 8 Lê Lợi"],
+    ["Chị ơi ship cho em về số 8 Lê Lợi, phường Bến Thành, TP HCM nhé, sđt em 0900000123 ạ", "số 8 Lê Lợi"],
+    ["số 8 Lê Lợi, phường Bến Thành, TP HCM, sđt của em là: 0900000123", "số 8 Lê Lợi"],
+    ["số 8 Lê Lợi, phường Bến Thành, TP HCM, số đt mình 0900000123", "số 8 Lê Lợi"],
+    ["so 8 Le Loi, phuong Ben Thanh, TP HCM, sdt cua e 0900000123", "so 8 Le Loi"],
+    ["số 8 Lê Lợi, phường Bến Thành, TP HCM, gọi em số 0900000123 nha", "số 8 Lê Lợi"],
+    ["số 8 Lê Lợi, phường Bến Thành, TP HCM, lh 0900000123", "số 8 Lê Lợi"],
+    ["số 8 đường Điện Biên Phủ 0900000123, phường Bến Thành, TP HCM", "số 8 đường Điện Biên Phủ"],
     ["Chị ơi ship cho em về số 8 Lê Lợi, phường Bến Thành, TP HCM, số điện thoại 0900.000.123 ạ", "số 8 Lê Lợi"],
     ["Dạ, địa chỉ của em là: số 8 Lê Lợi, phường Bến Thành, TP HCM", "số 8 Lê Lợi"],
     ["ship cho em ve so 8 le loi, phuong ben thanh, tp hcm", "so 8 le loi"],
