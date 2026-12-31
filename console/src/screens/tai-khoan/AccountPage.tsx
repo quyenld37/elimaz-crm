@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { cn } from "@/lib/utils";
 import { changeMyPassword, getMyAccount, updateMyAccount, type MyAccount } from "../../app/authApi";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
@@ -30,7 +31,7 @@ const KEY = queryKey("identity.account");
 export function AccountPage() {
   const account = useQuery({ queryKey: KEY, queryFn: getMyAccount });
   return (
-    <div className="flex w-full max-w-xl flex-col gap-6 p-4 md:p-6">
+    <div className="flex w-full max-w-3xl flex-col gap-6 p-4 md:p-6">
       <PageHeader title="Sửa thông tin tài khoản" />
       {account.data === undefined ? (
         <ListPending list={account} what="thông tin tài khoản" />
@@ -79,51 +80,59 @@ function Profile({ saved }: { saved: MyAccount }) {
 
   return (
     <Section title="Thông tin" className="flex flex-col gap-4">
-      <Field className="gap-1.5">
-        <FieldLabel htmlFor="tk-ten-dang-nhap">Tên đăng nhập</FieldLabel>
-        <Input id="tk-ten-dang-nhap" className={INPUT} autoComplete="username" readOnly value={saved.username} />
-      </Field>
-      <TextField
-        id="tk-ten"
-        label="Tên đầy đủ *"
-        placeholder="VD: Trần Thị A"
-        autoComplete="name"
-        maxLength={100}
-        disabled={write.pending}
-        error={errors.displayName}
-        value={draft.displayName}
-        onChange={(e) => {
-          set({ displayName: e.target.value });
-        }}
-      />
-      <TextField
-        id="tk-email"
-        label="Email"
-        type="email"
-        placeholder="VD: ten@cuahang.vn"
-        autoComplete="email"
-        maxLength={200}
-        disabled={write.pending}
-        error={errors.email}
-        value={draft.email}
-        onChange={(e) => {
-          set({ email: e.target.value });
-        }}
-      />
-      <TextField
-        id="tk-sdt"
-        label="Số điện thoại"
-        inputMode="tel"
-        placeholder="VD: 0987 112 233"
-        autoComplete="tel"
-        maxLength={20}
-        disabled={write.pending}
-        error={errors.phone}
-        value={draft.phone}
-        onChange={(e) => {
-          set({ phone: e.target.value });
-        }}
-      />
+      <div className="grid items-start gap-4 md:grid-cols-2">
+        <Field className="gap-1.5">
+          <FieldLabel htmlFor="tk-ten-dang-nhap">Tên đăng nhập</FieldLabel>
+          <Input
+            id="tk-ten-dang-nhap"
+            className={cn(INPUT, "bg-muted")}
+            autoComplete="username"
+            readOnly
+            value={saved.username}
+          />
+        </Field>
+        <TextField
+          id="tk-ten"
+          label="Tên đầy đủ *"
+          placeholder="VD: Trần Thị A"
+          autoComplete="name"
+          maxLength={100}
+          disabled={write.pending}
+          error={errors.displayName}
+          value={draft.displayName}
+          onChange={(e) => {
+            set({ displayName: e.target.value });
+          }}
+        />
+        <TextField
+          id="tk-email"
+          label="Email"
+          type="email"
+          placeholder="VD: ten@cuahang.vn"
+          autoComplete="email"
+          maxLength={200}
+          disabled={write.pending}
+          error={errors.email}
+          value={draft.email}
+          onChange={(e) => {
+            set({ email: e.target.value });
+          }}
+        />
+        <TextField
+          id="tk-sdt"
+          label="Số điện thoại"
+          inputMode="tel"
+          placeholder="VD: 0987 112 233"
+          autoComplete="tel"
+          maxLength={20}
+          disabled={write.pending}
+          error={errors.phone}
+          value={draft.phone}
+          onChange={(e) => {
+            set({ phone: e.target.value });
+          }}
+        />
+      </div>
       <Button className="h-10 self-end max-md:h-11" disabled={write.pending} onClick={() => void save()}>
         {write.pending ? <Spinner /> : <Save />} Lưu
       </Button>
@@ -168,7 +177,9 @@ function Password({ username }: { username: string }) {
         }}
       >
         {/* Cho trình quản lý mật khẩu biết mật khẩu mới là của tài khoản nào. */}
-        <Input className="sr-only" tabIndex={-1} aria-hidden autoComplete="username" readOnly value={username} />
+        <div className="sr-only" aria-hidden>
+          <Input tabIndex={-1} autoComplete="username" readOnly value={username} />
+        </div>
         <PasswordField
           id="tk-mk-cu"
           label="Mật khẩu hiện tại *"
