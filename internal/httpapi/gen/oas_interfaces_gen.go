@@ -1829,6 +1829,10 @@ type PutCarrierCredentialsRes interface {
 	putCarrierCredentialsRes()
 }
 
+type PutCustomerBankAccountRes interface {
+	putCustomerBankAccountRes()
+}
+
 type PutCustomerTagRuleRes interface {
 	putCustomerTagRuleRes()
 }
@@ -1859,6 +1863,10 @@ type PutPaymentAccountCredentialsRes interface {
 
 type PutPaymentSettingsRes interface {
 	putPaymentSettingsRes()
+}
+
+type PutRefundBankAccountRes interface {
+	putRefundBankAccountRes()
 }
 
 type PutShopProfileRes interface {
@@ -2083,6 +2091,10 @@ type RetryJobRes interface {
 
 type RevealAffiliatePayoutProfileRes interface {
 	revealAffiliatePayoutProfileRes()
+}
+
+type RevealRefundBankAccountRes interface {
+	revealRefundBankAccountRes()
 }
 
 type ReviewAffiliateAttributionRes interface {

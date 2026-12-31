@@ -17,6 +17,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/platform/db"
 	"elimaz.com.vn/crm/internal/platform/events"
+	"elimaz.com.vn/crm/internal/platform/fieldcrypt"
 	"elimaz.com.vn/crm/internal/platform/logging"
 	"elimaz.com.vn/crm/internal/platform/queue"
 	"elimaz.com.vn/crm/internal/platform/realtime"
@@ -61,6 +62,9 @@ type Writer struct {
 	Events   *events.Registry
 	Queue    queue.JobQueue
 	Realtime realtime.Bus
+	// Keys mã hóa số tài khoản ngân hàng của khách (FIELD_ENC_KEYS); nil → lưu, xem số tài khoản trả ErrKeysMissing. Đường
+	// ghi khác không dùng.
+	Keys *fieldcrypt.Keyring
 }
 
 var (

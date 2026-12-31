@@ -55,5 +55,6 @@ func customerError(err error) (status int, code string, ok bool) {
 		// cũ, tải lại (version_conflict). Không thêm mã mới vào hợp đồng (tệp task 69, QĐ1, QĐ2).
 		{customer.ErrTagNameTaken, http.StatusConflict, codeAlreadyExists},
 		{customer.ErrTagRuleManaged, http.StatusConflict, codeVersionConflict},
+		{customer.ErrKeysMissing, http.StatusServiceUnavailable, codeKeysMissing},
 	})
 }

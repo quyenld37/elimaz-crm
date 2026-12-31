@@ -112,6 +112,9 @@ func TestSensitiveKey(t *testing.T) {
 		// Q21 (kế hoạch M2, Task M2-03): tên khách, người nhận, ngày sinh, email, ghi chú.
 		"full_name", "FullName", "recipient_name", "recipientPhone", "birthday", "Birthday", "email", "customerEmail",
 		"note", "internal_note",
+		// Tài khoản nhận tiền hoàn của khách: chủ tài khoản, số tài khoản (cả tên trường Go và cột có tiền tố).
+		"account_holder", "accountHolder", "AccountHolder", "refund_account_holder", "RefundAccountHolder",
+		"account_number", "accountNumber", "bankAccount", "bank_account_last4", "refund_account_last4_of_account_number",
 	} {
 		if !logging.SensitiveKey(k) {
 			t.Errorf("%q phải bị che", k)
