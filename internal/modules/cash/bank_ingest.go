@@ -12,6 +12,7 @@ import (
 
 	"elimaz.com.vn/crm/internal/modules/cash/internal/store"
 	"elimaz.com.vn/crm/internal/modules/order"
+	"elimaz.com.vn/crm/internal/platform/realtime"
 )
 
 // MetricTxnIDConflict đếm giao dịch trùng mã của nhà cung cấp mà khác số tiền hay mã tham chiếu ngân hàng (nhãn: nhà cung
@@ -47,7 +48,10 @@ func (s *Service) Ingest(ctx context.Context, tx pgx.Tx, tenantID, accountID uui
 	if err != nil {
 		return BankTxnView{}, err
 	}
-	if err := s.publishBankTxn(ctx, tx, tenantID, id); err != nil {
+	if err := s.publish(ctx, tx, realtime.Signal{
+		TenantID: tenantID, Topic: SignalBankTxnChanged, Requires: permPaymentRecord,
+		Entity: realtime.Entity{Type: entityBankTxn, ID: id.String()},
+	}); err != nil {
 		return BankTxnView{}, err
 	}
 	return bankTxnView(r), nil

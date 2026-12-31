@@ -14,7 +14,6 @@ import (
 	"elimaz.com.vn/crm/internal/modules/cash/internal/store"
 	"elimaz.com.vn/crm/internal/platform/logging"
 	"elimaz.com.vn/crm/internal/platform/queue"
-	"elimaz.com.vn/crm/internal/platform/realtime"
 	"elimaz.com.vn/crm/internal/platform/tenancy"
 	"elimaz.com.vn/crm/internal/platform/webhooks"
 )
@@ -87,20 +86,6 @@ func bankTxnView(r store.CashBankTransaction) BankTxnView {
 		PaymentID: id(r.PaymentID), State: r.State, ReviewReason: r.ReviewReason.String, Source: r.Source,
 		CreatedAt: r.CreatedAt.UTC(), Version: r.Version,
 	}
-}
-
-// publishBankTxn báo hiệu SignalBankTxnChanged cho giao dịch id (Bus nil → bỏ qua).
-func (s *Service) publishBankTxn(ctx context.Context, tx pgx.Tx, tenantID, id uuid.UUID) error {
-	if s.d.Bus == nil {
-		return nil
-	}
-	if err := s.d.Bus.Publish(ctx, tx, realtime.Signal{
-		TenantID: tenantID, Topic: SignalBankTxnChanged, Requires: permPaymentRecord,
-		Entity: realtime.Entity{Type: entityBankTxn, ID: id.String()},
-	}); err != nil {
-		return fmt.Errorf("báo hiệu %s: %w", SignalBankTxnChanged, err)
-	}
-	return nil
 }
 
 // VerifyProviderWebhook kiểm một gói webhook của provider gửi tới khóa tuyến routeKey: tìm shop, mở khóa webhook của đúng tài

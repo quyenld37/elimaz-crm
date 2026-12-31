@@ -92,16 +92,21 @@ func (s *Service) statementParsed(ctx context.Context, tx pgx.Tx, tenantID, id u
 	return s.emitStatement(ctx, tx, tenantID, id, version, TopicStatementParsed, 0)
 }
 
-// publishStatement báo hiệu SignalStatementChanged cho bảng kê id (Bus nil → bỏ qua).
+// publishStatement báo hiệu SignalStatementChanged cho bảng kê id.
 func (s *Service) publishStatement(ctx context.Context, tx pgx.Tx, tenantID, id uuid.UUID) error {
+	return s.publish(ctx, tx, realtime.Signal{
+		TenantID: tenantID, Topic: SignalStatementChanged, Requires: permCODRead,
+		Entity: realtime.Entity{Type: aggregateStatement, ID: id.String()},
+	})
+}
+
+// publish gửi báo hiệu sig trong tx (Bus nil → bỏ qua).
+func (s *Service) publish(ctx context.Context, tx pgx.Tx, sig realtime.Signal) error {
 	if s.d.Bus == nil {
 		return nil
 	}
-	if err := s.d.Bus.Publish(ctx, tx, realtime.Signal{
-		TenantID: tenantID, Topic: SignalStatementChanged, Requires: permCODRead,
-		Entity: realtime.Entity{Type: aggregateStatement, ID: id.String()},
-	}); err != nil {
-		return fmt.Errorf("báo hiệu %s: %w", SignalStatementChanged, err)
+	if err := s.d.Bus.Publish(ctx, tx, sig); err != nil {
+		return fmt.Errorf("báo hiệu %s: %w", sig.Topic, err)
 	}
 	return nil
 }

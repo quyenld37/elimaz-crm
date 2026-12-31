@@ -154,16 +154,22 @@ func (c Consumer) cancelled(ctx context.Context, tx pgx.Tx, q *store.Queries, te
 	return c.closeAttempt(ctx, tx, q, tenantID, id)
 }
 
-// received tính lại khoản phải hoàn của đơn id sau khi có tiền về. Đơn đã hủy: khoản order_cancel tăng tới đúng số tiền khách
-// còn trả mà chưa khoản nào hoàn (chưa có thì mở), không bao giờ giảm. Đơn khác: như resync. Giao lại không đổi gì thêm.
+// received tính lại khoản phải hoàn của đơn id sau khi có tiền về: đơn đã hủy → raiseCancelRefund, đơn khác → resync. Giao lại
+// không đổi gì thêm.
 func (c Consumer) received(ctx context.Context, tx pgx.Tx, q *store.Queries, tenantID, id uuid.UUID) error {
 	snap, err := lockOrder(ctx, tx, q, id)
-	if err != nil {
+	switch {
+	case err != nil:
 		return err
+	case snap.Status == order.StatusCancelled:
+		return c.raiseCancelRefund(ctx, q, id)
 	}
-	if snap.Status != order.StatusCancelled {
-		return c.resync(ctx, tx, tenantID, id)
-	}
+	return c.resync(ctx, tx, tenantID, id)
+}
+
+// raiseCancelRefund tăng khoản order_cancel của đơn hủy id (đã khóa) tới đúng số tiền khách còn trả mà chưa khoản nào hoàn;
+// chưa có thì mở, không bao giờ giảm.
+func (c Consumer) raiseCancelRefund(ctx context.Context, q *store.Queries, id uuid.UUID) error {
 	net, returns, err := cancelMoney(ctx, q, id)
 	due := net - returns
 	if err != nil || due <= 0 {
