@@ -122,7 +122,7 @@ func (e *orderEnv) seedTimelineM3(d1 order.Order) (evs []m3Event, payID, retID u
 }
 
 // Dòng thời gian của D1 sau khi gửi hãng (kế hoạch M3, Task M3-28; I09): các mốc theo thời gian, mới nhất trước — phiếu
-// trả (nhận, tạo), phiếu thu, sự kiện hãng bỏ qua vì cũ, sự kiện nhân viên báo thất bại, sự kiện hãng chờ thu gom, tạo
+// trả (nhận, tạo), phiếu thu, sự kiện hãng bỏ qua vì cũ, sự kiện nhân viên báo thất bại, sự kiện hãng chờ thu gom, gửi hãng, tạo
 // đơn; sự kiện trùng trạng thái (duplicate_state) không hiện; dòng hãng actorType = carrier không người làm, dòng nhân
 // viên actorType = staff có người làm; summary chỉ mã, trạng thái, loại, số tiền.
 func TestTimelineM3_ShipmentPaymentReturn(t *testing.T) {
@@ -139,6 +139,7 @@ func TestTimelineM3_ShipmentPaymentReturn(t *testing.T) {
 		{order.TimelineShipment, evs[3].id, "carrier", nil, nil},
 		{order.TimelineShipment, evs[2].id, "staff", &user, nil},
 		{order.TimelineShipment, evs[0].id, "carrier", nil, nil},
+		{order.TimelineShipment, uuid.NewSHA1(uuid.NameSpaceOID, d1.ID[:]), "system", nil, map[string]string{"step": "created", "carrierKey": "fake_a"}},
 	}
 	if len(items) != len(wants)+1 {
 		t.Fatalf("%d mục, muốn %d: %+v", len(items), len(wants)+1, items)

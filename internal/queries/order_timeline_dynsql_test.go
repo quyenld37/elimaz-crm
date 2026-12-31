@@ -74,13 +74,16 @@ func (f *shipTimelineFixture) read(t *testing.T, tenant, seller, id uuid.UUID) [
 	return out
 }
 
-// shipmentEntries đếm mục vận đơn của got và kiểm chúng theo thời gian tăng dần.
+// shipmentEntries đếm sự kiện vận đơn của got (không tính mục gửi hãng) và kiểm chúng theo thời gian tăng dần.
 func shipmentEntries(t *testing.T, got []queries.OrderTimelineEntry) int {
 	t.Helper()
 	n := 0
 	var last time.Time
 	for _, e := range got {
 		if e.Kind != queries.TimelineShipment {
+			continue
+		}
+		if e.Summary["step"] == "created" {
 			continue
 		}
 		if n > 0 && e.At.Before(last) {
@@ -107,6 +110,11 @@ func TestOrderShippingTimeline(t *testing.T) {
 	if _, ok := byRef[f.dup]; ok {
 		t.Error("sự kiện duplicate_state hiện")
 	}
+	if e := byRef[f.ship]; e.Kind != queries.TimelineShipment || e.ActorType != "staff" || e.ActorID == nil ||
+		*e.ActorID != f.user || e.Summary["step"] != "created" || e.Summary["shipmentCode"] == "" ||
+		e.Summary["carrierKey"] == "" || e.Summary["status"] != "" {
+		t.Errorf("mục gửi hãng, hãng chưa nhận: %+v", e)
+	}
 	if e := byRef[f.staffEv]; e.ActorType != "staff" || e.ActorID == nil || *e.ActorID != f.user ||
 		e.Summary["status"] != "delivery_failed" || e.Summary["shipmentCode"] == "" || e.Summary["ignoredReason"] != "" {
 		t.Errorf("sự kiện nhân viên: %+v", e)
@@ -120,14 +128,34 @@ func TestOrderShippingTimeline(t *testing.T) {
 		!e.At.Equal(f.at.Add(3*time.Minute)) {
 		t.Errorf("phiếu chi: %+v", e)
 	}
-	if n := shipmentEntries(t, f.read(t, f.a, f.shop.Partner, f.o.ID)); n != 0 {
-		t.Errorf("người bán kia thấy %d sự kiện vận đơn", n)
+	for _, e := range f.read(t, f.a, f.shop.Partner, f.o.ID) {
+		if e.Kind == queries.TimelineShipment {
+			t.Errorf("người bán kia thấy mục vận đơn %+v", e)
+		}
 	}
 	if n := len(f.read(t, f.b, f.shop.Seller, f.o.ID)); n != 0 {
 		t.Errorf("tenant B thấy %d mục", n)
 	}
 	if n := len(f.read(t, f.a, f.shop.Seller, f.empty.ID)); n != 0 {
 		t.Errorf("đơn chưa vận đơn, chưa thu: %d mục", n)
+	}
+}
+
+// Mục gửi hãng: hãng đã nhận → chờ thu gom; vận đơn không có người tạo (tự gửi) → system, không người làm.
+func TestOrderShippingTimeline_ShipmentCreated(t *testing.T) {
+	f := newShipTimelineFixture(t)
+	f.s.Exec(t, f.a, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `UPDATE fulfillment.shipments SET create_state = 'created', created_by = NULL
+			WHERE id = $1`, f.ship)
+		return err //nolint:wrapcheck // test
+	})
+	got := f.read(t, f.a, f.shop.Seller, f.o.ID)
+	i := slices.IndexFunc(got, func(e queries.OrderTimelineEntry) bool { return e.RefID == f.ship })
+	if i < 0 {
+		t.Fatal("thiếu mục gửi hãng")
+	}
+	if e := got[i]; e.ActorType != "system" || e.ActorID != nil || e.Summary["status"] != "awaiting_pickup" {
+		t.Errorf("mục gửi hãng: %+v", e)
 	}
 }
 

@@ -793,7 +793,7 @@ function Owner({
         {[
           { k: "Cửa hàng", v: "ELIMAZ" },
           { k: "Kênh", v: CHANNEL_TEXT[o.channel ?? ""] ?? o.channel ?? "" },
-          { k: "Người tạo", v: o.createdBy?.name ?? "" },
+          { k: "Người tạo", v: creatorText(o) },
           { k: "Giờ tạo", v: formatDateTime(o.createdAt) },
         ].map(({ k, v }) => (
           <div key={k} className="flex justify-between gap-3">
@@ -845,6 +845,12 @@ function Owner({
       <LockedItems items={["Đổi kho", "Gửi lại email"]} />
     </Section>
   );
+}
+
+/** Đơn web do tài khoản dịch vụ tạo: không có người tạo, hoặc tên rỗng. */
+function creatorText(o: Order): string {
+  const name = o.createdBy?.name ?? "";
+  return name === "" && o.channel === "web" ? "Khách đặt trên web" : name;
 }
 
 // Ghi chú đang gõ dở của từng đơn, giữ trong bộ nhớ tab để đóng nhầm hay sang đơn khác không mất.

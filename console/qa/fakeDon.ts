@@ -439,7 +439,10 @@ function shipSteps(s: Obj | undefined, step: (h: number) => string): Obj[] {
   });
   return [
     ...path.map((x, k) => item(x, k + 1, { actorType: "carrier" })).reverse(),
-    item("awaiting_pickup", 0, { actor: pick(STAFF_ROWS, 0), actorType: "staff" }),
+    {
+      ...item("awaiting_pickup", 0, { actor: pick(STAFF_ROWS, 0), actorType: "staff" }),
+      summary: { shipmentCode: str(s.code), carrierKey: str(s.carrierKey), step: "created", status: "awaiting_pickup" },
+    },
   ];
 }
 
@@ -1922,7 +1925,9 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
       case "events": {
         // Chỉ chặng của vận đơn này: đơn gửi lại lần hai không lẫn chặng của vận đơn cũ.
         const all = r.timeline
-          .filter((t) => t.kind === "shipment" && obj(t.summary).shipmentCode === s.code)
+          .filter(
+            (t) => t.kind === "shipment" && obj(t.summary).shipmentCode === s.code && obj(t.summary).step !== "created",
+          )
           .map((t) => ({
             id: t.refId,
             occurredAt: t.at,

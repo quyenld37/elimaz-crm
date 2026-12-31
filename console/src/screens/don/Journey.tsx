@@ -47,7 +47,7 @@ export function Journey({ o, shipmentId, onClose }: { o: Order; shipmentId: stri
   });
   const a = o.shipAddress;
   const discount = o.discountTotal ?? 0;
-  const steps = journeySteps(events.data ?? []);
+  const steps = journeySteps(events.data ?? [], shipment);
   const sums = [
     { k: "Tổng tiền hàng", v: o.subtotal },
     { k: "Chiết khấu", v: -discount },
@@ -116,7 +116,9 @@ export function Journey({ o, shipmentId, onClose }: { o: Order; shipmentId: stri
         <section className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="font-semibold">Vận chuyển</span>
-            {shipment !== undefined && <span>{carrierName(shipment.carrierKey, shipment.carrierKey)}</span>}
+            {shipment !== undefined && (
+              <span>{carrierName(shipment.carrierKey, shipment.accountName ?? shipment.carrierKey)}</span>
+            )}
             <span className="break-all text-foreground-mid tabular-nums">{shipment?.trackingCode ?? "Chưa có mã"}</span>
             <Button variant="ghost" size="sm" disabled className="ml-auto">
               <Lock /> Sao chép liên kết

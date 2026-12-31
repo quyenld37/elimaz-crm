@@ -22,8 +22,11 @@ const (
 	actorCarrier = "carrier"
 )
 
+// shipmentStepCreated là Summary["step"] của mục gửi hãng (vận đơn vừa tạo).
+const shipmentStepCreated = "created"
+
 // OrderTimelineEntry là một mục vận đơn hay thu tiền của dòng thời gian đơn. Kind: TimelineShipment (RefID: sự kiện
-// vận đơn) hoặc TimelinePayment (RefID: phiếu thu/chi). ActorType: staff (ActorID là nhân viên), system, carrier.
+// vận đơn; mục gửi hãng, step = created: vận đơn) hoặc TimelinePayment (RefID: phiếu thu/chi). ActorType: staff (ActorID là nhân viên), system, carrier.
 // Summary chỉ mang mã, trạng thái, loại, số tiền (không dữ liệu cá nhân, không payload của hãng).
 type OrderTimelineEntry struct {
 	At        time.Time
@@ -43,6 +46,13 @@ JOIN fulfillment.shipment_events_v AS e ON e.shipment_id = s.id
 WHERE s.order_id = $1 AND s.seller_id = $2 AND e.ignored_reason IS DISTINCT FROM 'duplicate_state'
 ORDER BY e.occurred_at, e.id`
 
+// orderShipmentsSQL: mỗi vận đơn của đơn một mục gửi hãng (lúc tạo, người bấm gửi). Lúc hãng nhận đơn không có sự kiện nào trong
+// shipment_events, nên mục này đọc từ chính vận đơn. Cột cuối: hãng đã nhận (hay vận đơn ghi tay).
+const orderShipmentsSQL = `SELECT s.id, s.created_at, s.code, s.carrier_key, s.created_by, s.create_state IN ('created', 'manual')
+FROM fulfillment.shipments_v AS s
+WHERE s.order_id = $1 AND s.seller_id = $2
+ORDER BY s.created_at, s.id`
+
 // orderPaymentsSQL: phiếu thu/chi ngoài COD của đơn (cash.payments_v; người ghi là nhân viên, hay hệ thống thì
 // actor_id NULL). total là tổng cộng dồn của phương thức tới phiếu đó theo thứ tự ghi; NULL khi phương thức không phải cọc, chuyển khoản, hay trước đó đã chi hoàn
 // (tổng cộng dồn không còn là tiền của đơn).
@@ -54,18 +64,28 @@ FROM cash.payments_v AS p
 WHERE p.order_id = $1
 ORDER BY p.received_at, p.id`
 
-// OrderShippingTimeline trả mục vận đơn và thu tiền của đơn orderID (người bán sellerID), theo thời gian tăng dần.
+// OrderShippingTimeline trả mục gửi hãng, sự kiện vận đơn và thu tiền của đơn orderID (người bán sellerID); mỗi loại theo thời
+// gian tăng dần. Mục gửi hãng: step = created, carrierKey, status chờ thu gom khi hãng đã nhận (chưa nhận thì không có status).
 // Bên gọi đã kiểm đơn thuộc người bán (order.Timeline). Nguồn của sự kiện vận đơn (I09): carrier_api, carrier_webhook →
 // carrier; staff → staff (có người làm); system và sự kiện M1 chưa ghi nguồn → system. Chạy trong tenancy.WithTenant.
 func OrderShippingTimeline(ctx context.Context, tx pgx.Tx, sellerID, orderID uuid.UUID) ([]OrderTimelineEntry, error) {
-	rows, err := tx.Query(ctx, orderShipmentEventsSQL, orderID, sellerID)
+	rows, err := tx.Query(ctx, orderShipmentsSQL, orderID, sellerID)
+	if err != nil {
+		return nil, fmt.Errorf("đọc vận đơn của đơn: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, scanShipmentCreated)
+	if err != nil {
+		return nil, fmt.Errorf("đọc vận đơn của đơn: %w", err)
+	}
+	rows, err = tx.Query(ctx, orderShipmentEventsSQL, orderID, sellerID)
 	if err != nil {
 		return nil, fmt.Errorf("đọc sự kiện vận đơn của đơn: %w", err)
 	}
-	out, err := pgx.CollectRows(rows, scanShipmentEntry)
+	evs, err := pgx.CollectRows(rows, scanShipmentEntry)
 	if err != nil {
 		return nil, fmt.Errorf("đọc sự kiện vận đơn của đơn: %w", err)
 	}
+	out = append(out, evs...)
 	err = scanEach(ctx, tx, orderPaymentsSQL, orderID, func(rows pgx.Rows) error {
 		var (
 			e      OrderTimelineEntry
@@ -88,6 +108,27 @@ func OrderShippingTimeline(ctx context.Context, tx pgx.Tx, sellerID, orderID uui
 		return nil, fmt.Errorf("đọc phiếu thu của đơn: %w", err)
 	}
 	return out, nil
+}
+
+// scanShipmentCreated đọc một dòng của orderShipmentsSQL thành mục gửi hãng; không có người tạo → system.
+func scanShipmentCreated(r pgx.CollectableRow) (OrderTimelineEntry, error) {
+	var (
+		e             OrderTimelineEntry
+		code, carrier string
+		accepted      bool
+	)
+	if err := r.Scan(&e.RefID, &e.At, &code, &carrier, &e.ActorID, &accepted); err != nil {
+		return OrderTimelineEntry{}, err //nolint:wrapcheck // bên gọi bọc
+	}
+	e.Kind, e.ActorType = TimelineShipment, actorStaff
+	if e.ActorID == nil {
+		e.ActorType = actorSystem
+	}
+	e.Summary = map[string]string{"shipmentCode": code, "carrierKey": carrier, "step": shipmentStepCreated}
+	if accepted {
+		e.Summary["status"] = "awaiting_pickup"
+	}
+	return e, nil
 }
 
 // scanShipmentEntry đọc một dòng của orderShipmentEventsSQL thành mục shipment.

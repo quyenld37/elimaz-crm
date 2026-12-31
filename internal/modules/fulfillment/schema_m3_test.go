@@ -237,7 +237,7 @@ func TestSchemaM3_Views(t *testing.T) {
 			"tenant_id, seller_id, mode, service, sub_status, cancel_kind, create_state, cod_collected_amount, " +
 			"declared_value, fee_actual, weight_grams, partial, picked_up_at, delivered_at, " +
 			"carrier_reported_returned_at, returned_at, last_status_at, last_carrier_event_at, last_synced_at, " +
-			"last_sync_error, stuck_since, needs_review, label_file_id, label_printed_at, created_at, province_code",
+			"last_sync_error, stuck_since, needs_review, label_file_id, label_printed_at, created_at, province_code, created_by",
 		"carrier_accounts_v": "tenant_id, id, seller_id, carrier_key, mode, environment, name, warehouse_id, status, " +
 			"is_default_for_warehouse, show_on_web, web_sort, last_check_at, last_check_result, created_at, updated_at",
 		"shipment_events_v": "tenant_id, id, shipment_id, source, raw_status, canonical, status, sub_status, " +
