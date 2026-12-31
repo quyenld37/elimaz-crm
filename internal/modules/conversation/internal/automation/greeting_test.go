@@ -222,6 +222,22 @@ func TestGreeting_FillsVariables(t *testing.T) {
 	}
 }
 
+// Quy tắc lưu trước khi có biến, chữ mang {…} lạ → bỏ lượt, tin của khách vẫn vào CRM.
+func TestGreeting_UnknownVariableKeepsMessage(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.setGreeting(true)
+	e.staff.ExecSQL(t, e.tenant, `UPDATE conversation.automation_rules
+		SET config = jsonb_set(config, '{text}', '"Shop chào {ten} ạ"') WHERE kind = 'greeting'`)
+	e.receive(inboxMessage(userA, "mid-la", "shop ơi", time.Now().UTC().Add(-time.Minute)))
+	if out, rows, _ := e.greetRun(e.convOf(userA)); rows != 1 || out != string(automation.OutcomeSkippedPolicy) {
+		t.Fatalf("lượt %q (%d dòng), muốn skipped_policy", out, rows)
+	}
+	if sent := e.sentTo(userA); len(sent) != 0 {
+		t.Fatalf("Meta nhận %+v", sent)
+	}
+}
+
 // Khách đã có hội thoại hộp thư cũ (đã xong) nhắn lại → không chào; quy tắc tắt → không lượt nào.
 func TestGreeting_ReturningCustomerNotGreeted(t *testing.T) {
 	t.Parallel()

@@ -17,11 +17,11 @@ import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -533,7 +533,9 @@ export function ShareDialog({
                   </Avatar>
                   <span className="min-w-0 flex-1 truncate leading-normal font-semibold">{u.name}</span>
                   {u.roleName !== undefined && (
-                    <span className="max-w-[45%] truncate text-small leading-normal text-foreground-mid">{u.roleName}</span>
+                    <span className="max-w-[45%] truncate text-small leading-normal text-foreground-mid">
+                      {u.roleName}
+                    </span>
                   )}
                 </Label>
               </li>
@@ -551,7 +553,7 @@ export function ShareDialog({
         >
           <Head>Chia cho ai</Head>
           <Label className="font-normal max-md:min-h-9">
-            <RadioGroupItem value="online" /> Chỉ người đang mở CRM
+            <RadioGroupItem value="online" /> Chỉ người đang mở CRM (có dùng trong 10 phút qua)
           </Label>
           <Label className="font-normal max-md:min-h-9">
             <RadioGroupItem value="all" /> Mọi người đã chọn, kể cả đang nghỉ

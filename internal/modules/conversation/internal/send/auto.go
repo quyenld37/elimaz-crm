@@ -57,12 +57,17 @@ func EnqueueAuto(ctx context.Context, tx pgx.Tx, d deps.Deps, acc channel.Channe
 	if err != nil {
 		return uuid.Nil, err
 	}
-	ids := make([]uuid.UUID, 0, len(in.Images)+1)
+	// Kiểm đủ mọi ảnh trước khi ghi tin nào: bên gọi đổi lỗi ảnh thành bỏ lượt mà không lùi transaction, tin đã ghi sẽ kẹt queued.
+	images := make([][]Attachment, 0, len(in.Images))
 	for _, img := range in.Images {
 		atts, err := outgoingAttachments(ctx, tx, &img)
 		if err != nil {
 			return uuid.Nil, err
 		}
+		images = append(images, atts)
+	}
+	ids := make([]uuid.UUID, 0, len(images)+1)
+	for _, atts := range images {
 		id, err := insertAuto(ctx, tx, acc.ID, convID, "", atts, nil, now)
 		if err != nil {
 			return uuid.Nil, err
@@ -246,7 +251,7 @@ func dropQueued(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
 	}
 	if _, err := q.SettleOutgoingMessage(ctx, store.SettleOutgoingMessageParams{
 		SendStatus: pgtype.Text{String: statusDiscarded, Valid: true},
-		FailReason: pgtype.Text{String: reasonAutoDropped, Valid: true}, ID: id,
+		FailReason: pgtype.Text{String: reasonAutoSkipped, Valid: true}, ID: id,
 	}); err != nil {
 		return fmt.Errorf("bỏ tin tự động còn chờ: %w", err)
 	}

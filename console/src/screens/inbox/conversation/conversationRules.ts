@@ -47,6 +47,7 @@ const FAIL_TEXT: Readonly<Record<string, string>> = {
   in_doubt: "Không rõ tin đã tới khách chưa",
   expired: "Quá hạn chờ (tin 3 phút, trả lời comment và nhắn riêng 5 phút) mà chưa gửi được",
   auto_dropped: "Tin tự động không gửi kịp hoặc không rõ đã tới khách, đã bỏ (không gửi lại)",
+  auto_skipped: "Tin trước trong cùng lần nhắn không gửi được nên tin này cũng bỏ",
   auto_unknown: "Không rõ tin riêng tự động đã tới khách chưa, không gửi lại: xem hộp thư của khách trước khi nhắn",
 };
 
@@ -128,7 +129,7 @@ export function statusView(m: ChatMessage): StatusView | null {
         kind: "line",
         tone: "muted",
         text: "Đã bỏ, không gửi",
-        ...(m.failReason === "auto_dropped" || m.failReason === "auto_unknown" ? { note: failText(m.failReason) } : {}),
+        ...(m.failReason?.startsWith("auto_") === true ? { note: failText(m.failReason) } : {}),
       };
   }
 }

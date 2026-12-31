@@ -99,10 +99,11 @@ func OnInboxMessage(ctx context.Context, tx pgx.Tx, d deps.Deps, msgID uuid.UUID
 	return err
 }
 
-// autoText điền tên khách, tên trang vào chữ của tin tự động; không điền được (thiếu giá trị) → Skip(skipped_policy).
+// autoText điền tên khách, tên trang vào chữ của tin tự động; thiếu giá trị hay có biến lạ (quy tắc lưu
+// trước khi có biến) → Skip(skipped_policy): lỗi ở đây sẽ lùi cả tin khách vừa vào.
 func autoText(ctx context.Context, tx pgx.Tx, conv uuid.UUID, text string) (string, error) {
 	out, err := templates.RenderText(ctx, tx, conv, text)
-	if _, missing := errors.AsType[*templates.VariableMissingError](err); missing {
+	if _, missing := errors.AsType[*templates.VariableMissingError](err); missing || errors.Is(err, templates.ErrUnknownVariable) {
 		return "", Skip(OutcomeSkippedPolicy)
 	}
 	return out, err //nolint:wrapcheck // templates đã bọc việc đang làm

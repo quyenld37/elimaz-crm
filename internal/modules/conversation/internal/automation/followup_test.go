@@ -657,12 +657,12 @@ func TestFollowUps_TemplateImages(t *testing.T) {
 	}
 }
 
-// Ảnh đầu bị Meta từ chối → tin đó failed, ảnh sau và chữ discarded (auto_dropped), Meta không nhận gì thêm, lượt failed.
-// Ảnh của mẫu không còn dùng được → lượt skipped_policy, không tin nào.
+// Ảnh đầu bị Meta từ chối → tin đó failed, ảnh sau và chữ discarded (auto_skipped), Meta không nhận gì thêm, lượt failed.
+// Ảnh thứ hai của mẫu không còn dùng được → lượt skipped_policy, không tin nào.
 func TestFollowUps_TemplateImageFails(t *testing.T) {
 	t.Parallel()
 	f, a := newFuEnvWithA(t)
-	f.withImages(2)
+	imgs := f.withImages(2)
 	f.fg.FailNext(pageExt+"/messages", fakegraph.GraphErrorSpec{Code: 551, Type: "OAuthException", Message: "This person isn't available right now."})
 	f.sweep()
 	f.drain()
@@ -671,13 +671,13 @@ func TestFollowUps_TemplateImageFails(t *testing.T) {
 	}
 	_, st := f.autoMessages(a)
 	slices.Sort(st)
-	if len(st) != 3 || st[0] != "discarded/auto_dropped" || st[1] != "discarded/auto_dropped" || !strings.HasPrefix(st[2], "failed") {
+	if len(st) != 3 || st[0] != "discarded/auto_skipped" || st[1] != "discarded/auto_skipped" || !strings.HasPrefix(st[2], "failed") {
 		t.Fatalf("tin %v", st)
 	}
 	if runs := f.fuRuns(a); !slices.Equal(runs, []string{string(automation.OutcomeFailed)}) {
 		t.Fatalf("lượt %v", runs)
 	}
-	f.staff.ExecSQL(t, f.tenant, `UPDATE conversation.reply_templates SET image_file_ids = $1`, []uuid.UUID{uuid.New()})
+	f.staff.ExecSQL(t, f.tenant, `UPDATE conversation.reply_templates SET image_file_ids = $1`, []uuid.UUID{imgs[0], uuid.New()})
 	b, _ := f.inbox(f.page, "psid-b", "Chị Bình", 5*time.Hour, 4*time.Hour)
 	if n := f.sweep(); n != 0 {
 		t.Fatalf("ảnh không còn: %d lệnh", n)

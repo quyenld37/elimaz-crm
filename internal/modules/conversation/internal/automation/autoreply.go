@@ -288,7 +288,7 @@ func (h prepareHandler) queue(ctx context.Context, tx pgx.Tx, msgID uuid.UUID) (
 	return OutcomeEnqueued, jobID, nil
 }
 
-// privateText là chữ tin riêng của hội thoại comment conv: mẫu hay chữ, đã điền biến; mẫu không còn, thiếu giá trị → rỗng.
+// privateText là chữ tin riêng của hội thoại comment conv: mẫu hay chữ, đã điền biến; mẫu không còn, thiếu giá trị, biến lạ → rỗng.
 func (prepareHandler) privateText(ctx context.Context, tx pgx.Tx, conv uuid.UUID, pm PrivateMessageConfig) (string, error) {
 	text := ""
 	var err error
@@ -299,7 +299,8 @@ func (prepareHandler) privateText(ctx context.Context, tx pgx.Tx, conv uuid.UUID
 	} else {
 		text, err = templates.RenderText(ctx, tx, conv, pm.Text)
 	}
-	if _, missing := errors.AsType[*templates.VariableMissingError](err); missing || errors.Is(err, templates.ErrNotFound) {
+	if _, missing := errors.AsType[*templates.VariableMissingError](err); missing || errors.Is(err, templates.ErrNotFound) ||
+		errors.Is(err, templates.ErrUnknownVariable) {
 		return "", nil
 	}
 	return text, err //nolint:wrapcheck // templates đã bọc việc đang làm
