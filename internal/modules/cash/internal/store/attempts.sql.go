@@ -15,10 +15,10 @@ import (
 
 const attemptByLinkHash = `-- name: AttemptByLinkHash :one
 SELECT a.id, a.order_id, a.account_id, a.origin, a.amount, a.transfer_code, a.status, a.expires_at, a.paid_at,
-       a.created_at, a.version, p.bank_bin, p.bank_name, p.account_number, p.account_name
+       a.created_at, a.version, COALESCE(a.close_reason, '')::text AS close_reason, p.bank_bin, p.bank_name, p.account_number, p.account_name
 FROM cash.payment_attempts AS a
 JOIN cash.payment_provider_accounts AS p ON p.id = a.account_id
-WHERE a.link_token_sha256 = $1::bytea AND a.status <> 'cancelled'
+WHERE a.link_token_sha256 = $1::bytea AND (a.status <> 'cancelled' OR a.close_reason = 'shipped')
 `
 
 type AttemptByLinkHashRow struct {
@@ -33,13 +33,15 @@ type AttemptByLinkHashRow struct {
 	PaidAt        pgtype.Timestamptz
 	CreatedAt     time.Time
 	Version       int64
+	CloseReason   string
 	BankBin       string
 	BankName      string
 	AccountNumber string
 	AccountName   string
 }
 
-// Lượt của link khách mở, cùng cột với LatestAttempt; lượt đã hủy coi như không có. Index payment_attempts_link_token.
+// Lượt của link khách mở, cùng cột với LatestAttempt; lượt đã hủy coi như không có, trừ khi hủy vì đơn đã gửi hãng. Index
+// payment_attempts_link_token.
 func (q *Queries) AttemptByLinkHash(ctx context.Context, hash []byte) (AttemptByLinkHashRow, error) {
 	row := q.db.QueryRow(ctx, attemptByLinkHash, hash)
 	var i AttemptByLinkHashRow
@@ -55,6 +57,7 @@ func (q *Queries) AttemptByLinkHash(ctx context.Context, hash []byte) (AttemptBy
 		&i.PaidAt,
 		&i.CreatedAt,
 		&i.Version,
+		&i.CloseReason,
 		&i.BankBin,
 		&i.BankName,
 		&i.AccountNumber,
@@ -74,6 +77,26 @@ func (q *Queries) AttemptLinkHash(ctx context.Context, id uuid.UUID) ([]byte, er
 	var link_token_sha256 []byte
 	err := row.Scan(&link_token_sha256)
 	return link_token_sha256, err
+}
+
+const cancelShippedLink = `-- name: CancelShippedLink :execrows
+UPDATE cash.payment_attempts
+SET status = 'cancelled', close_reason = 'shipped', closed_at = $1::timestamptz, version = version + 1
+WHERE order_id = $2 AND origin = 'order_link' AND status = 'pending'
+`
+
+type CancelShippedLinkParams struct {
+	Now     time.Time
+	OrderID uuid.UUID
+}
+
+// Hủy link đang chờ của đơn vừa gửi hãng (đơn đã khóa); đơn không có link chờ thì 0 dòng.
+func (q *Queries) CancelShippedLink(ctx context.Context, arg CancelShippedLinkParams) (int64, error) {
+	result, err := q.db.Exec(ctx, cancelShippedLink, arg.Now, arg.OrderID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const closePendingAttempts = `-- name: ClosePendingAttempts :many
@@ -188,7 +211,7 @@ func (q *Queries) InsertAttempt(ctx context.Context, arg InsertAttemptParams) (u
 
 const latestAttempt = `-- name: LatestAttempt :one
 SELECT a.id, a.order_id, a.account_id, a.origin, a.amount, a.transfer_code, a.status, a.expires_at, a.paid_at,
-       a.created_at, a.version, p.bank_bin, p.bank_name, p.account_number, p.account_name
+       a.created_at, a.version, COALESCE(a.close_reason, '')::text AS close_reason, p.bank_bin, p.bank_name, p.account_number, p.account_name
 FROM cash.payment_attempts AS a
 JOIN cash.payment_provider_accounts AS p ON p.id = a.account_id
 WHERE a.order_id = $1
@@ -208,6 +231,7 @@ type LatestAttemptRow struct {
 	PaidAt        pgtype.Timestamptz
 	CreatedAt     time.Time
 	Version       int64
+	CloseReason   string
 	BankBin       string
 	BankName      string
 	AccountNumber string
@@ -230,6 +254,7 @@ func (q *Queries) LatestAttempt(ctx context.Context, orderID uuid.UUID) (LatestA
 		&i.PaidAt,
 		&i.CreatedAt,
 		&i.Version,
+		&i.CloseReason,
 		&i.BankBin,
 		&i.BankName,
 		&i.AccountNumber,

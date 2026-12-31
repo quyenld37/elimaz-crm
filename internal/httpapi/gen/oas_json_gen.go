@@ -99866,6 +99866,39 @@ func (s *OptWebOrderShipment) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes WebPaymentLinkClosedReason as json.
+func (o OptWebPaymentLinkClosedReason) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes WebPaymentLinkClosedReason from json.
+func (o *OptWebPaymentLinkClosedReason) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptWebPaymentLinkClosedReason to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptWebPaymentLinkClosedReason) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptWebPaymentLinkClosedReason) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes WebPaymentStatus as json.
 func (o OptWebPaymentStatus) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -194736,14 +194769,21 @@ func (s *WebPaymentLink) encodeFields(e *jx.Encoder) {
 		e.Str(s.OrderCode)
 	}
 	{
+		if s.ClosedReason.Set {
+			e.FieldStart("closedReason")
+			s.ClosedReason.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("payment")
 		s.Payment.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfWebPaymentLink = [2]string{
+var jsonFieldsNameOfWebPaymentLink = [3]string{
 	0: "orderCode",
-	1: "payment",
+	1: "closedReason",
+	2: "payment",
 }
 
 // Decode decodes WebPaymentLink from json.
@@ -194767,8 +194807,18 @@ func (s *WebPaymentLink) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"orderCode\"")
 			}
+		case "closedReason":
+			if err := func() error {
+				s.ClosedReason.Reset()
+				if err := s.ClosedReason.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"closedReason\"")
+			}
 		case "payment":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				if err := s.Payment.Decode(d); err != nil {
 					return err
@@ -194787,7 +194837,7 @@ func (s *WebPaymentLink) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000011,
+		0b00000101,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -194829,6 +194879,44 @@ func (s *WebPaymentLink) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *WebPaymentLink) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes WebPaymentLinkClosedReason as json.
+func (s WebPaymentLinkClosedReason) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes WebPaymentLinkClosedReason from json.
+func (s *WebPaymentLinkClosedReason) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode WebPaymentLinkClosedReason to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch WebPaymentLinkClosedReason(v) {
+	case WebPaymentLinkClosedReasonShipped:
+		*s = WebPaymentLinkClosedReasonShipped
+	default:
+		*s = WebPaymentLinkClosedReason(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s WebPaymentLinkClosedReason) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *WebPaymentLinkClosedReason) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

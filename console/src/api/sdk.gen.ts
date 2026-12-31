@@ -7899,7 +7899,8 @@ export const getWebOrderPayment = <ThrowOnError extends boolean = false>(
  * Lượt chuyển khoản của link nhân viên gửi khách (TT-8); website hỏi lại khi trang trả tiền đang mở
  *
  * Chỉ mã đơn, số tiền, mã QR, tài khoản nhận, hạn, tình trạng; không tên, SĐT, địa chỉ khách, món hàng. Token sai, của
- * shop khác, link đã hủy → 404 not_found. Token là bí mật: website không ghi vào log. Đọc thẳng database, không bộ đệm.
+ * shop khác, link đã hủy → 404 not_found; riêng link tự hủy vì đơn đã gửi hãng → 200,
+ * closedReason shipped. Token là bí mật: website không ghi vào log. Đọc thẳng database, không bộ đệm.
  *
  */
 export const getWebPaymentLink = <ThrowOnError extends boolean = false>(

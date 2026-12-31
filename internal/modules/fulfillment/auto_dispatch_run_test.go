@@ -159,6 +159,9 @@ type autoEnv struct {
 	reconcile commands.Handler
 	setVer    int64
 	setting   fulfillment.AutoDispatchSettings
+	// shipped: đơn mà Deps.OnShipped được gọi, theo thứ tự.
+	shipped   []uuid.UUID
+	shippedMu sync.Mutex
 }
 
 func newAutoEnv(t *testing.T, shadow bool) *autoEnv {
@@ -169,6 +172,15 @@ func newAutoEnv(t *testing.T, shadow bool) *autoEnv {
 	svc := fulfillment.New(fulfillment.Deps{
 		DB: a.staff.App, Queue: queue.NewQueue(), Events: events.NewRegistry(), Bus: &realtimetest.RecordingBus{},
 		Carriers: mustRegistry(t, a.quote), Now: func() time.Time { return time.Unix(0, a.clock.Load()) },
+		OnShipped: func(_ context.Context, _ pgx.Tx, tenant, orderID uuid.UUID) error {
+			if tenant != a.tenant {
+				t.Errorf("OnShipped của shop %s", tenant)
+			}
+			a.shippedMu.Lock()
+			defer a.shippedMu.Unlock()
+			a.shipped = append(a.shipped, orderID)
+			return nil
+		},
 	}).Service
 	a.cmd = fulfillment.NewAutoDispatchCommand(svc)
 	a.reconcile = fulfillment.NewAutoDispatchReconcileCommand(svc)
@@ -324,6 +336,26 @@ func TestAutoDispatch_SkipsStoreSale(t *testing.T) {
 	}
 	if _, err := a.record(sale.ID); !errors.Is(err, fulfillment.ErrNotFound) || a.shipmentCount(sale.ID) != 0 {
 		t.Errorf("hóa đơn quầy lọt vào tự gửi: %v, %d vận đơn", err, a.shipmentCount(sale.ID))
+	}
+}
+
+// Tự gửi một lô: mỗi đơn gửi được đều qua Deps.OnShipped (nơi hủy link thanh toán), đúng một lần.
+func TestAutoDispatch_CallsOnShipped(t *testing.T) {
+	t.Parallel()
+	a := newAutoEnv(t, false)
+	a.staff.SeedAdminUnits(t)
+	first := a.webOrder("0901000001", a.now().Add(-50*time.Minute))
+	second := a.webOrder("0901000002", a.now().Add(-50*time.Minute))
+	a.run()
+	if len(a.shipped) != 0 {
+		t.Fatalf("chưa gửi mà đã gọi OnShipped: %v", a.shipped)
+	}
+	a.setNow(vnAt(10, 31))
+	if sum := a.run(); sum.Sent != 2 {
+		t.Fatalf("gửi lô: %+v", sum)
+	}
+	if len(a.shipped) != 2 || !slices.Contains(a.shipped, first.ID) || !slices.Contains(a.shipped, second.ID) {
+		t.Errorf("OnShipped được gọi cho %v, muốn %s và %s", a.shipped, first.ID, second.ID)
 	}
 }
 

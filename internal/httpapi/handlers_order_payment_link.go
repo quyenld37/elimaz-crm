@@ -80,6 +80,24 @@ func (h *handler) SwitchOrderToCOD(ctx context.Context, req *gen.VersionRequest,
 	})
 }
 
+// CancelLinkOnShip là fulfillment.Deps.OnShipped của máy chủ: đơn vừa gửi hãng thì hủy link đang chờ của nó và ghi audit
+// order.ActionLinkCancelShipped do hệ thống làm, lịch trình đơn hiện từ dòng đó.
+func CancelLinkOnShip(c *cash.Service) func(ctx context.Context, tx pgx.Tx, tenantID, orderID uuid.UUID) error {
+	return func(ctx context.Context, tx pgx.Tx, tenantID, orderID uuid.UUID) error {
+		v, err := c.CancelLinkShipped(ctx, tx, tenantID, orderID)
+		if err != nil || v == nil {
+			return err //nolint:wrapcheck // cash đã bọc
+		}
+		if err := identity.RecordAudit(ctx, tx, identity.AuditEntry{
+			TenantID: tenantID, ActorType: cash.ActorSystem, Action: order.ActionLinkCancelShipped, EntityType: "order",
+			EntityID: orderID.String(), After: linkAudit(*v), RequestID: RequestID(ctx),
+		}); err != nil {
+			return fmt.Errorf("ghi audit %s: %w", order.ActionLinkCancelShipped, err)
+		}
+		return nil
+	}
+}
+
 // linkAudit là phần audit của lượt v: không có link, số tài khoản.
 func linkAudit(v cash.AttemptView) map[string]any {
 	return map[string]any{"attemptId": v.ID.String(), "amount": v.Amount, "transferCode": v.TransferCode, "status": v.Status}

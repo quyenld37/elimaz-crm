@@ -40,7 +40,7 @@ var (
 	ErrPaymentLinkUnavailable = errors.New("cash: đơn không tạo được link thanh toán")
 	// ErrPaymentJustReceived: lượt vừa nhận tiền trong lúc nhân viên hủy link hay đổi sang COD.
 	ErrPaymentJustReceived = errors.New("cash: khách vừa chuyển khoản")
-	// ErrPaymentLinkNotFound: token sai, của shop khác, hay lượt đã hủy.
+	// ErrPaymentLinkNotFound: token sai, của shop khác, hay lượt đã hủy (trừ hủy vì đơn đã gửi hãng).
 	ErrPaymentLinkNotFound = errors.New("cash: không có link thanh toán")
 )
 
@@ -156,6 +156,22 @@ func (s *Service) CancelLink(ctx context.Context, tx pgx.Tx, tenantID, orderID u
 	return mustLatest(s.LatestAttempt(ctx, tx, orderID))
 }
 
+// CancelLinkShipped hủy link đang chờ của đơn orderID vì đơn vừa gửi hãng, để khách không vừa chuyển khoản vừa trả COD. Chạy
+// trong tx gửi hãng, đơn đã khóa (fulfillment.Deps.OnShipped). Trả lượt đã hủy; đơn không có link đang chờ → nil.
+func (s *Service) CancelLinkShipped(ctx context.Context, tx pgx.Tx, tenantID, orderID uuid.UUID) (*AttemptView, error) {
+	n, err := store.New(tx).CancelShippedLink(ctx, store.CancelShippedLinkParams{Now: s.d.Now().UTC(), OrderID: orderID})
+	if err != nil {
+		return nil, fmt.Errorf("hủy link của đơn đã gửi hãng: %w", err)
+	}
+	if n == 0 {
+		return nil, nil //nolint:nilnil // đơn không có link là kết quả hợp lệ
+	}
+	if err := s.signalOrder(ctx, tx, tenantID, orderID); err != nil {
+		return nil, err
+	}
+	return s.LatestAttempt(ctx, tx, orderID)
+}
+
 // SwitchToCOD bỏ chờ chuyển khoản của đơn web orderID khi version (của đơn) còn khớp, người làm a: đóng lượt, gỡ lý do chờ,
 // thu hộ là phần còn phải thu. Lỗi: ErrOrderNotFound, ErrPaymentJustReceived, order.ErrVersionConflict,
 // order.ErrInvalidTransition (đơn không chờ chuyển khoản).
@@ -194,8 +210,9 @@ func (s *Service) lockUnpaid(ctx context.Context, tx pgx.Tx, q *store.Queries, o
 	return cur, false, err
 }
 
-// AttemptByLink đọc lượt của link mang token (khách mở trang trả tiền) trong shop của tx: đang chờ, đã trả hay hết hạn.
-// Token sai, của shop khác, lượt đã hủy → ErrPaymentLinkNotFound. Tìm theo băm nên thời gian so không cho biết gì về token.
+// AttemptByLink đọc lượt của link mang token (khách mở trang trả tiền) trong shop của tx: đang chờ, đã trả, hết hạn,
+// hay đã hủy vì đơn gửi hãng (CloseShipped). Token sai, của shop khác, lượt hủy vì lý do khác → ErrPaymentLinkNotFound.
+// Tìm theo băm nên thời gian so không cho biết gì về token.
 func (*Service) AttemptByLink(ctx context.Context, tx pgx.Tx, token logging.Secret) (AttemptView, error) {
 	r, err := store.New(tx).AttemptByLinkHash(ctx, linkTokenHash(token))
 	if errors.Is(err, pgx.ErrNoRows) {

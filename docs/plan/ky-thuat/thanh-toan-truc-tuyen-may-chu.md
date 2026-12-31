@@ -328,6 +328,15 @@ Khác plan, theo mã (migration 0906: index tra lượt theo băm token):
 - `order/update.go` không phải sửa: `SyncAttempt` (TT-4) đã hủy link trong cùng giao dịch sửa đơn.
 - Tiền vào Cần xử lý khi trả theo link đã hủy: TT-8 chỉ bảo đảm mã chuyển khoản còn tra ra lượt đã hủy; phần ghi giao dịch ở TT-5.
 
+**Chủ shop chốt 31/12/2026 ("Tự hủy link khi gửi hãng")** (migration 0907: `close_reason`):
+
+- `fulfillment.Service.Ship` ghi vận đơn và gắn vào đơn xong thì gọi `Deps.OnShipped` trong cùng giao dịch, đơn đang khóa; máy chủ nối `httpapi.CancelLinkOnShip` → `cash.CancelLinkShipped`. Mọi đường gửi đều qua `Ship`: gửi một đơn, gửi hàng loạt (màn gọi lần lượt từng đơn), tự gửi, phiếu tự giao và mã nhập tay.
+- Hủy ngay lúc ghi vận đơn, không đợi hãng trả lời: từ lúc đó tiền thu hộ đã chốt. Hãng từ chối thì link vẫn hủy; đơn hết vận đơn thì nhân viên tạo link mới.
+- Lượt → `cancelled`, `close_reason = shipped`. Audit `order.payment_link.cancel_shipped` do hệ thống ghi; lịch trình đơn hiện ghi chú của hệ thống "Hệ thống hủy link thanh toán: đơn đã gửi hãng".
+- `getWebPaymentLink` của link này trả 200, `payment.status = cancelled`, `closedReason = shipped`; web hiện "Đơn đã gửi, thanh toán khi nhận hàng". Link hủy vì lý do khác vẫn 404.
+- Đơn đã gửi hãng vẫn không tạo được link (`payment_link_unavailable`), như TT-8.
+- Test: `TestShip_CancelsPendingPaymentLink`, `TestShip_NoLink_NoChange`, `TestWebPaymentLink_ClosedByShipment`, `TestAutoDispatch_CallsOnShipped`.
+
 ---
 
 ## Giao phiên web (việc 10)
