@@ -1145,10 +1145,53 @@ Diễn tập khác máy chủ ở chỗ: thẻ Access do `tools/devaccess` phát
 - Sau mỗi lần deploy hay lùi: `/health/deep` 200, không `error-spike` trong 10 phút, tóm tắt sức khỏe không có việc mới
   `dead`.
 
+## Thanh toán chuyển khoản, SePay (TT-5)
+
+**Chưa lệnh nào trong mục này chạy thật** (viết 31/12/2026, trước lần deploy đầu tiên của TT-5). Chạy lần đầu thì chép kết quả
+vào đây.
+
+### Trước lần deploy đầu tiên
+
+Vai trò `ingest` cần `FIELD_ENC_KEYS` cùng giá trị với `api`, `worker`. Thiếu thì webhook SePay trả 503 `unavailable`, chỉ số
+`hooks_verify_failed` tăng; các nguồn webhook khác chạy bình thường. Đánh đổi: tiến trình nhận webhook từ ngoài giữ khóa giải mã
+bí mật trong database. Mã của `ingest` đổi, nên phải deploy cả `ingest`: migrate → worker → api → ingest.
+
+### Bật, tắt nhận QR; đường lui
+
+Cài đặt → Thanh toán → Tài khoản ngân hàng: công tắc "Nhận chuyển khoản QR trên web" và "Cho tạo link thanh toán trên đơn".
+
+**Đường lui khi thanh toán QR có lỗi:** tắt "Nhận chuyển khoản QR trên web" (`webCheckoutEnabled`). Trong 60 giây web về
+chỉ COD. Đơn đang chờ vẫn nhận tiền tới lúc hết hạn; webhook vẫn ghi tiền. Đừng xóa đường webhook ở trang SePay: tiền khách đã
+chuyển sẽ không vào CRM.
+
+### Đổi khóa webhook SePay
+
+1. Trang SePay → Webhook: đặt khóa ký mới. 2. CRM → Cài đặt → Thanh toán → sửa tài khoản → "Đổi khóa": nhập cùng khóa đó vào "Khóa webhook". Giữa hai bước SePay
+nhận 401; SePay tự gửi lại, hoặc bấm gửi lại ở nhật ký webhook của SePay (cùng giao dịch gửi lại không cộng tiền hai lần).
+Kiểm: cột `last_webhook_at` của `cash.payment_provider_accounts` có giờ mới. Sai chữ ký nhiều lần thì đường webhook bị khóa tạm như nguồn khác.
+
+### Xem giao dịch chưa gắn đơn, giao dịch lệch
+
+Chạy bằng `crm_app` trong ngữ cảnh shop, không lấy cột `content`, `payer_name`, `payer_account` (dữ liệu cá nhân):
+
+```sql
+BEGIN READ ONLY;
+SELECT set_config('app.tenant_id', '<mã shop>', true);
+SELECT id, provider_txn_id, amount, occurred_at, review_reason, order_id, bank_ref
+FROM cash.bank_transactions WHERE state = 'review' ORDER BY occurred_at DESC LIMIT 50;
+COMMIT;
+```
+
+`unmatched`: không có mã đơn, chưa ghi tiền vào đơn nào. Lý do khác: tiền **đã** ghi vào đơn, chỉ cần người xem.
+
+Chỉ số cần để ý: `bank_txn_id_conflict` (SePay gửi hai giao dịch khác nhau cùng mã; bản sau không được ghi, đối chiếu tay ở
+sao kê), `inbound_skipped` nhãn `sepay:out` (tiền ra, bình thường).
+
 ## Đổi khóa mã hóa trường (`FIELD_ENC_KEYS`, Task M2-33)
 
 Bí mật lưu trong database (khóa API hãng của M3, token Page của M4) được mã hóa bằng gói `fieldcrypt`, khóa đọc từ một
-biến `FIELD_ENC_KEYS` của vai trò `api` và `worker` (M3, M4 bắt buộc có; M0–M2 không cần).
+biến `FIELD_ENC_KEYS` của vai trò `api`, `worker` (M3, M4 bắt buộc có; M0–M2 không cần) và `ingest` (từ TT-5, để kiểm chữ ký
+webhook SePay).
 
 - Dạng: `<key_id>:<base64 32 byte>` cách nhau dấu phẩy, ví dụ `k2:<khóa mới>,k1:<khóa cũ>`. `key_id` là 1–16 ký tự
   `a-z0-9`, không trùng. **Khóa đầu** dùng để mã hóa; mọi khóa trong danh sách dùng để giải mã. Tạo khóa:
@@ -1156,8 +1199,8 @@ biến `FIELD_ENC_KEYS` của vai trò `api` và `worker` (M3, M4 bắt buộc c
 - Mỗi ô mã hóa lưu kèm `key_id` của khóa đã dùng; bản mã gắn với đúng tenant, bảng, cột, dòng (chép sang dòng khác thì
   không mở được).
 - **Đổi khóa định kỳ hoặc khi nghi lộ:**
-  1. Thêm khóa mới lên **đầu** danh sách, giữ khóa cũ phía sau; đặt cùng giá trị cho `api` và `worker`, khởi động lại
-     cả hai (theo thứ tự deploy). Từ lúc này mọi lần ghi dùng khóa mới; ô cũ vẫn đọc được.
+  1. Thêm khóa mới lên **đầu** danh sách, giữ khóa cũ phía sau; đặt cùng giá trị cho `api`, `worker` và `ingest`, khởi động lại
+     cả ba (theo thứ tự deploy). Từ lúc này mọi lần ghi dùng khóa mới; ô cũ vẫn đọc được.
   2. Ghi lại các ô còn dùng khóa cũ (`NeedsRewrap`): M3 tài khoản hãng — "Thay khóa" từng tài khoản `needsRewrap`
      (mục "Xoay khóa mã hóa trường với khóa API hãng" ở trên; chưa có việc mã hóa lại hàng loạt); M4 token Page — kết nối
      lại từng Page. Làm tới khi không còn ô nào mang `key_id` cũ.
