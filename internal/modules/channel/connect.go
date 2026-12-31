@@ -133,6 +133,27 @@ func FetchPageToken(ctx context.Context, reg *Registry, key string, token loggin
 	return pt, info, nil
 }
 
+// CheckPancake kiểm token của page Pancake pageID bằng một lần đọc hội thoại, trả tên page nếu biết (rỗng: người nối tự
+// gõ). Token sai, không đọc được page → ErrPageNotAccessible; lỗi tạm → ErrConnectUnavailable; tiến trình không có adapter
+// Pancake → ErrNoConnector. Gọi mạng: không chạy trong transaction, không ghi gì.
+func CheckPancake(ctx context.Context, reg *Registry, pageID string, token logging.Secret) (name string, err error) {
+	if reg == nil {
+		return "", ErrNoConnector
+	}
+	a, ok := reg.Get(ChannelPancake)
+	if !ok {
+		return "", ErrNoConnector
+	}
+	h, err := a.HealthCheck(ctx, ChannelAccount{Channel: ChannelPancake, ExternalID: pageID}, Credentials{AccessToken: token})
+	if err != nil {
+		return "", connectError(a, err, ErrPageNotAccessible, "kiểm token Pancake")
+	}
+	if !h.TokenValid {
+		return "", ErrPageNotAccessible
+	}
+	return h.PageName, nil
+}
+
 // connectError đổi lỗi gọi kênh: lỗi tích hợp (ErrConnectRequestInvalid) giữ nguyên; kênh từ chối → refusal; khác →
 // ErrConnectUnavailable (kèm lỗi gốc, không token).
 func connectError(a MessagingAdapter, err, refusal error, what string) error {

@@ -228,11 +228,13 @@ Nút Thao tác của khối Khách: Gọi điện, Ghi kết quả cuộc gọi,
 2. **Bật gửi thật** → hỏi lại, ghi rõ tên trang và "Khách sẽ nhận tin từ CRM" → bật. Tắt lại lúc nào cũng được.
 3. Ngắt kết nối → hỏi lại → tin cũ vẫn giữ.
 
-**Khóa gì:** nút **Thêm trang** (nối bằng lệnh `crm pancake-connect` ở máy chủ, chưa có màn; làm màn hay giữ khóa: mục Rà 24/12 ở cuối tệp). **Bỏ, không hiện:** mục nối thẳng Facebook, Zalo OA (chủ shop 23/12: luồng cũ xóa hết; gỡ ở việc 9b).
+4. **Thêm trang** (chủ shop chốt mockup 01/01/2027) → popup dán Mã trang, Mã truy cập → Kiểm tra → hiện tên, nền tảng, "Mã đúng" → Nối trang. Trang mới ở chế độ Chỉ xem, tin 7 ngày kéo về. Trang đã có thì thay mã, giữ chế độ gửi. Pancake không cho biết tên trang thì có ô gõ tên.
+
+**Khóa gì:** không. **Bỏ, không hiện:** mục nối thẳng Facebook, Zalo OA (chủ shop 23/12: luồng cũ xóa hết; gỡ ở việc 9b).
 
 **Khi lỗi:** mã kết nối hết hạn → ghi rõ và cách làm lại. Bật gửi thật khi Pancake còn đang tự trả lời → nhắc tắt bên Pancake trước, vì khách sẽ nhận hai tin.
 
-**API và cách kiểm:** `listChannelAccounts`, `setChannelSendMode`, `runChannelHealthCheck`, `disconnectChannel` đã có. Nối trang Pancake từ màn: chưa có ở máy chủ, để sau, chờ chủ shop. Quyền: `channel.manage` (theo `phan-quyen.md`).
+**API và cách kiểm:** `listChannelAccounts`, `setChannelSendMode`, `runChannelHealthCheck`, `disconnectChannel` đã có. Nối trang từ màn: `checkPancakePage` (chỉ đọc thử), `connectPancakePage`; mã truy cập lưu mã hóa, không trả lại, không vào nhật ký. Test: `TestPancakePage_Check`, `TestPancakePage_Connect`, `channelRules.test.ts`. Quyền: `channel.manage` (theo `phan-quyen.md`).
 
 ## Việc 8. Tự kiểm trọn luồng
 
@@ -258,7 +260,7 @@ Việc máy chủ và nối màn với API, không có màn mới.
 3. Lọc theo nền tảng có nhiều trang (việc 1).
 4. Nối màn với API thật, kiểm tin Zalo OA về tới CRM.
 
-**Khóa gì:** nối trang Pancake từ màn Kênh kết nối: để sau, chờ chủ shop (việc 7 đang khóa nút Thêm trang; vẫn nối bằng lệnh `crm pancake-connect`). Ẩn bình luận nếu Pancake không có lệnh.
+**Khóa gì:** ẩn bình luận nếu Pancake không có lệnh.
 
 **Khi lỗi:** Pancake báo quá giới hạn (5 lần gọi mỗi giây một page) → chờ rồi thử lại, không gửi hai lần. Token page hỏng → trang hiện Mất kết nối (việc 7). Không rõ đã gửi chưa → hỏi lại như việc 2. Test lộ ra lỗi thật của máy chủ → dừng, báo chủ shop.
 
@@ -362,7 +364,7 @@ Chỗ nào ở trên còn ghi "chờ quyết" thì đáp án nằm ở đây. C�
 **Đã chốt:**
 - **Zalo OA qua Pancake:** chủ shop 24/12: "trước test ok rồi, API thông rồi". Không cần xin phép gọi thử nữa. ADR Pancake vẫn viết trước việc 1 (kỹ thuật). Tiền tố mã page Zalo trong adapter còn ghi là đoán: kiểm bằng page thật lúc nối.
 - **Việc 9b, giữ gì xóa gì** (kỹ thuật): đợt này xóa màn cũ (`console/src/screens/inbox`, `kenh`) và mọi đường nối thẳng Facebook, Zalo trên giao diện. Giữ adapter Facebook, Zalo và 5 operation ở máy chủ, vì Live (đang khóa, chưa bỏ) và callback xóa dữ liệu của Meta còn dùng. Xóa code máy chủ khi chủ shop quyết về Live.
-- **Nút Thêm trang (việc 7):** khóa, nối trang bằng lệnh `crm pancake-connect` (luật).
+- **Nút Thêm trang (việc 7):** đã làm 01/01/2027; lệnh `crm pancake-connect` vẫn giữ cho máy chủ.
 - **Gửi ảnh, video (việc 9):** dạng API là việc thiết kế của phiên làm việc 9, gọi thật Pancake trước khi thiết kế; nút Ảnh/Video khóa tới lúc đó (kỹ thuật).
 - **Quyền:** bảng mặc định ở `phan-quyen.md`, mục Rà 24/12.
 - **Đường vào Cài đặt:** trang Cài đặt thêm nhóm "Hộp chat" với hai mục Hộp chat và Kênh kết nối.

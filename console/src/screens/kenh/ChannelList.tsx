@@ -2,7 +2,7 @@
 // nằm ở đây (không ở popup) để bấm lại sau khi mất mạng vẫn giữ khóa chống trùng.
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Cable } from "lucide-react";
+import { Cable, Plus } from "lucide-react";
 import { toast } from "sonner";
 import {
   disconnectChannel,
@@ -27,7 +27,6 @@ import {
   ColumnTable,
   EmptyBlock,
   ListPending,
-  LockedItems,
   PageHeader,
   columnHeads,
   failToast,
@@ -35,6 +34,7 @@ import {
 } from "../../shared/khung";
 import { PlatformIcon } from "../../shared/PlatformIcon";
 import { PLATFORM_LABEL, platformOf } from "../../shared/platform";
+import { AddPage } from "./AddPage";
 import { CHANNEL_COLUMNS, CHANNEL_COLUMNS_KEY, type ChannelColumnId } from "./channelColumns";
 import { ChannelDetail, Chip, DisconnectConfirm, EnableConfirm, checkedText } from "./ChannelDetail";
 import { actionsOf, checkResult, modeChip, statusChip } from "./channelRules";
@@ -78,6 +78,8 @@ export function ChannelList() {
   });
   const grants = useQuery({ queryKey: queryKey("identity.me"), queryFn: () => unwrap(getMe()) }).data?.grants ?? [];
   const phone = useIsMobile();
+  const [adding, setAdding] = useState(false);
+  const canAdd = grants.some((g) => g.permission === "channel.manage");
   const columns = useColumns(CHANNEL_COLUMNS_KEY, CHANNEL_COLUMNS);
   const [openId, setOpenId] = useState<string>();
   // Giữ cả trang lúc bấm: danh sách đổi thứ tự hay tải lại thì lệnh vẫn vào đúng trang.
@@ -219,7 +221,19 @@ export function ChannelList() {
       <PageHeader
         title="Kênh kết nối"
         sub="Trang chat nối qua Pancake"
-        actions={<LockedItems items={["Thêm trang"]} />}
+        actions={
+          canAdd && (
+            <Button
+              size="lg"
+              className="max-md:h-11"
+              onClick={() => {
+                setAdding(true);
+              }}
+            >
+              <Plus /> Thêm trang
+            </Button>
+          )
+        }
       />
       {channels.isError && (
         <div
@@ -237,7 +251,11 @@ export function ChannelList() {
           <EmptyBlock
             icon={Cable}
             title="Chưa nối trang nào"
-            text="Người quản lý máy chủ nối trang Pancake bằng lệnh crm pancake-connect."
+            text={
+              canAdd
+                ? "Bấm Thêm trang để nối một trang đang có trong Pancake."
+                : "Người có quyền quản lý kênh sẽ nối trang ở đây."
+            }
           />
         ) : phone ? (
           <ul className="divide-y divide-input">
@@ -295,6 +313,19 @@ export function ChannelList() {
             setOpenId(undefined);
             // Đã xem kết quả kiểm thì bỏ; còn đang chờ thì giữ để báo sau.
             if (result !== null || check?.late === true) setCheck(undefined);
+          }}
+        />
+      )}
+      {adding && (
+        <AddPage
+          pages={pages}
+          onReload={() => void reload()}
+          onDone={(page) => {
+            put(page);
+            setAdding(false);
+          }}
+          onClose={() => {
+            setAdding(false);
           }}
         />
       )}

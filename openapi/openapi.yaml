@@ -10989,6 +10989,57 @@ paths:
                 $ref: "#/components/schemas/ChannelAccount"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/channels/pancake/check:
+    post:
+      operationId: checkPancakePage
+      summary: 'Kiểm mã truy cập của một trang Pancake trước khi nối: đọc thử hội thoại, không lưu gì'
+      description: |
+        Trả nền tảng và tên trang (không có khi Pancake không cho biết tên). Mã sai hay không đọc được trang → 422
+        page_not_accessible; Pancake lỗi tạm → 503 retry_later. Mã truy cập chỉ sống trong yêu cầu này.
+      x-permission: channel.manage
+      x-idempotency: exempt
+      x-idempotency-reason: "Chỉ đọc thử ở Pancake, không ghi dữ liệu"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckPancakePageRequest"
+      responses:
+        "200":
+          description: checkPancakePage
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PancakePageCheck"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/channels/pancake/pages:
+    post:
+      operationId: connectPancakePage
+      summary: 'Nối một trang Pancake (hay thay mã của trang đã nối); trang mới luôn ở chế độ chỉ xem, kéo tin 7 ngày gần nhất'
+      description: |
+        Kiểm lại mã truy cập rồi mới lưu (mã hóa). Trang đang nối thì giữ chế độ gửi. Mã sai → 422 page_not_accessible;
+        trang đã nối với shop khác → 409 page_connected_elsewhere; Pancake lỗi tạm → 503 retry_later (chưa lưu gì). Mã truy
+        cập không bao giờ có trong câu trả lời.
+      x-permission: channel.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConnectPancakePageRequest"
+      responses:
+        "200":
+          description: connectPancakePage
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChannelAccount"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/channels/{id}/disconnect:
     post:
       operationId: disconnectChannel
@@ -31514,6 +31565,43 @@ components:
           type: integer
           format: int32
           minimum: 1
+    CheckPancakePageRequest:
+      type: object
+      required: [pageId, token]
+      properties:
+        pageId:
+          type: string
+          description: Mã trang trên Pancake (số thuần là Facebook, zl_ là Zalo OA)
+          pattern: "^[A-Za-z0-9_-]{1,64}$"
+        token:
+          type: string
+          description: Mã truy cập của trang (page_access_token)
+          minLength: 1
+          maxLength: 4096
+    PancakePageCheck:
+      type: object
+      required: [platform]
+      properties:
+        platform:
+          $ref: "#/components/schemas/ChannelPlatform"
+        name:
+          type: string
+    ConnectPancakePageRequest:
+      type: object
+      required: [pageId, token, name]
+      properties:
+        pageId:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{1,64}$"
+        token:
+          type: string
+          minLength: 1
+          maxLength: 4096
+        name:
+          type: string
+          description: Tên trang hiện trong CRM
+          minLength: 1
+          maxLength: 200
     FacebookOAuthStart:
       type: object
       required: [authorizeUrl]

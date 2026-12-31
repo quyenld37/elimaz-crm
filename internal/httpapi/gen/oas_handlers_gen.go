@@ -4456,6 +4456,92 @@ func (s *Server) handleCheckOrderDuplicatesRequest(args [0]string, argsEscaped b
 	}
 }
 
+// handleCheckPancakePageRequest handles checkPancakePage operation.
+//
+// Trả nền tảng và tên trang (không có khi Pancake không cho biết tên). Mã sai hay
+// không đọc được trang → 422 page_not_accessible; Pancake lỗi tạm → 503 retry_later.
+// Mã truy cập chỉ sống trong yêu cầu này.
+//
+// POST /api/v1/channels/pancake/check
+func (s *Server) handleCheckPancakePageRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CheckPancakePageOperation,
+			ID:   "checkPancakePage",
+		}
+	)
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeCheckPancakePageRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response CheckPancakePageRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CheckPancakePageOperation,
+			OperationSummary: "Kiểm mã truy cập của một trang Pancake trước khi nối: đọc thử hội thoại, không lưu gì",
+			OperationID:      "checkPancakePage",
+			Body:             request,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = *CheckPancakePageRequest
+			Params   = struct{}
+			Response = CheckPancakePageRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CheckPancakePage(ctx, request)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CheckPancakePage(ctx, request)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeCheckPancakePageResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleCheckPaymentAccountRequest handles checkPaymentAccount operation.
 //
 // Kết quả ghi vào lastCheckAt, lastCheckResult của tài khoản: ok; sepay_credentials (nhà
@@ -6175,6 +6261,108 @@ func (s *Server) handleConnectFacebookPageRequest(args [0]string, argsEscaped bo
 	}
 
 	if err := encodeConnectFacebookPageResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleConnectPancakePageRequest handles connectPancakePage operation.
+//
+// Kiểm lại mã truy cập rồi mới lưu (mã hóa). Trang đang nối thì giữ chế độ
+// gửi. Mã sai → 422 page_not_accessible; trang đã nối với shop khác → 409
+// page_connected_elsewhere; Pancake lỗi tạm → 503 retry_later (chưa lưu gì). Mã truy cập
+// không bao giờ có trong câu trả lời.
+//
+// POST /api/v1/channels/pancake/pages
+func (s *Server) handleConnectPancakePageRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ConnectPancakePageOperation,
+			ID:   "connectPancakePage",
+		}
+	)
+	params, err := decodeConnectPancakePageParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeConnectPancakePageRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response ConnectPancakePageRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ConnectPancakePageOperation,
+			OperationSummary: "Nối một trang Pancake (hay thay mã của trang đã nối); trang mới luôn ở chế độ chỉ xem, kéo tin 7 ngày gần nhất",
+			OperationID:      "connectPancakePage",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *ConnectPancakePageRequest
+			Params   = ConnectPancakePageParams
+			Response = ConnectPancakePageRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackConnectPancakePageParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ConnectPancakePage(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ConnectPancakePage(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeConnectPancakePageResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

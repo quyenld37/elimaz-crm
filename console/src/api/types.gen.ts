@@ -9523,6 +9523,31 @@ export type SetChannelHumanAgentRequest = {
     expectedVersion: number;
 };
 
+export type CheckPancakePageRequest = {
+    /**
+     * Mã trang trên Pancake (số thuần là Facebook, zl_ là Zalo OA)
+     */
+    pageId: string;
+    /**
+     * Mã truy cập của trang (page_access_token)
+     */
+    token: string;
+};
+
+export type PancakePageCheck = {
+    platform: ChannelPlatform;
+    name?: string;
+};
+
+export type ConnectPancakePageRequest = {
+    pageId: string;
+    token: string;
+    /**
+     * Tên trang hiện trong CRM
+     */
+    name: string;
+};
+
 export type FacebookOAuthStart = {
     authorizeUrl: string;
 };
@@ -27354,6 +27379,62 @@ export type ConnectFacebookPageResponses = {
 };
 
 export type ConnectFacebookPageResponse = ConnectFacebookPageResponses[keyof ConnectFacebookPageResponses];
+
+export type CheckPancakePageData = {
+    body: CheckPancakePageRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/channels/pancake/check';
+};
+
+export type CheckPancakePageErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CheckPancakePageError = CheckPancakePageErrors[keyof CheckPancakePageErrors];
+
+export type CheckPancakePageResponses = {
+    /**
+     * checkPancakePage
+     */
+    200: PancakePageCheck;
+};
+
+export type CheckPancakePageResponse = CheckPancakePageResponses[keyof CheckPancakePageResponses];
+
+export type ConnectPancakePageData = {
+    body: ConnectPancakePageRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/channels/pancake/pages';
+};
+
+export type ConnectPancakePageErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ConnectPancakePageError = ConnectPancakePageErrors[keyof ConnectPancakePageErrors];
+
+export type ConnectPancakePageResponses = {
+    /**
+     * connectPancakePage
+     */
+    200: ChannelAccount;
+};
+
+export type ConnectPancakePageResponse = ConnectPancakePageResponses[keyof ConnectPancakePageResponses];
 
 export type DisconnectChannelData = {
     body?: never;

@@ -148,7 +148,8 @@ func requestHash(d Deps, rt Route, method, target string, body []byte) []byte {
 
 func hasPassword(rt Route, body []byte) bool {
 	switch rt.OperationID {
-	case opResetPassword, opChangeMyPassword, opPutPaymentAccountKeys, opPutCustomerBankAccount, opPutRefundBankAccount:
+	case opResetPassword, opChangeMyPassword, opPutPaymentAccountKeys, opConnectPancakePage, opPutCustomerBankAccount,
+		opPutRefundBankAccount:
 		return true
 	case opCreateStaff, opPutInvoiceEntity: // thân không có mật khẩu (thân cũ theo email; sửa pháp nhân giữ mật khẩu cũ): phát lại như thường
 		var b struct {

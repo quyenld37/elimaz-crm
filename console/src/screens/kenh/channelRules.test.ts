@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { ChannelAccount } from "../../api";
-import { actionsOf, checkResult, modeChip, problemOf, statusChip } from "./channelRules";
+import { ApiError, NetworkError } from "../../app/errors";
+import {
+  actionsOf,
+  addPageError,
+  afterConnect,
+  checkResult,
+  modeChip,
+  pageIdError,
+  problemOf,
+  statusChip,
+} from "./channelRules";
 
 const page = (extra: Partial<ChannelAccount> = {}): ChannelAccount => ({
   id: "p1",
@@ -64,7 +74,7 @@ describe("câu nhắc", () => {
     for (const statusReason of ["token_invalid", "auth_failed"]) {
       const p = problemOf(page({ status: "degraded", statusReason }));
       expect(p?.text).toContain("Mã kết nối đã hết hạn");
-      expect(p?.fix).toContain("crm pancake-connect");
+      expect(p?.fix).toContain("Thêm trang");
     }
   });
   it("các lý do khác, lý do lạ không lộ mã máy", () => {
@@ -76,7 +86,7 @@ describe("câu nhắc", () => {
   it("đã ngắt: tin cũ vẫn giữ, muốn nối lại thì làm gì", () => {
     const p = problemOf(page({ status: "disconnected" }));
     expect(p?.text).toContain("Tin cũ vẫn giữ");
-    expect(p?.fix).toContain("crm pancake-connect");
+    expect(p?.fix).toContain("Thêm trang");
   });
 });
 
@@ -92,5 +102,24 @@ describe("kết quả kiểm tra kết nối", () => {
     const bad = checkResult(before, page({ tokenCheckedAt: after, status: "degraded", statusReason: "token_invalid" }));
     expect(bad?.ok).toBe(false);
     expect(bad?.text).toContain("Mã kết nối đã hết hạn");
+  });
+});
+
+describe("thêm trang", () => {
+  it("mã trang: số, zl_, để trống thì chưa báo; dán cả đường dẫn thì báo", () => {
+    for (const id of ["", "1487628587763358", "zl_579745863508352884"]) expect(pageIdError(id)).toBeUndefined();
+    expect(pageIdError("https://pancake.vn/1023")).toBeDefined();
+  });
+  it("câu lỗi nói đúng việc của Pancake", () => {
+    expect(addPageError(new ApiError({ status: 422, code: "page_not_accessible", details: {} }))).toContain(
+      "không nhận mã này",
+    );
+    expect(addPageError(new ApiError({ status: 503, code: "retry_later", details: {} }))).toContain("chưa nối");
+    expect(addPageError(new NetworkError())).toContain("Mất mạng");
+  });
+  it("trang đang gửi thật thì không hứa Chỉ xem", () => {
+    expect(afterConnect(undefined).join()).toContain("Chỉ xem");
+    expect(afterConnect(page({ status: "disconnected" })).join()).toContain("tin cũ vẫn giữ");
+    expect(afterConnect(page({ sendMode: "enabled" })).join()).not.toContain("Chỉ xem");
   });
 });
