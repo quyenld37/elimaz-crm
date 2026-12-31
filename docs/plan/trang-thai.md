@@ -57,8 +57,8 @@ sửa ở module N thì sửa trước, rồi mới làm tiếp N+1.
 | 9 | Hộp chat | 8/9 | ✅ 27/12 | 5/5 | ✅ 28/12 | ✅ 28/12, chỉ xem | Gỡ màn cũ (Màn 9b): chờ chủ shop OK danh sách xóa. Chưa bật gửi thật |
 | 10 | CTV | 8/8 | ✅ 28/12 | 11/11 | ✅ 28/12 | ✅ 28/12, trên CI | Chưa bật chương trình: chờ chủ shop |
 | 11 | Website | 8/8 | ⬜ Chưa ghi nhận | 3/4 | ✅ 28/12 | ✅ 28/12, một phần | Đơn ghi website (WS-3). Trang thật chưa thử tạo, thu hồi khóa |
-| | **Cả 12 module** | **81/90** | | **69/76** | | | |
-| 12 | Kênh bán: bán tại quầy | 8/8 | ✅ A1 đến A8 chốt 30/12 | 5/6 | ⬜ | ⬜ | Máy chủ Q-1 đến Q-5 đã gộp; nối màn Q-6 xong trên nhánh, chờ gộp; còn Q-7 chạy thử trang thật. Sàn chờ shop có gian hàng |
+| | **Cả 12 module** | **81/90** | | **70/76** | | | |
+| 12 | Kênh bán: bán tại quầy | 8/8 | ✅ A1 đến A8 chốt 30/12 | 6/6 | ✅ 31/12 | ✅ 31/12 | Q-1 đến Q-7 xong; bản `64e9737e5` trên trang thật, chạy thử trọn luồng đạt. Chờ chủ shop chốt: giảm tay trên món có chiến dịch, trừ phiếu trả của ca trước |
 | 13 | Thanh toán trực tuyến | 6/6 | ✅ | 0/9 | ⬜ | ⬜ | Plan module và plan kỹ thuật duyệt 30/12; màn giả dựng xong, chủ shop chốt giao diện 30/12; đang làm máy chủ từ TT-1. TT-0 chờ tài khoản ngân hàng và OK tạo tài khoản SePay. Web làm ở phiên web |
 | | Live, Sổ kế toán, Tiền COD | 🔒 Khóa | | 🔒 Khóa | | | Chưa có plan kỹ thuật |
 
@@ -142,3 +142,4 @@ Mỗi dòng: ngày · làn · module, việc · làm gì · bằng chứng. Dòn
 - 30/12/2026 · điều phối · Thanh toán trực tuyến · **chủ shop duyệt plan kỹ thuật và bốn điểm khác plan module** ("Duyệt, dựng màn"), sau khi xem mockup luồng (pull request 386) · bắt đầu Màn 1, nhánh `feat/thanh-toan-truc-tuyen-man`.
 - 30/12/2026 · điều phối · Thanh toán trực tuyến · **chủ shop chốt giao diện sáu màn Phần A** ("Chốt giao diện"), pull request 395 · bắt đầu máy chủ TT-1.
 - 30/12/2026 · làn A · Kênh bán · Q-6: các màn quầy gọi API thật, bỏ `pendingApi.ts` · quyền `pos.sell`, `pos.return`, `pos.shift`; sửa và lưu được mẫu Hóa đơn bán lẻ; Kho lọc được kiểu Bán lẻ, Trả hàng · nhánh `feat/kenh-ban-q6-noi-man`; tự bấm trọn luồng trên bản giả, số Kết ca cộng tay khớp · chưa thử với máy chủ thật, chưa in ra giấy.
+- 31/12/2026 · điều phối · Kênh bán · Q-6 gộp (pull request 400); chủ shop "Đồng ý deploy": bản `64e9737e5` lên trang thật 10:06, chạy thử trọn luồng quầy đạt (mở ca, 3 hóa đơn, 1 phiếu trả, đổi hàng, chi phí, kết ca 780.000đ chênh 0)
