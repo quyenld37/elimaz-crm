@@ -12,7 +12,7 @@ import { toast } from "sonner";
 import { addOrderNote, claimOrder, type Order, type OrderItem } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { queryKey } from "../../app/queryClient";
+import { queryKey, subscribeChanged } from "../../app/queryClient";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -47,7 +47,7 @@ import {
   usePerms,
   LockedTabs,
 } from "../../shared/khung";
-import { useCurrentShipment } from "../shipping/useShipment";
+import { SHIPMENT_TOPIC, useCurrentShipment } from "../shipping/useShipment";
 import { isMasked } from "../../shared/phone";
 import { NO_PREPAID, prepaidShown } from "./formRules";
 import { CarrierRefused } from "./CarrierRefused";
@@ -863,6 +863,16 @@ function History({ o, canNote }: { o: Order; canNote: boolean }) {
   const qc = useQueryClient();
   const [text, setText] = useState(() => drafts.get(o.id) ?? "");
   const timeline = useTimeline(o.id);
+  // Hãng báo chặng mới chỉ có báo hiệu của vận đơn: lịch trình đọc lại cùng lúc với hành trình.
+  useEffect(
+    () =>
+      subscribeChanged(qc, (e) => {
+        if (e.topic === SHIPMENT_TOPIC && e.entity.id === shipmentId) {
+          void qc.invalidateQueries({ queryKey: timelineKey(o.id) });
+        }
+      }),
+    [qc, o.id, shipmentId],
+  );
   const note = useWriteAction((key, b: { id: string; body: string }) =>
     unwrap(addOrderNote({ path: { id: b.id }, body: { body: b.body }, headers: { "Idempotency-Key": key } })),
   );

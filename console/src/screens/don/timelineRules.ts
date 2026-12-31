@@ -1,5 +1,5 @@
 // Lịch trình của đơn như Nhanh: mỗi mục của máy chủ → người thao tác, hành động, trạng thái trước → sau.
-import type { Shipment, ShipmentEvent, TimelineItem } from "../../api";
+import type { Order, Shipment, ShipmentEvent, TimelineItem } from "../../api";
 import { formatMoney } from "../../shared/khung";
 import { carrierName } from "../shipping/quoteRules";
 import { ignoredText, STATUS_TEXT as SHIPMENT_TEXT } from "../shipping/shipmentRules";
@@ -153,25 +153,44 @@ export interface JourneyStep {
   text: string;
 }
 
+// Câu của trang hành trình bên Nhanh (đọc 01/01/2027): viết cho người nhận, khác tên trạng thái ở lịch trình.
+const JOURNEY_TEXT: typeof SHIPMENT_TEXT = {
+  ...SHIP_TEXT,
+  shipping: "Đơn hàng đang được trung chuyển",
+  delivery_failed: "Giao hàng không thành công",
+  delivered: "Giao hàng thành công",
+};
+
+/** Chặng "đang chuyển": lần đầu là hãng lấy được hàng, ngay sau một lần giao hỏng là đi giao lại. */
+function journeyText(status: ShipmentEvent["status"] & string, before: string | undefined, own: boolean): string {
+  if (status !== "shipping") return JOURNEY_TEXT[status];
+  if (own || before === "delivery_failed") return "Đang giao hàng";
+  return before === undefined || before === "awaiting_pickup" || before === "creating"
+    ? "Đơn vị vận chuyển lấy hàng thành công"
+    : JOURNEY_TEXT.shipping;
+}
+
 /**
- * Các chặng của một vận đơn, mới nhất trước: lúc gửi sang hãng (hãng đã nhận đơn) rồi các tin hãng báo; bỏ tin có
- * ignoredReason và tin không có status.
+ * Hành trình như trang của Nhanh, mới nhất trước: các tin hãng báo, lúc gửi sang hãng (hãng đã nhận đơn), lúc tạo đơn.
+ * Bỏ tin có ignoredReason và tin không có status.
  */
 export function journeySteps(
+  order: Pick<Order, "id" | "createdAt">,
   events: readonly ShipmentEvent[],
   shipment?: Pick<Shipment, "id" | "createdAt" | "createState" | "carrierKey">,
 ): JourneyStep[] {
-  const steps = events
-    .flatMap((e) =>
-      e.status === undefined || e.ignoredReason !== undefined
-        ? []
-        : [{ key: e.id ?? `${e.occurredAt}-${e.status}`, at: e.occurredAt, text: SHIP_TEXT[e.status] }],
-    )
-    .sort((x, y) => y.at.localeCompare(x.at));
+  const own = shipment?.carrierKey === "self";
+  const steps: JourneyStep[] = [{ key: order.id, at: order.createdAt, text: "Tạo đơn hàng" }];
   // Vận đơn nhập mã tay cũng là đã gửi hãng; shop tự giao thì không.
-  const sent =
-    shipment?.createState === "created" || (shipment?.createState === "manual" && shipment.carrierKey !== "self");
-  return shipment !== undefined && sent
-    ? [...steps, { key: shipment.id, at: shipment.createdAt, text: "Đã gửi sang hãng" }]
-    : steps;
+  if (shipment?.createState === "created" || (shipment?.createState === "manual" && !own)) {
+    steps.push({ key: shipment.id, at: shipment.createdAt, text: "Người bán đang chuẩn bị hàng" });
+  }
+  let before: string | undefined;
+  for (const e of [...events].sort((x, y) => x.occurredAt.localeCompare(y.occurredAt))) {
+    if (e.status === undefined || e.ignoredReason !== undefined) continue;
+    const text = journeyText(e.status, before, own);
+    steps.push({ key: e.id ?? `${e.occurredAt}-${e.status}`, at: e.occurredAt, text });
+    before = e.status;
+  }
+  return steps.reverse();
 }

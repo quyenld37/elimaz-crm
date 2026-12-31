@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { TimelineItem } from "../../api";
+import type { ShipmentEvent, TimelineItem } from "../../api";
 import { historyRows, journeySteps } from "./timelineRules";
 
 const at = "2026-12-22T01:00:00Z";
@@ -131,10 +131,37 @@ it("gửi hãng: hãng chưa nhận thì nói rõ; shop tự giao không ghi là
   ).toMatchObject({ action: "Shop tự giao", change: "Chờ thu gom", detail: null });
 });
 
-it("hành trình: bắt đầu từ lúc gửi sang hãng; hãng chưa nhận thì chưa có", () => {
+it("hành trình viết như Nhanh: tạo đơn, chuẩn bị hàng, lấy hàng, giao hỏng rồi giao lại, giao xong", () => {
+  const order = { id: "o1", createdAt: "2026-12-21T01:00:00Z" };
   const ship = { id: "s1", createdAt: at, createState: "created" as const, carrierKey: "spx" };
-  expect(journeySteps([], ship)).toEqual([{ key: "s1", at, text: "Đã gửi sang hãng" }]);
-  expect(journeySteps([], { ...ship, createState: "manual" })).toHaveLength(1);
-  expect(journeySteps([], { ...ship, createState: "manual", carrierKey: "self" })).toEqual([]);
-  expect(journeySteps([], { ...ship, createState: "pending" })).toEqual([]);
+  const text = (...a: Parameters<typeof journeySteps>) => journeySteps(...a).map((s) => s.text);
+  const ev = (day: string, status: ShipmentEvent["status"]) =>
+    ({ occurredAt: `2026-12-${day}T01:00:00Z`, status }) as ShipmentEvent;
+  const sent = ["Người bán đang chuẩn bị hàng", "Tạo đơn hàng"];
+  expect(text(order, [], ship)).toEqual(sent);
+  expect(text(order, [], { ...ship, createState: "manual" })).toEqual(sent);
+  expect(text(order, [], { ...ship, createState: "pending" })).toEqual(["Tạo đơn hàng"]);
+  // Máy chủ trả mới nhất trước hay cũ nhất trước đều ra cùng thứ tự.
+  const events = [
+    ev("28", "delivered"),
+    ev("27", "shipping"),
+    ev("26", "delivery_failed"),
+    ev("25", "shipping"),
+    ev("24", "shipping"),
+  ];
+  const all = [
+    "Giao hàng thành công",
+    "Đang giao hàng",
+    "Giao hàng không thành công",
+    "Đơn hàng đang được trung chuyển",
+    "Đơn vị vận chuyển lấy hàng thành công",
+    ...sent,
+  ];
+  expect(text(order, events, ship)).toEqual(all);
+  expect(text(order, [...events].reverse(), ship)).toEqual(all);
+  // Shop tự giao: không có hãng nào tới lấy hàng.
+  expect(text(order, [ev("24", "shipping")], { ...ship, createState: "manual", carrierKey: "self" })).toEqual([
+    "Đang giao hàng",
+    "Tạo đơn hàng",
+  ]);
 });

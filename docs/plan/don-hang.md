@@ -378,7 +378,7 @@ Chủ shop yêu cầu 23/12/2026, làm sau. Làm bằng dữ liệu giả trư�
 
 **Khóa gì:** "Sao chép liên kết" để gửi khách. Cần một trang công khai có khóa riêng cho từng đơn; CRM chưa có.
 
-**Khi lỗi:** hãng chưa báo chặng nào → "Hãng chưa cập nhật hành trình". Đọc lỗi → một câu và nút Thử lại.
+**Khi lỗi:** hãng chưa báo chặng nào → vẫn có "Tạo đơn hàng", "Người bán đang chuẩn bị hàng" như Nhanh (01/01/2027). Đọc lỗi → một câu và nút Thử lại.
 
 **API và cách kiểm:** `getOrderTimeline`, `listShipmentEvents` (đã có, có phân trang). Hiện máy chủ chỉ lưu tên trạng thái và giờ của từng chặng; **không lưu câu của SPX** như "Đơn hàng đã đến kho …", vì câu đó có thể lẫn
 tên, SĐT. Muốn có tên kho như Nhanh thì việc 9 lọc bỏ tên, SĐT rồi mới lưu. Kiểm: đơn chưa gửi, đang chuyển nhiều chặng, đã hoàn, gửi lại hãng lần hai.

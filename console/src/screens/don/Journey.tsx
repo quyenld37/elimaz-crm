@@ -47,7 +47,7 @@ export function Journey({ o, shipmentId, onClose }: { o: Order; shipmentId: stri
   });
   const a = o.shipAddress;
   const discount = o.discountTotal ?? 0;
-  const steps = journeySteps(events.data ?? [], shipment);
+  const steps = journeySteps(o, events.data ?? [], shipment);
   const sums = [
     { k: "Tổng tiền hàng", v: o.subtotal },
     { k: "Chiết khấu", v: -discount },
@@ -128,8 +128,6 @@ export function Journey({ o, shipmentId, onClose }: { o: Order; shipmentId: stri
             <LoadingLines />
           ) : events.isError ? (
             <ErrorBlock error={events.error} what="hành trình" onRetry={() => void events.refetch()} />
-          ) : steps.length === 0 ? (
-            <p className="text-muted-foreground">Hãng chưa cập nhật hành trình</p>
           ) : (
             <Steps items={steps.map((s) => ({ key: s.key, title: s.text, meta: formatDateTime(s.at) }))} />
           )}
