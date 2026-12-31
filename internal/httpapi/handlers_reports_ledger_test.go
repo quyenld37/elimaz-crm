@@ -70,7 +70,7 @@ func TestReportsLedger_Errors(t *testing.T) {
 	expect(t, "thiếu khóa doanh thu", e.do(http.MethodGet, ledgerPath, "khoacu@elimaz.test", "", ""), http.StatusForbidden, "forbidden")
 	expect(t, "thiếu khóa doanh thu, chạy nền", e.do(http.MethodPost, "/api/v1/reports/sales/runs", "khoacu@elimaz.test", "so-khoa-cu",
 		ledgerRun), http.StatusForbidden, "forbidden")
-	for name, query := range map[string]string{"kênh lạ": "&channel=zalo", "thuế suất quá 100%": "&vatRate=10001", "thuế suất âm": "&pitRate=-1"} {
+	for name, query := range map[string]string{"kênh lạ": "&channel=tiktok", "thuế suất quá 100%": "&vatRate=10001", "thuế suất âm": "&pitRate=-1"} {
 		if rec := e.do(http.MethodGet, ledgerPath+query, "chu@elimaz.test", "", ""); rec.Code != http.StatusBadRequest {
 			t.Errorf("%s: %d %s", name, rec.Code, rec.Body.String())
 		}

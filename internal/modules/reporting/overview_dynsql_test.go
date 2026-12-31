@@ -300,8 +300,8 @@ func TestOverview_Cost(t *testing.T) {
 		name      string
 		got, want OverviewCost
 	}{
-		{"web", r.Channels[1].NowCost, OverviewCost{Total: 110_000, Lines: 1}},
-		{"manual", r.Channels[2].NowCost, OverviewCost{Total: 220_000, Lines: 2, Missing: 1}},
+		{"web", r.Channels[2].NowCost, OverviewCost{Total: 110_000, Lines: 1}},
+		{"manual", r.Channels[3].NowCost, OverviewCost{Total: 220_000, Lines: 2, Missing: 1}},
 		{"facebook không đơn", r.Channels[0].NowCost, OverviewCost{}},
 		{"Tổng", r.Total.NowCost, OverviewCost{Total: 330_000, Lines: 3, Missing: 1}},
 		{"kỳ trước", r.Total.PreviousCost, OverviewCost{Missing: 1}},

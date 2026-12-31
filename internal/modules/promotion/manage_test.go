@@ -146,7 +146,7 @@ func TestCreateCoupon_Invalid(t *testing.T) {
 		{"trần 0", func(in *promotion.CouponInput) { in.MaxDiscount = ptr(int64(0)) }, promotion.ErrInvalidInput},
 		{"tối thiểu âm", func(in *promotion.CouponInput) { in.MinSubtotal = -1 }, promotion.ErrInvalidInput},
 		{"hạn ngược", func(in *promotion.CouponInput) { in.ValidTo = in.ValidFrom }, promotion.ErrInvalidInput},
-		{"kênh lạ", func(in *promotion.CouponInput) { in.Channels = []string{"zalo"} }, promotion.ErrInvalidInput},
+		{"kênh lạ", func(in *promotion.CouponInput) { in.Channels = []string{"tiktok"} }, promotion.ErrInvalidInput},
 		{"lượt 0", func(in *promotion.CouponInput) { in.MaxUses = ptr(int32(0)) }, promotion.ErrInvalidInput},
 		{"lượt mỗi khách 0", func(in *promotion.CouponInput) { in.PerCustomerLimit = ptr(int32(0)) }, promotion.ErrInvalidInput},
 		{"khách không có", func(in *promotion.CouponInput) { in.BoundCustomerID = uuid.New() }, promotion.ErrInvalidInput},

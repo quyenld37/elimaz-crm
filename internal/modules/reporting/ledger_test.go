@@ -72,7 +72,7 @@ func TestLedger_BadParams(t *testing.T) {
 	for name, err := range map[string]error{
 		"thiếu người bán":   errOfLedger(SalesLedger(t.Context(), nil, DataScope{AllPages: true}, LedgerParams{Period: period})),
 		"thiếu kỳ":          errOfLedger(SalesLedger(t.Context(), nil, s, LedgerParams{})),
-		"kênh lạ":           checkLedger(LedgerParams{Period: period, Channels: []string{"zalo"}}),
+		"kênh lạ":           checkLedger(LedgerParams{Period: period, Channels: []string{"tiktok"}}),
 		"thuế suất âm":      checkLedger(LedgerParams{Period: period, VatRate: rate(-1)}),
 		"thuế suất quá 100": checkLedger(LedgerParams{Period: period, PitRate: rate(10_001)}),
 	} {
@@ -83,7 +83,7 @@ func TestLedger_BadParams(t *testing.T) {
 	for raw, want := range map[string]error{
 		`{"from":"2026-11-01","to":"2026-11-30"}`:                                                         nil,
 		`{"from":"2026-11-01","to":"2026-11-30","channel":["web","facebook"],"vatRate":100,"pitRate":50}`: nil,
-		`{"from":"2026-11-01","to":"2026-11-30","channel":["zalo"]}`:                                      ErrBadParams,
+		`{"from":"2026-11-01","to":"2026-11-30","channel":["tiktok"]}`:                                    ErrBadParams,
 		`{"from":"2026-11-01","to":"2026-11-30","vatRate":10001}`:                                         ErrBadParams,
 		`{"from":"2026-11-01","to":"2026-11-30","groupBy":"day"}`:                                         ErrBadParams,
 		`{"from":"2026-11-31","to":"2026-11-30"}`:                                                         ErrBadDate,
