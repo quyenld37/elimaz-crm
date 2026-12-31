@@ -275,6 +275,35 @@ func TestIngest_ShipmentDetached_AppliesMoney(t *testing.T) {
 	}
 }
 
+// Khoản trả thừa đã cũ: đơn sửa đắt lên rồi gửi hãng trước khi khoản đó được tính lại. Chi khoản cũ thì tiền còn lại cộng thu hộ
+// không đủ tổng đơn mà thu hộ không sửa được nữa → từ chối, không ghi gì.
+func TestPayRefund_StaleExcess_ShippedOrder_Refused(t *testing.T) {
+	t.Parallel()
+	e := newAttemptEnv(t)
+	o := e.newOrder()
+	at := e.mustLink(o.ID).Attempt
+	e.moneyIn(e.mustIngest(at.AccountID, e.transfer("1", at.TransferCode, 700000)))
+	e.wantRefund(o.ID, cash.RefundOrderExcess, 70000)
+	e.shipping(e.get(o.ID), 200000) // phí ship 30.000 → 200.000: tổng 800.000, thu hộ 100.000; order.updated chưa tới consumer
+	e.must(func(ctx context.Context, tx pgx.Tx) error {
+		cur, err := order.LockSnapshot(ctx, tx, e.seller, o.ID)
+		if err != nil || cur.Status == order.StatusConfirmed {
+			return err //nolint:wrapcheck // test
+		}
+		_, err = e.w.Confirm(ctx, tx, e.seller, o.ID, cur.Version, e.orderActor(), e.now)
+		return err //nolint:wrapcheck // test
+	})
+	if cod, err := e.shipD2(o.ID); err != nil || cod != 100000 {
+		t.Fatalf("gửi hãng: thu hộ %d, %v", cod, err)
+	}
+	if _, err := e.pay(e.obligations(o.ID)[0].ID, 70000); !errors.Is(err, cash.ErrCODLockedByShipment) {
+		t.Errorf("chi khoản đã cũ: %v; muốn ErrCODLockedByShipment", err)
+	}
+	if e.paymentsTotal(o.ID) != 700000 || e.obligations(o.ID)[0].PaidAmount != 0 {
+		t.Errorf("bị từ chối mà vẫn ghi: tổng phiếu %d", e.paymentsTotal(o.ID))
+	}
+}
+
 // Không ca nào mất giao dịch: mã lạ, không mã đều có dòng chờ xử lý; đầu vào hỏng, tài khoản lạ thì báo lỗi chứ không im.
 // Các ca có đơn của Decide đều có phiếu thu đúng số nhận.
 func TestIngest_NeverDrops(t *testing.T) {
