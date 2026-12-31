@@ -439,6 +439,19 @@ func (UnimplementedHandler) CheckOrderDuplicates(ctx context.Context, params Che
 	return r, ht.ErrNotImplemented
 }
 
+// CheckPaymentAccount implements checkPaymentAccount operation.
+//
+// Kết quả ghi vào lastCheckAt, lastCheckResult của tài khoản: ok; sepay_credentials (nhà
+// cung cấp không nhận khóa); sepay_account_missing (khóa đúng nhưng nhà cung cấp không
+// có tài khoản ngân hàng mang số tài khoản này); sepay_unavailable (chưa gọi được,
+// thử lại sau). Tài khoản đổi trong lúc kiểm thì kết quả bị bỏ. Chưa lưu khóa
+// API → 409 payment_account_not_ready.
+//
+// POST /api/v1/payment-accounts/{id}/check
+func (UnimplementedHandler) CheckPaymentAccount(ctx context.Context, params CheckPaymentAccountParams) (r CheckPaymentAccountRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CheckStaffEmail implements checkStaffEmail operation.
 //
 // Email đã có tài khoản chưa (kiểm khi rời ô ở hộp Thêm nhân viên, Task 647, HV26);
@@ -2878,8 +2891,10 @@ func (UnimplementedHandler) GetWebOrderPayment(ctx context.Context, params GetWe
 //
 // Chỉ mã đơn, số tiền, mã QR, tài khoản nhận, hạn, tình trạng; không tên, SĐT,
 // địa chỉ khách, món hàng. Token sai, của shop khác, link đã hủy → 404 not_found;
-// riêng link tự hủy vì đơn đã gửi hãng → 200, closedReason shipped. Token là bí
-// mật: website không ghi vào log. Đọc thẳng database, không bộ đệm.
+// riêng link tự hủy vì đơn đã gửi hãng → 200, closedReason shipped, và payment không
+// còn mã QR, tài khoản nhận (qrPayload, bankBin, bankName, accountNumber, accountName là
+// chuỗi rỗng): link đã đóng thì không đưa chỗ chuyển tiền. Token là bí mật:
+// website không ghi vào log. Đọc thẳng database, không bộ đệm.
 //
 // GET /api/v1/web/payment-links/{token}
 func (UnimplementedHandler) GetWebPaymentLink(ctx context.Context, params GetWebPaymentLinkParams) (r GetWebPaymentLinkRes, _ error) {
@@ -4508,6 +4523,19 @@ func (UnimplementedHandler) PublishProducts(ctx context.Context, req *PublishPro
 	return r, ht.ErrNotImplemented
 }
 
+// PullBankTransactions implements pullBankTransactions operation.
+//
+// From, to là ngày theo giờ Việt Nam, tính cả hai đầu. Giao dịch đã có thì bỏ qua
+// (skipped); giao dịch mới được khớp với đơn như lúc tiền vừa về (added).
+// Khoảng ngày ngược hay quá 31 ngày → 422 invalid_input; chưa có tài khoản đang dùng
+// có khóa API → 409 payment_account_not_ready; chưa hỏi được nhà cung cấp → 503
+// payment_provider_unavailable (gửi lại được, giao dịch đã ghi không ghi lần hai).
+//
+// POST /api/v1/bank-transactions/pull
+func (UnimplementedHandler) PullBankTransactions(ctx context.Context, req *PullBankTransactionsRequest, params PullBankTransactionsParams) (r PullBankTransactionsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // PutAffiliatePayoutProfile implements putAffiliatePayoutProfile operation.
 //
 // Nhân viên nhập hộ hồ sơ nhận tiền (mã hóa; phải duyệt lại sau mỗi lần
@@ -4691,6 +4719,18 @@ func (UnimplementedHandler) RecalcCustomerLevels(ctx context.Context, params Rec
 //
 // POST /api/v1/returns/{returnId}/receive
 func (UnimplementedHandler) ReceiveReturn(ctx context.Context, req *ReceiveReturnRequest, params ReceiveReturnParams) (r ReceiveReturnRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RecheckOrderPayment implements recheckOrderPayment operation.
+//
+// Hỏi giao dịch tiền vào trong khoảng thời gian của lượt chuyển khoản mới nhất
+// của đơn, ghi giao dịch tìm thấy như lúc tiền vừa về; màn đọc lại getOrder
+// để thấy kết quả. Đơn không có lượt nào → 404 not_found; chưa hỏi được nhà
+// cung cấp → 503 payment_provider_unavailable.
+//
+// POST /api/v1/orders/{id}/payment-recheck
+func (UnimplementedHandler) RecheckOrderPayment(ctx context.Context, params RecheckOrderPaymentParams) (r RecheckOrderPaymentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

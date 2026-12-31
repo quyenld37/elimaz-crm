@@ -4,6 +4,7 @@ package httpapi
 // này và x-error-codes của openapi.yaml khi có mã mới; thứ tự kiểm giữa các vùng ở domainErrorMappers, errors.go).
 
 import (
+	"errors"
 	"net/http"
 
 	"elimaz.com.vn/crm/internal/modules/cash"
@@ -22,6 +23,7 @@ const (
 	codePayLinkOff          = "payment_link_disabled"
 	codePayLinkUnavailable  = "payment_link_unavailable"
 	codePayJustReceived     = "payment_just_received"
+	codePayProviderDown     = "payment_provider_unavailable"
 )
 
 // cashError đổi lỗi nghiệp vụ của tiền, bảng kê COD (M3, Task M3-31) sang mã HTTP, rồi lỗi phiếu thu, nghĩa vụ hoàn
@@ -57,6 +59,11 @@ func cashError(err error) (status int, code string, ok bool) {
 // paymentsError đổi lỗi của phiếu thu, nghĩa vụ hoàn (M3, Task M3-30), cấu hình thanh toán (TT-3) sang mã HTTP; cashError gọi khi không khớp lỗi
 // bảng kê. Đơn, nghĩa vụ không có hay của tenant khác: 404.
 func paymentsError(err error) (status int, code string, ok bool) {
+	// Hỏi nhà cung cấp theo lệnh của nhân viên (TT-6). Khóa bị từ chối cũng là "chưa hỏi được": màn chỉ cần biết thử lại sau;
+	// khóa sai thấy ở Cài đặt → Thanh toán (Kiểm tra kết nối).
+	if errors.Is(err, cash.ErrProviderUnavailable) || errors.Is(err, cash.ErrProviderRejected) {
+		return http.StatusServiceUnavailable, codePayProviderDown, true
+	}
 	return matchError(err, []errorMapping{
 		{cash.ErrOrderNotFound, http.StatusNotFound, codeNotFound},
 		{cash.ErrObligationNotFound, http.StatusNotFound, codeNotFound},

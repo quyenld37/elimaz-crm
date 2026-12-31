@@ -35,8 +35,43 @@ Webhook kiểu HMAC-SHA256, định dạng JSON, một giao dịch giả lập 1
   chưa đối chiếu được. Kiểm khi CRM có đường nhận webhook: gửi thử từ Test mode, chữ ký phải khớp.
 - Tự gửi lại khi lỗi (tùy chọn "Tự động gửi lại khi server trả lỗi" đang tắt trên webhook thử): timestamp có mới không.
 - `id` có trùng giữa Test mode và Live không. Chống trùng theo (tài khoản nhà cung cấp, `id`), không theo `id` trần.
-- API tra giao dịch (TT-6): chưa gọi. Theo tài liệu: Bearer token, 3 yêu cầu một giây, mã giao dịch của API v2 là UUID,
-  khác `id` của webhook, ghép hai bên bằng `referenceCode`, số tiền, thời gian.
+- API tra giao dịch (TT-6): xem mục "API v2" dưới. Mới gọi thật khi **không có khóa**; thân thành công chưa đối chiếu.
 - Chuyển thật qua MBBank: ngân hàng đổi nội dung thế nào, QR tự dựng có sinh webhook không, độ trễ thật. Làm khi chủ
   shop nối tài khoản MBBank ở chế độ Live.
 - Gói FREE theo tài liệu: 50 giao dịch tiền vào một tháng.
+
+## API v2 (TT-6): đã gọi thật gì, giả định gì
+
+**Đã thấy bằng lần gọi thật (31/12/2026, không kèm khóa):**
+
+- `GET https://userapi.sepay.vn/v2/bank-accounts`, `GET https://userapi-sandbox.sepay.vn/v2/bank-accounts`,
+  `GET …/v2/transactions`: HTTP 401, `content-type: application/json`, thân
+  `{"status":"error","message":"Missing Authorization header","error_code":"unauthorized"}`
+  (`internal/adapters/sepay/testdata/api_unauthorized_real.json`).
+- Header giới hạn tần suất có ngay ở câu 401: `x-ratelimit-limit: 3`, `x-ratelimit-remaining`, `x-ratelimit-reset` (giây).
+- Khóa API tạo ở Test mode chỉ dùng được với `userapi-sandbox.sepay.vn`; khóa Live chỉ với `userapi.sepay.vn`. Vì vậy gốc
+  API là biến `SEPAY_API_BASE_URL` (mặc định Live); máy chủ thử đặt `https://userapi-sandbox.sepay.vn/v2`.
+
+**CHƯA ĐỐI CHIẾU THÂN THẬT.** Chưa có khóa nên chưa gọi thành công lần nào. Mọi điều dưới đây theo tài liệu công khai
+(đọc 31/12/2026), gom ở **một tệp** `internal/adapters/sepay/api_shape.go`; có thân thật thì lưu vào `testdata/`, sửa tệp
+đó, sửa mục này. Tệp mẫu `testdata/api_transactions_theo_tai_lieu.json` là thân **tự dựng theo tài liệu**, không phải thân thật.
+
+| Giả định | Dùng ở đâu | Sai thì sao |
+|---|---|---|
+| `Authorization: Bearer <khóa>` | mọi lời gọi | 401: kiểm kết nối báo `sepay_credentials` |
+| `GET /transactions` nhận `transaction_date_from`, `transaction_date_to` dạng `YYYY-MM-DD HH:MM:SS` **giờ Việt Nam**, tính cả hai đầu | khoảng hỏi | hỏi lệch 7 giờ: sót hoặc thừa giao dịch. CRM hỏi rộng thêm 5 phút mỗi đầu, không đủ bù 7 giờ |
+| `transfer_type=in` lọc tiền vào; dòng có `transfer_type`, `amount_in` | chỉ lấy tiền vào | tham số bị bỏ qua thì vẫn lọc lại theo từng dòng |
+| `timestamp_format=iso8601` làm `transaction_date` kèm múi giờ (`2026-03-18T09:00:00+07:00`) | giờ giao dịch | không kèm múi giờ thì đọc là giờ Việt Nam |
+| Trường của một giao dịch: `id` (UUID), `transaction_date`, `account_number`, `amount_in`, `transaction_content`, `reference_number`, `code` | `cash.Incoming` | thiếu `id`, giờ hay số tiền vào: dòng bị bỏ, log cảnh báo "sepay: bỏ giao dịch không đọc được" kèm số dòng. **Không đọc được dòng nào** thì cả lần hỏi là lỗi `bad_shape` (`last_error = poll_bank_failed`), đơn quá hạn chưa bị hủy ngay |
+| `reference_number` của API bằng `referenceCode` của webhook cho cùng khoản tiền | ghép hai mã của một khoản tiền | không bằng (đã bỏ dấu cách hai đầu, không phân biệt hoa thường): vẫn ghép khi giờ và nội dung trùng khít. Lệch cả giờ: một khoản tiền thành **hai dòng**, dòng sau vào Cần xử lý với lý do `possible_duplicate` và **không ghi tiền vào đơn**, nên không ghi tiền hai lần. Dòng bị giữ chỉ được ghi tiền khi đường kia báo đúng nó với một mã riêng (bằng chứng là hai khoản tiền) |
+| `transaction_content` của API bằng `content` của webhook | ghép khi thiếu mã tham chiếu; tách mã chuyển khoản | như trên |
+| Số tiền là số nguyên (đọc được cả chuỗi `"45000.00"`) | số tiền | phần lẻ khác 0: dòng bị bỏ như dòng không đọc được |
+| Không lọc được theo số tài khoản (chỉ có `bank_account_id` là UUID của SePay): CRM lấy mọi tài khoản của công ty rồi lọc theo `account_number` từng dòng | giao dịch của đúng tài khoản | dòng không có `account_number` vẫn được nhận (thà dư việc Cần xử lý) |
+| Phân trang: `page`, `per_page` (tối đa 100), `meta.pagination.has_more` hoặc `last_page` | đọc hết các trang | thiếu cả hai: trang đủ 100 dòng thì đọc tiếp; trần 100 trang |
+| `GET /bank-accounts` trả `data[].account_number` | kiểm kết nối: thấy tài khoản | tên trường khác: báo `sepay_account_missing` dù khóa đúng |
+| 429 kèm `Retry-After` hoặc `x-sepay-userapi-retry-after` (giây) | chờ rồi hỏi lại, tối đa 2 lần, mỗi lần tối đa 5 giây | không có header: chờ 1 giây |
+
+**Việc phải làm khi có khóa Test mode:** bấm Kiểm tra kết nối; chuyển thử một khoản, chờ webhook, rồi bấm Kiểm tra lại
+trên đơn và xem `cash.bank_transactions` còn **một** dòng có `twin_txn_id`. Hai dòng (dòng sau `possible_duplicate`, không có phiếu
+thu) là giả định về `reference_number` hay giờ sai: tiền không bị ghi hai lần, nhưng sửa `api_shape.go` trước khi dùng thật. Xem
+log worker có dòng "sepay: bỏ giao dịch không đọc được" không.

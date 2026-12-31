@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PaymentAccount } from "../../api";
-import { canEnable, connectionLine, validateAccount, validateExpiry, webhookMissing } from "./payRules";
+import { canEnable, checkText, connectionLine, validateAccount, validateExpiry, webhookMissing } from "./payRules";
 
 const account = (patch: Partial<PaymentAccount> = {}): PaymentAccount => ({
   id: "a1",
@@ -89,5 +89,19 @@ describe("connectionLine", () => {
     const a = account({ lastCheckResult: "ok" });
     expect(connectionLine(a, now)).toBe("Đã nối, chưa thấy SePay gọi về");
     expect(webhookMissing(a)).toBe(true);
+  });
+});
+
+describe("checkText", () => {
+  it("mỗi mã của lần kiểm kết nối một câu", () => {
+    expect(checkText(account())).toBeNull();
+    expect(checkText(account({ lastCheckResult: "ok" }))).toBe("Đã kết nối");
+    expect(checkText(account({ lastCheckResult: "sepay_credentials" }))).toBe("SePay không nhận khóa này");
+    expect(checkText(account({ lastCheckResult: "sepay_account_missing" }))).toBe(
+      "Khóa đúng nhưng SePay không có tài khoản ngân hàng này",
+    );
+    expect(checkText(account({ lastCheckResult: "sepay_unavailable" }))).toBe(
+      "Chưa kiểm được với SePay (mã sepay_unavailable)",
+    );
   });
 });

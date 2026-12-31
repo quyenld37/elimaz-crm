@@ -62,3 +62,18 @@ WHERE provider = @provider AND route_key = @route_key;
 UPDATE cash.payment_provider_accounts
 SET last_webhook_at = GREATEST(last_webhook_at, @now::timestamptz)
 WHERE id = @id;
+
+-- name: ProviderAccountsWithAPIKey :many
+-- Tài khoản gọi được nhà cung cấp (có khóa API), kể cả đang tạm dừng: tiền khách đã chuyển vẫn phải ghi (TT-6).
+SELECT id, tenant_id, provider, bank_bin, bank_name, account_number, account_name, api_key_enc, api_key_kid,
+       webhook_key_enc, webhook_key_kid, route_key, status, last_check_at, last_check_result, last_webhook_at, version
+FROM cash.payment_provider_accounts
+WHERE api_key_enc IS NOT NULL
+ORDER BY id;
+
+-- name: SetProviderCheckResult :exec
+-- Kết quả kiểm kết nối (TT-6), chỉ khi tài khoản chưa đổi từ lúc bấm kiểm (version khớp); không tăng version: không phải
+-- người dùng sửa.
+UPDATE cash.payment_provider_accounts
+SET last_check_at = @now::timestamptz, last_check_result = @result::text
+WHERE id = @id AND version = @version;

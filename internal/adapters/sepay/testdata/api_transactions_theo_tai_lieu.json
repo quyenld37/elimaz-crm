@@ -1,0 +1,66 @@
+{
+  "status": "success",
+  "data": [
+    {
+      "id": "0196f0a2-7c1e-7d3a-9b1f-2f6f3c1a0001",
+      "transaction_date": "2026-12-31T10:26:41+07:00",
+      "account_number": "0000000001",
+      "va": "",
+      "transfer_type": "in",
+      "amount_in": 1000000,
+      "amount_out": 0,
+      "accumulated": 0,
+      "transaction_content": "MBVCB.8812345 KHACH THU chuyen tien elz7k2m9pqr thanh toan don",
+      "reference_number": "SB9779F30DECF1",
+      "code": "elz7k2m9pqr",
+      "bank_brand_name": "MBBank",
+      "bank_account_id": "0196f0a2-7c1e-7d3a-9b1f-2f6f3c1a00aa",
+      "va_id": null,
+      "webhook_success": 1
+    },
+    {
+      "id": "0196f0a2-7c1e-7d3a-9b1f-2f6f3c1a0002",
+      "transaction_date": "2026-12-31 10:30:00",
+      "account_number": "0000000001",
+      "va": "",
+      "transfer_type": "out",
+      "amount_in": 0,
+      "amount_out": 250000,
+      "accumulated": 0,
+      "transaction_content": "CHUYEN DI",
+      "reference_number": "SB000000000002",
+      "code": null,
+      "bank_brand_name": "MBBank",
+      "bank_account_id": "0196f0a2-7c1e-7d3a-9b1f-2f6f3c1a00aa",
+      "va_id": null,
+      "webhook_success": null
+    },
+    {
+      "id": "0196f0a2-7c1e-7d3a-9b1f-2f6f3c1a0003",
+      "transaction_date": "2026-12-31 10:31:05",
+      "account_number": "9999999999",
+      "va": "",
+      "transfer_type": "in",
+      "amount_in": 70000,
+      "amount_out": 0,
+      "accumulated": 0,
+      "transaction_content": "TIEN VAO TAI KHOAN KHAC CUA CONG TY",
+      "reference_number": "SB000000000003",
+      "code": null,
+      "bank_brand_name": "ACB",
+      "bank_account_id": "0196f0a2-7c1e-7d3a-9b1f-2f6f3c1a00bb",
+      "va_id": null,
+      "webhook_success": 0
+    },
+    {
+      "id": "0196f0a2-7c1e-7d3a-9b1f-2f6f3c1a0004",
+      "transaction_date": "2026-12-31 10:32:10",
+      "account_number": "0000000001",
+      "transfer_type": "in",
+      "amount_in": "45000.00",
+      "transaction_content": "khong co ma",
+      "reference_number": null
+    }
+  ],
+  "meta": {"pagination": {"total": 4, "per_page": 100, "current_page": 1, "last_page": 1, "has_more": false}}
+}

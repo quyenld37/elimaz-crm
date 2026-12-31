@@ -9,7 +9,7 @@ const (
 	TxnResolved = "resolved"
 )
 
-// Lý do giao dịch vào Cần xử lý (CHECK review_reason, migration 0908).
+// Lý do giao dịch vào Cần xử lý (CHECK review_reason, migration 0908, 0910).
 const (
 	ReviewOrderCancelled = "order_cancelled"
 	ReviewOrderShipped   = "order_shipped"
@@ -19,6 +19,9 @@ const (
 	// ReviewOldCode: trả đúng số còn thiếu nhưng theo mã đã bị thay hay link đã hủy (chủ shop chốt 30/12/2026: tiền theo mã cũ
 	// vào Cần xử lý). Tiền vẫn ghi vào đơn, người xem chỉ cần biết.
 	ReviewOldCode = "old_code"
+	// ReviewPossibleDuplicate (migration 0910): đường kia đã ghi một dòng cùng tài khoản, cùng số tiền, cùng mã chuyển khoản mà
+	// không ghép chắc được. Không ghi tiền vào đơn: người xem đối chiếu sao kê rồi mới gắn.
+	ReviewPossibleDuplicate = "possible_duplicate"
 )
 
 // OrderSnap là phần của đơn mà Decide xét. Shipped: đang có vận đơn. Awaiting: đơn chờ khách chuyển khoản. Remaining: tổng

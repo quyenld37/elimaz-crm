@@ -14,7 +14,7 @@ import (
 )
 
 const bankTransactionByProviderID = `-- name: BankTransactionByProviderID :one
-SELECT id, tenant_id, account_id, provider, provider_txn_id, amount, occurred_at, content, payer_account, payer_name, bank_ref, provider_code, transfer_code, attempt_id, order_id, payment_id, state, review_reason, resolution, resolved_by, resolved_at, resolve_note, source, created_at, version
+SELECT id, tenant_id, account_id, provider, provider_txn_id, amount, occurred_at, content, payer_account, payer_name, bank_ref, provider_code, transfer_code, attempt_id, order_id, payment_id, state, review_reason, resolution, resolved_by, resolved_at, resolve_note, source, created_at, version, twin_txn_id
 FROM cash.bank_transactions
 WHERE account_id = $1 AND provider_txn_id = $2
 `
@@ -53,6 +53,7 @@ func (q *Queries) BankTransactionByProviderID(ctx context.Context, arg BankTrans
 		&i.Source,
 		&i.CreatedAt,
 		&i.Version,
+		&i.TwinTxnID,
 	)
 	return i, err
 }
@@ -107,6 +108,158 @@ func (q *Queries) InsertBankTransaction(ctx context.Context, arg InsertBankTrans
 	return id, err
 }
 
+const knownBankTransaction = `-- name: KnownBankTransaction :one
+SELECT id, tenant_id, account_id, provider, provider_txn_id, amount, occurred_at, content, payer_account, payer_name, bank_ref, provider_code, transfer_code, attempt_id, order_id, payment_id, state, review_reason, resolution, resolved_by, resolved_at, resolve_note, source, created_at, version, twin_txn_id
+FROM cash.bank_transactions
+WHERE account_id = $1 AND (provider_txn_id = $2::text OR twin_txn_id = $2::text)
+ORDER BY id
+LIMIT 1
+`
+
+type KnownBankTransactionParams struct {
+	AccountID uuid.UUID
+	TxnID     string
+}
+
+// Dòng đã mang mã này: ghi theo chính mã đó, hoặc đã ghép với nó (mã của đường kia, TT-6).
+func (q *Queries) KnownBankTransaction(ctx context.Context, arg KnownBankTransactionParams) (CashBankTransaction, error) {
+	row := q.db.QueryRow(ctx, knownBankTransaction, arg.AccountID, arg.TxnID)
+	var i CashBankTransaction
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.AccountID,
+		&i.Provider,
+		&i.ProviderTxnID,
+		&i.Amount,
+		&i.OccurredAt,
+		&i.Content,
+		&i.PayerAccount,
+		&i.PayerName,
+		&i.BankRef,
+		&i.ProviderCode,
+		&i.TransferCode,
+		&i.AttemptID,
+		&i.OrderID,
+		&i.PaymentID,
+		&i.State,
+		&i.ReviewReason,
+		&i.Resolution,
+		&i.ResolvedBy,
+		&i.ResolvedAt,
+		&i.ResolveNote,
+		&i.Source,
+		&i.CreatedAt,
+		&i.Version,
+		&i.TwinTxnID,
+	)
+	return i, err
+}
+
+const lockBankTxnMatch = `-- name: LockBankTxnMatch :exec
+SELECT pg_advisory_xact_lock(hashtextextended(
+    'cash.bank_txn:' || $1::uuid::text || ':' || $2::bigint::text, 0))
+`
+
+type LockBankTxnMatchParams struct {
+	AccountID uuid.UUID
+	Amount    int64
+}
+
+// Khóa tư vấn theo (tài khoản nhận, số tiền) đến hết transaction (ADR-46 mục advisory): webhook và lần hỏi lại của cùng một
+// khoản tiền mang hai mã khác nhau, phải lần lượt đi qua bước ghép mã. Lấy trước mọi khóa dòng.
+func (q *Queries) LockBankTxnMatch(ctx context.Context, arg LockBankTxnMatchParams) error {
+	_, err := q.db.Exec(ctx, lockBankTxnMatch, arg.AccountID, arg.Amount)
+	return err
+}
+
+const possibleBankTransactionTwin = `-- name: PossibleBankTransactionTwin :one
+SELECT EXISTS (
+    SELECT 1
+    FROM cash.bank_transactions AS b
+    WHERE b.account_id = $1 AND b.amount = $2 AND b.twin_txn_id IS NULL
+      AND (b.source = 'webhook') <> ($3::boolean)
+      AND b.occurred_at BETWEEN $4::timestamptz AND $5::timestamptz
+      AND (b.transfer_code = $6::text OR b.content = $7::text)
+) AS found
+`
+
+type PossibleBankTransactionTwinParams struct {
+	AccountID    uuid.UUID
+	Amount       int64
+	FromWebhook  bool
+	FromAt       time.Time
+	ToAt         time.Time
+	TransferCode pgtype.Text
+	Content      string
+}
+
+// Còn dòng do đường kia ghi, chưa ghép mã nào, cùng tài khoản, cùng số tiền, giờ trong [from_at, to_at], mang cùng mã chuyển
+// khoản hay cùng nội dung, mà TwinCandidate không ghép được? Có: chưa chứng minh được đây là khoản tiền khác, nên giao dịch
+// đang ghi không được tự vào đơn (possible_duplicate). Hướng an toàn cho tiền: thà giữ lại một khoản thật còn hơn ghi một
+// khoản hai lần. Dòng bị giữ được ghi tiền khi đường kia báo đúng giao dịch đó với một mã riêng (Ingest, matchTwin).
+func (q *Queries) PossibleBankTransactionTwin(ctx context.Context, arg PossibleBankTransactionTwinParams) (bool, error) {
+	row := q.db.QueryRow(ctx, possibleBankTransactionTwin,
+		arg.AccountID,
+		arg.Amount,
+		arg.FromWebhook,
+		arg.FromAt,
+		arg.ToAt,
+		arg.TransferCode,
+		arg.Content,
+	)
+	var found bool
+	err := row.Scan(&found)
+	return found, err
+}
+
+const setBankTransactionTwin = `-- name: SetBankTransactionTwin :one
+UPDATE cash.bank_transactions
+SET twin_txn_id = $1::text
+WHERE id = $2 AND twin_txn_id IS NULL
+RETURNING id, tenant_id, account_id, provider, provider_txn_id, amount, occurred_at, content, payer_account, payer_name, bank_ref, provider_code, transfer_code, attempt_id, order_id, payment_id, state, review_reason, resolution, resolved_by, resolved_at, resolve_note, source, created_at, version, twin_txn_id
+`
+
+type SetBankTransactionTwinParams struct {
+	TwinTxnID string
+	ID        uuid.UUID
+}
+
+// Ghi mã của đường kia vào dòng id (TwinCandidate); dòng đã có mã ghép → 0 dòng.
+func (q *Queries) SetBankTransactionTwin(ctx context.Context, arg SetBankTransactionTwinParams) (CashBankTransaction, error) {
+	row := q.db.QueryRow(ctx, setBankTransactionTwin, arg.TwinTxnID, arg.ID)
+	var i CashBankTransaction
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.AccountID,
+		&i.Provider,
+		&i.ProviderTxnID,
+		&i.Amount,
+		&i.OccurredAt,
+		&i.Content,
+		&i.PayerAccount,
+		&i.PayerName,
+		&i.BankRef,
+		&i.ProviderCode,
+		&i.TransferCode,
+		&i.AttemptID,
+		&i.OrderID,
+		&i.PaymentID,
+		&i.State,
+		&i.ReviewReason,
+		&i.Resolution,
+		&i.ResolvedBy,
+		&i.ResolvedAt,
+		&i.ResolveNote,
+		&i.Source,
+		&i.CreatedAt,
+		&i.Version,
+		&i.TwinTxnID,
+	)
+	return i, err
+}
+
 const setBankTransactionVerdict = `-- name: SetBankTransactionVerdict :one
 UPDATE cash.bank_transactions
 SET transfer_code = $1::text,
@@ -116,7 +269,7 @@ SET transfer_code = $1::text,
     state         = $5,
     review_reason = $6::text
 WHERE id = $7
-RETURNING id, tenant_id, account_id, provider, provider_txn_id, amount, occurred_at, content, payer_account, payer_name, bank_ref, provider_code, transfer_code, attempt_id, order_id, payment_id, state, review_reason, resolution, resolved_by, resolved_at, resolve_note, source, created_at, version
+RETURNING id, tenant_id, account_id, provider, provider_txn_id, amount, occurred_at, content, payer_account, payer_name, bank_ref, provider_code, transfer_code, attempt_id, order_id, payment_id, state, review_reason, resolution, resolved_by, resolved_at, resolve_note, source, created_at, version, twin_txn_id
 `
 
 type SetBankTransactionVerdictParams struct {
@@ -167,6 +320,64 @@ func (q *Queries) SetBankTransactionVerdict(ctx context.Context, arg SetBankTran
 		&i.Source,
 		&i.CreatedAt,
 		&i.Version,
+		&i.TwinTxnID,
+	)
+	return i, err
+}
+
+const twinCandidate = `-- name: TwinCandidate :one
+SELECT b.id, b.provider_txn_id, b.state, b.review_reason, b.payment_id
+FROM cash.bank_transactions AS b
+WHERE b.account_id = $1 AND b.amount = $2 AND b.twin_txn_id IS NULL
+  AND (b.source = 'webhook') <> ($3::boolean)
+  AND (($4::text <> '' AND upper(btrim(b.bank_ref)) = $4::text
+        AND b.occurred_at BETWEEN $5::timestamptz AND $6::timestamptz)
+    OR (b.occurred_at = $7::timestamptz AND b.content = $8::text))
+ORDER BY ($4::text <> '' AND upper(btrim(b.bank_ref)) = $4::text) DESC, b.occurred_at, b.id
+LIMIT 1
+`
+
+type TwinCandidateParams struct {
+	AccountID   uuid.UUID
+	Amount      int64
+	FromWebhook bool
+	BankRef     string
+	FromAt      time.Time
+	ToAt        time.Time
+	OccurredAt  time.Time
+	Content     string
+}
+
+type TwinCandidateRow struct {
+	ID            uuid.UUID
+	ProviderTxnID string
+	State         string
+	ReviewReason  pgtype.Text
+	PaymentID     pgtype.UUID
+}
+
+// Dòng cùng khoản tiền do đường kia ghi trước (đọc, không khóa; bên gọi đang giữ khóa tư vấn LockBankTxnMatch): cùng tài khoản,
+// cùng số tiền, chưa ghép mã nào; cùng mã tham chiếu ngân hàng (so sau khi bỏ dấu cách hai đầu, không phân biệt hoa thường; bên
+// gọi chuẩn hóa bank_ref) và giờ trong khoảng [from_at, to_at], hoặc đúng giờ occurred_at và đúng nội dung (kể cả khi hai mã
+// tham chiếu khác nhau). Nhiều dòng khớp: ưu tiên dòng cùng mã tham chiếu, rồi dòng cũ nhất. Index bank_transactions_match.
+func (q *Queries) TwinCandidate(ctx context.Context, arg TwinCandidateParams) (TwinCandidateRow, error) {
+	row := q.db.QueryRow(ctx, twinCandidate,
+		arg.AccountID,
+		arg.Amount,
+		arg.FromWebhook,
+		arg.BankRef,
+		arg.FromAt,
+		arg.ToAt,
+		arg.OccurredAt,
+		arg.Content,
+	)
+	var i TwinCandidateRow
+	err := row.Scan(
+		&i.ID,
+		&i.ProviderTxnID,
+		&i.State,
+		&i.ReviewReason,
+		&i.PaymentID,
 	)
 	return i, err
 }

@@ -271,6 +271,73 @@ func (q *Queries) ProviderAccountReady(ctx context.Context) (bool, error) {
 	return ready, err
 }
 
+const providerAccountsWithAPIKey = `-- name: ProviderAccountsWithAPIKey :many
+SELECT id, tenant_id, provider, bank_bin, bank_name, account_number, account_name, api_key_enc, api_key_kid,
+       webhook_key_enc, webhook_key_kid, route_key, status, last_check_at, last_check_result, last_webhook_at, version
+FROM cash.payment_provider_accounts
+WHERE api_key_enc IS NOT NULL
+ORDER BY id
+`
+
+type ProviderAccountsWithAPIKeyRow struct {
+	ID              uuid.UUID
+	TenantID        uuid.UUID
+	Provider        string
+	BankBin         string
+	BankName        string
+	AccountNumber   string
+	AccountName     string
+	ApiKeyEnc       []byte
+	ApiKeyKid       pgtype.Text
+	WebhookKeyEnc   []byte
+	WebhookKeyKid   pgtype.Text
+	RouteKey        string
+	Status          string
+	LastCheckAt     pgtype.Timestamptz
+	LastCheckResult pgtype.Text
+	LastWebhookAt   pgtype.Timestamptz
+	Version         int64
+}
+
+// Tài khoản gọi được nhà cung cấp (có khóa API), kể cả đang tạm dừng: tiền khách đã chuyển vẫn phải ghi (TT-6).
+func (q *Queries) ProviderAccountsWithAPIKey(ctx context.Context) ([]ProviderAccountsWithAPIKeyRow, error) {
+	rows, err := q.db.Query(ctx, providerAccountsWithAPIKey)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProviderAccountsWithAPIKeyRow{}
+	for rows.Next() {
+		var i ProviderAccountsWithAPIKeyRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.Provider,
+			&i.BankBin,
+			&i.BankName,
+			&i.AccountNumber,
+			&i.AccountName,
+			&i.ApiKeyEnc,
+			&i.ApiKeyKid,
+			&i.WebhookKeyEnc,
+			&i.WebhookKeyKid,
+			&i.RouteKey,
+			&i.Status,
+			&i.LastCheckAt,
+			&i.LastCheckResult,
+			&i.LastWebhookAt,
+			&i.Version,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setProviderAccountKeys = `-- name: SetProviderAccountKeys :exec
 UPDATE cash.payment_provider_accounts
 SET api_key_enc = $1, api_key_kid = $2, webhook_key_enc = $3,
@@ -295,6 +362,31 @@ func (q *Queries) SetProviderAccountKeys(ctx context.Context, arg SetProviderAcc
 		arg.WebhookKeyEnc,
 		arg.WebhookKeyKid,
 		arg.ID,
+	)
+	return err
+}
+
+const setProviderCheckResult = `-- name: SetProviderCheckResult :exec
+UPDATE cash.payment_provider_accounts
+SET last_check_at = $1::timestamptz, last_check_result = $2::text
+WHERE id = $3 AND version = $4
+`
+
+type SetProviderCheckResultParams struct {
+	Now     time.Time
+	Result  string
+	ID      uuid.UUID
+	Version int64
+}
+
+// Kết quả kiểm kết nối (TT-6), chỉ khi tài khoản chưa đổi từ lúc bấm kiểm (version khớp); không tăng version: không phải
+// người dùng sửa.
+func (q *Queries) SetProviderCheckResult(ctx context.Context, arg SetProviderCheckResultParams) error {
+	_, err := q.db.Exec(ctx, setProviderCheckResult,
+		arg.Now,
+		arg.Result,
+		arg.ID,
+		arg.Version,
 	)
 	return err
 }

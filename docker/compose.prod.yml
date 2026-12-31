@@ -103,6 +103,10 @@ services:
       ACCESS_MFA_VALUES: ${ACCESS_MFA_VALUES:-}
       CONSOLE_ORIGINS: ${CONSOLE_ORIGINS:?}
       HEALTH_TOKEN: ${HEALTH_TOKEN:?}
+      # TT-6: gốc API SePay (bỏ trống: API Live) và gốc công khai của ingest để api trả địa chỉ webhook đầy đủ. Chỉ api đọc
+      # HOOKS_PUBLIC_BASE_URL ở đây: đặt biến này cho ingest là bật kênh Facebook.
+      SEPAY_API_BASE_URL: ${SEPAY_API_BASE_URL:-}
+      HOOKS_PUBLIC_BASE_URL: ${HOOKS_PUBLIC_BASE_URL:-}
       GOMEMLIMIT: 460MiB
     mem_limit: 512m
     networks: [default, edge]
@@ -119,6 +123,7 @@ services:
       BACKUP_EXPECTED: "true"
       DB_DISK_BUDGET_BYTES: ${DB_DISK_BUDGET_BYTES:?}
       FILESYNC_EXPECTED: "true"
+      SEPAY_API_BASE_URL: ${SEPAY_API_BASE_URL:-}
       GOMEMLIMIT: 460MiB
     mem_limit: 512m
     networks: [default, imaging]

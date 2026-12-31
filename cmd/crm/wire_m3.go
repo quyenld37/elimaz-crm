@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	"elimaz.com.vn/crm/internal/adapters/carrier"
 	"elimaz.com.vn/crm/internal/adapters/carrier/fake"
@@ -20,6 +21,7 @@ import (
 	"elimaz.com.vn/crm/internal/platform/files"
 	"elimaz.com.vn/crm/internal/platform/logging"
 	"elimaz.com.vn/crm/internal/platform/metrics"
+	"elimaz.com.vn/crm/internal/platform/observability"
 	"elimaz.com.vn/crm/internal/platform/queue"
 	"elimaz.com.vn/crm/internal/platform/realtime"
 	"elimaz.com.vn/crm/internal/platform/schedules"
@@ -35,6 +37,10 @@ type m3Deps struct {
 	Metrics *metrics.Registry
 	// Files là kho tệp (đọc tệp bảng kê COD của cash, Task M3-31); nil: lệnh đọc tệp chờ trong hàng đợi.
 	Files files.FileStore
+	// Alerter gửi cảnh báo của cash khi đóng lượt chuyển khoản quá hạn mà chưa hỏi được nhà cung cấp (TT-6; chỉ worker có).
+	Alerter observability.Alerter
+	// Logger nhận cảnh báo của lớp nối SePay (giao dịch không đọc được: giả định về API sai); nil: bỏ.
+	Logger *slog.Logger
 }
 
 // m3Parts là phần của M3 mà tiến trình đăng ký: consumer vào sổ sự kiện (api và worker), lệnh, handler vào, lịch, dọn
@@ -71,6 +77,11 @@ func wireM3(role config.Role, cfg config.Config, d m3Deps) (m3Parts, error) {
 	csh := cash.New(cash.Deps{
 		DB: d.DB, Queue: queue.NewQueue(), Bus: d.Bus, Events: d.Events, Carriers: reg, Metrics: d.Metrics, Files: d.Files,
 		Keys: keys,
+		// TT-6: hỏi SePay (tự hỏi lại, trước khi hủy đơn quá hạn, kiểm kết nối) và địa chỉ webhook đầy đủ cho màn Cài đặt.
+		Providers: map[string]cash.Provider{
+			cash.ProviderSePay: sepay.NewClient(sepay.ClientOptions{BaseURL: cfg.SePayAPIBaseURL, Logger: d.Logger}),
+		},
+		HooksBaseURL: cfg.HooksPublicBaseURL, Alerter: d.Alerter,
 	})
 	ful := fulfillment.New(fulfillment.Deps{
 		DB: d.DB, Queue: queue.NewQueue(), Bus: d.Bus, Events: d.Events, Carriers: reg, Keys: keys, Metrics: d.Metrics,

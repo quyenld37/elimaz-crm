@@ -7654,6 +7654,38 @@ func (s *BalanceStockFilter) UnmarshalText(data []byte) error {
 	}
 }
 
+// Kết quả một lần hỏi giao dịch ở nhà cung cấp (TT-6).
+// Ref: #/components/schemas/BankSyncResult
+type BankSyncResult struct {
+	// Giao dịch mới ghi.
+	Added int32 `json:"added"`
+	// Giao dịch đã có, bỏ qua.
+	Skipped int32 `json:"skipped"`
+}
+
+// GetAdded returns the value of Added.
+func (s *BankSyncResult) GetAdded() int32 {
+	return s.Added
+}
+
+// GetSkipped returns the value of Skipped.
+func (s *BankSyncResult) GetSkipped() int32 {
+	return s.Skipped
+}
+
+// SetAdded sets the value of Added.
+func (s *BankSyncResult) SetAdded(val int32) {
+	s.Added = val
+}
+
+// SetSkipped sets the value of Skipped.
+func (s *BankSyncResult) SetSkipped(val int32) {
+	s.Skipped = val
+}
+
+func (*BankSyncResult) pullBankTransactionsRes() {}
+func (*BankSyncResult) recheckOrderPaymentRes()  {}
+
 // Ref: #/components/schemas/BannerPreview
 type BannerPreview struct {
 	Statuses []HomeBannerStatus `json:"statuses"`
@@ -28626,6 +28658,7 @@ func (*ErrorStatusCode) checkCouponRes()                    {}
 func (*ErrorStatusCode) checkInvoiceEntityRes()             {}
 func (*ErrorStatusCode) checkOpeningStocktakeRes()          {}
 func (*ErrorStatusCode) checkOrderDuplicatesRes()           {}
+func (*ErrorStatusCode) checkPaymentAccountRes()            {}
 func (*ErrorStatusCode) checkStaffEmailRes()                {}
 func (*ErrorStatusCode) checkStaffUsernameRes()             {}
 func (*ErrorStatusCode) claimConversationRes()              {}
@@ -29027,6 +29060,7 @@ func (*ErrorStatusCode) previewShipmentCorrectionRes()      {}
 func (*ErrorStatusCode) previewWebCampaignRes()             {}
 func (*ErrorStatusCode) publishAffiliateTermsRes()          {}
 func (*ErrorStatusCode) publishProductsRes()                {}
+func (*ErrorStatusCode) pullBankTransactionsRes()           {}
 func (*ErrorStatusCode) putAffiliatePayoutProfileRes()      {}
 func (*ErrorStatusCode) putCarrierCredentialsRes()          {}
 func (*ErrorStatusCode) putCustomerTagRuleRes()             {}
@@ -29043,6 +29077,7 @@ func (*ErrorStatusCode) quoteStaffCampaignsRes()            {}
 func (*ErrorStatusCode) rebuildInvoicesRes()                {}
 func (*ErrorStatusCode) recalcCustomerLevelsRes()           {}
 func (*ErrorStatusCode) receiveReturnRes()                  {}
+func (*ErrorStatusCode) recheckOrderPaymentRes()            {}
 func (*ErrorStatusCode) recordAffiliatePayoutPaidRes()      {}
 func (*ErrorStatusCode) recordCallbackOutcomeRes()          {}
 func (*ErrorStatusCode) recordCareResultRes()               {}
@@ -37238,6 +37273,7 @@ func (s *JobAccepted) SetJobId(val uuid.UUID) {
 
 func (*JobAccepted) checkCarrierAccountRes()  {}
 func (*JobAccepted) checkInvoiceEntityRes()   {}
+func (*JobAccepted) checkPaymentAccountRes()  {}
 func (*JobAccepted) recalcCustomerLevelsRes() {}
 func (*JobAccepted) syncCarrierLocationsRes() {}
 func (*JobAccepted) syncShipmentRes()         {}
@@ -61546,12 +61582,15 @@ type PaymentAccount struct {
 	HasApiKey bool `json:"hasApiKey"`
 	// Đã lưu khóa webhook.
 	HasWebhookKey bool `json:"hasWebhookKey"`
-	// Đường dẫn nhận webhook trên máy chủ này, ví dụ /hooks/sepay/<mã>.
+	// Địa chỉ nhận webhook đầy đủ để dán vào trang nhà cung cấp, ví dụ
+	// https://hooks.<tên miền>/hooks/sepay/<mã>; máy chủ chưa đặt HOOKS_PUBLIC_BASE_URL thì
+	// chỉ có đường dẫn /hooks/sepay/<mã>.
 	WebhookUrl string `json:"webhookUrl"`
 	// Lần kiểm kết nối gần nhất; vắng khi chưa kiểm hoặc vừa đổi tài khoản,
 	// đổi khóa.
 	LastCheckAt OptDateTime `json:"lastCheckAt"`
-	// Ok, hoặc mã lỗi của lần kiểm gần nhất.
+	// Ok, hoặc mã lỗi của lần kiểm gần nhất: sepay_credentials, sepay_account_missing,
+	// sepay_unavailable (checkPaymentAccount).
 	LastCheckResult OptString `json:"lastCheckResult"`
 	// Lần nhà cung cấp gọi về gần nhất.
 	LastWebhookAt OptDateTime `json:"lastWebhookAt"`
@@ -68138,6 +68177,34 @@ func (s *PublishProductsResult) SetSkipped(val []ProductReadiness) {
 }
 
 func (*PublishProductsResult) publishProductsRes() {}
+
+// Ref: #/components/schemas/PullBankTransactionsRequest
+type PullBankTransactionsRequest struct {
+	// Từ ngày, giờ Việt Nam.
+	From time.Time `json:"from"`
+	// Đến hết ngày, giờ Việt Nam; cách from tối đa 31 ngày.
+	To time.Time `json:"to"`
+}
+
+// GetFrom returns the value of From.
+func (s *PullBankTransactionsRequest) GetFrom() time.Time {
+	return s.From
+}
+
+// GetTo returns the value of To.
+func (s *PullBankTransactionsRequest) GetTo() time.Time {
+	return s.To
+}
+
+// SetFrom sets the value of From.
+func (s *PullBankTransactionsRequest) SetFrom(val time.Time) {
+	s.From = val
+}
+
+// SetTo sets the value of To.
+func (s *PullBankTransactionsRequest) SetTo(val time.Time) {
+	s.To = val
+}
 
 // Ref: #/components/schemas/PutCarrierCredentialsRequest
 type PutCarrierCredentialsRequest struct {

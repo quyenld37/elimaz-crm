@@ -15,6 +15,7 @@ import (
 	"elimaz.com.vn/crm/internal/platform/commands"
 	"elimaz.com.vn/crm/internal/platform/events"
 	"elimaz.com.vn/crm/internal/platform/fieldcrypt"
+	"elimaz.com.vn/crm/internal/platform/metrics"
 	"elimaz.com.vn/crm/internal/platform/queue"
 	"elimaz.com.vn/crm/internal/platform/realtime/realtimetest"
 	"elimaz.com.vn/crm/internal/platform/tenancy"
@@ -26,14 +27,17 @@ type attemptEnv struct {
 	mod *cash.Module
 	bus *realtimetest.RecordingBus
 	now time.Time
-	// hold: beforeExpire trả lời "chưa đóng" (TT-6: nhà cung cấp báo tiền vừa về hay hỏi lỗi).
-	hold bool
+	// bank là nhà cung cấp giả (TT-6): tự hỏi lại, hỏi trước khi hủy đơn quá hạn, kiểm kết nối.
+	bank    *fakeBank
+	metrics *metrics.Registry
+	alerts  *stubAlerter
 }
 
 func newAttemptEnv(t *testing.T) *attemptEnv {
 	t.Helper()
 	e := &attemptEnv{
 		payEnv: &payEnv{codEnv: newCODEnv(t)}, bus: &realtimetest.RecordingBus{}, now: time.Now().UTC().Truncate(time.Second),
+		bank: &fakeBank{seen: true}, metrics: metrics.NewRegistry(), alerts: &stubAlerter{},
 	}
 	keys, err := fieldcrypt.ParseKeyring("k1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
 	if err != nil {
@@ -42,7 +46,7 @@ func newAttemptEnv(t *testing.T) *attemptEnv {
 	reg := events.NewRegistry()
 	e.mod = cash.New(cash.Deps{
 		DB: e.staff.App, Queue: queue.NewQueue(), Events: reg, Bus: e.bus, Keys: keys, Now: func() time.Time { return e.now },
-		BeforeExpire: func(context.Context, uuid.UUID, cash.DueAttempt) bool { return !e.hold },
+		Providers: map[string]cash.Provider{cash.ProviderSePay: e.bank}, Metrics: e.metrics, Alerter: e.alerts,
 	})
 	e.svc = e.mod.Service
 	for _, c := range e.mod.Consumers() {
@@ -392,22 +396,6 @@ func TestExpire_WebOrderCancelled_StockReleased(t *testing.T) {
 	e.mustDeliver(e.orderEvent(partial.ID, "order.cancelled"))
 	if n := e.count(`SELECT coalesce(sum(amount), 0)::bigint FROM cash.refund_obligations WHERE order_id = $1`, partial.ID); n != 100000 {
 		t.Errorf("khoản phải hoàn %d, muốn 100000", n)
-	}
-}
-
-// Bước hỏi trước khi hủy trả lời "chưa đóng": đơn và lượt giữ nguyên tới kỳ sau.
-func TestExpire_BeforeExpireHolds(t *testing.T) {
-	t.Parallel()
-	e := newAttemptEnv(t)
-	o, v := e.waiting()
-	e.now = e.now.Add(time.Hour)
-	e.hold = true
-	if n := e.expire(); n != 0 || e.get(o.ID).Status != order.StatusNew || e.status(v.TransferCode) != cash.AttemptPending {
-		t.Errorf("đang hỏi mà đóng %d lượt", n)
-	}
-	e.hold = false
-	if n := e.expire(); n != 1 {
-		t.Errorf("đóng %d lượt, muốn 1", n)
 	}
 }
 

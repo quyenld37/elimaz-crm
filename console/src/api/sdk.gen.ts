@@ -139,6 +139,9 @@ import type {
   CheckOrderDuplicatesData,
   CheckOrderDuplicatesErrors,
   CheckOrderDuplicatesResponses,
+  CheckPaymentAccountData,
+  CheckPaymentAccountErrors,
+  CheckPaymentAccountResponses,
   CheckStaffEmailData,
   CheckStaffEmailErrors,
   CheckStaffEmailResponses,
@@ -1347,6 +1350,9 @@ import type {
   PublishProductsData,
   PublishProductsErrors,
   PublishProductsResponses,
+  PullBankTransactionsData,
+  PullBankTransactionsErrors,
+  PullBankTransactionsResponses,
   PutAffiliatePayoutProfileData,
   PutAffiliatePayoutProfileErrors,
   PutAffiliatePayoutProfileResponses,
@@ -1395,6 +1401,9 @@ import type {
   ReceiveReturnData,
   ReceiveReturnErrors,
   ReceiveReturnResponses,
+  RecheckOrderPaymentData,
+  RecheckOrderPaymentErrors,
+  RecheckOrderPaymentResponses,
   RecordAffiliatePayoutPaidData,
   RecordAffiliatePayoutPaidErrors,
   RecordAffiliatePayoutPaidResponses,
@@ -3135,6 +3144,44 @@ export const putPaymentAccountCredentials = <ThrowOnError extends boolean = fals
     ThrowOnError
   >({
     url: "/api/v1/payment-accounts/{id}/credentials",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Kiểm kết nối với nhà cung cấp bằng khóa API đang lưu (việc nền) (TT-6)
+ *
+ * Kết quả ghi vào lastCheckAt, lastCheckResult của tài khoản: ok; sepay_credentials (nhà cung cấp không nhận khóa);
+ * sepay_account_missing (khóa đúng nhưng nhà cung cấp không có tài khoản ngân hàng mang số tài khoản này);
+ * sepay_unavailable (chưa gọi được, thử lại sau). Tài khoản đổi trong lúc kiểm thì kết quả bị bỏ. Chưa lưu khóa API →
+ * 409 payment_account_not_ready.
+ *
+ */
+export const checkPaymentAccount = <ThrowOnError extends boolean = false>(
+  options: Options<CheckPaymentAccountData, ThrowOnError>,
+): RequestResult<CheckPaymentAccountResponses, CheckPaymentAccountErrors, ThrowOnError> =>
+  (options.client ?? client).post<CheckPaymentAccountResponses, CheckPaymentAccountErrors, ThrowOnError>({
+    url: "/api/v1/payment-accounts/{id}/check",
+    ...options,
+  });
+
+/**
+ * Tải giao dịch tiền vào từ nhà cung cấp theo khoảng ngày, tối đa 31 ngày (TT-6)
+ *
+ * from, to là ngày theo giờ Việt Nam, tính cả hai đầu. Giao dịch đã có thì bỏ qua (skipped); giao dịch mới được khớp
+ * với đơn như lúc tiền vừa về (added). Khoảng ngày ngược hay quá 31 ngày → 422 invalid_input; chưa có tài khoản đang
+ * dùng có khóa API → 409 payment_account_not_ready; chưa hỏi được nhà cung cấp → 503 payment_provider_unavailable
+ * (gửi lại được, giao dịch đã ghi không ghi lần hai).
+ *
+ */
+export const pullBankTransactions = <ThrowOnError extends boolean = false>(
+  options: Options<PullBankTransactionsData, ThrowOnError>,
+): RequestResult<PullBankTransactionsResponses, PullBankTransactionsErrors, ThrowOnError> =>
+  (options.client ?? client).post<PullBankTransactionsResponses, PullBankTransactionsErrors, ThrowOnError>({
+    url: "/api/v1/bank-transactions/pull",
     ...options,
     headers: {
       "Content-Type": "application/json",
@@ -4888,6 +4935,22 @@ export const cancelOrderPaymentLink = <ThrowOnError extends boolean = false>(
       "Content-Type": "application/json",
       ...options.headers,
     },
+  });
+
+/**
+ * Hỏi nhà cung cấp ngay xem tiền của đơn đã về chưa (TT-6)
+ *
+ * Hỏi giao dịch tiền vào trong khoảng thời gian của lượt chuyển khoản mới nhất của đơn, ghi giao dịch tìm thấy như lúc
+ * tiền vừa về; màn đọc lại getOrder để thấy kết quả. Đơn không có lượt nào → 404 not_found; chưa hỏi được nhà cung cấp
+ * → 503 payment_provider_unavailable.
+ *
+ */
+export const recheckOrderPayment = <ThrowOnError extends boolean = false>(
+  options: Options<RecheckOrderPaymentData, ThrowOnError>,
+): RequestResult<RecheckOrderPaymentResponses, RecheckOrderPaymentErrors, ThrowOnError> =>
+  (options.client ?? client).post<RecheckOrderPaymentResponses, RecheckOrderPaymentErrors, ThrowOnError>({
+    url: "/api/v1/orders/{id}/payment-recheck",
+    ...options,
   });
 
 /**
@@ -7900,7 +7963,9 @@ export const getWebOrderPayment = <ThrowOnError extends boolean = false>(
  *
  * Chỉ mã đơn, số tiền, mã QR, tài khoản nhận, hạn, tình trạng; không tên, SĐT, địa chỉ khách, món hàng. Token sai, của
  * shop khác, link đã hủy → 404 not_found; riêng link tự hủy vì đơn đã gửi hãng → 200,
- * closedReason shipped. Token là bí mật: website không ghi vào log. Đọc thẳng database, không bộ đệm.
+ * closedReason shipped, và payment không còn mã QR, tài khoản nhận (qrPayload, bankBin, bankName, accountNumber,
+ * accountName là chuỗi rỗng): link đã đóng thì không đưa chỗ chuyển tiền. Token là bí mật: website không ghi vào log.
+ * Đọc thẳng database, không bộ đệm.
  *
  */
 export const getWebPaymentLink = <ThrowOnError extends boolean = false>(

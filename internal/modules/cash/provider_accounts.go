@@ -81,7 +81,7 @@ type ProviderAccount struct {
 	AccountNumber               logging.Secret
 	AccountName, Status         string
 	HasAPIKey, HasWebhookKey    bool
-	WebhookURL                  string // /hooks/<nhà cung cấp>/<route_key>
+	WebhookURL                  string // <gốc công khai của /hooks>/hooks/<nhà cung cấp>/<route_key>
 	LastCheckAt                 *time.Time
 	LastCheckResult             string
 	LastWebhookAt               *time.Time
@@ -147,7 +147,7 @@ func (s *Service) ListProviderAccounts(ctx context.Context, tx pgx.Tx) ([]Provid
 	}
 	out := make([]ProviderAccount, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, providerAccountOf(store.GetProviderAccountRow(r)))
+		out = append(out, s.providerAccountOf(store.GetProviderAccountRow(r)))
 	}
 	return out, nil
 }
@@ -178,7 +178,7 @@ func (s *Service) CreateProviderAccount(ctx context.Context, tx pgx.Tx, tenantID
 	if err != nil {
 		return ProviderAccount{}, fmt.Errorf("thêm tài khoản nhà cung cấp: %w", err)
 	}
-	return getProviderAccount(ctx, q, id)
+	return s.getProviderAccount(ctx, q, id)
 }
 
 // UpdateProviderAccount sửa tài khoản id khi version còn khớp, giữ nguyên hai khóa, bỏ kết quả kiểm cũ; trả bản trước và
@@ -203,8 +203,8 @@ func (s *Service) UpdateProviderAccount(ctx context.Context, tx pgx.Tx, id uuid.
 	}); err != nil {
 		return ProviderAccount{}, ProviderAccount{}, fmt.Errorf("sửa tài khoản nhà cung cấp: %w", err)
 	}
-	after, err = getProviderAccount(ctx, q, id)
-	return providerAccountOf(r), after, err
+	after, err = s.getProviderAccount(ctx, q, id)
+	return s.providerAccountOf(r), after, err
 }
 
 // PutProviderKeys niêm và ghi khóa của tài khoản id khi version còn khớp; khóa rỗng thì giữ khóa đang lưu, bỏ kết quả kiểm
@@ -236,7 +236,7 @@ func (s *Service) PutProviderKeys(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 	if err := q.SetProviderAccountKeys(ctx, p); err != nil {
 		return ProviderAccount{}, fmt.Errorf("ghi khóa của tài khoản nhà cung cấp: %w", err)
 	}
-	return getProviderAccount(ctx, q, id)
+	return s.getProviderAccount(ctx, q, id)
 }
 
 // ResolveProviderKeys mở hai khóa của tài khoản id, chỉ dùng trong tiến trình (kiểm webhook, gọi nhà cung cấp), không trả
@@ -302,12 +302,12 @@ func providerAccountRow(r store.GetProviderAccountRow, err error) (store.GetProv
 	return r, nil
 }
 
-func getProviderAccount(ctx context.Context, q *store.Queries, id uuid.UUID) (ProviderAccount, error) {
+func (s *Service) getProviderAccount(ctx context.Context, q *store.Queries, id uuid.UUID) (ProviderAccount, error) {
 	r, err := providerAccountRow(q.GetProviderAccount(ctx, id))
 	if err != nil {
 		return ProviderAccount{}, err
 	}
-	return providerAccountOf(r), nil
+	return s.providerAccountOf(r), nil
 }
 
 // lockProviderAccount khóa dòng id rồi so version.
@@ -320,7 +320,9 @@ func lockProviderAccount(ctx context.Context, q *store.Queries, id uuid.UUID, ve
 	return r, err
 }
 
-func providerAccountOf(r store.GetProviderAccountRow) ProviderAccount {
+// providerAccountOf đổi dòng r sang bản cho màn hình. WebhookURL là địa chỉ tuyệt đối khi có Deps.HooksBaseURL: webhook vào
+// qua tên miền riêng của /hooks, khác tên miền của màn hình.
+func (s *Service) providerAccountOf(r store.GetProviderAccountRow) ProviderAccount {
 	at := func(t pgtype.Timestamptz) *time.Time {
 		if !t.Valid {
 			return nil
@@ -332,7 +334,7 @@ func providerAccountOf(r store.GetProviderAccountRow) ProviderAccount {
 		ID: r.ID, Provider: r.Provider, BankBin: r.BankBin, BankName: r.BankName,
 		AccountNumber: logging.Secret(r.AccountNumber), AccountName: r.AccountName, Status: r.Status,
 		HasAPIKey: len(r.ApiKeyEnc) > 0, HasWebhookKey: len(r.WebhookKeyEnc) > 0,
-		WebhookURL:  "/hooks/" + r.Provider + "/" + r.RouteKey,
+		WebhookURL:  s.d.HooksBaseURL + "/hooks/" + r.Provider + "/" + r.RouteKey,
 		LastCheckAt: at(r.LastCheckAt), LastCheckResult: r.LastCheckResult.String, LastWebhookAt: at(r.LastWebhookAt),
 		Version: r.Version,
 	}

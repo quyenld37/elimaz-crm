@@ -21,6 +21,7 @@ import (
 	"elimaz.com.vn/crm/internal/platform/files"
 	"elimaz.com.vn/crm/internal/platform/logging"
 	"elimaz.com.vn/crm/internal/platform/metrics"
+	"elimaz.com.vn/crm/internal/platform/observability"
 	"elimaz.com.vn/crm/internal/platform/queue"
 	"elimaz.com.vn/crm/internal/platform/realtime"
 	"elimaz.com.vn/crm/internal/platform/schedules"
@@ -61,7 +62,11 @@ func newModules(cfg config.Config, d *db.DB, bus realtime.Bus, reg *metrics.Regi
 	parts := []background.Parts{
 		customer.Background(deps), order.Background(deps), promotion.Background(deps, order.Hold), affiliate.Background(deps),
 	}
-	m3, err := wireM3(cfg.Role, cfg, m3Deps{DB: d, Bus: bus, Events: evs, Metrics: reg, Files: fs})
+	m3d := m3Deps{DB: d, Bus: bus, Events: evs, Metrics: reg, Files: fs, Logger: lg}
+	if cfg.Role == config.RoleWorker { // chỉ worker đóng lượt quá hạn; api không gửi cảnh báo
+		m3d.Alerter = observability.NewTelegramAlerter(d, cfg, nil, lg)
+	}
+	m3, err := wireM3(cfg.Role, cfg, m3d)
 	if err != nil {
 		return modules{}, err
 	}

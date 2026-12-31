@@ -267,7 +267,7 @@ Khác plan, theo mã (migration 0908):
 
 ## PR TT-6. Gọi SePay: tra giao dịch, tự hỏi lại, kiểm tra kết nối
 
-**Model:** Opus. Chờ TT-0. **Tệp:** tạo `internal/adapters/sepay/{client.go,errors.go}`, `internal/adapters/sepay/sepaytest/server.go` và test, `internal/modules/cash/{provider.go,bank_poll.go}` và test, `internal/httpapi/handlers_payment_ops.go` và test; sửa `internal/modules/cash/{attempt_expire.go,wire.go}`, `cmd/crm/wire_m3.go`, `openapi/openapi.yaml`.
+**Model:** Opus. Chờ TT-0. **Tệp:** tạo `internal/adapters/sepay/{client.go,errors.go,api_shape.go}`, `internal/adapters/sepay/sepaytest/server.go` và test, `internal/modules/cash/{provider.go,bank_poll.go}` và test, `internal/httpapi/handlers_payment_ops.go` và test; sửa `internal/modules/cash/{attempt_expire.go,wire.go}`, `cmd/crm/wire_m3.go`, `openapi/openapi.yaml`.
 
 ```go
 type Provider interface { // module không nhập net/http; lớp nối nằm ở internal/adapters/sepay
@@ -284,8 +284,22 @@ type Provider interface { // module không nhập net/http; lớp nối nằm �
   - `recheckOrderPayment` `POST /api/v1/orders/{id}/payment-recheck` → hỏi ngay cho đơn đó. Quyền `order.update`. Nhà cung cấp lỗi → 503 `payment_provider_unavailable`.
   - `pullBankTransactions` `POST /api/v1/bank-transactions/pull` `{from, to}` (tối đa 31 ngày) → `{added, skipped}`. Quyền `cash.payments.record`.
 
-- [ ] **Bước 1: test thất bại.** `TestSePayClient_ListIncoming` (thân thật), `TestSePayClient_Errors` (401, 429, 500, quá hạn, thân quá lớn), `TestPoll_FindsMissedWebhook`, `TestPoll_NoPendingNoCall`, `TestPoll_SameTxnAsWebhook`, `TestExpire_ChecksProviderFirst`, `TestExpire_ProviderDown_Waits`, `TestExpire_RaceWithIngest`, `TestRecheck_ProviderDown`, `TestPull_RangeLimit`, `TestPull_Twice_NoDup`, `TestCheckAccount_BadKey`.
-- [ ] **Bước 2:** như TT-1.
+- [x] **Bước 1: test.** `TestSePayClient_ListIncoming` (thân **theo tài liệu**, chưa có thân thật), `TestSePayClient_Errors` (401, 429, 500, quá hạn, thân quá lớn), `TestPoll_FindsMissedWebhook`, `TestPoll_NoPendingNoCall`, `TestPoll_SameTxnAsWebhook` (và ba ca cùng nhóm), `TestExpire_ChecksProviderFirst`, `TestExpire_ProviderDown_Waits`, `TestExpire_RaceWithIngest`, `TestRecheck_ProviderDown`, `TestPull_RangeLimit`, `TestPull_Twice_NoDup`, `TestCheckAccount_BadKey`. Test của lớp nối, cấu hình, địa chỉ webhook, màn hình viết trước và đã thấy đỏ; test cần database của `cash`, `httpapi` viết sau mã, chỉ chạy trên CI.
+- [x] **Bước 2:** như TT-1.
+
+Khác plan, theo mã (migration 0909, 0910):
+
+- **Hình dạng API SePay là giả định.** Lúc viết chưa có khóa nên mới gọi thật được câu 401. Mọi giả định nằm ở `internal/adapters/sepay/api_shape.go`, liệt kê ở `docs/carriers/sepay.md` mục "API v2". Có khóa Test mode thì đối chiếu trước khi tin đường hỏi lại.
+- **Ghép hai mã của một khoản tiền:** cột mới `twin_txn_id`. Webhook mang `id` số nguyên, API mang UUID; `Ingest` lấy khóa tư vấn theo (tài khoản, số tiền), tìm dòng đã mang mã, không có thì ghép vào dòng của đường kia: cùng tài khoản, số tiền, mã tham chiếu ngân hàng, giờ lệch tối đa 24 giờ; hoặc đúng giờ và đúng nội dung (kể cả khi mã tham chiếu khác nhau). Mỗi dòng ghép một mã, nên khách chuyển hai lần vẫn là hai dòng.
+- **Lý do Cần xử lý mới `possible_duplicate` (migration 0910), hướng an toàn cho tiền:** không ghép chắc được mà đường kia còn một dòng chưa ghép, cùng tài khoản, cùng số tiền, cùng mã chuyển khoản (hay cùng nội dung) trong 24 giờ, thì dòng tới sau vào Cần xử lý và **không ghi tiền vào đơn**. Lý do: nếu SePay đặt mã tham chiếu khác nhau ở hai đường, đơn 630.000 nhận 315.000 sẽ bị ghi hai lần thành đủ tiền và được gửi đi. Dòng bị giữ được tự ghi vào đơn khi đường kia báo đúng nó với một mã riêng (nhà cung cấp liệt kê cả hai giao dịch: bằng chứng là hai khoản tiền). Nên khách trả làm hai lần (lần đầu chỉ tới qua hỏi lại, lần hai qua webhook) được ghi đủ ở kỳ hỏi kế, chậm tối đa khoảng 60 giây; nếu giả định về mã tham chiếu sai thì lần hai nằm lại Cần xử lý, không mất, không ghi trùng. Mã tham chiếu so sau khi bỏ dấu cách hai đầu, không phân biệt hoa thường. Màn Cần xử lý (TT-7) cần chữ cho lý do này, và đường xử lý tay phải lấy khóa tư vấn `LockBankTxnMatch` trước.
+- Lớp nối: SePay trả dòng mà không dòng nào đọc được thì là lỗi (`bad_shape`), không phải "không có giao dịch". Một dòng ghi lỗi không chặn các dòng sau.
+- `Ping` trả thêm "có thấy số tài khoản không": kết quả kiểm có bốn mã `ok`, `sepay_credentials`, `sepay_account_missing`, `sepay_unavailable`. Số tài khoản không gửi đi, chỉ so ở máy chủ.
+- `Deps.BeforeExpire` bỏ, thay bằng `Deps.Providers`: bước hỏi trước khi hủy nằm trong `cash` (`bank_poll.go`), hỏi một lần cho cả lô lượt quá hạn, hạn 10 giây.
+- Kiểm tra lại, Tải giao dịch khi SePay không nhận khóa cũng trả 503 `payment_provider_unavailable` (khóa sai thấy ở Kiểm tra kết nối). Tài khoản tạm dừng vẫn được hỏi.
+- Hạn một kỳ `cash.poll_bank` là 25 giây (lệnh tối đa 30 giây), không phải cả 60 giây.
+- Biến mới: `SEPAY_API_BASE_URL` (api, worker), `HOOKS_PUBLIC_BASE_URL` cho `api` (địa chỉ webhook đầy đủ ở Cài đặt).
+- `getWebPaymentLink`: link đã đóng (đơn đã gửi hãng, hết hạn) trả `qrPayload`, `bankBin`, `bankName`, `accountNumber`, `accountName` là **chuỗi rỗng**. Không đổi các trường này thành không bắt buộc: đó là thay đổi phá vỡ hợp đồng, cần chủ shop duyệt.
+- Chưa mở nút trên màn (Kiểm tra kết nối, Kiểm tra lại, Tải giao dịch): thuộc plan màn hình.
 
 ## PR TT-7. Màn Xác nhận thanh toán và xử lý tiền lệch
 
