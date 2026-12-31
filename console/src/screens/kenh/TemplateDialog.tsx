@@ -14,7 +14,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "cn";
 import {
   INPUT,
-  LockedItems,
   PickField,
   Popup,
   PopupBody,
@@ -35,6 +34,9 @@ import {
   templateTitleError,
   type TemplateDraft,
 } from "./kenhRules";
+import { TemplateImages, useTemplateImages } from "./TemplateImages";
+
+type TemplateText = Omit<TemplateDraft, "imageFileIds">;
 
 const ALL = "all";
 const KEYWORDS = [
@@ -67,19 +69,24 @@ export function TemplateDialog({
           title: template.title,
           body: template.body,
           pageId: template.pageId ?? "",
+          imageFileIds: (template.images ?? []).map((x) => x.fileId),
           version: template.version,
         },
   );
-  const [draft, setDraft] = useState<TemplateDraft>(base ?? { shortcut: "", title: "", body: "", pageId: "" });
+  const [draft, setDraft] = useState<TemplateText>(base ?? { shortcut: "", title: "", body: "", pageId: "" });
+  const images = useTemplateImages(template?.images ?? []);
   const [tried, setTried] = useState(false);
   /** Tên gọi tắt máy chủ vừa báo trùng. */
   const [taken, setTaken] = useState<string>();
   const body = useRef<HTMLTextAreaElement>(null);
   // Không được tạo mẫu chung thì mặc định là trang đầu tiên được sửa.
   const pageId = draft.pageId !== "" || common ? draft.pageId : (pages[0]?.id ?? "");
-  const next = { ...draft, pageId };
+  const next: TemplateDraft = { ...draft, pageId, imageFileIds: images.fileIds };
   const opened = base ?? { shortcut: "", title: "", body: "", pageId: "" };
-  const dirty = (["shortcut", "title", "body", "pageId"] as const).some((k) => draft[k] !== opened[k]);
+  const dirty =
+    (["shortcut", "title", "body", "pageId"] as const).some((k) => draft[k] !== opened[k]) ||
+    images.items.length !== (base?.imageFileIds.length ?? 0) ||
+    images.fileIds.join() !== (base?.imageFileIds ?? []).join();
 
   const create = useWriteAction((key, b: TemplateDraft) =>
     unwrap(
@@ -89,6 +96,7 @@ export function TemplateDialog({
           title: b.title.trim(),
           body: b.body,
           ...(b.pageId === "" ? {} : { pageId: b.pageId }),
+          ...(b.imageFileIds.length === 0 ? {} : { imageFileIds: [...b.imageFileIds] }),
         },
         headers: { "Idempotency-Key": key },
       }),
@@ -117,7 +125,7 @@ export function TemplateDialog({
     body: shown(draft.body, bodyProblem),
   };
 
-  const set = (patch: Partial<TemplateDraft>) => {
+  const set = (patch: Partial<TemplateText>) => {
     setDraft((d) => ({ ...d, ...patch }));
     create.reset();
     update.reset();
@@ -278,13 +286,19 @@ export function TemplateDialog({
             </p>
           </div>
         )}
-        <LockedItems items={["Ảnh đính kèm"]} />
+        <TemplateImages images={images} disabled={pending} />
         {write.message !== null && !duplicate && <PopupError>{write.message}</PopupError>}
         {conflict && (
           <PopupReload onReload={() => void qc.invalidateQueries({ queryKey: templatesKey })} onClose={onClose} />
         )}
       </PopupBody>
-      <PopupFooter confirm="Lưu" busy={pending} disabled={conflict} onCancel={onClose} onConfirm={() => void save()} />
+      <PopupFooter
+        confirm="Lưu"
+        busy={pending}
+        disabled={conflict || images.blocked}
+        onCancel={onClose}
+        onConfirm={() => void save()}
+      />
     </Popup>
   );
 }

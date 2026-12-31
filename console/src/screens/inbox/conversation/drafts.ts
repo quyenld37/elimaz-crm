@@ -23,6 +23,13 @@ export interface PickedFile {
   url: string;
 }
 
+/** Ảnh của mẫu trả lời: đã nằm ở kho của CRM, gửi bằng mã tệp. */
+export interface TemplateImage {
+  fileId: string;
+  /** Đường dẫn xem trước. */
+  url: string;
+}
+
 /** Tin nhân viên đã bấm Gửi mà máy chủ chưa nhận. */
 export interface Outgoing {
   /** Khóa chống trùng của lần bấm này, cũng là mã của mục. */
@@ -31,7 +38,7 @@ export interface Outgoing {
   box: Box;
   /** Bình luận được trả lời (hội thoại bình luận, trừ ghi chú). */
   commentId?: string;
-  /** Có `media` thì đây là chữ gửi sau khi ảnh đã tới khách. */
+  /** Có `media` hay `image` thì đây là chữ gửi sau khi ảnh đã tới khách. */
   text: string;
   at: number;
   /** waiting: máy chủ đã nhận ảnh, chờ ảnh tới khách. unknown: mất mạng, chưa rõ máy chủ nhận chưa. failed: máy chủ từ chối. */
@@ -40,15 +47,22 @@ export interface Outgoing {
   /** Tin ảnh ở máy chủ (phase waiting). */
   messageId?: string;
   media?: PickedFile & { sendKey: string };
+  image?: TemplateImage;
+  /** Gửi từ danh sách "Khách chưa trả lời". */
+  followUp?: true;
 }
 
 export type DraftStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 export const DRAFTS_KEY = "crm.inbox.drafts";
 const NONE: readonly Outgoing[] = [];
+const NO_IMAGES: readonly TemplateImage[] = [];
 const slot = (conversationId: string, box: Box) => `${box}:${conversationId}`;
 
-type SavedItem = Pick<Outgoing, "key" | "conversationId" | "box" | "commentId" | "text" | "at"> & { media: boolean };
+type SavedItem = Pick<
+  Outgoing,
+  "key" | "conversationId" | "box" | "commentId" | "text" | "at" | "image" | "followUp"
+> & { media: boolean };
 interface Saved {
   owner: string;
   texts: [string, string][];
@@ -59,12 +73,16 @@ interface Saved {
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 const isPair = (v: unknown): v is [string, string] => Array.isArray(v) && v.every((x) => typeof x === "string");
+const isImage = (v: unknown): v is TemplateImage =>
+  isRecord(v) && typeof v.fileId === "string" && typeof v.url === "string";
 const isItem = (v: unknown): v is SavedItem =>
   isRecord(v) &&
   [v.key, v.conversationId, v.text].every((x) => typeof x === "string") &&
   (v.box === "reply" || v.box === "note" || v.box === "private") &&
   (v.commentId === undefined || typeof v.commentId === "string") &&
   typeof v.at === "number" &&
+  (v.image === undefined || isImage(v.image)) &&
+  (v.followUp === undefined || v.followUp === true) &&
   typeof v.media === "boolean";
 
 function parse(raw: string | null): Saved | null {
@@ -79,10 +97,37 @@ function parse(raw: string | null): Saved | null {
   }
 }
 
+/** Mỗi ảnh một tin, chữ đi sau ảnh cuối. */
+function withImages(item: Outgoing, pictures: readonly TemplateImage[]): Outgoing[] {
+  if (pictures.length === 0) return [item];
+  return pictures.map((image, i) =>
+    i === pictures.length - 1 ? { ...item, image } : { ...item, image, key: crypto.randomUUID(), text: "" },
+  );
+}
+
+/** Phần chữ còn lại sau khi ảnh đã xong. */
+const textOnly = (
+  { conversationId, box, text, followUp }: Outgoing,
+  key: string,
+  rest: Pick<Outgoing, "phase"> & Partial<Pick<Outgoing, "why">>,
+): Outgoing => ({
+  key,
+  conversationId,
+  box,
+  text,
+  at: Date.now(),
+  ...(followUp === undefined ? {} : { followUp }),
+  ...rest,
+});
+
 export function createDrafts(storage: DraftStorage) {
   let owner = "";
   const texts = new Map<string, string>();
   const files = new Map<string, PickedFile>();
+  /** Ảnh của mẫu đã chọn, đang chờ trong ô soạn. */
+  const images = new Map<string, readonly TemplateImage[]>();
+  /** Lúc gửi xong lời nhắn lại, theo hội thoại. */
+  const followedUp = new Map<string, number>();
   /** Chỉ ở bộ nhớ: tải lại trang thì phải bấm chọn lại, không tự đoán gửi ra đâu. */
   const targets = new Map<string, ReplyTarget>();
   /** Mảng của một hội thoại chỉ thay khi hội thoại đó đổi (useSyncExternalStore so theo tham chiếu). */
@@ -108,7 +153,7 @@ export function createDrafts(storage: DraftStorage) {
           owner,
           texts: kept,
           privates: [...privates],
-          items: all().map(({ key, conversationId, box, commentId, text, at, media }) => ({
+          items: all().map(({ key, conversationId, box, commentId, text, at, media, image, followUp }) => ({
             key,
             conversationId,
             box,
@@ -116,6 +161,8 @@ export function createDrafts(storage: DraftStorage) {
             text,
             at,
             media: media !== undefined,
+            ...(image === undefined ? {} : { image }),
+            ...(followUp === undefined ? {} : { followUp }),
           })),
         };
         storage.setItem(DRAFTS_KEY, JSON.stringify(saved));
@@ -147,6 +194,11 @@ export function createDrafts(storage: DraftStorage) {
     texts.set(k, [text, texts.get(k) ?? ""].filter((t) => t !== "").join("\n"));
   };
 
+  const push = (conversationId: string, more: readonly Outgoing[]) => {
+    setItems(conversationId, [...(items.get(conversationId) ?? NONE), ...more]);
+    changed();
+  };
+
   let saved: Saved | null = null;
   try {
     saved = parse(storage.getItem(DRAFTS_KEY));
@@ -168,6 +220,8 @@ export function createDrafts(storage: DraftStorage) {
     for (const o of all()) if (o.media !== undefined) URL.revokeObjectURL(o.media.url);
     texts.clear();
     files.clear();
+    images.clear();
+    followedUp.clear();
     targets.clear();
     items.clear();
     fills.clear();
@@ -221,6 +275,13 @@ export function createDrafts(storage: DraftStorage) {
       else files.set(conversationId, file);
       changed();
     },
+    images: (conversationId: string): readonly TemplateImage[] => images.get(conversationId) ?? NO_IMAGES,
+    /** Chọn mẫu khác thì ảnh của mẫu mới thay ảnh mẫu cũ. */
+    setImages(conversationId: string, list: readonly TemplateImage[]) {
+      if (list.length === 0) images.delete(conversationId);
+      else images.set(conversationId, list);
+      changed();
+    },
     target: (conversationId: string) => targets.get(conversationId),
     setTarget(conversationId: string, target: ReplyTarget | undefined) {
       if (target === undefined) targets.delete(conversationId);
@@ -236,22 +297,49 @@ export function createDrafts(storage: DraftStorage) {
      * bình luận đang chọn để trả lời tiếp (chủ shop 27/12/2026); nhắn riêng chỉ được một lần nên bỏ đích.
      */
     queue(conversationId: string, box: Box, text: string, key: string, commentId?: string) {
-      const file = box === "reply" && commentId === undefined ? files.get(conversationId) : undefined;
+      const inbox = box === "reply" && commentId === undefined;
+      const file = inbox ? files.get(conversationId) : undefined;
+      const pictures = inbox ? (images.get(conversationId) ?? NO_IMAGES) : NO_IMAGES;
       if (box === "private") targets.delete(conversationId);
       if (file !== undefined) files.delete(conversationId);
+      if (inbox) images.delete(conversationId);
       texts.delete(slot(conversationId, box));
       privates.delete(slot(conversationId, box));
       const item: Outgoing = { key, conversationId, box, text, at: Date.now(), phase: "queued" };
       if (commentId !== undefined) item.commentId = commentId;
-      if (file !== undefined) item.media = { ...file, sendKey: crypto.randomUUID() };
-      setItems(conversationId, [...(items.get(conversationId) ?? NONE), item]);
-      changed();
+      const media = file === undefined ? {} : { media: { ...file, sendKey: crypto.randomUUID() } };
+      if (pictures.length === 0) push(conversationId, [{ ...item, ...media }]);
+      else {
+        const first = file === undefined ? [] : [{ ...item, ...media, key: crypto.randomUUID(), text: "" }];
+        push(conversationId, [...first, ...withImages(item, pictures)]);
+      }
+    },
+    /** Nhắn lại từ danh sách "Khách chưa trả lời": không đụng chữ và ảnh nhân viên đang soạn dở. */
+    queueFollowUp(conversationId: string, text: string, pictures: readonly TemplateImage[], key: string) {
+      const item: Outgoing = {
+        key,
+        conversationId,
+        box: "reply",
+        text,
+        at: Date.now(),
+        phase: "queued",
+        followUp: true,
+      };
+      push(conversationId, withImages(item, pictures));
+    },
+    /** Lúc lời nhắn lại gửi xong; undefined: chưa gửi ở tab này. */
+    followedUpAt: (conversationId: string) => followedUp.get(conversationId),
+    /** Máy chủ đã nhận tin. */
+    sent(key: string) {
+      const cur = find(key);
+      if (cur?.followUp === true && cur.text !== "") followedUp.set(cur.conversationId, Date.now());
+      replace(key, undefined);
     },
     mark(key: string, patch: Pick<Outgoing, "phase"> & Partial<Pick<Outgoing, "why" | "messageId">>) {
       const cur = find(key);
       if (cur !== undefined) replace(key, { ...cur, ...patch });
     },
-    /** Gửi xong, hoặc nhân viên bấm Bỏ. */
+    /** Nhân viên bấm Bỏ. */
     done(key: string) {
       replace(key, undefined);
     },
@@ -280,8 +368,10 @@ export function createDrafts(storage: DraftStorage) {
       if (m.sendStatus === "queued" || m.sendStatus === "checking") return;
       if (cur.text === "") replace(key, undefined);
       else if (m.sendStatus === "sent" || m.sendStatus === undefined) {
-        const { conversationId, box, text } = cur;
-        replace(key, { key: textKey, conversationId, box, text, at: Date.now(), phase: "queued" });
+        replace(key, textOnly(cur, textKey, { phase: "queued" }));
+      } else if (cur.image !== undefined) {
+        // Tin ảnh hỏng có nút gửi lại riêng trong khung chat; ở đây chỉ còn chữ.
+        replace(key, textOnly(cur, textKey, { phase: "failed", why: "Ảnh của mẫu chưa tới khách nên chữ chưa gửi." }));
       } else {
         giveBack(cur.conversationId, cur.box, cur.text);
         replace(key, undefined);

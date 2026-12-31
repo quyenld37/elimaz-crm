@@ -23,6 +23,7 @@ import {
   pickerEnter,
   readableBody,
   slashQuery,
+  usableImages,
 } from "./templateRules";
 
 /** Bấm vào danh sách không lấy con trỏ khỏi ô soạn. */
@@ -39,12 +40,23 @@ export interface TemplatePickerProps {
   box: Box;
   /** Ô đang gửi được (không phải ghi chú, không khóa). */
   enabled: boolean;
+  /** Đặt cả ảnh của mẫu vào ô soạn (tin nhắn; bình luận và nhắn riêng chỉ có chữ). */
+  withImages: boolean;
   text: string;
   field: RefObject<HTMLTextAreaElement | null>;
   touch: boolean;
 }
 
-export function useTemplatePicker({ conversationId, pageId, box, enabled, text, field, touch }: TemplatePickerProps) {
+export function useTemplatePicker({
+  conversationId,
+  pageId,
+  box,
+  enabled,
+  withImages,
+  text,
+  field,
+  touch,
+}: TemplatePickerProps) {
   const listId = useId();
   /** Con trỏ trong ô soạn, và ô soạn có đang được gõ không. */
   const [caret, setCaret] = useState<{ box: Box; at: number; focused: boolean }>();
@@ -116,6 +128,12 @@ export function useTemplatePicker({ conversationId, pageId, box, enabled, text, 
       return;
     }
     drafts.setText(conversationId, box, next.text);
+    if (withImages) {
+      const { list: pictures, lost } = usableImages(r.data.images);
+      drafts.setImages(conversationId, pictures);
+      if (lost > 0)
+        failToast("Mẫu thiếu ảnh", `${String(lost)} ảnh của mẫu /${t.shortcut} đã mất, không gửi kèm được.`);
+    }
     if (exposesPrivate(t.body)) drafts.markPrivate(conversationId, box);
     setCaret((c) => (c?.box === box ? { ...c, at: next.caret } : c));
     // Đợi ô soạn vẽ chữ mới rồi mới đặt con trỏ; đã sang bản nháp khác thì thôi.
@@ -198,6 +216,7 @@ export function useTemplatePicker({ conversationId, pageId, box, enabled, text, 
         error={list.data === undefined && list.isError ? list.error : undefined}
         none={list.data?.items.length === 0}
         query={query}
+        withImages={withImages}
         search={
           byButton === undefined
             ? undefined
@@ -228,6 +247,7 @@ function TemplateList({
   error,
   none,
   query,
+  withImages,
   search,
   onRetry,
   onPoint,
@@ -241,6 +261,7 @@ function TemplateList({
   /** Trang này chưa có mẫu nào. */
   none: boolean;
   query: string;
+  withImages: boolean;
   search:
     | {
         autoFocus: boolean;
@@ -286,36 +307,41 @@ function TemplateList({
         </div>
       )}
       <div ref={box} id={id} role="listbox" aria-label="Mẫu trả lời" className="min-h-0 overflow-y-auto p-1">
-        {items.map((t, i) => (
-          <Button
-            key={t.id}
-            id={`${id}-${t.id}`}
-            role="option"
-            aria-selected={i === index}
-            tabIndex={-1}
-            variant="ghost"
-            className={cn(
-              "h-auto w-full flex-col items-stretch gap-0 px-2 py-1.5 text-left font-normal whitespace-normal",
-              i === index && "bg-muted",
-            )}
-            onMouseDown={keepCaret}
-            onMouseMove={() => {
-              if (i !== index) onPoint(i);
-            }}
-            onClick={() => {
-              onPick(t);
-            }}
-          >
-            <span className="flex min-w-0 items-baseline gap-2">
-              <span className="shrink-0 font-semibold text-primary-strong">/{t.shortcut}</span>
-              <span className="truncate font-semibold">{t.title}</span>
-            </span>
-            <span className="line-clamp-2 text-xs break-words text-foreground-mid">{readableBody(t.body)}</span>
-            {t.attachmentFileId !== undefined && (
-              <span className="text-xs text-muted-foreground">Ảnh của mẫu chưa chèn được</span>
-            )}
-          </Button>
-        ))}
+        {items.map((t, i) => {
+          const images = t.images?.length ?? 0;
+          return (
+            <Button
+              key={t.id}
+              id={`${id}-${t.id}`}
+              role="option"
+              aria-selected={i === index}
+              tabIndex={-1}
+              variant="ghost"
+              className={cn(
+                "h-auto w-full flex-col items-stretch gap-0 px-2 py-1.5 text-left font-normal whitespace-normal",
+                i === index && "bg-muted",
+              )}
+              onMouseDown={keepCaret}
+              onMouseMove={() => {
+                if (i !== index) onPoint(i);
+              }}
+              onClick={() => {
+                onPick(t);
+              }}
+            >
+              <span className="flex min-w-0 items-baseline gap-2">
+                <span className="shrink-0 font-semibold text-primary-strong">/{t.shortcut}</span>
+                <span className="truncate font-semibold">{t.title}</span>
+              </span>
+              <span className="line-clamp-2 text-xs break-words text-foreground-mid">{readableBody(t.body)}</span>
+              {images > 0 && (
+                <span className="text-xs text-muted-foreground">
+                  {withImages ? `Kèm ${String(images)} ảnh` : `Chỉ chèn chữ, không kèm ${String(images)} ảnh`}
+                </span>
+              )}
+            </Button>
+          );
+        })}
       </div>
       {loading ? (
         <p role="status" className="flex items-center gap-2 px-3 py-2.5 text-sm text-foreground-mid">

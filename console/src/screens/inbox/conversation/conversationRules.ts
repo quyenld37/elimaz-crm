@@ -264,6 +264,7 @@ export function unseenOutgoing(outgoing: readonly Outgoing[], items: readonly Ch
     (o) =>
       o.phase !== "sending" ||
       o.media !== undefined ||
+      o.image !== undefined ||
       !items.some((m) => m.direction === "out" && m.body === o.text && Date.parse(m.sentAt) >= o.at - CLOCK_SLACK_MS),
   );
 }

@@ -73,7 +73,14 @@ it("địa chỉ đăng nhập chỉ là https://www.facebook.com", () => {
 });
 
 describe("mẫu trả lời ở Cài đặt", () => {
-  const saved = { shortcut: "gia", title: "Báo giá", body: "350k {ten_khach}", pageId: "", version: 3 };
+  const saved = {
+    shortcut: "gia",
+    title: "Báo giá",
+    body: "350k {ten_khach}",
+    pageId: "",
+    imageFileIds: ["f1"],
+    version: 3,
+  };
 
   it("tên gọi tắt: trống, sai dạng, trùng (không phân biệt hoa thường)", () => {
     expect(shortcutError("", [])).toBe("Nhập tên gọi tắt.");
@@ -92,6 +99,11 @@ describe("mẫu trả lời ở Cài đặt", () => {
     expect(templatePatch(saved, { ...saved, title: "Giá" })).toEqual({ expectedVersion: 3, title: "Giá" });
     expect(templatePatch(saved, { ...saved, pageId: "p1" })).toEqual({ expectedVersion: 3, pageId: "p1" });
     expect(templatePatch({ ...saved, pageId: "p1" }, saved)).toEqual({ expectedVersion: 3, pageId: null });
+    expect(templatePatch(saved, { ...saved, imageFileIds: ["f1", "f2"] })).toEqual({
+      expectedVersion: 3,
+      imageFileIds: ["f1", "f2"],
+    });
+    expect(templatePatch(saved, { ...saved, imageFileIds: [] })).toEqual({ expectedVersion: 3, imageFileIds: [] });
   });
   it("mẫu chung cần quyền cả shop, mẫu của trang cần quyền trang đó", () => {
     const page = [{ permission: "conversation.settings", scope: { type: "page" as const, id: "p1" } }];

@@ -103,7 +103,12 @@ export interface TemplateDraft {
   body: string;
   /** Rỗng: mọi trang. */
   pageId: string;
+  /** Ảnh gửi kèm, theo thứ tự. */
+  imageFileIds: readonly string[];
 }
+
+/** Số ảnh tối đa của một mẫu (máy chủ chặn hơn). */
+export const TEMPLATE_IMAGES_MAX = 5;
 
 export function templatePatch(
   old: TemplateDraft & { version: number },
@@ -116,6 +121,7 @@ export function templatePatch(
     ...(shortcut === old.shortcut ? {} : { shortcut }),
     ...(title === old.title ? {} : { title }),
     ...(next.body === old.body ? {} : { body: next.body }),
+    ...(next.imageFileIds.join() === old.imageFileIds.join() ? {} : { imageFileIds: [...next.imageFileIds] }),
     ...(next.pageId === old.pageId ? {} : { pageId: next.pageId === "" ? null : next.pageId }),
   };
   return Object.keys(patch).length === 1 ? null : patch;
