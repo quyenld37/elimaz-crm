@@ -147,10 +147,12 @@ func TestConversationReadAPI_PQ04(t *testing.T) {
 
 // [Task 159, CH09] Chi tiết hội thoại trả sendPolicy cho mục đích message: tin khách cuối cách 25 giờ → allowed false,
 // reason window_closed; cách 2 giờ → allowed true, mode standard, until = tin khách cuối + 24 giờ; Page chỉ xem →
-// reason read_only. Kèm Page (sendMode), doNotContact, blockedByUser.
+// reason read_only; Zalo OA qua Pancake cách 25 giờ → còn gửi được tới 48 giờ. Kèm Page (sendMode), doNotContact, blockedByUser.
 func TestConversationReadAPI_SendPolicy(t *testing.T) {
 	t.Parallel()
 	e := newConvReadEnv(t)
+	zalo := e.staff.ChannelAccount(t, e.tenant, "pancake", "zl_123", "Zalo OA")
+	e.exec(`UPDATE channel.channel_accounts SET send_mode = 'enabled' WHERE id = $1`, zalo)
 	for _, c := range []struct {
 		name   string
 		page   uuid.UUID
@@ -161,6 +163,8 @@ func TestConversationReadAPI_SendPolicy(t *testing.T) {
 	}{
 		{"25 giờ", e.page1, 25 * time.Hour, false, "window_closed", time.Time{}},
 		{"2 giờ", e.page1, 2 * time.Hour, true, "", e.now.Add(22 * time.Hour)},
+		{"Zalo 25 giờ", zalo, 25 * time.Hour, true, "", e.now.Add(23 * time.Hour)},
+		{"Zalo 49 giờ", zalo, 49 * time.Hour, false, "window_closed", time.Time{}},
 		{"Page chỉ xem", e.page2, 2 * time.Hour, false, "read_only", time.Time{}},
 	} {
 		id := e.conv(c.page, "psid-"+c.name, e.now.Add(-c.last), e.now.Add(-c.last), 0)

@@ -174,11 +174,16 @@ func TestSendPolicy(t *testing.T) {
 	a := pancake.New(pancake.Options{})
 	now := time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)
 	recent, old := now.Add(-time.Hour), now.Add(-25*time.Hour)
+	zaloLast, zaloEnd := now.Add(-48*time.Hour+time.Second), now.Add(-48*time.Hour)
 	for _, c := range []struct {
 		name string
 		st   channel.ConversationState
 		ok   bool
 	}{
+		{"Facebook quá 24 giờ", channel.ConversationState{Purpose: channel.PurposeMessage, Platform: channel.PlatformFacebook, LastCustomerMessageAt: &old}, false},
+		{"Zalo quá 24 giờ", channel.ConversationState{Purpose: channel.PurposeMessage, Platform: channel.PlatformZalo, LastCustomerMessageAt: &old}, true},
+		{"Zalo sát 48 giờ", channel.ConversationState{Purpose: channel.PurposeMessage, Platform: channel.PlatformZalo, LastCustomerMessageAt: &zaloLast}, true},
+		{"Zalo đúng 48 giờ", channel.ConversationState{Purpose: channel.PurposeMessage, Platform: channel.PlatformZalo, LastCustomerMessageAt: &zaloEnd}, false},
 		{"trong 24 giờ", channel.ConversationState{Purpose: channel.PurposeMessage, LastCustomerMessageAt: &recent}, true},
 		{"quá 24 giờ", channel.ConversationState{Purpose: channel.PurposeMessage, LastCustomerMessageAt: &old}, false},
 		{"khách chưa nhắn", channel.ConversationState{Purpose: channel.PurposeMessage}, false},
@@ -189,6 +194,9 @@ func TestSendPolicy(t *testing.T) {
 		p := a.SendPolicy(c.st, now)
 		if p.Allowed != c.ok || (!c.ok && p.Reason == "") {
 			t.Errorf("%s: %+v; muốn cho = %v (từ chối phải có Reason)", c.name, p, c.ok)
+		}
+		if c.ok && c.st.Platform == channel.PlatformZalo && (p.Until == nil || !p.Until.Equal(c.st.LastCustomerMessageAt.Add(48*time.Hour))) {
+			t.Errorf("%s: hạn = %v, muốn tin cuối + 48 giờ", c.name, p.Until)
 		}
 	}
 }

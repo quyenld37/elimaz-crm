@@ -53,7 +53,7 @@ const (
 //
 //nolint:gochecknoglobals // bảng tra hằng, chỉ đọc
 var failTexts = map[string]string{
-	string(channel.DenyWindowClosed):        "Đã quá 24 giờ kể từ tin cuối của khách: Facebook không cho gửi tin thường",
+	string(channel.DenyWindowClosed):        "Đã quá hạn trả lời kể từ tin cuối của khách, chờ khách nhắn lại",
 	string(channel.DenyBlockedByUser):       "Khách đã chặn tin nhắn từ Page",
 	string(channel.DenyReadOnly):            "Page đang ở chế độ chỉ xem, tin chưa được gửi",
 	string(channel.DenyNoPermission):        "Page chưa có quyền gửi tin (cần kết nối lại Page)",

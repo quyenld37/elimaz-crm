@@ -54,7 +54,7 @@ func TestClaim_AskAddress(t *testing.T) {
 	none := e.comment(e.fbPage, cust, "6100000000000013", "chốt", now.Add(-8*24*time.Hour))
 	e.inbox(e.fbPage, cust, "6100000000000013", now.Add(-48*time.Hour))
 	res = e.mustClaim(none, newClaim(v, 1))
-	if res.Ask.Status != "skipped_policy" || !strings.Contains(res.Ask.Reason, "7 ngày") || !strings.Contains(res.Ask.Reason, "24 giờ") ||
+	if res.Ask.Status != "skipped_policy" || !strings.Contains(res.Ask.Reason, "7 ngày") || !strings.Contains(res.Ask.Reason, "quá hạn trả lời") ||
 		res.Ask.MessageID != nil {
 		t.Errorf("không gửi được = %+v", res.Ask)
 	}

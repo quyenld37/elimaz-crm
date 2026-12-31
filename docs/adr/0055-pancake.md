@@ -22,7 +22,7 @@ hiện tại chưa kích hoạt được Zalo OA, nên chưa có token để đ�
 4. **Giới hạn 5 lần gọi mỗi giây mỗi page.** Gửi tin lấy lượt ở `channel.AcquireSendToken`; 429 thì chờ theo `Retry-After`, có mức
    chờ tối thiểu. Không tự gửi lại khi không rõ đã gửi chưa.
 5. **Tệp:** khách gửi tới, ảnh bài viết thì chỉ lưu link; shop gửi đi thì đi qua bộ nhớ, không lưu (ADR-54).
-6. **Cửa sổ trả lời 24 giờ** cho mọi nền tảng tới khi thử thật từng nền tảng.
+6. **Cửa sổ trả lời 24 giờ** cho mọi nền tảng tới khi thử thật từng nền tảng. Zalo OA: 48 giờ (31/12/2026, mục "Mở Zalo OA").
 
 ## Đã thấy thật và chỉ theo tài liệu
 
@@ -57,7 +57,8 @@ Tài liệu: `https://developer.pancake.biz/openapi/openapi.yaml`, `webhook.yaml
   (`channel.ZaloUser`): khách đã nhắn qua đường nối thẳng vẫn là một hồ sơ. Hội thoại cũ ở lại tài khoản cũ.
 - Gửi thử thật 30/12/2026: nhận tin (chậm 19 giây), gửi chữ, gửi ảnh đạt. Video bị từ chối: Zalo chỉ cho OA gửi ảnh và tệp
   (docs.zaloplatforms.com/docs/OA/tin-nhan), nên ô soạn tin của trang Zalo OA chỉ cho chọn ảnh.
-- Cửa sổ trả lời vẫn 24 giờ (quyết định 6) tới khi thử thật tin quá 24 giờ qua Pancake.
+- Cửa sổ trả lời 48 giờ (chủ shop chốt 31/12/2026), bằng phần miễn phí của tin Tư vấn. Gửi thử thật trên trang Pancake 24 giờ
+  10 phút sau tin cuối: tới máy khách. Zalo còn cho gửi tới 7 ngày, trừ hạn mức gói rồi tính phí: không mở.
 - Thứ tự: nối page qua Pancake, thử gửi nhận đạt, rồi mới ngắt đường nối thẳng.
 
 ## Phương án đã loại
