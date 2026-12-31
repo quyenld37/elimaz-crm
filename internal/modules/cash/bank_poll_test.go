@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -533,6 +534,16 @@ func TestPull_Twice_NoDup(t *testing.T) {
 		e.count("SELECT count(*) FROM cash.bank_transactions WHERE source = 'pull' AND state = 'review' AND review_reason = 'unmatched'") != 1 {
 		t.Errorf("ghi %d đồng, %d dòng", e.paymentsTotal(o.ID), e.txnCount())
 	}
+}
+
+// command là lệnh mang tên name của module.
+func (e *attemptEnv) command(name string) commands.Handler {
+	e.t.Helper()
+	i := slices.IndexFunc(e.mod.CommandHandlers(), func(h commands.Handler) bool { return h.Kind().Name == name })
+	if i < 0 {
+		e.t.Fatalf("module chưa có lệnh %s", name)
+	}
+	return e.mod.CommandHandlers()[i]
 }
 
 // checkOnce ghi lệnh kiểm kết nối tài khoản id, chạy lệnh rồi OnDone; stale: tài khoản đổi giữa hai bước. Trả last_check_result.

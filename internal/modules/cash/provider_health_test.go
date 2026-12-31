@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -18,16 +17,6 @@ import (
 	"elimaz.com.vn/crm/internal/platform/queue"
 	"elimaz.com.vn/crm/internal/platform/tenancy"
 )
-
-// command là lệnh mang tên name của module.
-func (e *attemptEnv) command(name string) commands.Handler {
-	e.t.Helper()
-	i := slices.IndexFunc(e.mod.CommandHandlers(), func(h commands.Handler) bool { return h.Kind().Name == name })
-	if i < 0 {
-		e.t.Fatalf("module chưa có lệnh %s", name)
-	}
-	return e.mod.CommandHandlers()[i]
-}
 
 // healthRun chạy một kỳ tự kiểm kết nối của shop.
 func (e *attemptEnv) healthRun() cash.HealthRun {
