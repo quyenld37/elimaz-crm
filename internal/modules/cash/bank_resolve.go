@@ -279,7 +279,7 @@ func resolveRules() map[string]resolveRule {
 //   - waiting_more (chỉ chuyển thiếu, đơn chưa hủy); duplicate (chỉ dòng nghi trùng: không ghi tiền); acknowledged (dòng trả
 //     theo mã cũ; hay dòng "đơn đã hủy" mà đơn đã được mở lại ở chỗ khác: tiền đã nằm trong đơn, không còn gì để khôi phục
 //     hay hoàn, không cho đóng kiểu này khi đơn còn hủy). Dòng "đơn đã hủy" mà tiền đã hoàn hết cho khách trước khi đơn mở
-//     lại (store.CancelRefundPaidBeforeReopen): tiền không nằm trong đơn, giao dịch đóng với ResolutionRefunded.
+//     lại (store.RefundedTxnsOfOrder): tiền không nằm trong đơn, giao dịch đóng với ResolutionRefunded.
 //
 // Dòng chuyển thiếu mà đơn (chưa hủy) đã đủ tiền → ErrOrderAlreadyPaid: không chờ thêm, không hoàn (dòng cũ, hay chạy đua
 // với lần tự đóng). Lỗi khác: ErrInvalidInput (cách đóng lạ), ErrBankTxnNotFound, ErrBankTxnChanged, ErrBankTxnState.
@@ -320,11 +320,11 @@ func resolveCheck(ctx context.Context, q *store.Queries, cur store.CashBankTrans
 		if snap == nil || snap.Status == order.StatusCancelled {
 			return resolution, note, fmt.Errorf("%w: đơn còn hủy, khôi phục đơn hoặc hoàn tiền", ErrBankTxnState)
 		}
-		refunded, err := q.CancelRefundPaidBeforeReopen(ctx, store.CancelRefundPaidBeforeReopenParams{OrderID: snap.ID, Since: cur.CreatedAt})
+		refunded, err := refundedTxns(ctx, q, snap.ID)
 		if err != nil {
-			return resolution, note, fmt.Errorf("đọc khoản hoàn do hủy của đơn mở lại: %w", err)
+			return resolution, note, err
 		}
-		if refunded { // tiền đã trả lại khách trước khi đơn mở lại: không nằm trong đơn, dòng không vào Đã thanh toán
+		if slices.Contains(refunded, cur.ID) { // tiền đã trả lại khách trước khi đơn mở lại: không nằm trong đơn, dòng không vào Đã thanh toán
 			resolution, note = ResolutionRefunded, noteRefundedBefore
 		}
 	case ResolutionWaitingMore:

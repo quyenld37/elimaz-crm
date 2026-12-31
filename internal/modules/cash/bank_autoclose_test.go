@@ -305,6 +305,32 @@ func TestAutoClose_ShippedUnderpaidBecomesCOD(t *testing.T) {
 	}
 }
 
+// Khách chuyển thiếu 100.000, đơn hủy, shop hoàn đủ 100.000, đơn được mở lại rồi gửi hãng với thu hộ đủ 630.000: dòng thiếu
+// tự đóng với refunded (tiền đã trả lại khách, không nằm trong đơn), không vào Đã thanh toán.
+func TestAutoClose_ShippedUnderpaidAlreadyRefunded(t *testing.T) {
+	t.Parallel()
+	e := newAttemptEnv(t)
+	o := e.orderD2()
+	at := e.mustLink(o.ID).Attempt
+	short := e.mustIngest(at.AccountID, e.transfer("1", at.TransferCode, 100000))
+	e.cancel(o.ID)
+	e.mustDeliver(e.orderEvent(o.ID, "order.cancelled"))
+	e.wantRefund(o.ID, cash.RefundOrderCancel, 100000)
+	if _, err := e.pay(e.obligations(o.ID)[0].ID, 100000); err != nil {
+		t.Fatal(err)
+	}
+	e.reopen(o.ID)
+	e.wantStillOpen(short.ID, cash.ReviewUnderpaid)
+	if cod, err := e.shipD2(o.ID); err != nil || cod != 630000 {
+		t.Fatalf("gửi hãng: thu hộ %d, %v", cod, err)
+	}
+	e.closeShipped(o.ID)
+	e.wantAutoClosedAs(short, o, cash.ResolutionRefunded)
+	if c := e.countTxns(cash.BankTxnFilter{}); c.Paid != 0 || c.Review != 0 {
+		t.Errorf("số đếm: %+v; muốn Đã thanh toán 0, Cần xử lý 0", c)
+	}
+}
+
 // Đơn đã đủ tiền mà dòng thiếu còn treo (dòng của bản cũ) lúc gửi hãng: đóng với paid_later, không phải to_cod.
 func TestAutoClose_ShippedPaidOrderStaysPaidLater(t *testing.T) {
 	t.Parallel()

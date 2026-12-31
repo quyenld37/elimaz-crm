@@ -404,33 +404,73 @@ func TestResolve_AcknowledgeReopenedOrder_RefundedBefore(t *testing.T) {
 	e.wantClosed(v2.ID, cash.ResolutionAcknowledged)
 }
 
-// Khoản hoàn do hủy đã chi đủ, rồi khách chuyển thêm 100.000 và đơn được mở lại trước khi bộ tính khoản hoàn kịp chạy: tiền
-// mới nằm trong đơn (đã trả 100.000), dòng của nó không mang cờ và đóng với acknowledged; dòng đầu (đã hoàn) mang cờ.
+// Khoản hoàn do hủy đã chi đủ 630.000, rồi khách chuyển thêm 100.000 và đơn được mở lại: tiền mới nằm trong đơn (đã trả
+// 100.000), dòng của nó không mang cờ và đóng với acknowledged; dòng đầu (đã hoàn) vẫn mang cờ. Đúng cả khi bộ tính khoản hoàn
+// đã chạy (khoản hoàn bị nâng lên 730.000, mở lại, rồi khép "không hoàn" lúc đơn mở lại) lẫn khi chưa kịp chạy.
 func TestResolve_AcknowledgeReopenedOrder_MoneyAfterRefund(t *testing.T) {
 	t.Parallel()
+	for name, consumerRan := range map[string]bool{"bộ tính đã chạy": true, "bộ tính chưa chạy": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := newAttemptEnv(t)
+			o, first := e.paidAfterCancel(true)
+			if _, err := e.pay(e.obligations(o.ID)[0].ID, 630000); err != nil {
+				t.Fatal(err)
+			}
+			late := e.mustIngest(first.AccountID, e.transfer("2", first.TransferCode, 100000))
+			if late.ReviewReason != cash.ReviewOrderCancelled {
+				t.Fatalf("tiền về sau khi hoàn: %s/%s", late.State, late.ReviewReason)
+			}
+			if consumerRan {
+				e.moneyIn(late)
+				e.wantRefund(o.ID, cash.RefundOrderCancel, 730000)
+			}
+			e.reopen(o.ID)
+			if got := e.get(o.ID); got.PrepaidTotal != 100000 || got.CODAmount != 530000 {
+				t.Fatalf("đơn mở lại: đã trả %d, thu hộ %d; muốn 100000, 530000", got.PrepaidTotal, got.CODAmount)
+			}
+			if !e.refundedBeforeReopen(first.ID) || e.refundedBeforeReopen(late.ID) {
+				t.Errorf("cờ hoàn trước khi mở lại: dòng đã hoàn %v, dòng về sau %v; muốn true, false",
+					e.refundedBeforeReopen(first.ID), e.refundedBeforeReopen(late.ID))
+			}
+			if _, err := e.resolve(late, cash.ResolutionAcknowledged, ""); err != nil {
+				t.Fatal(err)
+			}
+			e.wantClosed(late.ID, cash.ResolutionAcknowledged)
+			if _, err := e.resolve(first, cash.ResolutionAcknowledged, ""); err != nil {
+				t.Fatal(err)
+			}
+			e.wantClosed(first.ID, cash.ResolutionRefunded)
+		})
+	}
+}
+
+// Đơn có cọc 200.000 bị hủy (khoản hoàn 200.000), khách chuyển 630.000, nhân viên chi khoản 200.000 trước khi bộ tính nâng
+// khoản hoàn, rồi mở lại đơn: 630.000 vẫn nằm trong đơn, dòng không mang cờ dù khoản hoàn ở tình trạng đã chi đủ.
+func TestResolve_AcknowledgeReopenedOrder_RefundOfEarlierMoney(t *testing.T) {
+	t.Parallel()
 	e := newAttemptEnv(t)
-	o, first := e.paidAfterCancel(true)
-	if _, err := e.pay(e.obligations(o.ID)[0].ID, 630000); err != nil {
+	o := e.orderD2()
+	at := e.mustLink(o.ID).Attempt
+	e.mustRecord(o.ID, cash.MethodDeposit, 200000)
+	e.cancel(o.ID)
+	e.mustDeliver(e.orderEvent(o.ID, "order.cancelled"))
+	e.wantRefund(o.ID, cash.RefundOrderCancel, 200000)
+	v := e.mustIngest(at.AccountID, e.transfer("1", at.TransferCode, 630000))
+	if v.ReviewReason != cash.ReviewOrderCancelled {
+		t.Fatalf("tiền về lúc đơn hủy: %s/%s", v.State, v.ReviewReason)
+	}
+	if _, err := e.pay(e.obligations(o.ID)[0].ID, 200000); err != nil {
 		t.Fatal(err)
 	}
-	e.now = e.now.Add(time.Minute)
-	late := e.mustIngest(first.AccountID, e.transfer("2", first.TransferCode, 100000))
-	if late.ReviewReason != cash.ReviewOrderCancelled {
-		t.Fatalf("tiền về sau khi hoàn: %s/%s", late.State, late.ReviewReason)
-	}
-	e.now = e.now.Add(time.Minute)
 	e.reopen(o.ID)
-	if got := e.get(o.ID); got.PrepaidTotal != 100000 || got.CODAmount != 530000 {
-		t.Fatalf("đơn mở lại: đã trả %d, thu hộ %d; muốn 100000, 530000", got.PrepaidTotal, got.CODAmount)
+	if got := e.get(o.ID); got.PrepaidTotal != 630000 || e.refundedBeforeReopen(v.ID) {
+		t.Errorf("đã trả %d, cờ %v; muốn 630000, false", got.PrepaidTotal, e.refundedBeforeReopen(v.ID))
 	}
-	if !e.refundedBeforeReopen(first.ID) || e.refundedBeforeReopen(late.ID) {
-		t.Errorf("cờ hoàn trước khi mở lại: dòng đã hoàn %v, dòng về sau %v; muốn true, false",
-			e.refundedBeforeReopen(first.ID), e.refundedBeforeReopen(late.ID))
-	}
-	if _, err := e.resolve(late, cash.ResolutionAcknowledged, ""); err != nil {
+	if _, err := e.resolve(v, cash.ResolutionAcknowledged, ""); err != nil {
 		t.Fatal(err)
 	}
-	e.wantClosed(late.ID, cash.ResolutionAcknowledged)
+	e.wantClosed(v.ID, cash.ResolutionAcknowledged)
 }
 
 // Tiền về lúc đơn đã hủy, rồi nhân viên mở lại đơn ở màn đơn: dòng không khôi phục, không hoàn được nữa nhưng vẫn đóng được

@@ -81,23 +81,31 @@ func (s *Service) CloseUnderpaidShipped(ctx context.Context, tx pgx.Tx, tenantID
 
 // closeUnderpaid đóng mọi dòng chuyển thiếu còn ở Cần xử lý của đơn orderID với cách đóng resolution (ResolutionPaidLater: đơn
 // vừa đủ tiền; ResolutionToCOD: đơn vừa gửi hãng), không có người đóng, trong tx đang giữ khóa đơn (ADR-46
-// nhóm 7; khóa dòng giao dịch sau khóa đơn như mọi lệnh xử lý tay, xem mục khóa tư vấn của cash trong ADR-46). Mỗi dòng: báo
+// nhóm 7; khóa dòng giao dịch sau khóa đơn như mọi lệnh xử lý tay, xem mục khóa tư vấn của cash trong ADR-46). Dòng mà tiền
+// của nó đã hoàn hết cho khách trước khi đơn mở lại (refundedTxns) đóng với ResolutionRefunded: tiền đó không nằm trong đơn. Mỗi dòng: báo
 // màn hình và một dòng audit AuditBankTxnAutoClose. Không có dòng nào → không làm gì. Chạy lại được trong RetryTx.
 func (s *Service) closeUnderpaid(ctx context.Context, tx pgx.Tx, tenantID, orderID uuid.UUID, resolution string, now time.Time) error {
-	ids, err := store.New(tx).CloseUnderpaidOfOrder(ctx, store.CloseUnderpaidOfOrderParams{Resolution: resolution, Now: now, OrderID: orderID})
+	q := store.New(tx)
+	refunded, err := refundedTxns(ctx, q, orderID)
+	if err != nil {
+		return err
+	}
+	rows, err := q.CloseUnderpaidOfOrder(ctx, store.CloseUnderpaidOfOrderParams{
+		Refunded: refunded, Resolution: resolution, Now: now, OrderID: orderID,
+	})
 	if err != nil {
 		return fmt.Errorf("tự đóng dòng chuyển thiếu của đơn: %w", err)
 	}
-	for _, id := range ids {
-		if err := s.signalTxn(ctx, tx, tenantID, id); err != nil {
+	for _, r := range rows {
+		if err := s.signalTxn(ctx, tx, tenantID, r.ID); err != nil {
 			return err
 		}
 		if s.d.Audit == nil {
 			continue
 		}
 		if err := s.d.Audit(ctx, tx, AuditRecord{
-			TenantID: tenantID, EntityID: id, Action: AuditBankTxnAutoClose, EntityType: auditEntityBankTxn,
-			After: map[string]any{"state": TxnResolved, "resolution": resolution, "orderId": orderID.String()},
+			TenantID: tenantID, EntityID: r.ID, Action: AuditBankTxnAutoClose, EntityType: auditEntityBankTxn,
+			After: map[string]any{"state": TxnResolved, "resolution": r.Resolution, "orderId": orderID.String()},
 		}); err != nil {
 			return fmt.Errorf("ghi audit tự đóng dòng chuyển thiếu: %w", err)
 		}
