@@ -287,7 +287,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
             suCoGia(method, url, body) ??
             goiLaiGia(method, url, body) ??
             yeuCauGia(method, url, body) ??
-            donGia(method, url, body, viewerOf(accountFromCookie(req.headers.cookie))) ??
+            donGia(method, url, body, viewerOf(account), (p) => accountPerms(account, spec.permissions).includes(p)) ??
             fakeResponse(spec, method, pathname, profile),
         );
       });

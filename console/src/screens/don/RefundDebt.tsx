@@ -4,7 +4,13 @@ import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-quer
 import { useState } from "react";
 import { Ban, HandCoins } from "lucide-react";
 import { toast } from "sonner";
-import { listRefundObligations, payRefundObligation, waiveRefundObligation, type RefundObligation } from "../../api";
+import {
+  listRefundObligations,
+  payRefundObligation,
+  waiveRefundObligation,
+  type PayRefundObligationRequest,
+  type RefundObligation,
+} from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
@@ -21,6 +27,7 @@ import {
   PopupError,
   PopupFooter,
   Section,
+  isConflict,
   moneyInput,
   parseMoney,
   usePerms,
@@ -28,11 +35,12 @@ import {
 import { failToast } from "./orderActions";
 import { ORDER_TOPIC, reloadOrder } from "./orderData";
 import { PayMethodPick, type PayMethod } from "./refund";
+import { AccountLine } from "./RefundAccount";
+import { TEXT_DEBT_CHANGED, accountLabel, payBody } from "./refundAccountRules";
+import { DEBT_REFRESH, debtKey } from "./refundKeys";
 import { DEBT_REASON, payProblem, remaining } from "./refundRules";
 
-/** Máy ghi khoản hoàn sau lệnh hủy, sửa vài giây và không báo hiệu riêng, nên màn tự đọc lại. */
-export const DEBT_REFRESH = 15_000;
-export const debtKey = (...rest: readonly unknown[]) => queryKey(ORDER_TOPIC, "refunds", ...rest);
+export { DEBT_REFRESH, debtKey };
 
 function reload(qc: QueryClient, orderId: string) {
   void qc.invalidateQueries({ queryKey: debtKey() });
@@ -79,6 +87,7 @@ export function OrderDebts({ orderId }: { orderId: string }) {
               </span>
               <Money value={remaining(d)} className="font-semibold" />
             </div>
+            <AccountLine d={d} />
             <DebtButtons d={d} />
           </li>
         ))}
@@ -147,9 +156,12 @@ function PayDebt({ d, onClose }: { d: RefundObligation; onClose: () => void }) {
   const qc = useQueryClient();
   const [method, setMethod] = useState<PayMethod>("Chuyển khoản");
   const [text, setText] = useState(moneyInput(remaining(d)));
+  // Tài khoản lúc mở hộp là tài khoản người ghi đã chuyển tiền vào: danh sách tự đọc lại không được lặng lẽ đổi nó; khách
+  // vừa đổi tài khoản thì máy chủ từ chối (409) và người ghi mở lại hộp để thấy tài khoản mới.
+  const [account] = useState(d.bankAccount);
   const amount = parseMoney(text) ?? 0;
   const problem = payProblem(d, amount);
-  const write = useWriteAction((key, body: { amount: number; reference: PayMethod }) =>
+  const write = useWriteAction((key, body: PayRefundObligationRequest) =>
     unwrap(
       payRefundObligation({
         path: { id: d.id },
@@ -191,6 +203,12 @@ function PayDebt({ d, onClose }: { d: RefundObligation; onClose: () => void }) {
           )}
         </Field>
         <PayMethodPick value={method} disabled={write.pending} onChange={setMethod} />
+        {method === "Chuyển khoản" && account !== undefined && (
+          <p className="text-xs text-foreground-mid">
+            Phiếu chi ghi kèm tài khoản đã chuyển: <span className="tabular-nums">{accountLabel(account)}</span>,{" "}
+            {account.accountHolder}.
+          </p>
+        )}
         {write.message !== null && <PopupError>{write.message}</PopupError>}
       </PopupBody>
       <PopupFooter
@@ -200,10 +218,11 @@ function PayDebt({ d, onClose }: { d: RefundObligation; onClose: () => void }) {
         disabled={problem !== undefined}
         onCancel={onClose}
         onConfirm={() =>
-          void write.run({ amount, reference: method }).then((r) => {
+          void write.run(payBody({ ...d, bankAccount: account }, amount, method)).then((r) => {
             reload(qc, d.orderId);
             if (!r.ok) {
-              failToast("Chưa ghi được khoản hoàn", r.error);
+              if (isConflict(r.error)) toast.error(TEXT_DEBT_CHANGED);
+              else failToast("Chưa ghi được khoản hoàn", r.error);
               return;
             }
             toast.success(`Đã ghi trả tiền cho khách, đơn ${d.orderCode ?? ""}`);

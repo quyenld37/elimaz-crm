@@ -15,27 +15,36 @@ import (
 
 const insertPayment = `-- name: InsertPayment :one
 INSERT INTO cash.payments (tenant_id, order_id, method, amount, reference, received_at, refund_obligation_id, actor_type,
-                           actor_id, is_correction)
+                           actor_id, is_correction, refund_account_id, refund_bank_bin, refund_bank_name,
+                           refund_account_holder, refund_account_last4)
 VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4,
         $5::timestamptz, $6::uuid, $7,
-        $8::uuid, $9)
-RETURNING id, tenant_id, order_id, method, amount, reference, received_at, refund_obligation_id, actor_id, created_at, is_correction, actor_type
+        $8::uuid, $9, $10::uuid,
+        $11::text, $12::text,
+        $13::text, $14::text)
+RETURNING id, tenant_id, order_id, method, amount, reference, received_at, refund_obligation_id, actor_id, created_at, is_correction, actor_type, refund_account_id, refund_bank_bin, refund_bank_name, refund_account_holder, refund_account_last4
 `
 
 type InsertPaymentParams struct {
-	OrderID            uuid.UUID
-	Method             string
-	Amount             int64
-	Reference          string
-	ReceivedAt         time.Time
-	RefundObligationID pgtype.UUID
-	ActorType          string
-	ActorID            pgtype.UUID
-	IsCorrection       bool
+	OrderID             uuid.UUID
+	Method              string
+	Amount              int64
+	Reference           string
+	ReceivedAt          time.Time
+	RefundObligationID  pgtype.UUID
+	ActorType           string
+	ActorID             pgtype.UUID
+	IsCorrection        bool
+	RefundAccountID     pgtype.UUID
+	RefundBankBin       pgtype.Text
+	RefundBankName      pgtype.Text
+	RefundAccountHolder pgtype.Text
+	RefundAccountLast4  pgtype.Text
 }
 
 // Chèn một phiếu (thu: amount > 0; chi hoàn: method refund, amount < 0, refund_obligation_id có; giảm cọc hay chuyển khoản
 // đã ghi: is_correction, amount < 0). Người ghi: staff có actor_id, system thì actor_id NULL. Chỉ ghi thêm.
+// Phiếu chi hoàn bằng chuyển khoản mang ảnh chụp tài khoản đã chuyển (năm cột refund_*; không có thì cả năm NULL).
 func (q *Queries) InsertPayment(ctx context.Context, arg InsertPaymentParams) (CashPayment, error) {
 	row := q.db.QueryRow(ctx, insertPayment,
 		arg.OrderID,
@@ -47,6 +56,11 @@ func (q *Queries) InsertPayment(ctx context.Context, arg InsertPaymentParams) (C
 		arg.ActorType,
 		arg.ActorID,
 		arg.IsCorrection,
+		arg.RefundAccountID,
+		arg.RefundBankBin,
+		arg.RefundBankName,
+		arg.RefundAccountHolder,
+		arg.RefundAccountLast4,
 	)
 	var i CashPayment
 	err := row.Scan(
@@ -62,12 +76,17 @@ func (q *Queries) InsertPayment(ctx context.Context, arg InsertPaymentParams) (C
 		&i.CreatedAt,
 		&i.IsCorrection,
 		&i.ActorType,
+		&i.RefundAccountID,
+		&i.RefundBankBin,
+		&i.RefundBankName,
+		&i.RefundAccountHolder,
+		&i.RefundAccountLast4,
 	)
 	return i, err
 }
 
 const listOrderPayments = `-- name: ListOrderPayments :many
-SELECT id, tenant_id, order_id, method, amount, reference, received_at, refund_obligation_id, actor_id, created_at, is_correction, actor_type
+SELECT id, tenant_id, order_id, method, amount, reference, received_at, refund_obligation_id, actor_id, created_at, is_correction, actor_type, refund_account_id, refund_bank_bin, refund_bank_name, refund_account_holder, refund_account_last4
 FROM cash.payments
 WHERE order_id = $1
   AND ($2::uuid IS NULL OR id < $2::uuid)
@@ -104,6 +123,11 @@ func (q *Queries) ListOrderPayments(ctx context.Context, arg ListOrderPaymentsPa
 			&i.CreatedAt,
 			&i.IsCorrection,
 			&i.ActorType,
+			&i.RefundAccountID,
+			&i.RefundBankBin,
+			&i.RefundBankName,
+			&i.RefundAccountHolder,
+			&i.RefundAccountLast4,
 		); err != nil {
 			return nil, err
 		}

@@ -6,23 +6,30 @@ import { countRefundObligations, listRefundObligations, type RefundObligation } 
 import { unwrap } from "../../app/errors";
 import { useNow } from "../../app/useNow";
 import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
 import {
   Money,
+  PERM,
   PageHeader,
+  PickAll,
   ListPager,
   StatusBadge,
   formatCount,
   listTime,
-  useCursors,
+  usePerms,
+  usePickedCursors,
   vnMidnight,
   type Hue,
 } from "../../shared/khung";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { ListBody } from "./ListBody";
-import { DEBT_REFRESH, DebtButtons, debtKey } from "./RefundDebt";
+import { AccountLine } from "./RefundAccount";
+import { BulkPayBar } from "./RefundBulk";
+import { DebtButtons } from "./RefundDebt";
+import { DEBT_REFRESH, debtKey } from "./refundKeys";
 import { DEBT_REASON, DEBT_STATUS, remaining, waiveText, type DebtStatus } from "./refundRules";
 
 const STATUSES: readonly DebtStatus[] = ["open", "paid", "waived"];
@@ -34,8 +41,9 @@ export function RefundList() {
   const today = vnMidnight(useNow(), 0);
   const status = STATUSES.find((s) => s === sp.get("tt")) ?? "open";
   const [size, setSize] = useState<string>("50");
-  const pages = useCursors({ status, size });
-  const query = { status, limit: Number(size), ...pages.page };
+  const { can } = usePerms();
+  const pages = usePickedCursors({ status, size });
+  const query = { status, limit: Number(size), ...(pages.cursor === undefined ? {} : { cursor: pages.cursor }) };
   const list = useQuery({
     queryKey: debtKey("list", query),
     placeholderData: keepPreviousData,
@@ -48,6 +56,18 @@ export function RefundList() {
     queryFn: () => unwrap(countRefundObligations()),
   });
   const rows = list.data?.items ?? [];
+  // Chọn nhiều để ghi đã trả: chỉ người có quyền ghi hoàn tiền, chỉ khoản đang mở của trang đang xem.
+  const pickable = can(PERM.refundRecord) && status === "open" && !list.isPlaceholderData;
+  const chosen = pickable ? rows.filter((d) => d.status === "open" && pages.picked.has(d.id)) : [];
+  const pick: Pick | undefined = pickable
+    ? {
+        picked: pages.picked,
+        toggle: pages.toggle,
+        all: (on) => {
+          pages.pick(new Set(on ? rows.map((d) => d.id) : []));
+        },
+      }
+    : undefined;
   return (
     <div className="flex flex-col gap-3 p-4 md:h-0 md:grow md:gap-4 md:px-6 md:pt-5 md:pb-4">
       <PageHeader
@@ -90,16 +110,36 @@ export function RefundList() {
           {phone ? (
             <ul className="divide-y">
               {rows.map((d) => (
-                <PhoneRow key={d.id} d={d} today={today} />
+                <PhoneRow key={d.id} d={d} today={today} pick={pick} />
               ))}
             </ul>
           ) : (
-            <DesktopTable rows={rows} today={today} />
+            <DesktopTable rows={rows} today={today} pick={pick} />
           )}
         </ListBody>
         <ListPager list={list} pages={pages} size={size} onSize={setSize} />
       </Card>
+      {chosen.length > 0 && <BulkPayBar chosen={chosen} onPicked={pages.pick} />}
     </div>
+  );
+}
+
+/** Ô tích của danh sách; undefined: người xem không được ghi hoàn tiền, không có cột tích. */
+interface Pick {
+  picked: ReadonlySet<string>;
+  toggle: (id: string, on: boolean) => void;
+  all: (on: boolean) => void;
+}
+
+function Tick({ d, pick }: { d: RefundObligation; pick: Pick }) {
+  return (
+    <Checkbox
+      aria-label={`Chọn khoản của đơn ${d.orderCode ?? ""}`}
+      checked={pick.picked.has(d.id)}
+      onCheckedChange={(v) => {
+        pick.toggle(d.id, v === true);
+      }}
+    />
   );
 }
 
@@ -127,16 +167,34 @@ function Why({ d }: { d: RefundObligation }) {
   );
 }
 
-function DesktopTable({ rows, today }: { rows: readonly RefundObligation[]; today: number }) {
+function DesktopTable({
+  rows,
+  today,
+  pick,
+}: {
+  rows: readonly RefundObligation[];
+  today: number;
+  pick: Pick | undefined;
+}) {
   const head = "text-small font-semibold text-foreground-mid";
   const cell = "py-2.5 whitespace-normal";
   return (
-    <Table className="min-w-200 table-fixed">
+    <Table className="min-w-260 table-fixed">
       <TableHeader className="sticky top-0 z-10 bg-muted">
         <TableRow className="hover:bg-transparent">
+          {pick !== undefined && (
+            <TableHead className="w-11 pl-4">
+              <PickAll
+                picked={rows.filter((d) => pick.picked.has(d.id)).length}
+                total={rows.length}
+                onPickAll={pick.all}
+              />
+            </TableHead>
+          )}
           <TableHead className={cn(head, "w-32 pl-4")}>ID đơn</TableHead>
           <TableHead className={cn(head, "w-32")}>Ngày ghi</TableHead>
           <TableHead className={head}>Lý do</TableHead>
+          <TableHead className={cn(head, "w-64")}>Tài khoản nhận hoàn</TableHead>
           <TableHead className={cn(head, "w-32 text-right")}>Đã hoàn</TableHead>
           <TableHead className={cn(head, "w-36 text-right")}>Số tiền</TableHead>
           <TableHead className={cn(head, "w-72 pl-6")}>Trạng thái</TableHead>
@@ -144,7 +202,12 @@ function DesktopTable({ rows, today }: { rows: readonly RefundObligation[]; toda
       </TableHeader>
       <TableBody>
         {rows.map((d) => (
-          <TableRow key={d.id}>
+          <TableRow key={d.id} className={cn(pick?.picked.has(d.id) === true && "bg-primary-soft")}>
+            {pick !== undefined && (
+              <TableCell className={cn(cell, "pl-4")}>
+                <Tick d={d} pick={pick} />
+              </TableCell>
+            )}
             <TableCell className={cn(cell, "pl-4")}>
               <OrderLink d={d} />
             </TableCell>
@@ -153,6 +216,9 @@ function DesktopTable({ rows, today }: { rows: readonly RefundObligation[]; toda
             </TableCell>
             <TableCell className={cell}>
               <Why d={d} />
+            </TableCell>
+            <TableCell className={cell}>
+              <AccountLine d={d} />
             </TableCell>
             <TableCell className={cn(cell, "text-right")}>
               {d.paidAmount > 0 && <Money value={d.paidAmount} />}
@@ -174,11 +240,12 @@ function DesktopTable({ rows, today }: { rows: readonly RefundObligation[]; toda
   );
 }
 
-function PhoneRow({ d, today }: { d: RefundObligation; today: number }) {
+function PhoneRow({ d, today, pick }: { d: RefundObligation; today: number; pick: Pick | undefined }) {
   return (
-    <li className="flex flex-col gap-2.5 p-3">
+    <li className={cn("flex flex-col gap-2.5 p-3", pick?.picked.has(d.id) === true && "bg-primary-soft")}>
       <div className="flex items-center justify-between gap-2">
-        <span>
+        <span className="flex items-center gap-2.5">
+          {pick !== undefined && <Tick d={d} pick={pick} />}
           <OrderLink d={d} />
           <span className="text-xs text-muted-foreground"> · {listTime(d.createdAt, today)}</span>
         </span>
@@ -188,6 +255,7 @@ function PhoneRow({ d, today }: { d: RefundObligation; today: number }) {
         <Why d={d} />
         <Money value={shown(d)} className="shrink-0 font-semibold" />
       </div>
+      <AccountLine d={d} />
       <DebtButtons d={d} />
     </li>
   );

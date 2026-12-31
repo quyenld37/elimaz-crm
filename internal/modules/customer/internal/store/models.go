@@ -11,6 +11,21 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type CustomerCustomerBankAccount struct {
+	ID               uuid.UUID
+	TenantID         uuid.UUID
+	CustomerID       uuid.UUID
+	BankBin          string
+	BankName         string
+	BankAccountEnc   []byte
+	BankAccountKid   string
+	BankAccountLast4 string
+	AccountHolder    string
+	SavedAt          time.Time
+	SavedBy          pgtype.UUID
+	ReplacedAt       pgtype.Timestamptz
+}
+
 type CustomerCustomerImport struct {
 	ID          uuid.UUID
 	TenantID    uuid.UUID

@@ -21,8 +21,8 @@ const (
 const DefaultDepth = 8
 
 // sensitiveKey là mẫu khóa phải che ở mọi cấp (Global Constraints của kế hoạch M0; full_name, recipient, birthday,
-// email, note thêm ở kế hoạch M2 Task M2-03, Q21).
-var sensitiveKey = regexp.MustCompile(`(?i)phone|address|token|secret|password|authorization|cookie|body|text|id_number|bank_account|full_name|recipient|birthday|email|note`)
+// email, note thêm ở kế hoạch M2 Task M2-03, Q21; account_holder, account_number: tài khoản nhận tiền hoàn của khách).
+var sensitiveKey = regexp.MustCompile(`(?i)phone|address|token|secret|password|authorization|cookie|body|text|id_number|bank_account|account_holder|account_number|full_name|recipient|birthday|email|note`)
 
 // SensitiveKey báo khóa key có phải bị che giá trị không. Khóa được so cả nguyên dạng lẫn dạng snake_case, để tên
 // trường Go như BankAccount, IDNumber cũng khớp bank_account, id_number.
