@@ -64,9 +64,9 @@ describe("attemptMark", () => {
   });
   it("khách trả làm hai lần, trả thừa: ghi tổng tiền chuyển khoản đơn thật sự nhận, không phải số của lượt", () => {
     const paid = attempt({ status: "paid", amount: 330_000 });
-    expect(
-      attemptMark({ label: "new", prepaid: { bankTransfer: 400_000 } }, paid, FETCHED, FETCHED).note,
-    ).toBe("Đã chuyển khoản 400.000đ");
+    expect(attemptMark({ label: "new", prepaid: { bankTransfer: 400_000 } }, paid, FETCHED, FETCHED).note).toBe(
+      "Đã chuyển khoản 400.000đ",
+    );
     expect(attemptMark({ label: "new", prepaid: { bankTransfer: 0 } }, paid, FETCHED, FETCHED).note).toBe(
       "Đã chuyển khoản 330.000đ",
     );

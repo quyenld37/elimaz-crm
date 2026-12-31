@@ -115,14 +115,7 @@ export const LOCKED: Readonly<Partial<Record<MenuKey, readonly LockedGroup[]>>> 
   ],
   orders: [
     {
-      items: [
-        "Đơn trùng",
-        "Đóng gói",
-        "Biên bản bàn giao",
-        "Chờ gửi vận chuyển",
-        "Chờ duyệt gửi",
-        "Khiếu nại",
-      ],
+      items: ["Đơn trùng", "Đóng gói", "Biên bản bàn giao", "Chờ gửi vận chuyển", "Chờ duyệt gửi", "Khiếu nại"],
     },
   ],
   promo: [

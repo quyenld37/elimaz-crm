@@ -6,7 +6,15 @@ import { usePerms } from "../../shared/khung";
 import { AttachDialog } from "./AttachDialog";
 import { CancelRefundDialog } from "./CancelRefundDialog";
 import type { BankTxn } from "./txnApi";
-import { AckDialog, DuplicateDialog, NoteDialog, RefundDialog, RestToCodDialog, SeparateDialog, WaitDialog } from "./ResolveDialog";
+import {
+  AckDialog,
+  DuplicateDialog,
+  NoteDialog,
+  RefundDialog,
+  RestToCodDialog,
+  SeparateDialog,
+  WaitDialog,
+} from "./ResolveDialog";
 import { RestoreDialog } from "./RestoreDialog";
 import { actionsFor, type ReviewAct } from "./reviewRules";
 import type { JobProps } from "./TxnPopup";
