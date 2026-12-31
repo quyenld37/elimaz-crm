@@ -212,7 +212,7 @@ func (s *Service) alertHealth(ctx context.Context, tenantID uuid.UUID, r store.P
 	switch {
 	case r.LostSince.Valid && r.Status != ProviderAccountActive:
 		return true, nil // tài khoản tạm dừng không được tự kiểm, băng cũng không tính nó: không báo mất
-	case r.LostSince.Valid && !(r.LostAlertedSince.Valid && r.LostAlertedSince.Time.Equal(r.LostSince.Time)):
+	case r.LostSince.Valid && (!r.LostAlertedSince.Valid || !r.LostAlertedSince.Time.Equal(r.LostSince.Time)):
 		key, severity = "payment-provider-lost:", observability.SeverityUrgent
 		text = fmt.Sprintf("Mất kết nối với nhà cung cấp thanh toán %s từ %s: %s", r.Provider,
 			r.LostSince.Time.In(vnZone).Format("15:04 02/01"), lostCauseText(r.LastCheckResult.String))
@@ -267,8 +267,9 @@ func (s *Service) notify(ctx context.Context, key, severity, text string) {
 
 // catchUp tải bù giao dịch từ mốc since trừ pollLead tới giờ qua PullBank, từng đoạn pullChunk; xong đoạn nào thì trong một
 // transaction dời mốc của tài khoản id tới cuối đoạn đó (xong hết thì bỏ mốc) và ghi một dòng audit AuditBankAutoPull, nên lần
-// sau chỉ tải phần còn lại. Đoạn lỗi mà đã ghi được vài giao dịch: vẫn ghi audit, mốc giữ nguyên. Khoảng dài hơn MaxPullDays bị cắt còn MaxPullDays gần nhất (như nút Tải giao dịch). done false: một
-// đoạn lỗi hay lệnh hết giờ, mốc còn đó cho kỳ sau. Lỗi trả về là lỗi ghi database.
+// sau chỉ tải phần còn lại. Đoạn lỗi mà đã ghi được vài giao dịch: vẫn ghi audit, mốc giữ nguyên. Khoảng dài hơn
+// MaxPullDays bị cắt còn MaxPullDays gần nhất (như nút Tải giao dịch). done false: một đoạn lỗi hay lệnh hết giờ, mốc còn đó
+// cho kỳ sau. Lỗi trả về là lỗi ghi database.
 func (s *Service) catchUp(ctx context.Context, tenantID, id uuid.UUID, since time.Time) (added int, done bool, err error) {
 	now := s.d.Now().UTC()
 	from := since.UTC().Add(-pollLead)

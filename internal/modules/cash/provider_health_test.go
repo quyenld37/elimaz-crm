@@ -19,6 +19,16 @@ import (
 	"elimaz.com.vn/crm/internal/platform/tenancy"
 )
 
+// command là lệnh mang tên name của module.
+func (e *attemptEnv) command(name string) commands.Handler {
+	e.t.Helper()
+	i := slices.IndexFunc(e.mod.CommandHandlers(), func(h commands.Handler) bool { return h.Kind().Name == name })
+	if i < 0 {
+		e.t.Fatalf("module chưa có lệnh %s", name)
+	}
+	return e.mod.CommandHandlers()[i]
+}
+
 // healthRun chạy một kỳ tự kiểm kết nối của shop.
 func (e *attemptEnv) healthRun() cash.HealthRun {
 	e.t.Helper()
@@ -289,8 +299,7 @@ func TestHealth_ManualCheckBothWays(t *testing.T) {
 	t.Parallel()
 	e := newAttemptEnv(t)
 	id := e.latestAccount()
-	i := slices.IndexFunc(e.mod.CommandHandlers(), func(h commands.Handler) bool { return h.Kind().Name == cash.CheckProviderKind })
-	cmd := e.mod.CommandHandlers()[i]
+	cmd := e.command(cash.CheckProviderKind)
 	e.bank.set(cash.ErrProviderUnavailable)
 	t0 := e.now
 	if got := e.checkOnce(cmd, id, false); got != "sepay_unavailable" || e.conn().Connected || !e.conn().Since.Equal(t0) ||
@@ -339,14 +348,7 @@ func TestHealth_TenantIsolation(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	asB(func(ctx context.Context, tx pgx.Tx) error {
-		acc, err := e.svc.CreateProviderAccount(ctx, tx, b, payInput())
-		if err != nil {
-			return err //nolint:wrapcheck // test
-		}
-		_, err = e.svc.PutProviderKeys(ctx, tx, acc.ID, acc.Version, cash.ProviderKeys{API: payAPIKey, Webhook: payWebhookKey})
-		return err //nolint:wrapcheck // test
-	})
+	asB(func(ctx context.Context, tx pgx.Tx) error { return e.addAccount(ctx, tx, b) })
 	e.bank.set(cash.ErrProviderRejected)
 	e.nextRun()
 	var connB cash.ConnectionStatus
@@ -384,15 +386,14 @@ func TestHealth_TenantIsolation(t *testing.T) {
 func TestHealth_ScheduleAndCommand(t *testing.T) {
 	t.Parallel()
 	e := newAttemptEnv(t)
-	i := slices.IndexFunc(e.mod.CommandHandlers(), func(h commands.Handler) bool { return h.Kind().Name == cash.CheckProvidersSchedule })
 	found := false
 	for _, s := range e.mod.Schedules() {
 		found = found || s.Name == cash.CheckProvidersSchedule && s.PerTenant && s.Every == 2*time.Minute
 	}
-	if i < 0 || !found {
-		t.Fatal("module chưa có lịch, lệnh tự kiểm kết nối")
+	if !found {
+		t.Fatal("module chưa có lịch tự kiểm kết nối")
 	}
-	cmd := e.mod.CommandHandlers()[i]
+	cmd := e.command(cash.CheckProvidersSchedule)
 	e.bank.set(cash.ErrProviderUnavailable)
 	var out cash.HealthRun
 	res, err := cmd.Execute(t.Context(), queue.Job{ID: uuid.New(), TenantID: &e.tenant, Payload: []byte(`{}`)})

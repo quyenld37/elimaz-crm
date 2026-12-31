@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -576,11 +575,7 @@ func TestCheckAccount_BadKey(t *testing.T) {
 	t.Parallel()
 	e := newAttemptEnv(t)
 	id := e.latestAccount()
-	i := slices.IndexFunc(e.mod.CommandHandlers(), func(h commands.Handler) bool { return h.Kind().Name == cash.CheckProviderKind })
-	if i < 0 {
-		t.Fatal("module chưa có lệnh kiểm kết nối")
-	}
-	cmd := e.mod.CommandHandlers()[i]
+	cmd := e.command(cash.CheckProviderKind)
 	for _, c := range []struct {
 		err  error
 		seen bool
