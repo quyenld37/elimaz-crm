@@ -454,6 +454,17 @@ func (UnimplementedHandler) CheckOrderDuplicates(ctx context.Context, params Che
 	return r, ht.ErrNotImplemented
 }
 
+// CheckPancakePage implements checkPancakePage operation.
+//
+// Trả nền tảng và tên trang (không có khi Pancake không cho biết tên). Mã sai hay
+// không đọc được trang → 422 page_not_accessible; Pancake lỗi tạm → 503 retry_later.
+// Mã truy cập chỉ sống trong yêu cầu này.
+//
+// POST /api/v1/channels/pancake/check
+func (UnimplementedHandler) CheckPancakePage(ctx context.Context, req *CheckPancakePageRequest) (r CheckPancakePageRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CheckPaymentAccount implements checkPaymentAccount operation.
 //
 // Kết quả ghi vào lastCheckAt, lastCheckResult của tài khoản: ok; sepay_credentials (nhà
@@ -637,6 +648,18 @@ func (UnimplementedHandler) ConfirmOrder(ctx context.Context, req *VersionReques
 //
 // POST /api/v1/channels/facebook/pages
 func (UnimplementedHandler) ConnectFacebookPage(ctx context.Context, req *ConnectFacebookPageRequest, params ConnectFacebookPageParams) (r ConnectFacebookPageRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ConnectPancakePage implements connectPancakePage operation.
+//
+// Kiểm lại mã truy cập rồi mới lưu (mã hóa). Trang đang nối thì giữ chế độ
+// gửi. Mã sai → 422 page_not_accessible; trang đã nối với shop khác → 409
+// page_connected_elsewhere; Pancake lỗi tạm → 503 retry_later (chưa lưu gì). Mã truy cập
+// không bao giờ có trong câu trả lời.
+//
+// POST /api/v1/channels/pancake/pages
+func (UnimplementedHandler) ConnectPancakePage(ctx context.Context, req *ConnectPancakePageRequest, params ConnectPancakePageParams) (r ConnectPancakePageRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

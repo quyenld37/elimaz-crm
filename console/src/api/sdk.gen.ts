@@ -142,6 +142,9 @@ import type {
   CheckOrderDuplicatesData,
   CheckOrderDuplicatesErrors,
   CheckOrderDuplicatesResponses,
+  CheckPancakePageData,
+  CheckPancakePageErrors,
+  CheckPancakePageResponses,
   CheckPaymentAccountData,
   CheckPaymentAccountErrors,
   CheckPaymentAccountResponses,
@@ -196,6 +199,9 @@ import type {
   ConnectFacebookPageData,
   ConnectFacebookPageErrors,
   ConnectFacebookPageResponses,
+  ConnectPancakePageData,
+  ConnectPancakePageErrors,
+  ConnectPancakePageResponses,
   ConnectZaloOaData,
   ConnectZaloOaErrors,
   ConnectZaloOaResponses,
@@ -8452,6 +8458,45 @@ export const connectZaloOa = <ThrowOnError extends boolean = false>(
 ): RequestResult<ConnectZaloOaResponses, ConnectZaloOaErrors, ThrowOnError> =>
   (options.client ?? client).post<ConnectZaloOaResponses, ConnectZaloOaErrors, ThrowOnError>({
     url: "/api/v1/channels/zalo/oauth/connect",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Kiểm mã truy cập của một trang Pancake trước khi nối: đọc thử hội thoại, không lưu gì
+ *
+ * Trả nền tảng và tên trang (không có khi Pancake không cho biết tên). Mã sai hay không đọc được trang → 422
+ * page_not_accessible; Pancake lỗi tạm → 503 retry_later. Mã truy cập chỉ sống trong yêu cầu này.
+ *
+ */
+export const checkPancakePage = <ThrowOnError extends boolean = false>(
+  options: Options<CheckPancakePageData, ThrowOnError>,
+): RequestResult<CheckPancakePageResponses, CheckPancakePageErrors, ThrowOnError> =>
+  (options.client ?? client).post<CheckPancakePageResponses, CheckPancakePageErrors, ThrowOnError>({
+    url: "/api/v1/channels/pancake/check",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Nối một trang Pancake (hay thay mã của trang đã nối); trang mới luôn ở chế độ chỉ xem, kéo tin 7 ngày gần nhất
+ *
+ * Kiểm lại mã truy cập rồi mới lưu (mã hóa). Trang đang nối thì giữ chế độ gửi. Mã sai → 422 page_not_accessible;
+ * trang đã nối với shop khác → 409 page_connected_elsewhere; Pancake lỗi tạm → 503 retry_later (chưa lưu gì). Mã truy
+ * cập không bao giờ có trong câu trả lời.
+ *
+ */
+export const connectPancakePage = <ThrowOnError extends boolean = false>(
+  options: Options<ConnectPancakePageData, ThrowOnError>,
+): RequestResult<ConnectPancakePageResponses, ConnectPancakePageErrors, ThrowOnError> =>
+  (options.client ?? client).post<ConnectPancakePageResponses, ConnectPancakePageErrors, ThrowOnError>({
+    url: "/api/v1/channels/pancake/pages",
     ...options,
     headers: {
       "Content-Type": "application/json",

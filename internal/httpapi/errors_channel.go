@@ -39,5 +39,6 @@ func channelError(err error) (status int, code string, ok bool) {
 		{channel.ErrNoConnector, http.StatusServiceUnavailable, codeRetryLater},
 		{channel.ErrNoKeyring, http.StatusServiceUnavailable, codeRetryLater},
 		{errConnectSource, http.StatusUnprocessableEntity, codeInvalidInput},
+		{errPancakeName, http.StatusUnprocessableEntity, codeInvalidInput},
 	})
 }

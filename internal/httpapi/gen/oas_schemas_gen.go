@@ -14987,6 +14987,7 @@ func (s *ChannelAccount) SetPictureUrl(val OptURI) {
 }
 
 func (*ChannelAccount) connectFacebookPageRes()   {}
+func (*ChannelAccount) connectPancakePageRes()    {}
 func (*ChannelAccount) connectZaloOARes()         {}
 func (*ChannelAccount) disconnectChannelRes()     {}
 func (*ChannelAccount) pageBackToReadOnlyRes()    {}
@@ -16029,6 +16030,34 @@ func (s *ChatPrivateReplyRef) SetState(val string) {
 // SetMessageId sets the value of MessageId.
 func (s *ChatPrivateReplyRef) SetMessageId(val OptUUID) {
 	s.MessageId = val
+}
+
+// Ref: #/components/schemas/CheckPancakePageRequest
+type CheckPancakePageRequest struct {
+	// Mã trang trên Pancake (số thuần là Facebook, zl_ là Zalo OA).
+	PageId string `json:"pageId"`
+	// Mã truy cập của trang (page_access_token).
+	Token string `json:"token"`
+}
+
+// GetPageId returns the value of PageId.
+func (s *CheckPancakePageRequest) GetPageId() string {
+	return s.PageId
+}
+
+// GetToken returns the value of Token.
+func (s *CheckPancakePageRequest) GetToken() string {
+	return s.Token
+}
+
+// SetPageId sets the value of PageId.
+func (s *CheckPancakePageRequest) SetPageId(val string) {
+	s.PageId = val
+}
+
+// SetToken sets the value of Token.
+func (s *CheckPancakePageRequest) SetToken(val string) {
+	s.Token = val
 }
 
 // Ref: #/components/schemas/ClaimLiveCommentItem
@@ -19330,6 +19359,44 @@ func (s *ConnectFacebookPageRequest) SetSessionId(val OptUUID) {
 // SetSystemUserToken sets the value of SystemUserToken.
 func (s *ConnectFacebookPageRequest) SetSystemUserToken(val OptString) {
 	s.SystemUserToken = val
+}
+
+// Ref: #/components/schemas/ConnectPancakePageRequest
+type ConnectPancakePageRequest struct {
+	PageId string `json:"pageId"`
+	Token  string `json:"token"`
+	// Tên trang hiện trong CRM.
+	Name string `json:"name"`
+}
+
+// GetPageId returns the value of PageId.
+func (s *ConnectPancakePageRequest) GetPageId() string {
+	return s.PageId
+}
+
+// GetToken returns the value of Token.
+func (s *ConnectPancakePageRequest) GetToken() string {
+	return s.Token
+}
+
+// GetName returns the value of Name.
+func (s *ConnectPancakePageRequest) GetName() string {
+	return s.Name
+}
+
+// SetPageId sets the value of PageId.
+func (s *ConnectPancakePageRequest) SetPageId(val string) {
+	s.PageId = val
+}
+
+// SetToken sets the value of Token.
+func (s *ConnectPancakePageRequest) SetToken(val string) {
+	s.Token = val
+}
+
+// SetName sets the value of Name.
+func (s *ConnectPancakePageRequest) SetName(val string) {
+	s.Name = val
 }
 
 // Ref: #/components/schemas/ConnectZaloOARequest
@@ -29683,6 +29750,7 @@ func (*ErrorStatusCode) checkCouponRes()                    {}
 func (*ErrorStatusCode) checkInvoiceEntityRes()             {}
 func (*ErrorStatusCode) checkOpeningStocktakeRes()          {}
 func (*ErrorStatusCode) checkOrderDuplicatesRes()           {}
+func (*ErrorStatusCode) checkPancakePageRes()               {}
 func (*ErrorStatusCode) checkPaymentAccountRes()            {}
 func (*ErrorStatusCode) checkStaffEmailRes()                {}
 func (*ErrorStatusCode) checkStaffUsernameRes()             {}
@@ -29701,6 +29769,7 @@ func (*ErrorStatusCode) confirmAffiliateTaxPolicyRes()      {}
 func (*ErrorStatusCode) confirmCodStatementRes()            {}
 func (*ErrorStatusCode) confirmOrderRes()                   {}
 func (*ErrorStatusCode) connectFacebookPageRes()            {}
+func (*ErrorStatusCode) connectPancakePageRes()             {}
 func (*ErrorStatusCode) connectZaloOARes()                  {}
 func (*ErrorStatusCode) convertRemainderToCODRes()          {}
 func (*ErrorStatusCode) countAuditLogsRes()                 {}
@@ -62844,6 +62913,34 @@ func (s *PageSettings) SetVersion(val int32) {
 
 func (*PageSettings) getPageSettingsRes()    {}
 func (*PageSettings) updatePageSettingsRes() {}
+
+// Ref: #/components/schemas/PancakePageCheck
+type PancakePageCheck struct {
+	Platform ChannelPlatform `json:"platform"`
+	Name     OptString       `json:"name"`
+}
+
+// GetPlatform returns the value of Platform.
+func (s *PancakePageCheck) GetPlatform() ChannelPlatform {
+	return s.Platform
+}
+
+// GetName returns the value of Name.
+func (s *PancakePageCheck) GetName() OptString {
+	return s.Name
+}
+
+// SetPlatform sets the value of Platform.
+func (s *PancakePageCheck) SetPlatform(val ChannelPlatform) {
+	s.Platform = val
+}
+
+// SetName sets the value of Name.
+func (s *PancakePageCheck) SetName(val OptString) {
+	s.Name = val
+}
+
+func (*PancakePageCheck) checkPancakePageRes() {}
 
 // Ref: #/components/schemas/PayRefundObligationRequest
 type PayRefundObligationRequest struct {

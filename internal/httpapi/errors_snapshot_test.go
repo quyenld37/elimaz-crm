@@ -232,6 +232,7 @@ func domainErrorSnapshot() []snapshotCase {
 		{"channel.ErrNoConnector", channel.ErrNoConnector, http.StatusServiceUnavailable, "retry_later"},
 		{"channel.ErrNoKeyring", channel.ErrNoKeyring, http.StatusServiceUnavailable, "retry_later"},
 		{"errConnectSource", errConnectSource, http.StatusUnprocessableEntity, "invalid_input"},
+		{"errPancakeName", errPancakeName, http.StatusUnprocessableEntity, "invalid_input"},
 		{"conversation.ErrNotFound", conversation.ErrNotFound, http.StatusNotFound, "not_found"},
 		{"conversation.ErrReminderInvalid", conversation.ErrReminderInvalid, http.StatusBadRequest, "invalid_input"},
 		{"conversation.ErrCallInvalid", conversation.ErrCallInvalid, http.StatusBadRequest, "invalid_input"},

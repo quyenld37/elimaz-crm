@@ -188,4 +188,6 @@ type Health struct {
 	// PictureURL là URL ảnh đại diện mới của Page khi cần thay URL đang lưu (hết hạn, sắp hết hạn, tải lỗi, chưa có
 	// ảnh); rỗng: giữ URL đang lưu (Task 605). Chỉ đặt khi token còn hiệu lực, URL đã qua kiểm máy chủ của kênh.
 	PictureURL string
+	// PageName là tên trang kênh cho biết kèm lần kiểm (gợi ý lúc nối, CheckPancake); rỗng: không biết.
+	PageName string
 }

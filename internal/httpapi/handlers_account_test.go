@@ -378,6 +378,7 @@ func TestRequestHash_PasswordBodies(t *testing.T) {
 		{opPutInvoiceEntity, `{"version":0,"password":"x"}`, true},
 		{opChangeMyPassword, `{"current":"x","next":"y"}`, true},
 		{opPutPaymentAccountKeys, `{"version":1,"apiKey":"x"}`, true},
+		{opConnectPancakePage, `{"pageId":"1","token":"x","name":"A"}`, true},
 		{opPutCustomerBankAccount, `{"bankAccount":"123456"}`, true},
 		{opPutRefundBankAccount, `{"bankAccount":"123456"}`, true},
 		{"lockStaff", `{}`, false},
