@@ -322,7 +322,7 @@ func TestLoadJobsDoneRetentionDays(t *testing.T) {
 // fieldKeys là FIELD_ENC_KEYS hợp lệ (hai khóa 32 byte, base64).
 const fieldKeys = "k2:AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=,k1:AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
 
-// FIELD_ENC_KEYS (Task M2-33): vắng mặt thì mọi vai trò của M0–M2 vẫn khởi động; có mặt ở api, worker thì được kiểm định
+// FIELD_ENC_KEYS (Task M2-33): vắng mặt thì mọi vai trò của M0–M2 vẫn khởi động; có mặt ở api, worker, ingest thì được kiểm định
 // dạng và giữ trong Config (không lộ qua LogValue); sai định dạng → lỗi nêu tên biến, không in giá trị.
 func TestLoadFieldEncKeys(t *testing.T) {
 	roles := map[config.Role]map[string]string{
@@ -335,7 +335,7 @@ func TestLoadFieldEncKeys(t *testing.T) {
 			t.Fatalf("%s không có FIELD_ENC_KEYS: %v, FieldEncKeys %q", role, err, cfg.FieldEncKeys)
 		}
 	}
-	for _, role := range []config.Role{config.RoleAPI, config.RoleWorker} {
+	for _, role := range []config.Role{config.RoleAPI, config.RoleWorker, config.RoleIngest} {
 		cfg, err := config.Load(role, env(with(roles[role], "FIELD_ENC_KEYS", " "+fieldKeys+" ")))
 		if err != nil || cfg.FieldEncKeys != fieldKeys {
 			t.Fatalf("%s FIELD_ENC_KEYS hợp lệ: %v, %q", role, err, cfg.FieldEncKeys)

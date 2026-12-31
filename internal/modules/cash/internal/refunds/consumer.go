@@ -33,22 +33,31 @@ const (
 // topicCancelled là order.<cancelled> (applyTransition của M2 phát "order." + trạng thái mới).
 const topicCancelled = "order." + order.StatusCancelled
 
-// Consumer mở nghĩa vụ hoàn theo sự kiện đơn:
+// topicPaymentReceived là cash.TopicPaymentReceived (gói cash nhập gói này nên không dùng hằng của nó được).
+const topicPaymentReceived = "payment.received"
+
+// Consumer mở nghĩa vụ hoàn theo sự kiện đơn và sự kiện tiền về:
 //
 //   - order.cancelled: tổng phiếu của đơn trừ bù đổi hàng (exchange_credit) > 0 → nghĩa vụ order_cancel bằng số đó,
 //     bớt phần chưa chi của các nghĩa vụ customer_return, order_excess còn mở (mỗi đồng chỉ hoàn một lần, chủ shop 25/12/2026);
 //     đơn đã chi hoàn phiếu trả thì đẩy tổng phiếu về đơn, hết tiền thì đơn refunded. Đơn đã mở lại trước khi sự kiện tới
 //     (không còn cancelled, ADR-51) → không mở gì. Lượt thanh toán đang chờ của đơn đóng theo (TT-4).
+//
 //   - order.returned, order.partially_returned của phiếu customer_return có refundAmount > 0 → nghĩa vụ customer_return
 //     gắn phiếu bằng refundAmount, không xét đơn gốc đã giao hay đã thu tiền chưa (như Nhanh, chủ shop 24/12/2026).
 //     Đơn đã có nghĩa vụ order_cancel: chỉ mở phần nghĩa vụ đó chưa tính.
+//
 //   - order.created của đơn order_type exchange: cấn trừ tiền hoàn của phiếu đổi vào đơn thay thế (phiếu exchange_credit,
 //     COD còn thu = tổng đơn − cấn trừ, không âm); order.returned, order.partially_returned của phiếu exchange: phần
 //     tiền hoàn cuối mà đơn thay thế không dùng > 0 → nghĩa vụ exchange của đơn gốc gắn phiếu (exchange.go, Task M3-25).
+//
 //   - order.updated, order.returned của phiếu carrier_return, order.cancelled của đơn thay thế: tính lại phần khách đã trả
 //     thừa (order_excess) và tiền món cũ không còn dùng (exchange) theo tình trạng đơn lúc này (excess.go).
+//
 //   - order.delivered của lần giao một phần: khách đã trả quá tiền phần nhận → nghĩa vụ partial_delivery (syncPartial); kho
 //     nhận phiếu partial_delivery thì không mở thêm.
+//
+//   - payment.received: tiền có thể về sau khi đơn đã hủy hay đã gửi hãng (chuyển khoản, TT-5) → received.
 //
 // Sự kiện giao lại không mở thêm (unique (đơn, nguồn, phiếu)). Payload hỏng → queue.ErrPermanent.
 //
@@ -61,11 +70,11 @@ type Consumer struct {
 // Name trả ConsumerName.
 func (Consumer) Name() string { return ConsumerName }
 
-// Topics trả sáu sự kiện đơn consumer nghe.
+// Topics trả sáu sự kiện đơn và payment.received mà consumer nghe.
 func (Consumer) Topics() []string {
 	return []string{
 		topicCancelled, order.TopicOrderReturned, order.TopicOrderPartiallyReturned, order.TopicOrderCreated,
-		order.TopicOrderUpdated, order.TopicOrderDelivered,
+		order.TopicOrderUpdated, order.TopicOrderDelivered, topicPaymentReceived,
 	}
 }
 
@@ -79,8 +88,10 @@ func (c Consumer) Handle(ctx context.Context, e events.StoredEvent, tx pgx.Tx) e
 	switch e.Topic {
 	case topicCancelled:
 		return c.cancelled(ctx, tx, q, e.TenantID, p.OrderID)
+	case topicPaymentReceived:
+		return c.received(ctx, tx, q, e.TenantID, p.OrderID)
 	case order.TopicOrderUpdated, order.TopicOrderDelivered:
-		return c.resync(ctx, tx, p.OrderID)
+		return c.resync(ctx, tx, e.TenantID, p.OrderID)
 	case order.TopicOrderCreated:
 		o, err := orderOf(ctx, q, p.OrderID)
 		if err != nil || o.OrderType != order.OrderTypeExchange {
@@ -92,7 +103,7 @@ func (c Consumer) Handle(ctx context.Context, e events.StoredEvent, tx pgx.Tx) e
 	case order.ReturnExchange:
 		return c.receivedExchange(ctx, tx, e.TenantID, p, c.now())
 	case order.ReturnCarrier:
-		return c.resync(ctx, tx, p.OrderID)
+		return c.resync(ctx, tx, e.TenantID, p.OrderID)
 	case order.ReturnCustomer:
 	default:
 		return nil
@@ -125,13 +136,9 @@ func (c Consumer) cancelled(ctx context.Context, tx pgx.Tx, q *store.Queries, te
 	if snap.Status != order.StatusCancelled {
 		return nil
 	}
-	paid, err := q.PaidBeforeCancel(ctx, id)
+	paid, returns, err := cancelMoney(ctx, q, id)
 	if err != nil {
-		return fmt.Errorf("đọc tiền đã thu của đơn hủy: %w", err)
-	}
-	returns, err := q.OpenOtherRefunds(ctx, store.OpenOtherRefundsParams{OrderID: id, SkipSource: SourceOrderCancel})
-	if err != nil {
-		return fmt.Errorf("đọc nghĩa vụ khác còn mở của đơn hủy: %w", err)
+		return err
 	}
 	if paid > returns {
 		if err := open(ctx, q, id, nil, SourceOrderCancel, paid-returns); err != nil {
@@ -145,6 +152,52 @@ func (c Consumer) cancelled(ctx context.Context, tx pgx.Tx, q *store.Queries, te
 		return err
 	}
 	return c.closeAttempt(ctx, tx, q, tenantID, id)
+}
+
+// received tính lại khoản phải hoàn của đơn id sau khi có tiền về: đơn đã hủy → raiseCancelRefund, đơn khác → resync. Giao lại
+// không đổi gì thêm.
+func (c Consumer) received(ctx context.Context, tx pgx.Tx, q *store.Queries, tenantID, id uuid.UUID) error {
+	snap, err := lockOrder(ctx, tx, q, id)
+	switch {
+	case err != nil:
+		return err
+	case snap.Status == order.StatusCancelled:
+		return c.raiseCancelRefund(ctx, q, id)
+	}
+	return c.resync(ctx, tx, tenantID, id)
+}
+
+// raiseCancelRefund tăng khoản order_cancel của đơn hủy id (đã khóa) tới đúng số tiền khách còn trả mà chưa khoản nào hoàn;
+// chưa có thì mở, không bao giờ giảm.
+func (c Consumer) raiseCancelRefund(ctx context.Context, q *store.Queries, id uuid.UUID) error {
+	net, returns, err := cancelMoney(ctx, q, id)
+	due := net - returns
+	if err != nil || due <= 0 {
+		return err
+	}
+	if err := open(ctx, q, id, nil, SourceOrderCancel, due); err != nil {
+		return err
+	}
+	cur, err := q.LockRefundOf(ctx, store.LockRefundOfParams{OrderID: id, Source: SourceOrderCancel})
+	if err != nil {
+		return fmt.Errorf("khóa nghĩa vụ hoàn đơn hủy: %w", err)
+	}
+	if cur.PaidAmount+due <= cur.Amount {
+		return nil
+	}
+	return syncRefund(ctx, q, refundKey{order: id, source: SourceOrderCancel}, func(paid int64) int64 { return paid + due }, c.now())
+}
+
+// cancelMoney là tiền khách còn trả cho đơn hủy id và phần chưa chi của các nghĩa vụ khác của đơn.
+func cancelMoney(ctx context.Context, q *store.Queries, id uuid.UUID) (paid, returns int64, err error) {
+	if paid, err = q.PaidBeforeCancel(ctx, id); err != nil {
+		return 0, 0, fmt.Errorf("đọc tiền đã thu của đơn hủy: %w", err)
+	}
+	returns, err = q.OpenOtherRefunds(ctx, store.OpenOtherRefundsParams{OrderID: id, SkipSource: SourceOrderCancel})
+	if err != nil {
+		return 0, 0, fmt.Errorf("đọc nghĩa vụ khác còn mở của đơn hủy: %w", err)
+	}
+	return paid, returns, nil
 }
 
 // closeAttempt đóng lượt thanh toán đang chờ của đơn id vừa hủy (đã khóa) và báo màn hình; không có thì không làm gì.

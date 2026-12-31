@@ -1,11 +1,13 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
 	"elimaz.com.vn/crm/internal/adapters/carrier"
 	"elimaz.com.vn/crm/internal/adapters/carrier/fake"
+	"elimaz.com.vn/crm/internal/adapters/sepay"
 	"elimaz.com.vn/crm/internal/httpapi"
 	"elimaz.com.vn/crm/internal/modules/cash"
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
@@ -24,7 +26,8 @@ import (
 	"elimaz.com.vn/crm/internal/platform/webhooks"
 )
 
-// m3Deps là phụ thuộc của hai module M3 trong một tiến trình (vai trò ingest chỉ cần cấu hình: không dùng trường nào).
+// m3Deps là phụ thuộc của hai module M3 trong một tiến trình (vai trò ingest chỉ cần cấu hình và DB: đọc khóa webhook của
+// tài khoản nhận tiền).
 type m3Deps struct {
 	DB      *db.DB
 	Bus     realtime.Bus
@@ -90,6 +93,13 @@ func wireM3(role config.Role, cfg config.Config, d m3Deps) (m3Parts, error) {
 	p.Sources = append(p.Sources, carrier.WebhookSources(adapters,
 		func(key string) string { return webhookSecret(role, cfg, key) },
 		func(key string) string { return cfg.CarrierAppRouteKeys[key] })...)
+	// Webhook giao dịch ngân hàng (TT-5): /hooks/sepay/<route_key>. Khóa webhook nằm trong database, mỗi shop một khóa; cùng điều
+	// kiện với handler vào của cash.
+	if d.DB != nil {
+		p.Sources = append(p.Sources, sepay.Source{Verify: func(ctx context.Context, routeKey string, check func(logging.Secret) bool) (bool, error) {
+			return csh.Service.VerifyProviderWebhook(ctx, cash.ProviderSePay, routeKey, check)
+		}})
+	}
 	// Lệnh sửa địa chỉ ở hãng (Task M3-17): cần hàm ghi audit (fulfillment không nhập identity); không có adapter → nil.
 	addr, err := ful.AddressCommand(httpapi.RecordFulfillmentAudit)
 	if err != nil {

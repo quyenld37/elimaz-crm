@@ -42,10 +42,13 @@ type refundKey struct {
 
 // resync tính lại ba khoản order_excess, partial_delivery, exchange của đơn id theo tình trạng hiện tại. Gọi lại bao nhiêu lần cũng ra
 // cùng kết quả, nên sự kiện tới muộn hay giao lại không sao.
-func (c Consumer) resync(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
+func (c Consumer) resync(ctx context.Context, tx pgx.Tx, tenantID, id uuid.UUID) error {
 	q := store.New(tx)
 	snap, err := lockOrder(ctx, tx, q, id)
 	if err != nil || snap.OrderType == order.OrderTypeCustomerReturn {
+		return err
+	}
+	if snap, err = c.applyLatePaid(ctx, tx, q, tenantID, snap); err != nil {
 		return err
 	}
 	if err := syncExcess(ctx, q, snap, c.now()); err != nil {
@@ -57,8 +60,32 @@ func (c Consumer) resync(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
 	return syncExchange(ctx, q, snap, c.now())
 }
 
+// applyLatePaid đẩy về đơn snap (đã khóa) số tiền về lúc đơn đang ở hãng, khi vận đơn đã gỡ mà đơn vẫn đi tiếp: lúc tiền về thu
+// hộ không đổi được, giờ phải trừ để lần gửi sau không thu thêm lần nữa. Trả ảnh chụp sau khi đẩy. Đơn còn vận đơn, đơn đã
+// xong hay tiền đã khớp → giữ nguyên.
+func (c Consumer) applyLatePaid(ctx context.Context, tx pgx.Tx, q *store.Queries, tenantID uuid.UUID, snap order.Snapshot,
+) (order.Snapshot, error) {
+	if snap.CurrentShipmentID != nil || (snap.Status != order.StatusNew && snap.Status != order.StatusConfirmed) {
+		return snap, nil
+	}
+	sums, err := q.OrderTotals(ctx, snap.ID)
+	if err != nil {
+		return snap, fmt.Errorf("đọc tiền đã trả của đơn: %w", err)
+	}
+	if max(sums.Paid, 0) == snap.PrepaidTotal {
+		return snap, nil
+	}
+	a := order.Actor{TenantID: tenantID, Type: systemActor}
+	if err := c.Orders.ApplyPaymentTotals(ctx, tx, snap.SellerID, snap.ID, max(sums.Paid, 0), a, c.now()); err != nil {
+		return snap, fmt.Errorf("đẩy tiền về sau vào đơn: %w", err)
+	}
+	return lockOrder(ctx, tx, q, snap.ID)
+}
+
 // syncExcess tính lại khoản order_excess của đơn snap (đã khóa): tiền khách đã trả trừ tổng đơn, hay trừ 0 khi hàng giao
-// hỏng đã về kho. Đơn đã hủy: khoản order_cancel lo phần còn lại, khoản đang có giữ nguyên.
+// hỏng đã về kho. Đơn đã hủy: khoản order_cancel lo phần còn lại, khoản đang có giữ nguyên. Tiền chuyển khoản về sau khi gửi
+// hãng không làm giảm thu hộ (TT-5), nên thu hộ hãng còn thu cũng tính là tiền khách trả; hãng bớt thu hộ thì khoản tự giảm.
+// Giao một phần: thu hộ thật đã nằm trong khoản partial_delivery.
 func syncExcess(ctx context.Context, q *store.Queries, snap order.Snapshot, now time.Time) error {
 	if snap.Status == order.StatusCancelled {
 		return nil
@@ -67,7 +94,15 @@ func syncExcess(ctx context.Context, q *store.Queries, snap order.Snapshot, now 
 	if err != nil {
 		return fmt.Errorf("đọc tiền đã trả của đơn: %w", err)
 	}
-	over := sums.Cash - snap.GrandTotal
+	d, err := q.PartialDelivery(ctx, snap.ID)
+	if err != nil {
+		return fmt.Errorf("đọc phần giao một phần của đơn: %w", err)
+	}
+	cod := snap.CODAmount
+	if d.Undelivered > 0 {
+		cod = 0
+	}
+	over := excessOf(sums.Cash, sums.Paid, cod, snap.GrandTotal)
 	if snap.Status == order.StatusReturned {
 		paid, err := q.PaidBeforeCancel(ctx, snap.ID)
 		if err != nil {
@@ -81,6 +116,12 @@ func syncExcess(ctx context.Context, q *store.Queries, snap order.Snapshot, now 
 	}
 	return syncRefund(ctx, q, refundKey{order: snap.ID, source: SourceOrderExcess},
 		func(paid int64) int64 { return paid + max(over, 0) }, now)
+}
+
+// excessOf là tiền khách trả thừa so với tổng đơn grand khi hãng còn thu hộ cod: cash là tiền khách trả thẳng, paid thêm tiền
+// món cũ cấn trừ. Phần cấn trừ thừa không tính: khoản exchange lo (syncExchange).
+func excessOf(cash, paid, cod, grand int64) int64 {
+	return max(cash-grand, 0) + max(paid+cod-grand, 0) - max(paid-grand, 0)
 }
 
 // syncPartial tính lại khoản partial_delivery của đơn snap (đã khóa) khi hãng giao một phần: tiền khách đã trả (trả trước,

@@ -2,11 +2,13 @@
 // văn vào platform.webhook_deliveries cùng một việc tách gói trong một transaction rồi trả 200; database không ghi
 // được thì ghi tệp tạm (Spool) và nạp lại sau (Drainer); chặn địa chỉ gửi sai chữ ký dồn dập (Lockout).
 //
-// Nguồn (kênh, hãng) hiện thực Source; ingest không cần database để kiểm chữ ký hay trả bước GET xác minh. Tách gói
+// Nguồn (kênh, hãng) hiện thực Source; ingest không cần database để kiểm chữ ký hay trả bước GET xác minh, trừ nguồn
+// có khóa riêng từng tài khoản (RoutedVerifier). Tách gói
 // và định tuyến tenant chạy ở worker (Task 15), không trong request.
 package webhooks
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/url"
@@ -61,6 +63,18 @@ type RoutedSource interface {
 	Source
 	// SplitRouted tách một gói nhận ở đường có routeKey; lỗi nghĩa là thân không đọc được.
 	SplitRouted(raw []byte, routeKey string) (SplitResult, error)
+}
+
+// RoutedVerifier là phần tùy chọn của RoutedSource có khóa ký riêng cho từng tài khoản: ở đường có routeKey, ingest gọi
+// VerifyRouted thay cho VerifySignature. false: chữ ký sai (401, đếm cho Lockout). Lỗi: không kiểm được (database ngừng,
+// thiếu khóa mã hóa) → 503 để bên gửi gửi lại, không đếm cho Lockout.
+type RoutedVerifier interface {
+	VerifyRouted(ctx context.Context, raw []byte, h http.Header, routeKey string) (bool, error)
+}
+
+// Acker là phần tùy chọn của Source khi bên gửi đòi một thân trả lời riêng: thân JSON của câu 200 thay {"received":true}.
+type Acker interface {
+	AckBody() []byte
 }
 
 // routeKeyPattern là mẫu của routeKey trên đường dẫn và cột route_key (migration 0291).

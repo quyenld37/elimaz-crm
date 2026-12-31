@@ -292,7 +292,7 @@ Plan: `../kenh-ban.md` Phần A, `kenh-ban-quay-may-chu.md`. Màn A1 đến A8: 
 
 ## Thanh toán trực tuyến
 
-Plan: `../thanh-toan-truc-tuyen.md` (chủ shop duyệt 30/12), `thanh-toan-truc-tuyen-man-hinh.md`, `thanh-toan-truc-tuyen-may-chu.md`. TT-0, TT-5, TT-6 chờ chủ shop cho tài khoản ngân hàng và OK tạo tài khoản SePay.
+Plan: `../thanh-toan-truc-tuyen.md` (chủ shop duyệt 30/12), `thanh-toan-truc-tuyen-man-hinh.md`, `thanh-toan-truc-tuyen-may-chu.md`. TT-0 làm ngày 31/12 trên Test mode của SePay; phần cần tiền thật chờ nối MBBank ở chế độ Live.
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
@@ -302,12 +302,12 @@ Plan: `../thanh-toan-truc-tuyen.md` (chủ shop duyệt 30/12), `thanh-toan-truc
 | Màn 4 | Màn Xác nhận thanh toán | Sonnet | ✅ Dựng xong bằng dữ liệu giả, chủ shop chốt giao diện 30/12 | 9fa6574d7, 3af7031ba |  |
 | Màn 5 | Tab Cần xử lý: tiền về lệch | Opus | ✅ Dựng xong bằng dữ liệu giả, chủ shop chốt giao diện 30/12 | 789ef104c |  |
 | Màn 6 | Tự kiểm trọn luồng | Opus | ✅ Dựng xong bằng dữ liệu giả, chủ shop chốt giao diện 30/12 | 762 test pass; xem 1512 và 375 |  |
-| TT-0 | Gọi SePay thật một lần | Opus | ⛔ Dừng |  | Chờ chủ shop: tài khoản ngân hàng, OK tạo tài khoản SePay |
+| TT-0 | Gọi SePay thật một lần | Opus | ✅ Xong phần Test mode | 31/12 | `docs/carriers/sepay.md`, thân mẫu `internal/adapters/sepay/testdata/webhook_in_testmode.json`. Chưa kiểm: công thức chữ ký, tự gửi lại, API tra giao dịch, chuyển thật qua MBBank |
 | TT-1 | Người ghi tiền là "Hệ thống" | Opus | ✅ Đã pass | 30/12 | Pull request 396: reviewer ĐẠT, CI xanh; đã gộp `a6b8ed564` |
 | TT-2 | Đơn chờ thanh toán, lý do hủy quá hạn | Opus | ✅ Đã pass | 30/12 | Pull request 398: reviewer ĐẠT, CI xanh; đã gộp `d2b819d80` |
 | TT-3 | Cài đặt và tài khoản nhà cung cấp | Opus | ✅ Đã pass | 30/12 | Pull request 399: reviewer ĐẠT, CI xanh; đã gộp `8ad6093a2` |
 | TT-4 | Lượt thanh toán, chuỗi VietQR, API cho web, hết hạn | Opus | ✅ Đã pass | 31/12 | Pull request 405: reviewer ĐẠT, tự gộp khi CI xanh. Mẫu VietQR lấy từ tài liệu công khai, chưa đối chiếu chuỗi thật của SePay (chờ TT-0) |
-| TT-5 | Giao dịch ngân hàng, webhook SePay | Opus | ⬜ Chưa |  | Chờ TT-0 |
+| TT-5 | Giao dịch ngân hàng, webhook SePay | Opus | ✅ Đã pass | 31/12 | Pull request 416: reviewer ĐẠT, tự gộp khi CI xanh. Chưa kiểm: chữ ký thật của SePay, chuyển khoản thật (chờ nối MBBank) |
 | TT-6 | Gọi SePay: tra giao dịch, tự hỏi lại, kiểm tra kết nối | Opus | ⬜ Chưa |  | Chờ TT-0 |
 | TT-7 | Màn Xác nhận thanh toán và xử lý tiền lệch | Opus | ⬜ Chưa |  |  |
 | TT-8 | Link thanh toán, Chuyển sang COD | Opus | ✅ Đã pass | 31/12 | Pull request 406: reviewer ĐẠT, tự gộp khi CI xanh |

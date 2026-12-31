@@ -7,6 +7,7 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -224,6 +225,37 @@ func (q *Queries) LockProviderAccount(ctx context.Context, id uuid.UUID) (LockPr
 	return i, err
 }
 
+const providerAccountByRoute = `-- name: ProviderAccountByRoute :one
+SELECT id, tenant_id, webhook_key_enc, webhook_key_kid
+FROM cash.payment_provider_accounts
+WHERE provider = $1 AND route_key = $2
+`
+
+type ProviderAccountByRouteParams struct {
+	Provider string
+	RouteKey string
+}
+
+type ProviderAccountByRouteRow struct {
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	WebhookKeyEnc []byte
+	WebhookKeyKid pgtype.Text
+}
+
+// Tài khoản nhận webhook ở đường có khóa tuyến này, kể cả tài khoản đang tạm dừng (tiền vẫn là tiền thật).
+func (q *Queries) ProviderAccountByRoute(ctx context.Context, arg ProviderAccountByRouteParams) (ProviderAccountByRouteRow, error) {
+	row := q.db.QueryRow(ctx, providerAccountByRoute, arg.Provider, arg.RouteKey)
+	var i ProviderAccountByRouteRow
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.WebhookKeyEnc,
+		&i.WebhookKeyKid,
+	)
+	return i, err
+}
+
 const providerAccountReady = `-- name: ProviderAccountReady :one
 SELECT EXISTS (
     SELECT FROM cash.payment_provider_accounts
@@ -264,6 +296,23 @@ func (q *Queries) SetProviderAccountKeys(ctx context.Context, arg SetProviderAcc
 		arg.WebhookKeyKid,
 		arg.ID,
 	)
+	return err
+}
+
+const touchProviderWebhook = `-- name: TouchProviderWebhook :exec
+UPDATE cash.payment_provider_accounts
+SET last_webhook_at = GREATEST(last_webhook_at, $1::timestamptz)
+WHERE id = $2
+`
+
+type TouchProviderWebhookParams struct {
+	Now time.Time
+	ID  uuid.UUID
+}
+
+// Lúc nhận webhook đúng chữ ký gần nhất; không tăng version (không phải người dùng sửa).
+func (q *Queries) TouchProviderWebhook(ctx context.Context, arg TouchProviderWebhookParams) error {
+	_, err := q.db.Exec(ctx, touchProviderWebhook, arg.Now, arg.ID)
 	return err
 }
 

@@ -52,9 +52,9 @@ TT-1, TT-2, TT-3 không chờ nhau, không chờ TT-0. TT-5 và TT-6 chỉ viế
 
 **Model:** Opus. Không đổi mã CRM. **Tệp:** tạo `docs/carriers/sepay.md`, `internal/adapters/sepay/testdata/*.json` (đã thay hết dữ liệu thật).
 
-- [ ] Chủ shop cho: ngân hàng, loại đăng ký kinh doanh, OK tạo tài khoản SePay. Mật khẩu và mã xác nhận do chủ shop tự nhập.
-- [ ] Trỏ webhook về một địa chỉ thu tạm; chuyển thật 10.000đ theo QR tự dựng (tài khoản chính, mã trong nội dung). Chép nguyên văn header và thân.
-- [ ] Trả lời bằng kết quả thật, ghi vào `sepay.md`:
+- [x] Chủ shop cho: ngân hàng, loại đăng ký kinh doanh, OK tạo tài khoản SePay. Mật khẩu và mã xác nhận do chủ shop tự nhập.
+- [ ] Trỏ webhook về một địa chỉ thu tạm; chuyển thật 10.000đ theo QR tự dựng (tài khoản chính, mã trong nội dung). Chép nguyên văn header và thân. *(31/12: mới chép header và thân của giao dịch giả lập ở Test mode; chưa chuyển thật.)*
+- [x] Trả lời bằng kết quả thật, ghi vào `sepay.md` (31/12, Test mode). Đã thấy thật: header và thân webhook, `id` giữ nguyên khi phát lại thủ công, câu trả lời `{"success": true}`, có sandbox. **Chưa kiểm:** công thức chữ ký, tự gửi lại khi lỗi, `id` có trùng giữa Test mode và Live, QR tự dựng có sinh webhook, ngân hàng đổi nội dung thế nào, API tra giao dịch, chuyển thiếu, độ trễ thật (mới đo một lần ở Test mode):
   - QR tự dựng theo chuẩn VietQR có sinh webhook không (tài liệu ghi QR tĩnh NAPAS của cổng thanh toán thì không).
   - Kiểu xác thực webhook (header nào), thân có những trường nào, `id` giao dịch có ổn định giữa các lần gửi lại.
   - Câu trả lời SePay đòi (`{"success": true}`?), hạn trả lời, lịch gửi lại.
@@ -249,8 +249,21 @@ type Acker interface { AckBody() []byte } // SePay đòi {"success": true}
 - `SplitRouted`: mỗi giao dịch một sự kiện, `DedupeKey = sepay:<id>`. `InboundHandler` của cash gọi `Ingest`; chạy lại được, không gọi mạng.
 - Cập nhật `last_webhook_at` của tài khoản.
 
-- [ ] **Bước 1: test thất bại.** `TestDecide` (bảng ca: đủ; thiếu 1đ; thừa 1đ; lượt đã trả; lượt hết hạn nhưng đơn còn `new`; đơn hủy; đơn `confirmed` có vận đơn; đơn `delivered`; không có lượt). `TestIngest_Duplicate`, `TestIngest_Concurrent` (hai giao dịch database cùng mã giao dịch → một dòng tiền), `TestIngest_NeverDrops` (mọi ca của `Decide` đều có dòng `bank_transactions`; ca có đơn đều có dòng `cash.payments`), `TestIngest_PaidClearsHoldAndCOD`, `TestIngest_Cancelled_OpensRefund`, `TestIngest_Overpaid_OpensExcess`, `TestIngest_Shipped_KeepsCOD`, `TestIngest_OutgoingIgnored`, `TestSetPrepaid_KeepsBankReceipts`, `TestBankTxn_LogValue`, `TestBankTxn_OtherTenant`, `TestSePay_Parse` (thân thật từ TT-0), `TestSePay_VerifyRouted`, `TestSePay_OtherTenant`, `TestSePay_Ack`, `TestWebhooks_OldSourcesUnchanged`.
-- [ ] **Bước 2:** như TT-1.
+- [x] **Bước 1: test thất bại.** `TestDecide` (bảng ca: đủ; thiếu 1đ; thừa 1đ; lượt đã trả; lượt hết hạn nhưng đơn còn `new`; đơn hủy; đơn `confirmed` có vận đơn; đơn `delivered`; không có lượt). `TestIngest_Duplicate`, `TestIngest_Concurrent` (hai giao dịch database cùng mã giao dịch → một dòng tiền), `TestIngest_NeverDrops` (mọi ca của `Decide` đều có dòng `bank_transactions`; ca có đơn đều có dòng `cash.payments`), `TestIngest_PaidClearsHoldAndCOD`, `TestIngest_Cancelled_OpensRefund`, `TestIngest_Overpaid_OpensExcess`, `TestIngest_Shipped_KeepsCOD`, `TestIngest_OutgoingIgnored`, `TestSetPrepaid_KeepsBankReceipts`, `TestBankTxn_LogValue`, `TestBankTxn_OtherTenant`, `TestSePay_Parse` (thân thật từ TT-0), `TestSePay_VerifyRouted`, `TestSePay_OtherTenant`, `TestSePay_Ack`, `TestWebhooks_OldSourcesUnchanged`.
+- [x] **Bước 2:** như TT-1.
+
+Khác plan, theo mã (migration 0908):
+
+- Chống trùng theo (shop, **tài khoản**, mã giao dịch), không theo nhà cung cấp: `id` của SePay ở Test mode và chế độ Live có thể trùng số (TT-0). `DedupeKey` để trống, mỗi lần gửi là một việc, để `Ingest` thấy và đếm (`bank_txn_id_conflict`) mã trùng mà khác số tiền.
+- Thêm lý do `old_code`: trả đúng số còn thiếu nhưng theo mã đã bị thay hay link đã hủy. Tiền vẫn ghi, đơn hết chờ, người xem chỉ cần biết. TT-7 phải có chữ cho lý do này.
+- Thêm cột `provider_code` (mã SePay tự tách, chỉ để tham khảo).
+- `VerifyRouted` trả thêm lỗi: không đọc được khóa (database lỗi) → 503 để SePay gửi lại, không tính là ký sai. Vai trò `ingest` phải có `FIELD_ENC_KEYS`.
+- Tài khoản tạm dừng vẫn nhận webhook: khách có thể đã chuyển trước lúc dừng.
+- Trả thiếu theo mã cũ thì lượt đang chờ đổi sang số còn lại (`SyncAttempt`); trả thiếu theo đúng mã đang chờ thì mã giữ nguyên.
+- `order_excess`: đơn đã gửi hãng mà tiền về sau thì thu hộ hãng còn thu cũng tính là tiền khách trả (`excessOf`), nên khoản hoàn mở đủ. Hãng bớt thu hộ thì khoản tự giảm. Đơn giao một phần giữ cách tính cũ.
+- Tiền về lúc đơn ở hãng, rồi vận đơn bị gỡ mà đơn đi tiếp: consumer `cash_refunds` đẩy tiền đó về đơn (`applyLatePaid`) khi nghe `order.updated`, thu hộ giảm đúng số, khoản phải hoàn tự đóng. Khoản `order_excess` của đơn đang ở hãng hoàn được nhiều lần, thu hộ giữ nguyên.
+- `SetPrepaid` chỉ giữ phần tiền hệ thống ghi còn lại sau khi hoàn: đã hoàn phần thừa thì form đơn vẫn lưu được.
+- Đơn đang thừa tiền thì form sửa đơn báo `payment_exceeds_total` tới khi hoàn xong phần thừa.
 
 ## PR TT-6. Gọi SePay: tra giao dịch, tự hỏi lại, kiểm tra kết nối
 

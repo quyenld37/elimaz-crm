@@ -828,6 +828,8 @@ func (Phone) LogValue() slog.Value
 func (p Phone) Masked() string
 type Secret string
 func (Secret) LogValue() slog.Value
+type Text string
+func (Text) LogValue() slog.Value
 ```
 
 ## `internal/platform/metrics` (gói `metrics`)
@@ -1382,6 +1384,9 @@ func EnqueueInbound(ctx context.Context, tx pgx.Tx, q queue.JobQueue, tenantID u
 func InboundJobHandlers(sources []Source, hs []InboundHandler) ([]queue.Handler, error)
 func InboundKind(source string) queue.Kind
 func Save(ctx context.Context, d *db.DB, e Entry) (created bool, err error)
+type Acker interface {
+	AckBody() []byte
+}
 type Drainer struct {
 	Spool *Spool
 	DB    *db.DB
@@ -1468,6 +1473,9 @@ type RoutedSource interface {
 	Source
 
 	SplitRouted(raw []byte, routeKey string) (SplitResult, error)
+}
+type RoutedVerifier interface {
+	VerifyRouted(ctx context.Context, raw []byte, h http.Header, routeKey string) (bool, error)
 }
 type Source interface {
 	Key() string

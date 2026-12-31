@@ -86,3 +86,22 @@ SELECT a.id, a.order_id, a.account_id, a.origin, a.amount, a.transfer_code, a.st
 FROM cash.payment_attempts AS a
 JOIN cash.payment_provider_accounts AS p ON p.id = a.account_id
 WHERE a.link_token_sha256 = @hash::bytea AND (a.status <> 'cancelled' OR a.close_reason = 'shipped');
+
+-- name: AttemptByTransferCode :one
+-- Lượt mang mã chuyển khoản, mọi tình trạng (mã cũ, link đã hủy cũng tra ra); không khóa.
+SELECT id, order_id
+FROM cash.payment_attempts
+WHERE transfer_code = @transfer_code;
+
+-- name: LockAttempt :one
+-- Khóa lượt id khi đơn của nó đã khóa.
+SELECT status
+FROM cash.payment_attempts
+WHERE id = @id
+FOR UPDATE;
+
+-- name: MarkAttemptPaid :exec
+-- Lượt vừa nhận đủ tiền (đơn, lượt đã khóa); lượt hết hạn mà đơn còn nhận tiền cũng thành đã trả.
+UPDATE cash.payment_attempts
+SET status = 'paid', paid_at = @paid_at::timestamptz, closed_at = COALESCE(closed_at, @now::timestamptz), version = version + 1
+WHERE id = @id AND status IN ('pending', 'expired');

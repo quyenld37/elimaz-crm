@@ -87,5 +87,5 @@ func (h *handler) fillPaidAndPoints(ctx context.Context, tx pgx.Tx, out *gen.Ord
 
 // prepaidRefusals là lỗi nghiệp vụ của setOrderPrepaid (trả cho client, không lưu theo khóa chống trùng).
 func prepaidRefusals() []error {
-	return []error{cash.ErrPrepaidExceedsTotal, cash.ErrCODLockedByShipment, cash.ErrPaymentNotAllowed, cash.ErrInvalidInput}
+	return []error{cash.ErrPrepaidExceedsTotal, cash.ErrPrepaidBelowBankReceipts, cash.ErrCODLockedByShipment, cash.ErrPaymentNotAllowed, cash.ErrInvalidInput}
 }

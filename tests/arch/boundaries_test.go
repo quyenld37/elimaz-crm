@@ -176,7 +176,8 @@ func carrierViolation(pkg, imp string) string {
 // identity) chỉ nhập thư viện chuẩn, thư viện ngoài, internal/platform/**, phần công khai internal/modules/channel và
 // gói trong chính adapter đó. Mọi kiểu dữ liệu của Meta ở lại trong adapter; adapter không biết module nào khác.
 // Adapter hãng hóa đơn điện tử internal/adapters/invoice/** (HD-1) theo cùng luật, với module của nó là
-// internal/modules/invoice (interface Provider) thay cho channel.
+// internal/modules/invoice (interface Provider) thay cho channel; adapter nhà cung cấp báo có internal/adapters/sepay (TT-5)
+// theo cùng luật với internal/modules/cash.
 func messagingAdapterViolation(pkg, imp string) string {
 	rest, ok := strings.CutPrefix(pkg, "internal/adapters/")
 	if !ok || hasPathPrefix(pkg, "internal/adapters/carrier") || hasPathPrefix(pkg, "internal/adapters/cfaccess") {
@@ -188,13 +189,16 @@ func messagingAdapterViolation(pkg, imp string) string {
 	}
 	name, _, _ := strings.Cut(rest, "/")
 	own := "internal/modules/channel"
-	if name == "invoice" {
+	switch name {
+	case "invoice":
 		own = "internal/modules/invoice"
+	case "sepay":
+		own = "internal/modules/cash"
 	}
 	if rel == own || hasPathPrefix(rel, "internal/platform") || hasPathPrefix(rel, "internal/adapters/"+name) {
 		return ""
 	}
-	return "(n) adapter nhắn tin, adapter hãng hóa đơn chỉ nhập internal/platform/**, phần công khai module của nó (channel, invoice) và gói của chính nó"
+	return "(n) adapter nhắn tin, hãng hóa đơn, nhà cung cấp báo có chỉ nhập internal/platform/**, phần công khai module của nó (channel, invoice, cash) và gói của chính nó"
 }
 
 // wiringViolation: luật (m) của M5 (Task 185; kế hoạch ghi "(g)", chữ đó đã là luật của imager): gói nối
@@ -488,6 +492,11 @@ func TestBoundariesM4Rules(t *testing.T) {
 		{"internal/adapters/invoice/fake", modPrefix + "internal/modules/order", "(n)"},
 		{"internal/adapters/facebook", modPrefix + "internal/modules/invoice", "(n)"},
 		{"internal/modules/invoice", modPrefix + "internal/adapters/invoice/fake", "(k)"},
+		// Adapter nhà cung cấp báo có (TT-5): module của nó là cash.
+		{"internal/adapters/sepay", modPrefix + "internal/modules/cash", ""},
+		{"internal/adapters/sepay", modPrefix + "internal/modules/cash/internal/store", "(n)"},
+		{"internal/adapters/sepay", modPrefix + "internal/modules/order", "(n)"},
+		{"internal/adapters/facebook", modPrefix + "internal/modules/cash", "(n)"},
 		// Adapter có trước giữ luật của mình: hãng (j), cfaccess nhập identity.
 		{"internal/adapters/cfaccess", modPrefix + "internal/modules/identity", ""},
 		{"internal/adapters/carrier/vtp", modPrefix + "internal/modules/fulfillment", ""},

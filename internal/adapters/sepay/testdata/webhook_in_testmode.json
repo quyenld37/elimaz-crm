@@ -1,0 +1,14 @@
+{
+  "gateway": "MBBank",
+  "transactionDate": "2026-12-31 10:26:41",
+  "accountNumber": "0000000001",
+  "subAccount": "",
+  "code": "elz7k2m9pqr",
+  "content": "MBVCB.8812345 KHACH THU chuyen tien elz7k2m9pqr thanh toan don",
+  "transferType": "in",
+  "description": "MBVCB.8812345 KHACH THU chuyen tien elz7k2m9pqr thanh toan don",
+  "transferAmount": 1000000,
+  "referenceCode": "SB9779F30DECF1",
+  "accumulated": 0,
+  "id": 69345
+}

@@ -20,6 +20,9 @@ import (
 // ErrPrepaidExceedsTotal là lỗi tiền khách trả trước (kể cả sau khi sửa đơn rẻ đi) lớn hơn tổng đơn.
 var ErrPrepaidExceedsTotal = errors.New("cash: tiền trả trước vượt tổng đơn")
 
+// ErrPrepaidBelowBankReceipts là lỗi khi tiền chuyển khoản đặt lại nhỏ hơn số hệ thống đã ghi từ ngân hàng: tiền đó có thật.
+var ErrPrepaidBelowBankReceipts = errors.New("cash: tiền chuyển khoản nhỏ hơn số ngân hàng đã báo có")
+
 // Prepaid là tổng tiền đặt cọc, tổng tiền chuyển khoản của một đơn (đồng, không âm).
 type Prepaid struct{ Deposit, BankTransfer int64 }
 
@@ -47,15 +50,24 @@ func (p Prepaid) add(method string, amount int64) Prepaid {
 
 // GetPrepaid đọc tiền đặt cọc, chuyển khoản đang còn của đơn orderID; đơn chưa có phiếu hay không có → 0.
 func (*Service) GetPrepaid(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) (Prepaid, error) {
+	p, _, err := prepaidOf(ctx, tx, orderID)
+	return p, err
+}
+
+// prepaidOf đọc tiền trả trước đang còn của đơn và phần chuyển khoản do hệ thống ghi từ ngân hàng còn trong đó (receipts).
+func prepaidOf(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) (p Prepaid, receipts int64, err error) {
 	rows, err := store.New(tx).PrepaidEntries(ctx, orderID)
 	if err != nil {
-		return Prepaid{}, fmt.Errorf("đọc tiền trả trước của đơn: %w", err)
+		return Prepaid{}, 0, fmt.Errorf("đọc tiền trả trước của đơn: %w", err)
 	}
-	var p Prepaid
 	for _, r := range rows {
 		p = p.add(r.Method, r.Amount)
+		if r.Method == MethodBankTransfer && r.ActorType == ActorSystem && r.Amount > 0 {
+			receipts += r.Amount
+		}
+		receipts = min(receipts, p.BankTransfer) // tiền đã hoàn không còn phải giữ
 	}
-	return p, nil
+	return p, receipts, nil
 }
 
 // SetPrepaid đưa tổng cọc, tổng chuyển khoản của đơn orderID về đúng want trong tx (WriteTx của tenantID), người ghi a: khóa
@@ -64,7 +76,8 @@ func (*Service) GetPrepaid(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) (P
 //
 // Lỗi (bên gọi lùi cả tx): số âm hay quá giới hạn → ErrInvalidInput; đơn không có → ErrOrderNotFound; có đổi mà đơn đã có
 // vận đơn hiện hành → ErrCODLockedByShipment, đơn trả hàng hay không ở draft, new, confirmed → ErrPaymentNotAllowed; tiền
-// khách trả vượt tổng đơn, kể cả khi tiền giữ nguyên mà đơn rẻ đi → ErrPrepaidExceedsTotal.
+// khách trả vượt tổng đơn, kể cả khi tiền giữ nguyên mà đơn rẻ đi → ErrPrepaidExceedsTotal; chuyển
+// khoản nhỏ hơn số hệ thống đã ghi từ ngân hàng → ErrPrepaidBelowBankReceipts.
 func (s *Service) SetPrepaid(ctx context.Context, tx pgx.Tx, tenantID, orderID uuid.UUID, want Prepaid, a Actor) (PrepaidChange, error) {
 	if want.Deposit < 0 || want.BankTransfer < 0 || want.Deposit > maxMoney || want.BankTransfer > maxMoney-want.Deposit {
 		return PrepaidChange{}, fmt.Errorf("%w: tiền trả trước %d, %d", ErrInvalidInput, want.Deposit, want.BankTransfer)
@@ -73,7 +86,7 @@ func (s *Service) SetPrepaid(ctx context.Context, tx pgx.Tx, tenantID, orderID u
 	if err != nil {
 		return PrepaidChange{}, err
 	}
-	cur, err := s.GetPrepaid(ctx, tx, orderID)
+	cur, receipts, err := prepaidOf(ctx, tx, orderID)
 	if err != nil {
 		return PrepaidChange{}, err
 	}
@@ -87,6 +100,8 @@ func (s *Service) SetPrepaid(ctx context.Context, tx pgx.Tx, tenantID, orderID u
 		return PrepaidChange{}, ErrCODLockedByShipment
 	case !open:
 		return PrepaidChange{}, fmt.Errorf("%w: đơn %s", ErrPaymentNotAllowed, snap.Status)
+	case want.BankTransfer < receipts:
+		return PrepaidChange{}, fmt.Errorf("%w: đặt %d, ngân hàng đã báo %d", ErrPrepaidBelowBankReceipts, want.BankTransfer, receipts)
 	}
 	sums, err := store.New(tx).OrderTotals(ctx, orderID)
 	if err != nil {

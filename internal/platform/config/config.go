@@ -149,7 +149,7 @@ type Config struct {
 	// nhiêu ngày rồi lịch dọn xóa (Task 394).
 	JobsDoneRetentionDays int
 
-	// FieldEncKeys (api, worker; FIELD_ENC_KEYS, Task M2-33) là chuỗi khóa mã hóa trường đã kiểm định dạng
+	// FieldEncKeys (api, worker, ingest; FIELD_ENC_KEYS, Task M2-33) là chuỗi khóa mã hóa trường đã kiểm định dạng
 	// (fieldcrypt/keyspec); dựng bằng fieldcrypt.ParseKeyring(logging.Secret(…)) ở cmd/crm. Rỗng khi vắng mặt: M0–M2
 	// không cần; vai trò nào bắt buộc thì mốc dùng (M3, M4, M7) thêm một dòng yêu cầu trong Load.
 	FieldEncKeys string
@@ -339,6 +339,7 @@ func Load(role Role, getenv func(string) string) (Config, error) {
 		cfg.SpoolDir = r.required("SPOOL_DIR")
 		cfg.SelftestWebhookSecret = r.secret("SELFTEST_WEBHOOK_SECRET")
 		cfg.CarrierWebhookSecrets = r.carrierWebhookSecrets()
+		cfg.FieldEncKeys = r.fieldEncKeys() // mở khóa webhook của tài khoản nhận tiền (TT-5)
 	case RoleAPI:
 		cfg.Port = r.integer("PORT", 4190, 1, 65535)
 		cfg.ConsoleOrigins = r.list("CONSOLE_ORIGINS")

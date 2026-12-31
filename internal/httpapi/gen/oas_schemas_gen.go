@@ -58371,8 +58371,9 @@ func (*OrderPointsPreview) previewOrderPointsRes() {}
 // Tổng tiền đặt cọc, tổng tiền chuyển khoản khách đã trả của đơn. Khi gửi
 // lên là tổng mong muốn, không phải số cộng thêm; không gửi thì tiền giữ
 // nguyên. Khách trả vượt tổng đơn (kể cả khi sửa đơn rẻ đi) → 422
-// payment_exceeds_total; đổi tiền khi đơn đã gửi hãng → 409 cod_locked_by_shipment;
-// đơn không còn nhận tiền → 409 invalid_transition.
+// payment_exceeds_total; chuyển khoản nhỏ hơn số ngân hàng đã báo có → 422
+// prepaid_below_bank_receipts; đổi tiền khi đơn đã gửi hãng → 409
+// cod_locked_by_shipment; đơn không còn nhận tiền → 409 invalid_transition.
 // Ref: #/components/schemas/OrderPrepaid
 type OrderPrepaid struct {
 	Deposit      Money `json:"deposit"`

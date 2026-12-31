@@ -346,6 +346,10 @@ func TestAttempt_OldCodeAfterReissue_GoesToReview(t *testing.T) {
 	if !ok || code == next.TransferCode || e.status(code) != cash.AttemptCancelled || e.status(next.TransferCode) != cash.AttemptPending {
 		t.Errorf("mã cũ %s: %s; mã mới %s: %s", code, e.status(code), next.TransferCode, e.status(next.TransferCode))
 	}
+	v := e.mustIngest(first.AccountID, e.transfer("1", first.TransferCode, 630000))
+	if v.State != cash.TxnReview || v.AttemptID == nil || *v.AttemptID != first.ID || e.paymentsTotal(o.ID) != 630000 {
+		t.Errorf("tiền theo mã cũ: %s/%s, đã ghi %d", v.State, v.ReviewReason, e.paymentsTotal(o.ID))
+	}
 }
 
 // Quá hạn: lượt expired, đơn web hủy vì quá hạn thanh toán (không kiểu hủy, hệ thống hủy), hàng giữ được nhả. Đơn chuyển

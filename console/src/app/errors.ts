@@ -164,6 +164,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   order_not_deletable: "Bạn không thể xóa đơn hàng đang chuyển, thành công hoặc đã chuyển hoàn",
   order_not_shippable: "Đơn chưa ở trạng thái gửi hãng được (phải Đã xác nhận và chưa có vận đơn)",
   payment_exceeds_total: "Tổng tiền đã thu sẽ vượt tổng đơn. Kiểm lại số tiền",
+  prepaid_below_bank_receipts: "Tiền chuyển khoản không được nhỏ hơn số ngân hàng đã báo về",
   preview_stale: "Dữ liệu đã đổi sau khi xem trước. Xem trước lại rồi xác nhận",
   quote_stale: "Báo phí đã hết hạn hoặc đơn đã đổi. Bấm so phí lại",
   address_fee_not_available:

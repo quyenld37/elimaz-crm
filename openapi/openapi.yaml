@@ -16719,6 +16719,7 @@ components:
         - create_in_progress
         - order_not_shippable
         - payment_exceeds_total
+        - prepaid_below_bank_receipts
         - preview_stale
         - quote_stale
         - address_fee_not_available
@@ -24715,7 +24716,7 @@ components:
       required: [deposit, bankTransfer]
       description: >-
         Tổng tiền đặt cọc, tổng tiền chuyển khoản khách đã trả của đơn. Khi gửi lên là tổng mong muốn, không phải số cộng
-        thêm; không gửi thì tiền giữ nguyên. Khách trả vượt tổng đơn (kể cả khi sửa đơn rẻ đi) → 422 payment_exceeds_total;
+        thêm; không gửi thì tiền giữ nguyên. Khách trả vượt tổng đơn (kể cả khi sửa đơn rẻ đi) → 422 payment_exceeds_total; chuyển khoản nhỏ hơn số ngân hàng đã báo có → 422 prepaid_below_bank_receipts;
         đổi tiền khi đơn đã gửi hãng → 409 cod_locked_by_shipment; đơn không còn nhận tiền → 409 invalid_transition
       properties:
         deposit:
