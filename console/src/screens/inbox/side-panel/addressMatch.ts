@@ -87,7 +87,24 @@ function trimTail(list: readonly Word[]): Word[] {
 }
 
 /** Lời chào, lời dặn quanh địa chỉ. "về", "đến", "địa chỉ" mở đầu phần địa chỉ. */
-const TALK = ["dạ", "chị", "anh", "em", "bạn", "shop", "mình", "ơi", "cho", "ship", "gửi", "giao", "hàng", "nhé", "nha", "ạ"];
+const TALK = [
+  "dạ",
+  "chị",
+  "anh",
+  "em",
+  "bạn",
+  "shop",
+  "mình",
+  "ơi",
+  "cho",
+  "ship",
+  "gửi",
+  "giao",
+  "hàng",
+  "nhé",
+  "nha",
+  "ạ",
+];
 const TAIL = ["nhé", "nha", "ạ", "ơi", "shop", "em", "chị", "mình", "hoặc"].map((w) => word(w).exact);
 const LINK = ["hoặc", "hay", "và", "là"];
 /** Bỏ lời nhắn khỏi một đoạn của dòng số nhà, đường; đoạn chỉ toàn lời nhắn thì thành rỗng. */
