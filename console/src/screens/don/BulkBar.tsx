@@ -52,10 +52,10 @@ export function BulkBar({
   const [busy, setBusy] = useState(false);
   const [shipping, setShipping] = useState<readonly OrderListItem[] | null>(null);
   const hold = bulkHold(chosen);
-  // Đơn đang chờ khách chuyển khoản thì không in.
+  // Đơn đang chờ khách chuyển khoản thì bỏ qua: không xác nhận, không gửi hãng, không in.
   const free = chosen.filter((o) => !awaitsPayment(o));
-  const toConfirm = chosen.filter(confirmable);
-  const toShip = chosen.filter((o) => sendable(o) && (o.status === "confirmed" || can(PERM.orderConfirm)));
+  const toConfirm = free.filter(confirmable);
+  const toShip = free.filter((o) => sendable(o) && (o.status === "confirmed" || can(PERM.orderConfirm)));
 
   // Lần lượt từng đơn: đọc lại version rồi xác nhận; đơn không thành thì còn tích và nói lý do.
   const confirmAll = async () => {
@@ -133,7 +133,7 @@ export function BulkBar({
           <Button
             variant="outline"
             className={btn}
-            disabled={busy || hold !== undefined || toConfirm.length === 0}
+            disabled={busy || toConfirm.length === 0}
             onClick={() => void confirmAll()}
           >
             {busy ? <Spinner /> : <CircleCheck />} Xác nhận {count(toConfirm.length)}
@@ -142,7 +142,7 @@ export function BulkBar({
         {can(PERM.shipmentShip) && (
           <Button
             className={btn}
-            disabled={busy || hold !== undefined || toShip.length === 0}
+            disabled={busy || toShip.length === 0}
             onClick={() => {
               setShipping(toShip);
             }}

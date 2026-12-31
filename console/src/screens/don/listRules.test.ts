@@ -68,11 +68,12 @@ describe("thanh chọn nhiều", () => {
     expect(confirmable(row({ pendingReason: "discount_approval" }))).toBe(false);
     expect(confirmable(row({ status: "confirmed" }))).toBe(false);
   });
-  it("đơn chờ khách chuyển khoản: không xác nhận, không gửi hãng; có một đơn như vậy là khóa cả hai nút", () => {
+  it("đơn chờ khách chuyển khoản: không xác nhận, không gửi hãng; có dòng báo bỏ qua, chờ hết thì báo lý do khóa", () => {
     const waiting = row({ label: "awaiting_payment", pendingReason: "awaiting_payment" });
     expect(confirmable(waiting)).toBe(false);
     expect(sendable(waiting)).toBe(false);
-    expect(bulkHold([row({}), waiting])).toBe("1 đơn chờ khách chuyển khoản, bỏ chọn để xác nhận hay gửi hãng");
+    expect(bulkHold([row({}), waiting])).toBe("Bỏ qua 1 đơn chờ khách chuyển khoản khi xác nhận, gửi hãng, in");
+    expect(bulkHold([waiting])).toBe("1 đơn chờ khách chuyển khoản, chưa xác nhận, gửi hãng hay in được");
     expect(bulkHold([row({})])).toBeUndefined();
   });
   it("đơn vừa đổi ở chỗ khác có câu riêng", () => {
