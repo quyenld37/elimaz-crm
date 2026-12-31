@@ -165,7 +165,9 @@ function Send({ o, can }: { o: Order; can: (p: string) => boolean }) {
 
   // discountTotal gồm cả tiền giảm do tiêu điểm: tách ra, ghi như tab Thông tin.
   const points = orderPoints(o);
-  const discount = (o.discountTotal ?? 0) - points.discount;
+  // discountTotal cũng gồm tiền của mã giảm giá: tách ra như tab Thông tin.
+  const coupon = o.couponDiscount ?? 0;
+  const discount = (o.discountTotal ?? 0) - points.discount - coupon;
   const prepaid = o.prepaidTotal ?? 0;
   const tile = (Icon: LucideIcon, k: string, v: ReactNode) => (
     <div className="rounded-lg bg-muted px-3 py-2">
@@ -201,6 +203,11 @@ function Send({ o, can }: { o: Order; can: (p: string) => boolean }) {
               {row("Tiền hàng", <Money value={o.subtotal} />)}
               {discount > 0 &&
                 row("Chiết khấu", <Money value={-discount} className="text-st-orange-fg [&>span]:text-st-orange-fg" />)}
+              {coupon > 0 &&
+                row(
+                  `Mã giảm giá ${o.couponCode ?? ""}`,
+                  <Money value={-coupon} className="text-st-orange-fg [&>span]:text-st-orange-fg" />,
+                )}
               {points.discount > 0 &&
                 row(
                   `Tiêu ${formatCount(points.redeemed)} điểm`,
