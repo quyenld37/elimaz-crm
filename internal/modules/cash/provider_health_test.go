@@ -224,6 +224,39 @@ func TestHealth_RecoveryPull_CapAt31Days(t *testing.T) {
 	}
 }
 
+// Lệnh hết giờ giữa lúc tải bù nhiều ngày: đoạn đã tải xong (tiền đã vào sổ) vẫn có audit và mốc đã dời tới cuối đoạn đó, tin
+// báo tải bù chưa xong vẫn đi; kỳ sau tải tiếp phần còn lại.
+func TestHealth_RecoveryPull_CutMidway(t *testing.T) {
+	t.Parallel()
+	e := newAttemptEnv(t)
+	id := e.latestAccount()
+	start := e.now.Add(-72 * time.Hour)
+	e.staff.ExecSQL(t, e.tenant, `UPDATE cash.payment_provider_accounts SET last_check_result = 'ok', pull_pending_since = $1`, start)
+	old := e.transfer("1", "khong co ma", 50000)
+	old.OccurredAt = start.Add(time.Hour)
+	e.bank.set(nil, apiTxn(old))
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	e.bank.onList = func(lists int) {
+		if lists == 2 {
+			cancel() // lệnh hết giờ khi đang tải đoạn thứ hai
+		}
+	}
+	run, err := e.svc.CheckProviders(ctx, e.tenant)
+	audits := e.audits.of(id)
+	if err != nil || !run.PullPending || run.Pulled != 1 || len(audits) == 0 || audits[0].After["added"] != 1 ||
+		audits[0].After["done"] != false || e.pullMark() == nil || !e.pullMark().After(start) {
+		t.Fatalf("bị cắt giữa chừng: %+v %v, audit %+v, mốc %v", run, err, audits, e.pullMark())
+	}
+	if len(e.alertsWith("payment-catchup-failed:")) != 1 {
+		t.Errorf("tải bù bị cắt phải có cảnh báo: %v", e.alerts.sent)
+	}
+	e.bank.onList = nil
+	if run := e.nextRun(); run.PullPending || run.Pulled != 0 || e.pullMark() != nil || e.txnCount() != 1 {
+		t.Errorf("kỳ sau tải tiếp: %+v, mốc %v", run, e.pullMark())
+	}
+}
+
 // Nút Kiểm tra kết nối có hiệu lực ngay cả hai chiều: bấm gặp lỗi (dù chỉ là chưa gọi được) thì dựng băng ngay, bấm đạt thì
 // băng mất ngay; kỳ tự kiểm kế tải bù khoảng đã mất. Sửa khóa lúc đang mất: băng hạ như trước nay, mốc tải bù được giữ.
 func TestHealth_ManualCheckBothWays(t *testing.T) {
@@ -307,11 +340,13 @@ func TestHealth_TenantIsolation(t *testing.T) {
 	}
 	e.wantAlerts("chỉ A", 1, 0)
 
-	e.staff.ExecSQL(t, e.tenant, "UPDATE cash.payment_provider_accounts SET status = 'paused'")
+	// Tạm dừng: không kiểm; đợt mất mới của tài khoản tạm dừng (bấm kiểm gặp lỗi) không gửi tin.
+	e.staff.ExecSQL(t, e.tenant, "UPDATE cash.payment_provider_accounts SET status = 'paused', lost_since = lost_since + interval '1 second'")
 	calls := e.bank.called()
-	if run := e.nextRun(); run.Checked != 0 || e.bank.called() != calls {
+	if run := e.nextRun(); run.Checked != 0 || e.bank.called() != calls || run.AlertFailed {
 		t.Errorf("tài khoản tạm dừng mà vẫn kiểm: %+v", run)
 	}
+	e.wantAlerts("tạm dừng", 1, 0)
 	bare := cash.New(cash.Deps{DB: e.staff.App, Queue: queue.NewQueue()})
 	if run, err := bare.Service.CheckProviders(t.Context(), e.tenant); err != nil || run != (cash.HealthRun{}) {
 		t.Errorf("chưa nối lớp nối: %+v %v", run, err)

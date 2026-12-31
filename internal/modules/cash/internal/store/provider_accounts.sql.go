@@ -368,7 +368,7 @@ func (q *Queries) ProviderAccountsWithAPIKey(ctx context.Context) ([]ProviderAcc
 }
 
 const providerHealthRows = `-- name: ProviderHealthRows :many
-SELECT id, provider, last_check_result, lost_since, lost_alerted_since, pull_pending_since
+SELECT id, provider, status, last_check_result, lost_since, lost_alerted_since, pull_pending_since
 FROM cash.payment_provider_accounts
 ORDER BY id
 `
@@ -376,6 +376,7 @@ ORDER BY id
 type ProviderHealthRowsRow struct {
 	ID               uuid.UUID
 	Provider         string
+	Status           string
 	LastCheckResult  pgtype.Text
 	LostSince        pgtype.Timestamptz
 	LostAlertedSince pgtype.Timestamptz
@@ -395,6 +396,7 @@ func (q *Queries) ProviderHealthRows(ctx context.Context) ([]ProviderHealthRowsR
 		if err := rows.Scan(
 			&i.ID,
 			&i.Provider,
+			&i.Status,
 			&i.LastCheckResult,
 			&i.LostSince,
 			&i.LostAlertedSince,

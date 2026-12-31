@@ -28,6 +28,7 @@ type fakeBank struct {
 	txns      []cash.Incoming
 	err       error
 	listErr   error
+	onList    func(lists int) // gọi trong ListIncoming với số thứ tự lần gọi (nil: không)
 	lists     int
 	firstFrom time.Time
 	seen      bool
@@ -42,6 +43,9 @@ func (b *fakeBank) ListIncoming(_ context.Context, cred cash.Credentials, from, 
 	b.calls, b.from, b.to, b.cred = b.calls+1, from, to, cred
 	if b.lists++; b.lists == 1 {
 		b.firstFrom = from
+	}
+	if b.onList != nil {
+		b.onList(b.lists)
 	}
 	if err := errors.Join(b.err, b.listErr); err != nil {
 		return nil, err

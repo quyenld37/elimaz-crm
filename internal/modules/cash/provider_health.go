@@ -43,6 +43,9 @@ const (
 	lostAfterFailures = 3
 	// pullChunk: tải bù từng đoạn, xong đoạn nào dời mốc đoạn đó, để kỳ bị cắt giữa chừng vẫn tiến.
 	pullChunk = 24 * time.Hour
+	// detachedWriteTimeout: hạn riêng của việc phải ghi cho xong dù lệnh vừa hết giờ (mốc và audit của đoạn đã tải, tin báo
+	// tải bù lỗi).
+	detachedWriteTimeout = 5 * time.Second
 
 	auditEntityBankTxns = "cash.bank_transactions"
 )
@@ -191,7 +194,10 @@ func (s *Service) settleHealth(ctx context.Context, tenantID uuid.UUID, r store.
 	run.Pulled += added
 	if !done {
 		run.PullPending = true
-		s.notify(ctx, "payment-catchup-failed:"+tenantID.String(), alertSeverityUsual,
+		// Lệnh hết giờ giữa lúc tải là ca hay gặp nhất của nhánh này: tin vẫn phải đi.
+		nctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), detachedWriteTimeout)
+		defer cancel()
+		s.notify(nctx, "payment-catchup-failed:"+tenantID.String(), alertSeverityUsual,
 			"Đã nối lại với nhà cung cấp thanh toán nhưng tải bù giao dịch chưa xong; hệ thống tự thử lại mỗi 2 phút. "+
 				"Còn báo thì vào Xác nhận thanh toán bấm Tải giao dịch cho khoảng ngày mất kết nối.")
 	}
@@ -204,6 +210,8 @@ func (s *Service) settleHealth(ctx context.Context, tenantID uuid.UUID, r store.
 func (s *Service) alertHealth(ctx context.Context, tenantID uuid.UUID, r store.ProviderHealthRowsRow) (bool, error) {
 	var key, severity, text string
 	switch {
+	case r.LostSince.Valid && r.Status != ProviderAccountActive:
+		return true, nil // tài khoản tạm dừng không được tự kiểm, băng cũng không tính nó: không báo mất
 	case r.LostSince.Valid && !(r.LostAlertedSince.Valid && r.LostAlertedSince.Time.Equal(r.LostSince.Time)):
 		key, severity = "payment-provider-lost:", observability.SeverityUrgent
 		text = fmt.Sprintf("Mất kết nối với nhà cung cấp thanh toán %s từ %s: %s", r.Provider,
@@ -257,53 +265,60 @@ func (s *Service) notify(ctx context.Context, key, severity, text string) {
 	}
 }
 
-// catchUp tải bù giao dịch từ mốc since trừ pollLead tới giờ qua PullBank, từng đoạn pullChunk; xong đoạn nào dời mốc của tài
-// khoản id tới cuối đoạn đó (xong hết thì bỏ mốc), nên lần sau chỉ tải phần còn lại. Khoảng dài hơn MaxPullDays bị cắt còn
-// MaxPullDays gần nhất (như nút Tải giao dịch). done false: một đoạn lỗi hay hết giờ, mốc còn đó cho kỳ sau. Tải được gì thì
-// ghi một dòng audit AuditBankAutoPull. Lỗi trả về là lỗi ghi database.
+// catchUp tải bù giao dịch từ mốc since trừ pollLead tới giờ qua PullBank, từng đoạn pullChunk; xong đoạn nào thì trong một
+// transaction dời mốc của tài khoản id tới cuối đoạn đó (xong hết thì bỏ mốc) và ghi một dòng audit AuditBankAutoPull, nên lần
+// sau chỉ tải phần còn lại. Khoảng dài hơn MaxPullDays bị cắt còn MaxPullDays gần nhất (như nút Tải giao dịch). done false: một
+// đoạn lỗi hay lệnh hết giờ, mốc còn đó cho kỳ sau. Lỗi trả về là lỗi ghi database.
 func (s *Service) catchUp(ctx context.Context, tenantID, id uuid.UUID, since time.Time) (added int, done bool, err error) {
 	now := s.d.Now().UTC()
 	from := since.UTC().Add(-pollLead)
 	if limit := now.Add(-MaxPullDays * 24 * time.Hour); from.Before(limit) {
 		from = limit
 	}
-	start, skipped := from, 0
-	for !done {
+	for !done && ctx.Err() == nil {
 		to := from.Add(pullChunk)
 		if !to.Before(now) {
 			to, done = now, true
 		}
 		res, pullErr := s.PullBank(ctx, tenantID, from, to)
-		added, skipped = added+res.Added, skipped+res.Skipped
-		if pullErr != nil {
-			done = false
-			break
+		added += res.Added
+		if pullErr != nil { // đoạn lỗi: mốc giữ nguyên, kỳ sau tải lại; bên gọi báo qua kết quả kỳ và cảnh báo
+			return added, false, nil
 		}
-		next := pgtype.Timestamptz{Time: to, Valid: !done}
-		err = tenancy.WithTenant(ctx, s.d.DB, tenantID, func(tx pgx.Tx) error {
-			return store.New(tx).SetProviderPull(ctx, store.SetProviderPullParams{Next: next, ID: id, Since: since})
-		})
-		if err != nil {
-			return added, false, fmt.Errorf("dời mốc tải bù giao dịch: %w", err)
+		if err := s.chunkPulled(ctx, tenantID, id, since, from, to, done, res); err != nil {
+			return added, false, err
 		}
 		from, since = to, to
 	}
-	if s.d.Audit == nil || from.Equal(start) && added == 0 {
-		return added, done, nil
-	}
-	err = tenancy.WithTenant(ctx, s.d.DB, tenantID, func(tx pgx.Tx) error {
+	return added, done, nil
+}
+
+// chunkPulled ghi một đoạn tải bù [from, to] đã xong: dời mốc since của tài khoản id tới to (last: bỏ mốc) và ghi audit, cùng
+// một transaction. Tiền của đoạn đã vào sổ, nên lệnh vừa hết giờ vẫn ghi cho xong (context tách khỏi hạn của lệnh, hạn riêng).
+func (s *Service) chunkPulled(ctx context.Context, tenantID, id uuid.UUID, since, from, to time.Time, last bool, res SyncResult) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), detachedWriteTimeout)
+	defer cancel()
+	err := tenancy.WithTenant(ctx, s.d.DB, tenantID, func(tx pgx.Tx) error {
+		if err := store.New(tx).SetProviderPull(ctx, store.SetProviderPullParams{
+			Next: pgtype.Timestamptz{Time: to, Valid: !last}, ID: id, Since: since,
+		}); err != nil {
+			return fmt.Errorf("dời mốc tải bù giao dịch: %w", err)
+		}
+		if s.d.Audit == nil {
+			return nil
+		}
 		return s.d.Audit(ctx, tx, AuditRecord{
 			TenantID: tenantID, EntityID: id, Action: AuditBankAutoPull, EntityType: auditEntityBankTxns,
 			After: map[string]any{
-				"added": added, "skipped": skipped, "done": done,
-				"from": start.Format(time.RFC3339), "to": from.Format(time.RFC3339),
+				"added": res.Added, "skipped": res.Skipped, "done": last,
+				"from": from.Format(time.RFC3339), "to": to.Format(time.RFC3339),
 			},
 		})
 	})
 	if err != nil {
-		return added, done, fmt.Errorf("ghi audit tự tải bù giao dịch: %w", err)
+		return fmt.Errorf("ghi một đoạn tự tải bù giao dịch: %w", err)
 	}
-	return added, done, nil
+	return nil
 }
 
 func checkProvidersKind() queue.Kind {

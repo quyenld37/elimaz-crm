@@ -93,7 +93,7 @@ WHERE id = @id AND version = @version;
 
 -- name: ProviderHealthRows :many
 -- Tình trạng nối của mọi tài khoản của shop, cho bước cảnh báo và tải bù của lịch cash.check_providers.
-SELECT id, provider, last_check_result, lost_since, lost_alerted_since, pull_pending_since
+SELECT id, provider, status, last_check_result, lost_since, lost_alerted_since, pull_pending_since
 FROM cash.payment_provider_accounts
 ORDER BY id;
 
