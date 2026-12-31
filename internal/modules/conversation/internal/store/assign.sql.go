@@ -116,6 +116,31 @@ func (q *Queries) InsertConversationAssignment(ctx context.Context, arg InsertCo
 	return err
 }
 
+const lastAssigneeOfCustomer = `-- name: LastAssigneeOfCustomer :one
+SELECT assignee_id::uuid AS assignee_id
+FROM conversation.conversations
+WHERE customer_id = ANY($1::uuid[])
+  AND id <> $2
+  AND assignee_id = ANY($3::uuid[])
+ORDER BY last_message_at DESC, id DESC
+LIMIT 1
+`
+
+type LastAssigneeOfCustomerParams struct {
+	Customers []uuid.UUID
+	ID        uuid.UUID
+	Users     []uuid.UUID
+}
+
+// Người đang phụ trách hội thoại khác mới nhất của nhóm khách @customers, chỉ tính người trong @users (khách cũ quay lại về
+// đúng người; index conversations_customer).
+func (q *Queries) LastAssigneeOfCustomer(ctx context.Context, arg LastAssigneeOfCustomerParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lastAssigneeOfCustomer, arg.Customers, arg.ID, arg.Users)
+	var assignee_id uuid.UUID
+	err := row.Scan(&assignee_id)
+	return assignee_id, err
+}
+
 const listConversationAssignments = `-- name: ListConversationAssignments :many
 SELECT a.id, a.from_user_id, a.to_user_id, a.actor_id, a.reason, a.created_at,
        coalesce(f.display_name, '')::text AS from_name,
@@ -217,7 +242,7 @@ func (q *Queries) ListConversationTagsOf(ctx context.Context, conversationID uui
 
 const lockConversationForAssign = `-- name: LockConversationForAssign :one
 
-SELECT id, tenant_id, channel_account_id, assignee_id, version
+SELECT id, tenant_id, channel_account_id, customer_id, assignee_id, version
 FROM conversation.conversations
 WHERE id = $1
 FOR UPDATE
@@ -227,6 +252,7 @@ type LockConversationForAssignRow struct {
 	ID               uuid.UUID
 	TenantID         uuid.UUID
 	ChannelAccountID uuid.UUID
+	CustomerID       uuid.UUID
 	AssigneeID       pgtype.UUID
 	Version          int32
 }
@@ -240,6 +266,7 @@ func (q *Queries) LockConversationForAssign(ctx context.Context, id uuid.UUID) (
 		&i.ID,
 		&i.TenantID,
 		&i.ChannelAccountID,
+		&i.CustomerID,
 		&i.AssigneeID,
 		&i.Version,
 	)

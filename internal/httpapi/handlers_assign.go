@@ -106,7 +106,7 @@ func optActor(p *conversation.Person) gen.OptActor {
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) ListAssignableUsers(ctx context.Context, params gen.ListAssignableUsersParams) (gen.ListAssignableUsersRes, error) {
-	var users []identity.User
+	var users []identity.StaffRow
 	if err := h.inventoryRead(ctx, func(tx pgx.Tx, u identity.AuthUser) (err error) {
 		users, err = conversation.AssignableUsers(ctx, tx, u, params.ID)
 		return err //nolint:wrapcheck // conversation đã bọc
@@ -115,7 +115,9 @@ func (h *handler) ListAssignableUsers(ctx context.Context, params gen.ListAssign
 	}
 	out := &gen.AssignableUserList{Items: make([]gen.AssignableUser, 0, len(users))}
 	for _, u := range users {
-		out.Items = append(out.Items, gen.AssignableUser{ID: u.ID, Name: u.DisplayName})
+		out.Items = append(out.Items, gen.AssignableUser{
+			ID: u.ID, Name: u.DisplayName, RoleName: gen.OptString{Value: u.RoleName, Set: u.RoleName != ""},
+		})
 	}
 	return out, nil
 }

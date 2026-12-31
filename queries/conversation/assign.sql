@@ -2,10 +2,21 @@
 
 -- name: LockConversationForAssign :one
 -- Khóa dòng hội thoại trước khi đổi người phụ trách (so người đang nhận, version dưới khóa).
-SELECT id, tenant_id, channel_account_id, assignee_id, version
+SELECT id, tenant_id, channel_account_id, customer_id, assignee_id, version
 FROM conversation.conversations
 WHERE id = @id
 FOR UPDATE;
+
+-- name: LastAssigneeOfCustomer :one
+-- Người đang phụ trách hội thoại khác mới nhất của nhóm khách @customers, chỉ tính người trong @users (khách cũ quay lại về
+-- đúng người; index conversations_customer).
+SELECT assignee_id::uuid AS assignee_id
+FROM conversation.conversations
+WHERE customer_id = ANY(@customers::uuid[])
+  AND id <> @id
+  AND assignee_id = ANY(@users::uuid[])
+ORDER BY last_message_at DESC, id DESC
+LIMIT 1;
 
 -- name: SetConversationAssignee :one
 -- Đổi người phụ trách (NULL: bỏ giao), tăng version (Seq của conversation.assigned).

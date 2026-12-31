@@ -41,7 +41,7 @@ func TestStaffWithPermissionAt(t *testing.T) {
 		return err //nolint:wrapcheck // test
 	})
 	mk(b, "g-tenant-b@elimaz.test", read, "all", "")
-	var got []identity.User
+	var got []identity.StaffRow
 	if err := tenancy.WithTenant(t.Context(), s.App, a, func(tx pgx.Tx) (err error) {
 		got, err = identity.StaffWithPermissionAt(t.Context(), tx, "conversation.read",
 			identity.Scope{Type: identity.ScopePage, ID: page.String()})

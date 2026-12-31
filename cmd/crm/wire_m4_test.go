@@ -121,12 +121,12 @@ func checkM4Schedules(t *testing.T, env string, facebook bool, p m4Parts) {
 	if facebook {
 		jobs--
 	}
-	// Việc không có lịch: chuẩn bị tin riêng tự động (Task 166), đúng một handler, không tính vào cặp lịch–việc.
+	// Việc không có lịch: chuẩn bị tin riêng tự động (Task 166), hẹn gửi tin chào, mỗi việc một handler, không tính vào cặp lịch–việc.
 	scheduled := slices.DeleteFunc(slices.Clone(p.Jobs), func(h queue.Handler) bool {
-		return h.Kind().Name == "task.conversation.auto_private_reply"
+		return slices.Contains([]string{"task.conversation.auto_private_reply", "task.conversation.greeting"}, h.Kind().Name)
 	})
-	if len(p.Jobs)-len(scheduled) != 1 {
-		t.Errorf("%s: việc chuẩn bị tin riêng tự động: %d handler, muốn 1", env, len(p.Jobs)-len(scheduled))
+	if len(p.Jobs)-len(scheduled) != 2 {
+		t.Errorf("%s: việc chuẩn bị tin tự động: %d handler, muốn 2", env, len(p.Jobs)-len(scheduled))
 	}
 	if len(p.Schedules) != len(want) || len(scheduled) != jobs {
 		t.Errorf("%s: lịch, việc nền của M4: %+v, %d handler", env, p.Schedules, len(scheduled))

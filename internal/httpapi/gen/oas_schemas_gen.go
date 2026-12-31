@@ -4425,6 +4425,8 @@ func (s *AssignConversationRequest) SetExpectedVersion(val int32) {
 type AssignableUser struct {
 	ID   uuid.UUID `json:"id"`
 	Name string    `json:"name"`
+	// Tên nhóm quyền; vắng khi chưa thuộc nhóm nào.
+	RoleName OptString `json:"roleName"`
 }
 
 // GetID returns the value of ID.
@@ -4437,6 +4439,11 @@ func (s *AssignableUser) GetName() string {
 	return s.Name
 }
 
+// GetRoleName returns the value of RoleName.
+func (s *AssignableUser) GetRoleName() OptString {
+	return s.RoleName
+}
+
 // SetID sets the value of ID.
 func (s *AssignableUser) SetID(val uuid.UUID) {
 	s.ID = val
@@ -4445,6 +4452,11 @@ func (s *AssignableUser) SetID(val uuid.UUID) {
 // SetName sets the value of Name.
 func (s *AssignableUser) SetName(val string) {
 	s.Name = val
+}
+
+// SetRoleName sets the value of RoleName.
+func (s *AssignableUser) SetRoleName(val OptString) {
+	s.RoleName = val
 }
 
 // Ref: #/components/schemas/AssignableUserList
@@ -6731,10 +6743,12 @@ type AutoReplyCommentConfig struct {
 	Replies        []string                   `json:"replies"`
 	PrivateMessage OptAutoReplyPrivateMessage `json:"privateMessage"`
 	// Rỗng = mọi bài.
-	PostIds             []string `json:"postIds"`
-	ExceptPostIds       []string `json:"exceptPostIds"`
-	IncludeLive         bool     `json:"includeLive"`
-	PerUserPerPostHours int32    `json:"perUserPerPostHours"`
+	PostIds       []string `json:"postIds"`
+	ExceptPostIds []string `json:"exceptPostIds"`
+	IncludeLive   bool     `json:"includeLive"`
+	// Mỗi khách trên một bài được trả lời lại sau số giờ này; 8760 (một năm) là
+	// coi như một lần.
+	PerUserPerPostHours int32 `json:"perUserPerPostHours"`
 }
 
 // GetKind returns the value of Kind.
@@ -62758,9 +62772,12 @@ func (*PagePostPage) listPagePostsRes() {}
 
 // Ref: #/components/schemas/PageSettings
 type PageSettings struct {
-	ChannelAccountId        uuid.UUID       `json:"channelAccountId"`
-	RoundRobinEnabled       bool            `json:"roundRobinEnabled"`
-	RoundRobinUserIds       []uuid.UUID     `json:"roundRobinUserIds"`
+	ChannelAccountId  uuid.UUID   `json:"channelAccountId"`
+	RoundRobinEnabled bool        `json:"roundRobinEnabled"`
+	RoundRobinUserIds []uuid.UUID `json:"roundRobinUserIds"`
+	// True: chỉ chia cho người đang mở CRM; không ai đang mở thì hội thoại chờ nhân
+	// viên nhận.
+	RoundRobinOnlineOnly    bool            `json:"roundRobinOnlineOnly"`
 	AskAddressTemplateId    OptUUID         `json:"askAddressTemplateId"`
 	InboxTrafficSourceId    OptUUID         `json:"inboxTrafficSourceId"`
 	CommentTrafficSourceId  OptUUID         `json:"commentTrafficSourceId"`
@@ -62783,6 +62800,11 @@ func (s *PageSettings) GetRoundRobinEnabled() bool {
 // GetRoundRobinUserIds returns the value of RoundRobinUserIds.
 func (s *PageSettings) GetRoundRobinUserIds() []uuid.UUID {
 	return s.RoundRobinUserIds
+}
+
+// GetRoundRobinOnlineOnly returns the value of RoundRobinOnlineOnly.
+func (s *PageSettings) GetRoundRobinOnlineOnly() bool {
+	return s.RoundRobinOnlineOnly
 }
 
 // GetAskAddressTemplateId returns the value of AskAddressTemplateId.
@@ -62833,6 +62855,11 @@ func (s *PageSettings) SetRoundRobinEnabled(val bool) {
 // SetRoundRobinUserIds sets the value of RoundRobinUserIds.
 func (s *PageSettings) SetRoundRobinUserIds(val []uuid.UUID) {
 	s.RoundRobinUserIds = val
+}
+
+// SetRoundRobinOnlineOnly sets the value of RoundRobinOnlineOnly.
+func (s *PageSettings) SetRoundRobinOnlineOnly(val bool) {
+	s.RoundRobinOnlineOnly = val
 }
 
 // SetAskAddressTemplateId sets the value of AskAddressTemplateId.
@@ -90324,8 +90351,10 @@ func (s *UpdateOrderSettingsRequest) SetDailyRevenueTarget(val OptInt64) {
 
 // Ref: #/components/schemas/UpdatePageSettingsRequest
 type UpdatePageSettingsRequest struct {
-	RoundRobinEnabled       bool            `json:"roundRobinEnabled"`
-	RoundRobinUserIds       []uuid.UUID     `json:"roundRobinUserIds"`
+	RoundRobinEnabled bool        `json:"roundRobinEnabled"`
+	RoundRobinUserIds []uuid.UUID `json:"roundRobinUserIds"`
+	// True: chỉ chia cho người đang mở CRM.
+	RoundRobinOnlineOnly    OptBool         `json:"roundRobinOnlineOnly"`
 	AskAddressTemplateId    OptNilUUID      `json:"askAddressTemplateId"`
 	InboxTrafficSourceId    OptNilUUID      `json:"inboxTrafficSourceId"`
 	CommentTrafficSourceId  OptNilUUID      `json:"commentTrafficSourceId"`
@@ -90344,6 +90373,11 @@ func (s *UpdatePageSettingsRequest) GetRoundRobinEnabled() bool {
 // GetRoundRobinUserIds returns the value of RoundRobinUserIds.
 func (s *UpdatePageSettingsRequest) GetRoundRobinUserIds() []uuid.UUID {
 	return s.RoundRobinUserIds
+}
+
+// GetRoundRobinOnlineOnly returns the value of RoundRobinOnlineOnly.
+func (s *UpdatePageSettingsRequest) GetRoundRobinOnlineOnly() OptBool {
+	return s.RoundRobinOnlineOnly
 }
 
 // GetAskAddressTemplateId returns the value of AskAddressTemplateId.
@@ -90389,6 +90423,11 @@ func (s *UpdatePageSettingsRequest) SetRoundRobinEnabled(val bool) {
 // SetRoundRobinUserIds sets the value of RoundRobinUserIds.
 func (s *UpdatePageSettingsRequest) SetRoundRobinUserIds(val []uuid.UUID) {
 	s.RoundRobinUserIds = val
+}
+
+// SetRoundRobinOnlineOnly sets the value of RoundRobinOnlineOnly.
+func (s *UpdatePageSettingsRequest) SetRoundRobinOnlineOnly(val OptBool) {
+	s.RoundRobinOnlineOnly = val
 }
 
 // SetAskAddressTemplateId sets the value of AskAddressTemplateId.

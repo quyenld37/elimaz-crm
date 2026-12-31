@@ -172,7 +172,7 @@ func TestReplyClaims_NotForSystem(t *testing.T) {
 	var asked send.AskResult
 	for name, fn := range map[string]func(pgx.Tx) error{
 		"tin tự động": func(tx pgx.Tx) error {
-			_, err := send.Automated(ctx, tx, e.d, e.fbConv, textHello, e.clock.Now())
+			_, err := send.Automated(ctx, tx, e.d, e.fbConv, send.AutoInput{Text: textHello}, e.clock.Now())
 			return err //nolint:wrapcheck // test
 		},
 		"trả lời comment tự động": func(tx pgx.Tx) error {
@@ -293,7 +293,7 @@ func TestReplyClaims_Resend(t *testing.T) {
 	}
 
 	if _, err := inTx(e, func(tx pgx.Tx) (uuid.UUID, error) {
-		return send.Automated(t.Context(), tx, e.d, e.fakeConv, textHello, e.clock.Now())
+		return send.Automated(t.Context(), tx, e.d, e.fakeConv, send.AutoInput{Text: textHello}, e.clock.Now())
 	}); err != nil {
 		t.Fatal(err)
 	}

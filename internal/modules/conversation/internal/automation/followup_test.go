@@ -3,6 +3,7 @@ package automation_test
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -608,5 +609,80 @@ func TestFollowUps_SkipsOrdered(t *testing.T) {
 		if got := f.list(readerOf(f.tenant, f.page), nil, 3); len(got) != c.want {
 			t.Errorf("%s: %d hội thoại, muốn %d", c.name, len(got), c.want)
 		}
+	}
+}
+
+// withImages gắn n ảnh chat_outgoing sẵn sàng (biến thể JPEG 1280) vào mẫu của env và dựng lại worker có địa chỉ ảnh công khai.
+func (f *fuEnv) withImages(n int) (ids []uuid.UUID) {
+	f.t.Helper()
+	f.d.Config.FilesPublicBaseURL = "https://img.elimaz.test"
+	f.worker = f.newWorker("w-fu-anh")
+	for range n {
+		id := uuid.New()
+		ids = append(ids, id)
+		f.staff.ExecSQL(f.t, f.tenant, `INSERT INTO platform.files (id, tenant_id, purpose, bucket, key, original_name, declared_type,
+			size_bytes, content_sha256, status, preset_version) VALUES ($1::uuid, current_setting('app.tenant_id')::uuid,
+			'chat_outgoing', 'originals', 'tmp/' || $1::text, 'a.jpg', 'image/jpeg', 10, sha256($1::text::bytea), 'ready', 1)`, id)
+		f.staff.ExecSQL(f.t, f.tenant, `INSERT INTO platform.file_variants (tenant_id, file_id, preset_version, width, format, bucket,
+			key, size_bytes) VALUES (current_setting('app.tenant_id')::uuid, $1::uuid, 1, 1280, 'jpeg', 'public',
+			'img/' || $1::text || '.jpeg', 1)`, id)
+	}
+	f.staff.ExecSQL(f.t, f.tenant, `UPDATE conversation.reply_templates SET image_file_ids = $1`, ids)
+	return ids
+}
+
+// Mẫu có 2 ảnh → Meta nhận ảnh 1, ảnh 2, rồi chữ, đúng thứ tự; cả ba tin sent, lượt done.
+func TestFollowUps_TemplateImages(t *testing.T) {
+	t.Parallel()
+	f, a := newFuEnvWithA(t)
+	imgs := f.withImages(2)
+	if n := f.sweep(); n != 1 {
+		t.Fatalf("%d lệnh, muốn 1", n)
+	}
+	f.drain()
+	sent := f.sentTo("psid-a")
+	if len(sent) != 3 || sent[2].Text != "Dạ Chị An ơi, shop nhắn lại mình nhé ạ" {
+		t.Fatalf("Meta nhận %+v", sent)
+	}
+	for i, id := range imgs {
+		if !strings.Contains(string(sent[i].Body), id.String()+".jpeg") {
+			t.Fatalf("tin %d không phải ảnh %v: %s", i+1, id, sent[i].Body)
+		}
+	}
+	if _, st := f.autoMessages(a); !slices.Equal(st, []string{"sent", "sent", "sent"}) {
+		t.Fatalf("tin %v", st)
+	}
+	if runs := f.fuRuns(a); !slices.Equal(runs, []string{string(automation.OutcomeDone)}) {
+		t.Fatalf("lượt %v", runs)
+	}
+}
+
+// Ảnh đầu bị Meta từ chối → tin đó failed, ảnh sau và chữ discarded (auto_skipped), Meta không nhận gì thêm, lượt failed.
+// Ảnh thứ hai của mẫu không còn dùng được → lượt skipped_policy, không tin nào.
+func TestFollowUps_TemplateImageFails(t *testing.T) {
+	t.Parallel()
+	f, a := newFuEnvWithA(t)
+	imgs := f.withImages(2)
+	f.fg.FailNext(pageExt+"/messages", fakegraph.GraphErrorSpec{Code: 551, Type: "OAuthException", Message: "This person isn't available right now."})
+	f.sweep()
+	f.drain()
+	if calls := len(f.fg.Calls(pageExt + "/messages")); calls != 1 {
+		t.Fatalf("Meta nhận %d lần gọi, muốn 1", calls)
+	}
+	_, st := f.autoMessages(a)
+	slices.Sort(st)
+	if len(st) != 3 || st[0] != "discarded/auto_skipped" || st[1] != "discarded/auto_skipped" || !strings.HasPrefix(st[2], "failed") {
+		t.Fatalf("tin %v", st)
+	}
+	if runs := f.fuRuns(a); !slices.Equal(runs, []string{string(automation.OutcomeFailed)}) {
+		t.Fatalf("lượt %v", runs)
+	}
+	f.staff.ExecSQL(t, f.tenant, `UPDATE conversation.reply_templates SET image_file_ids = $1`, []uuid.UUID{imgs[0], uuid.New()})
+	b, _ := f.inbox(f.page, "psid-b", "Chị Bình", 5*time.Hour, 4*time.Hour)
+	if n := f.sweep(); n != 0 {
+		t.Fatalf("ảnh không còn: %d lệnh", n)
+	}
+	if bodies, _ := f.autoMessages(b); len(bodies) != 0 || !slices.Equal(f.fuRuns(b), []string{string(automation.OutcomeSkippedPolicy)}) {
+		t.Fatalf("ảnh không còn: tin %v, lượt %v", bodies, f.fuRuns(b))
 	}
 }

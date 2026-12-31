@@ -8,6 +8,7 @@
 //
 // Tự trả lời comment, tự nhắn riêng (Task 166): autoreply.go, lệnh command.fb.auto_reply_comment,
 // command.fb.auto_private_reply (thân lệnh của gói send), việc chuẩn bị task.conversation.auto_private_reply.
+// Tin chào có {ten_khach} đi qua việc hẹn task.conversation.greeting (greeting.go).
 //
 // Nhắn lại (Task 168, followup.go): danh sách khách chưa trả lời và lịch conversation.follow_up của quy tắc follow_up.
 package automation
@@ -30,7 +31,7 @@ func Parts(d deps.Deps) deps.Parts {
 	return deps.Parts{
 		Commands: append([]commands.Handler{hideCommand{d: d, now: d.Clock()}, send.NewAutoCommand(d, settleRun)},
 			send.AutoCommands(d, settleRun)...),
-		Jobs:      []queue.Handler{prepareHandler{d: d}, followUpHandler{d: d}},
+		Jobs:      []queue.Handler{prepareHandler{d: d}, greetHandler{d: d}, followUpHandler{d: d}},
 		Schedules: []schedules.Schedule{followUpSchedule()},
 	}
 }

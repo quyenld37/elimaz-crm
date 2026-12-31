@@ -204,6 +204,29 @@ func wantReply(id string) string {
 	return replies[int(h.Sum32()%3)] // ba câu
 }
 
+// Quy tắc lưu trước khi có biến, chữ mang {…} lạ → không trả lời, không nhắn riêng; bình luận của khách vẫn vào CRM.
+func TestAutoReply_UnknownVariableKeepsComment(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.setReply(true, replyCfg())
+	e.sqlExec(`UPDATE conversation.automation_rules SET config = config
+		|| '{"replies": ["Dạ {ten} ơi"], "privateMessage": {"text": "Chào {ten}"}}' WHERE kind = 'auto_reply_comment'`)
+	c1 := e.comment(postA, userA, "giá bao nhiêu shop", time.Now().UTC().Add(-time.Minute))
+	e.deliver(c1)
+	e.drain()
+	if msgID, _ := e.commentRow(c1.CommentID); msgID == uuid.Nil {
+		t.Fatal("bình luận không vào CRM")
+	}
+	if n := len(e.replyCalls(c1.CommentID)) + e.privateCalls(c1.CommentID); n != 0 {
+		t.Fatalf("Meta nhận %d lần gọi", n)
+	}
+	for ref, want := range map[string]automation.Outcome{"reply:": automation.OutcomeSkippedPolicy, "pm:": automation.OutcomeFailed} {
+		if out, n := e.outcomeOf(ref + c1.CommentID); out != string(want) || n != 1 {
+			t.Fatalf("lượt %s = %q (%d dòng), muốn %q", ref, out, n, want)
+		}
+	}
+}
+
 // CH12, 01 mục 6: bật với 3 câu và tin riêng: comment c1 → 1 trả lời công khai (đúng câu tính trước), 1 tin riêng
 // (trong hội thoại hộp thư), cả hai origin automation, sent; lượt done. Xử lý lại c1 ba lần (webhook, đọc định kỳ, hỏi
 // bù) → vẫn 1 + 1.

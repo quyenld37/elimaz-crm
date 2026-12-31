@@ -198,6 +198,79 @@ func TestGreeting_FirstMessageOnce(t *testing.T) {
 	}
 }
 
+// Chữ có {ten_khach}, {ten_page} → Meta nhận chữ đã điền, không còn dấu ngoặc nhọn.
+func TestGreeting_FillsVariables(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	cfg, err := json.Marshal(automation.GreetingConfig{
+		Kind: automation.KindGreeting, Text: "{ten_page} chào {ten_khach} ạ", QuickReplies: []automation.GreetingQuickReply{},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.storeRule(automation.KindGreeting, true, cfg); err != nil {
+		t.Fatal(err)
+	}
+	e.receive(inboxMessage(userA, "mid-v1", "shop ơi", time.Now().UTC().Add(-time.Minute)))
+	conv := e.convOf(userA)
+	if sent := e.sentTo(userA); len(sent) != 0 {
+		t.Fatalf("chào khi chưa có tên khách: %+v", sent)
+	}
+	// Lệnh đọc hồ sơ đặt tên khách trong lúc chờ, rồi tới giờ hẹn.
+	e.sqlExec(`UPDATE customer.customers SET full_name = 'Chị Lan', name_source = 'channel'
+		WHERE id = (SELECT customer_id FROM conversation.conversations WHERE id = $1)`, conv)
+	e.releaseGreeting()
+	if sent := e.sentTo(userA); len(sent) != 1 || sent[0].Message.Text != "Shop thử chào Chị Lan ạ" {
+		t.Fatalf("Meta nhận %+v", sent)
+	}
+	if out, rows, _ := e.greetRun(conv); rows != 1 || out != string(automation.OutcomeDone) {
+		t.Fatalf("lượt %q (%d dòng), muốn done", out, rows)
+	}
+	// Tắt quy tắc trong lúc chờ → không gửi.
+	const userB = "7000000000000467"
+	e.receive(inboxMessage(userB, "mid-v2", "shop ơi", time.Now().UTC().Add(-time.Minute)))
+	if err := e.storeRule(automation.KindGreeting, false, cfg); err != nil {
+		t.Fatal(err)
+	}
+	e.releaseGreeting()
+	if sent := e.sentTo(userB); len(sent) != 0 {
+		t.Fatalf("đã tắt mà Meta nhận %+v", sent)
+	}
+	if out, _, _ := e.greetRun(e.convOf(userB)); out != string(automation.OutcomeDropped) {
+		t.Fatalf("lượt %q, muốn dropped", out)
+	}
+}
+
+// releaseGreeting đưa việc hẹn gửi tin chào về tới hạn rồi chạy hết việc.
+func (e *env) releaseGreeting() {
+	e.t.Helper()
+	if _, err := e.staff.Owner.Pool.Exec(e.t.Context(), `UPDATE platform.jobs SET run_at = now() WHERE kind = $1
+		AND status = 'pending'`, automation.KindPrepareGreeting); err != nil {
+		e.t.Fatal(err)
+	}
+	e.drain()
+}
+
+// Quy tắc lưu trước khi có biến, chữ mang {…} lạ → coi như tắt, tin của khách vẫn vào CRM.
+func TestGreeting_UnknownVariableKeepsMessage(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.setGreeting(true)
+	e.staff.ExecSQL(t, e.tenant, `UPDATE conversation.automation_rules
+		SET config = jsonb_set(config, '{text}', '"Shop chào {ten} ạ"') WHERE kind = 'greeting'`)
+	e.receive(inboxMessage(userA, "mid-la", "shop ơi", time.Now().UTC().Add(-time.Minute)))
+	conv := e.convOf(userA)
+	if conv == uuid.Nil {
+		t.Fatal("tin của khách không vào CRM")
+	}
+	if out, rows, _ := e.greetRun(conv); rows != 0 {
+		t.Fatalf("lượt %q (%d dòng), muốn không có", out, rows)
+	}
+	if sent := e.sentTo(userA); len(sent) != 0 {
+		t.Fatalf("Meta nhận %+v", sent)
+	}
+}
+
 // Khách đã có hội thoại hộp thư cũ (đã xong) nhắn lại → không chào; quy tắc tắt → không lượt nào.
 func TestGreeting_ReturningCustomerNotGreeted(t *testing.T) {
 	t.Parallel()
@@ -349,6 +422,8 @@ func TestGreeting_ConfigLimits(t *testing.T) {
 		{"tiêu đề rỗng", greetText, []automation.GreetingQuickReply{btn("")}, false},
 		{"payload rỗng", greetText, []automation.GreetingQuickReply{{Title: "A"}}, false},
 		{"payload 1001", greetText, []automation.GreetingQuickReply{{Title: "A", Payload: strings.Repeat("x", 1001)}}, false},
+		{"tên khách, tên trang", "{ten_page} chào {ten_khach}", nil, true},
+		{"biến lạ", "đơn {ma_don}", nil, false},
 		{"chữ rỗng", "  ", nil, false},
 		{"chữ 641 ký tự", strings.Repeat("ữ", 641), nil, false},
 	}

@@ -10291,11 +10291,18 @@ func (s *AssignableUser) encodeFields(e *jx.Encoder) {
 		e.FieldStart("name")
 		e.Str(s.Name)
 	}
+	{
+		if s.RoleName.Set {
+			e.FieldStart("roleName")
+			s.RoleName.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfAssignableUser = [2]string{
+var jsonFieldsNameOfAssignableUser = [3]string{
 	0: "id",
 	1: "name",
+	2: "roleName",
 }
 
 // Decode decodes AssignableUser from json.
@@ -10330,6 +10337,16 @@ func (s *AssignableUser) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"name\"")
+			}
+		case "roleName":
+			if err := func() error {
+				s.RoleName.Reset()
+				if err := s.RoleName.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"roleName\"")
 			}
 		default:
 			return d.Skip()
@@ -114329,6 +114346,10 @@ func (s *PageSettings) encodeFields(e *jx.Encoder) {
 		e.ArrEnd()
 	}
 	{
+		e.FieldStart("roundRobinOnlineOnly")
+		e.Bool(s.RoundRobinOnlineOnly)
+	}
+	{
 		if s.AskAddressTemplateId.Set {
 			e.FieldStart("askAddressTemplateId")
 			s.AskAddressTemplateId.Encode(e)
@@ -114368,17 +114389,18 @@ func (s *PageSettings) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfPageSettings = [10]string{
-	0: "channelAccountId",
-	1: "roundRobinEnabled",
-	2: "roundRobinUserIds",
-	3: "askAddressTemplateId",
-	4: "inboxTrafficSourceId",
-	5: "commentTrafficSourceId",
-	6: "liveSlots",
-	7: "commentPollMode",
-	8: "automationMaxAgeMinutes",
-	9: "version",
+var jsonFieldsNameOfPageSettings = [11]string{
+	0:  "channelAccountId",
+	1:  "roundRobinEnabled",
+	2:  "roundRobinUserIds",
+	3:  "roundRobinOnlineOnly",
+	4:  "askAddressTemplateId",
+	5:  "inboxTrafficSourceId",
+	6:  "commentTrafficSourceId",
+	7:  "liveSlots",
+	8:  "commentPollMode",
+	9:  "automationMaxAgeMinutes",
+	10: "version",
 }
 
 // Decode decodes PageSettings from json.
@@ -114434,6 +114456,18 @@ func (s *PageSettings) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"roundRobinUserIds\"")
 			}
+		case "roundRobinOnlineOnly":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Bool()
+				s.RoundRobinOnlineOnly = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"roundRobinOnlineOnly\"")
+			}
 		case "askAddressTemplateId":
 			if err := func() error {
 				s.AskAddressTemplateId.Reset()
@@ -114465,7 +114499,7 @@ func (s *PageSettings) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"commentTrafficSourceId\"")
 			}
 		case "liveSlots":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				s.LiveSlots = make([]LiveSlot, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -114483,7 +114517,7 @@ func (s *PageSettings) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"liveSlots\"")
 			}
 		case "commentPollMode":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.CommentPollMode.Decode(d); err != nil {
 					return err
@@ -114493,7 +114527,7 @@ func (s *PageSettings) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"commentPollMode\"")
 			}
 		case "automationMaxAgeMinutes":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int32()
 				s.AutomationMaxAgeMinutes = int32(v)
@@ -114505,7 +114539,7 @@ func (s *PageSettings) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"automationMaxAgeMinutes\"")
 			}
 		case "version":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				v, err := d.Int32()
 				s.Version = int32(v)
@@ -114526,8 +114560,8 @@ func (s *PageSettings) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b11000111,
-		0b00000011,
+		0b10001111,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -177201,6 +177235,12 @@ func (s *UpdatePageSettingsRequest) encodeFields(e *jx.Encoder) {
 		e.ArrEnd()
 	}
 	{
+		if s.RoundRobinOnlineOnly.Set {
+			e.FieldStart("roundRobinOnlineOnly")
+			s.RoundRobinOnlineOnly.Encode(e)
+		}
+	}
+	{
 		if s.AskAddressTemplateId.Set {
 			e.FieldStart("askAddressTemplateId")
 			s.AskAddressTemplateId.Encode(e)
@@ -177240,16 +177280,17 @@ func (s *UpdatePageSettingsRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfUpdatePageSettingsRequest = [9]string{
+var jsonFieldsNameOfUpdatePageSettingsRequest = [10]string{
 	0: "roundRobinEnabled",
 	1: "roundRobinUserIds",
-	2: "askAddressTemplateId",
-	3: "inboxTrafficSourceId",
-	4: "commentTrafficSourceId",
-	5: "liveSlots",
-	6: "commentPollMode",
-	7: "automationMaxAgeMinutes",
-	8: "expectedVersion",
+	2: "roundRobinOnlineOnly",
+	3: "askAddressTemplateId",
+	4: "inboxTrafficSourceId",
+	5: "commentTrafficSourceId",
+	6: "liveSlots",
+	7: "commentPollMode",
+	8: "automationMaxAgeMinutes",
+	9: "expectedVersion",
 }
 
 // Decode decodes UpdatePageSettingsRequest from json.
@@ -177258,6 +177299,7 @@ func (s *UpdatePageSettingsRequest) Decode(d *jx.Decoder) error {
 		return errors.New("invalid: unable to decode UpdatePageSettingsRequest to nil")
 	}
 	var requiredBitSet [2]uint8
+	s.setDefaults()
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -177293,6 +177335,16 @@ func (s *UpdatePageSettingsRequest) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"roundRobinUserIds\"")
 			}
+		case "roundRobinOnlineOnly":
+			if err := func() error {
+				s.RoundRobinOnlineOnly.Reset()
+				if err := s.RoundRobinOnlineOnly.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"roundRobinOnlineOnly\"")
+			}
 		case "askAddressTemplateId":
 			if err := func() error {
 				s.AskAddressTemplateId.Reset()
@@ -177324,7 +177376,7 @@ func (s *UpdatePageSettingsRequest) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"commentTrafficSourceId\"")
 			}
 		case "liveSlots":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				s.LiveSlots = make([]LiveSlot, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -177342,7 +177394,7 @@ func (s *UpdatePageSettingsRequest) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"liveSlots\"")
 			}
 		case "commentPollMode":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				if err := s.CommentPollMode.Decode(d); err != nil {
 					return err
@@ -177352,7 +177404,7 @@ func (s *UpdatePageSettingsRequest) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"commentPollMode\"")
 			}
 		case "automationMaxAgeMinutes":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				v, err := d.Int32()
 				s.AutomationMaxAgeMinutes = int32(v)
@@ -177364,7 +177416,7 @@ func (s *UpdatePageSettingsRequest) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"automationMaxAgeMinutes\"")
 			}
 		case "expectedVersion":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int32()
 				s.ExpectedVersion = int32(v)
@@ -177385,8 +177437,8 @@ func (s *UpdatePageSettingsRequest) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b11100011,
-		0b00000001,
+		0b11000011,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

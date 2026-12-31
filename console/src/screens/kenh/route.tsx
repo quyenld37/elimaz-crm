@@ -6,7 +6,7 @@ import type { ScreenRoute } from "../../app/loadScreens";
 import { ChannelList } from "./ChannelList";
 import { InboxSettings } from "./InboxSettings";
 
-const SETTINGS_TABS = ["/settings/pages/:pageId", "/settings/tags", "/settings/templates"];
+const SETTINGS_TABS = ["/settings/automation", "/settings/pages/:pageId", "/settings/tags", "/settings/templates"];
 
 export const screens: readonly ScreenRoute[] = [
   {
@@ -26,6 +26,16 @@ export const screens: readonly ScreenRoute[] = [
     alsoRequires: ["conversation.read"],
     also: SETTINGS_TABS,
     order: 50,
+    element: <InboxSettings />,
+  },
+  {
+    path: "/settings/automation",
+    label: "Tự động",
+    group: "Hộp chat",
+    permission: "conversation.settings",
+    alsoRequires: ["conversation.read"],
+    hidden: true,
+    order: 930,
     element: <InboxSettings />,
   },
   {

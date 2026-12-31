@@ -4452,7 +4452,7 @@ func (s *AutoReplyCommentConfig) Validate() error {
 			MinSet:        true,
 			Min:           1,
 			MaxSet:        true,
-			Max:           72,
+			Max:           8760,
 			MinExclusive:  false,
 			MaxExclusive:  false,
 			MultipleOfSet: false,

@@ -43,7 +43,7 @@ const (
 	maxPrivateRunes = 2000
 	maxPosts        = 200
 	minPerUserHours = 1
-	maxPerUserHours = 72
+	maxPerUserHours = 8760
 	prepareAttempts = 5
 	prepareExpires  = 5 * time.Minute
 	prepareTimeout  = 30 * time.Second
@@ -80,7 +80,7 @@ func ReplyIndex(commentID string, n int) int {
 }
 
 // validReplyConfig kiểm cấu hình auto_reply_comment của Page pageID (ErrInvalidRule): 1–5 câu không rỗng ≤ 500 ký tự,
-// tối đa 200 bài mỗi danh sách, 1–72 giờ; tin riêng có mẫu thì mẫu còn và dùng được trên Page, không thì chữ 1–2 000
+// tối đa 200 bài mỗi danh sách, 1–8 760 giờ; biến chỉ {ten_khach}, {ten_page}; tin riêng có mẫu thì mẫu còn và dùng được trên Page, không thì chữ 1–2 000
 // ký tự.
 func validReplyConfig(ctx context.Context, tx pgx.Tx, pageID uuid.UUID, raw json.RawMessage) error {
 	var c ReplyConfig
@@ -90,7 +90,7 @@ func validReplyConfig(ctx context.Context, tx pgx.Tx, pageID uuid.UUID, raw json
 		return ErrInvalidRule
 	}
 	for _, r := range c.Replies {
-		if !validText(r, maxReplyRunes) {
+		if !validText(r, maxReplyRunes) || !templates.AutoTextOK(r) {
 			return ErrInvalidRule
 		}
 	}
@@ -99,7 +99,7 @@ func validReplyConfig(ctx context.Context, tx pgx.Tx, pageID uuid.UUID, raw json
 	case pm == nil:
 		return nil
 	case pm.TemplateID == nil:
-		if !validText(pm.Text, maxPrivateRunes) {
+		if !validText(pm.Text, maxPrivateRunes) || !templates.AutoTextOK(pm.Text) {
 			return ErrInvalidRule
 		}
 		return nil
@@ -138,7 +138,10 @@ func autoReply(ctx context.Context, tx pgx.Tx, d deps.Deps, msgID uuid.UUID, t T
 		if err := c.limit(ctx, tx, rule.ID, pub, refReply); err != nil {
 			return uuid.Nil, err
 		}
-		text := c.Replies[ReplyIndex(t.CommentExternalID, len(c.Replies))]
+		text, err := autoText(ctx, tx, t.ConversationID, c.Replies[ReplyIndex(t.CommentExternalID, len(c.Replies))])
+		if err != nil {
+			return uuid.Nil, err
+		}
 		return skipRefusal(send.QueueAutoCommentReply(ctx, tx, env, msgID, text, now))
 	}); err != nil {
 		return err
@@ -178,7 +181,7 @@ func (c ReplyConfig) limit(ctx context.Context, tx pgx.Tx, ruleID uuid.UUID, t T
 	}
 	n, err := store.New(tx).CountRecentAutomationRuns(ctx, store.CountRecentAutomationRunsParams{
 		RuleID: ruleID, SubjectRef: t.SubjectRef, Prefix: prefix, ExternalRef: t.ExternalRef,
-		Hours: int32(c.PerUserPerPostHours), //nolint:gosec // 1–72, đã kiểm khi lưu
+		Hours: int32(c.PerUserPerPostHours), //nolint:gosec // 1–8 760, đã kiểm khi lưu
 	})
 	if err != nil {
 		return fmt.Errorf("đếm lượt tự trả lời gần đây: %w", err)
@@ -203,15 +206,20 @@ func skipRefusal(id uuid.UUID, err error) (uuid.UUID, error) {
 	return id, nil
 }
 
-// preparePayload là payload của việc chuẩn bị: chỉ mã comment (không nội dung).
+// preparePayload là payload của việc chuẩn bị tin tự động, chỉ mang mã (không nội dung): comment của tin riêng, hay hội thoại
+// của tin chào.
 type preparePayload struct {
-	MessageID uuid.UUID `json:"messageId"`
+	MessageID      uuid.UUID `json:"messageId,omitzero"`
+	ConversationID uuid.UUID `json:"conversationId,omitzero"`
 }
 
-func prepareKind() queue.Kind {
+func prepareKind() queue.Kind { return prepareKindOf(KindPrepareAutoPrivate) }
+
+// prepareKindOf là Kind của việc chuẩn bị tin tự động tên name.
+func prepareKindOf(name string) queue.Kind {
 	p := queue.DefaultPolicy
 	p.MaxAttempts, p.ExpiresAfter, p.Timeout = prepareAttempts, prepareExpires, prepareTimeout
-	return queue.Kind{Name: KindPrepareAutoPrivate, Policy: p}
+	return queue.Kind{Name: name, Policy: p}
 }
 
 // prepareHandler là việc chuẩn bị tin riêng tự động: trong tx của việc, lượt "pm:" đang gắn mã việc này → điền nội
@@ -224,30 +232,36 @@ func (prepareHandler) Kind() queue.Kind { return prepareKind() }
 
 // Handle chạy việc chuẩn bị j (xem prepareHandler).
 func (h prepareHandler) Handle(ctx context.Context, j queue.Job, tx pgx.Tx) (json.RawMessage, error) {
+	return nil, continueRun(ctx, tx, j, func(p preparePayload) (Outcome, uuid.UUID, error) { return h.queue(ctx, tx, p.MessageID) })
+}
+
+// continueRun chạy act cho lượt đang gắn việc chuẩn bị j rồi gắn mã lệnh gửi (hay kết quả bỏ) act trả vào lượt; lượt đã
+// đổi lệnh hay đã có kết quả (việc chạy lại) → không làm gì.
+func continueRun(ctx context.Context, tx pgx.Tx, j queue.Job, act func(p preparePayload) (Outcome, uuid.UUID, error)) error {
 	var p preparePayload
-	if err := json.Unmarshal(j.Payload, &p); err != nil || p.MessageID == uuid.Nil {
-		return nil, fmt.Errorf("%w: payload việc chuẩn bị tin riêng tự động", queue.ErrPermanent)
+	if err := json.Unmarshal(j.Payload, &p); err != nil || p == (preparePayload{}) {
+		return fmt.Errorf("%w: payload việc chuẩn bị tin tự động", queue.ErrPermanent)
 	}
 	q := store.New(tx)
 	run, err := q.GetAutomationRunByJob(ctx, pgtype.UUID{Bytes: j.ID, Valid: true})
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		return nil, nil // lượt đã đổi lệnh (chạy lại sau khi đã ghi)
+		return nil
 	case err != nil:
-		return nil, fmt.Errorf("đọc lượt tin riêng tự động: %w", err)
+		return fmt.Errorf("đọc lượt của việc chuẩn bị tin tự động: %w", err)
 	case run.Outcome != string(OutcomeEnqueued):
-		return nil, nil
+		return nil
 	}
-	out, jobID, err := h.queue(ctx, tx, p.MessageID)
+	out, sendJob, err := act(p)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if err := q.SetAutomationRunJob(ctx, store.SetAutomationRunJobParams{
-		CommandJobID: pgtype.UUID{Bytes: jobID, Valid: jobID != uuid.Nil}, Outcome: string(out), ID: run.ID,
+		CommandJobID: pgtype.UUID{Bytes: sendJob, Valid: sendJob != uuid.Nil}, Outcome: string(out), ID: run.ID,
 	}); err != nil {
-		return nil, fmt.Errorf("gắn lệnh tin riêng vào lượt: %w", err)
+		return fmt.Errorf("gắn lệnh gửi vào lượt: %w", err)
 	}
-	return nil, nil
+	return nil
 }
 
 // queue điền nội dung và ghi tin riêng của comment msgID; trả kết quả lượt và mã lệnh (enqueued) hay kết quả bỏ.
@@ -267,17 +281,9 @@ func (h prepareHandler) queue(ctx context.Context, tx pgx.Tx, msgID uuid.UUID) (
 	if !rule.Enabled || json.Unmarshal(rule.Config, &c) != nil || c.PrivateMessage == nil {
 		return OutcomeDropped, uuid.Nil, nil
 	}
-	text := c.PrivateMessage.Text
-	if id := c.PrivateMessage.TemplateID; id != nil {
-		r, err := templates.Render(ctx, tx, *id, templates.RenderInput{ConversationID: cm.ConversationID})
-		var missing *templates.VariableMissingError
-		switch {
-		case errors.Is(err, templates.ErrNotFound), errors.As(err, &missing):
-			return OutcomeFailed, uuid.Nil, nil
-		case err != nil:
-			return OutcomeNone, uuid.Nil, err //nolint:wrapcheck // templates đã bọc việc đang làm
-		}
-		text = r.Text
+	text, err := h.privateText(ctx, tx, cm.ConversationID, *c.PrivateMessage)
+	if err != nil {
+		return OutcomeNone, uuid.Nil, err
 	}
 	if !validText(text, maxPrivateRunes) {
 		return OutcomeFailed, uuid.Nil, nil
@@ -291,6 +297,24 @@ func (h prepareHandler) queue(ctx context.Context, tx pgx.Tx, msgID uuid.UUID) (
 		return OutcomeNone, uuid.Nil, err
 	}
 	return OutcomeEnqueued, jobID, nil
+}
+
+// privateText là chữ tin riêng của hội thoại comment conv: mẫu hay chữ, đã điền biến; mẫu không còn, thiếu giá trị, biến lạ → rỗng.
+func (prepareHandler) privateText(ctx context.Context, tx pgx.Tx, conv uuid.UUID, pm PrivateMessageConfig) (string, error) {
+	text := ""
+	var err error
+	if pm.TemplateID != nil {
+		var r templates.Rendered
+		r, err = templates.Render(ctx, tx, *pm.TemplateID, templates.RenderInput{ConversationID: conv})
+		text = r.Text
+	} else {
+		text, err = templates.RenderText(ctx, tx, conv, pm.Text)
+	}
+	if _, missing := errors.AsType[*templates.VariableMissingError](err); missing || errors.Is(err, templates.ErrNotFound) ||
+		errors.Is(err, templates.ErrUnknownVariable) {
+		return "", nil
+	}
+	return text, err //nolint:wrapcheck // templates đã bọc việc đang làm
 }
 
 // OnTerminal: việc chuẩn bị chết (hết lượt) → lượt failed; quá hạn → dropped.

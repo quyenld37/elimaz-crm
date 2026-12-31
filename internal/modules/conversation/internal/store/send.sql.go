@@ -217,7 +217,7 @@ const insertAutomatedMessage = `-- name: InsertAutomatedMessage :one
 INSERT INTO conversation.messages (tenant_id, conversation_id, channel_account_id, client_ref, direction, kind, origin,
                                    body, attachments, quick_replies, send_status, sent_at)
 VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3,
-        'out', 'message', 'automation', $4::text, '[]', $5::jsonb, 'queued', $6)
+        'out', 'message', 'automation', $4::text, $5::jsonb, $6::jsonb, 'queued', $7)
 RETURNING id
 `
 
@@ -225,19 +225,21 @@ type InsertAutomatedMessageParams struct {
 	ConversationID   uuid.UUID
 	ChannelAccountID uuid.UUID
 	ClientRef        pgtype.UUID
-	Body             string
+	Body             pgtype.Text
+	Attachments      []byte
 	QuickReplies     []byte
 	SentAt           time.Time
 }
 
 // Tin do quy tắc tự động gửi (tin chào Task 167, nhắn lại Task 168), chờ lệnh command.fb.auto_send (queued); không có
-// người gửi; quick_replies NULL khi không có nút.
+// người gửi; quick_replies NULL khi không có nút; body NULL khi tin là ảnh.
 func (q *Queries) InsertAutomatedMessage(ctx context.Context, arg InsertAutomatedMessageParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, insertAutomatedMessage,
 		arg.ConversationID,
 		arg.ChannelAccountID,
 		arg.ClientRef,
 		arg.Body,
+		arg.Attachments,
 		arg.QuickReplies,
 		arg.SentAt,
 	)
