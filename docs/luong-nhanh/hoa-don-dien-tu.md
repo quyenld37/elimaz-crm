@@ -236,3 +236,5 @@ Nguồn: tài liệu SInvoice (`docs.google.com/document/d/1pnLbebmPQBmIuEo0iOhb
 - Tải tệp hóa đơn: có quyền Danh sách hóa đơn điện tử là tải được, không xét quyền xem SĐT khách (theo Nhanh).
 - Đổi hãng, mã số thuế khi còn hóa đơn Đang phát hành: chặn.
 - Đổi hàng: chưa dùng, chưa làm gì riêng cho hóa đơn.
+- Khách trả hàng khi hóa đơn còn nháp: giữ cách của CRM, khác Nhanh. Kho nhận hàng trả thì nháp tự dựng lại theo số
+  khách còn giữ; trả hết thì xóa nháp. Nhanh giữ nguyên nháp và bắt phát hành đủ rồi phát hành hóa đơn điều chỉnh.
