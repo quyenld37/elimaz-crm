@@ -32,7 +32,7 @@ var (
 	bankAccountPattern = regexp.MustCompile(`^[0-9]{6,19}$`)
 )
 
-// ErrKeysMissing: chưa đặt khóa mã hóa trường (FIELD_ENC_KEYS) nên không lưu, không xem được số tài khoản.
+// ErrKeysMissing là lỗi khi chưa đặt khóa mã hóa trường (FIELD_ENC_KEYS) nên không lưu, không xem được số tài khoản.
 var ErrKeysMissing = errors.New("customer: chưa có khóa mã hóa trường")
 
 // BankAccountInput là tài khoản nhân viên nhập. Number là số tài khoản đầy đủ (6–19 chữ số). Ghi log luôn ra "[Redacted]".

@@ -172,7 +172,7 @@ func (h *handler) refundAccount(ctx context.Context, tx pgx.Tx, obligationID uui
 		b, err = nil, nil
 	}
 	if err != nil {
-		return nil, err //nolint:wrapcheck // customer đã bọc
+		return nil, err
 	}
 	if (b == nil) != (seen == nil) || (b != nil && b.ID != *seen) {
 		return nil, cash.ErrRefundAccountChanged

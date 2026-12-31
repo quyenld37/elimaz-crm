@@ -181,6 +181,14 @@ func TestPaymentsAPI_RefundSnapshotsBankAccount(t *testing.T) {
 	if code != http.StatusOK || got["status"] != "paid" || got["paidAmount"] != float64(200000) {
 		t.Fatalf("chi nốt: %d %v", code, got)
 	}
+	e.checkRefundSnapshots(id, byRefund)
+}
+
+// checkRefundSnapshots kiểm năm phiếu chi của TestPaymentsAPI_RefundSnapshotsBankAccount và việc khoản đã đóng không còn
+// cho lưu, xem tài khoản.
+func (e *m3Env) checkRefundSnapshots(id, byRefund string) {
+	t := e.t
+	t.Helper()
 	for _, c := range []struct {
 		amount int64
 		last4  string
