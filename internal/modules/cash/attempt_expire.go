@@ -20,7 +20,7 @@ import (
 )
 
 // Lượt thanh toán quá hạn (TT-4): lịch theo tenant mỗi 30 giây, mỗi lần tối đa 200 lượt. Là lệnh (không phải việc trong
-// một transaction) vì TT-6 hỏi nhà cung cấp ở beforeExpire, ngoài mọi transaction, trước khi hủy đơn.
+// một transaction) vì trước khi hủy đơn phải hỏi nhà cung cấp ở beforeExpire (bank_poll.go, TT-6), ngoài mọi transaction.
 const (
 	// ExpireAttemptsSchedule là tên lịch và tên loại lệnh đóng lượt quá hạn.
 	ExpireAttemptsSchedule = "cash.expire_attempts"
@@ -32,14 +32,9 @@ const (
 )
 
 // DueAttempt là một lượt đang chờ đã quá hạn.
-type DueAttempt struct{ ID, OrderID uuid.UUID }
-
-// beforeExpire hỏi Deps.BeforeExpire từng lượt due, ngoài mọi transaction; trả các lượt được đóng.
-func (s *Service) beforeExpire(ctx context.Context, tenantID uuid.UUID, due []DueAttempt) []DueAttempt {
-	if s.d.BeforeExpire == nil {
-		return due
-	}
-	return slices.DeleteFunc(due, func(d DueAttempt) bool { return !s.d.BeforeExpire(ctx, tenantID, d) })
+type DueAttempt struct {
+	ID, OrderID          uuid.UUID
+	CreatedAt, ExpiresAt time.Time
 }
 
 // ExpireAttempts đóng các lượt quá hạn của tenantID, tự mở transaction; trả số lượt đã đóng. Lượt web của đơn còn chờ
@@ -62,7 +57,7 @@ func (s *Service) ExpireAttempts(ctx context.Context, tenantID uuid.UUID) (int, 
 	if err != nil {
 		return 0, fmt.Errorf("đọc lượt thanh toán quá hạn: %w", err)
 	}
-	if due = s.beforeExpire(ctx, tenantID, due); len(due) == 0 {
+	if due = s.beforeExpire(ctx, tenantID, due, now); len(due) == 0 {
 		return 0, nil
 	}
 	n := 0

@@ -48,11 +48,26 @@ WHERE order_id = @order_id AND origin = 'order_link' AND status = 'pending';
 
 -- name: DueAttempts :many
 -- Lượt đang chờ đã quá hạn, quá hạn lâu nhất trước; không khóa. Index payment_attempts_due.
-SELECT id, order_id
+SELECT id, order_id, created_at, expires_at
 FROM cash.payment_attempts
 WHERE status = 'pending' AND expires_at <= @now::timestamptz
 ORDER BY expires_at, id
 LIMIT @max_rows;
+
+-- name: OldestOpenAttempt :one
+-- Lúc tạo của lượt cũ nhất còn phải hỏi nhà cung cấp (TT-6): đang chờ, hoặc hết hạn sau mốc since (tiền có thể về muộn).
+-- Không có lượt nào → found = false.
+SELECT COALESCE(min(created_at), 'epoch'::timestamptz)::timestamptz AS created_at, count(*) > 0 AS found
+FROM cash.payment_attempts
+WHERE status = 'pending' OR (status = 'expired' AND closed_at > @since::timestamptz);
+
+-- name: AttemptWindow :one
+-- Lượt mới nhất của đơn, để hỏi lại nhà cung cấp trong khoảng thời gian của nó (TT-6).
+SELECT created_at, expires_at
+FROM cash.payment_attempts
+WHERE order_id = @order_id
+ORDER BY id DESC
+LIMIT 1;
 
 -- name: LockDueAttempts :many
 -- Khóa lại các lượt ids của những đơn order_ids đã khóa, bỏ lượt vừa đổi (đã trả tiền, đã đóng) từ lúc DueAttempts đọc.

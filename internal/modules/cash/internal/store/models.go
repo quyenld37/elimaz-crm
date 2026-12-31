@@ -37,6 +37,7 @@ type CashBankTransaction struct {
 	Source        string
 	CreatedAt     time.Time
 	Version       int64
+	TwinTxnID     pgtype.Text
 }
 
 type CashCodStatement struct {

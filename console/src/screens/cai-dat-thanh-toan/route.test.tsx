@@ -19,7 +19,7 @@ const ACCOUNT: PaymentAccount = {
   accountName: "HKD ELIMAZ",
   hasApiKey: false,
   hasWebhookKey: false,
-  webhookUrl: "/hooks/sepay/ma-rieng",
+  webhookUrl: "https://hooks.elimaz.test/hooks/sepay/ma-rieng",
   status: "active",
   version: 3,
 };
@@ -73,12 +73,18 @@ it("đổi khóa: khóa chỉ nằm trong yêu cầu ghi khóa, kèm version; ch
   expect(fake.writes[0]?.key).toBeTruthy();
 });
 
-it("địa chỉ webhook kèm tên miền đang mở; Kiểm tra kết nối còn khóa kèm lý do", async () => {
+it("máy chủ chưa đặt tên miền nhận webhook: hiện đường dẫn, không tự ghép tên miền của CRM", async () => {
+  stub({ ...ACCOUNT, webhookUrl: "/hooks/sepay/ma-rieng" });
+  renderScreens(screens, "/cai-dat/thanh-toan");
+  expect(await screen.findByLabelText("Địa chỉ nhận webhook")).toHaveProperty("value", "/hooks/sepay/ma-rieng");
+});
+
+it("địa chỉ webhook hiện đúng như máy chủ trả, không ghép tên miền của CRM; Kiểm tra kết nối còn khóa kèm lý do", async () => {
   stub({ ...ACCOUNT, hasApiKey: true, hasWebhookKey: true });
   renderScreens(screens, "/cai-dat/thanh-toan");
   expect(await screen.findByLabelText("Địa chỉ nhận webhook")).toHaveProperty(
     "value",
-    `${window.location.origin}/hooks/sepay/ma-rieng`,
+    "https://hooks.elimaz.test/hooks/sepay/ma-rieng",
   );
   expect(screen.getByRole("button", { name: "Kiểm tra kết nối" })).toHaveProperty("disabled", true);
   expect(screen.getByText("Chưa kiểm được: CRM chưa gọi được SePay, sẽ làm sau.")).toBeTruthy();

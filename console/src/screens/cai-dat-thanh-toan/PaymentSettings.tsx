@@ -180,8 +180,8 @@ function Account({ account: a, onEdit }: { account: PaymentAccount; onEdit: () =
           Chưa thấy SePay gọi về, kiểm lại địa chỉ webhook.
         </p>
       )}
-      {/* Máy chủ chỉ trả đường dẫn; CRM và API cùng một tên miền. */}
-      <Webhook url={new URL(a.webhookUrl, window.location.origin).href} />
+      {/* Máy chủ trả địa chỉ đầy đủ (tên miền nhận webhook khác tên miền CRM): hiện nguyên, không tự ghép. */}
+      <Webhook url={a.webhookUrl} />
       <div className="flex flex-wrap gap-2 max-md:[&>*]:h-11 max-md:[&>*]:flex-1">
         <Button variant="outline" size="sm" disabled>
           <Lock /> Kiểm tra kết nối

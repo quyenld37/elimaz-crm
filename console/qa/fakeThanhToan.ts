@@ -27,7 +27,7 @@ import { accountPerms, type Account } from "./taiKhoanGia.ts";
 
 type Obj = Record<string, unknown>;
 const err = errOf("tt");
-const WEBHOOK = "/hooks/sepay/gia0000000000000000000000000000k";
+const WEBHOOK = "https://hooks.elimaz.test/hooks/sepay/gia0000000000000000000000000000k";
 
 let settings: PaymentSettings = {
   webCheckoutEnabled: false,

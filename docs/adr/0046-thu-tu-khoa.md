@@ -149,6 +149,19 @@ trước (sự kiện vận đơn đổi đơn và tồn) khóa dòng nhóm trư
 - `promotion` tặng mã cho nhóm khách (Chăm sóc khách đợt 2): lấy `pg_advisory_xact_lock` theo tenant
   (`queries/promotion/care.sql` `LockCareGifts`, khóa `promotion.care_gift:<tenant>`) **trước mọi khóa dòng**, để hai lần tặng
   cùng lúc nối tiếp nhau và lần sau thấy mã lần trước đã tạo. Sau đó chỉ chèn: `coupon_batches` → `coupons` → `care_tasks`.
+- `cash` ghép hai mã của một giao dịch ngân hàng (TT-6, migration 0909): `cash.Ingest` lấy `pg_advisory_xact_lock` theo
+  (tài khoản nhận, số tiền) (`queries/cash/bank_transactions.sql` `LockBankTxnMatch`, khóa
+  `cash.bank_txn:<tài khoản>:<số tiền>`) **trước mọi khóa dòng**, mỗi transaction đúng một khóa (mỗi transaction chỉ ghi
+  một giao dịch). Webhook và lần hỏi lại của cùng một khoản tiền mang hai mã khác nhau nên phải lần lượt đi qua bước ghép.
+  Sau khóa: đọc dòng đã mang mã → không có thì `MatchBankTransactionTwin` khóa `FOR UPDATE` đúng một dòng
+  `cash.bank_transactions` của đường kia và ghi `twin_txn_id`; ghép được thì **dừng, không khóa gì thêm** (không tới đơn,
+  lượt). Không ghép được mới chèn dòng mới rồi khóa đơn (nhóm 7), lượt như TT-5. Lệnh xử lý giao dịch có sẵn (TT-7) khóa
+  đơn, lượt rồi mới khóa giao dịch và không lấy khóa tư vấn này: bước ghép có thể chờ nó ở dòng giao dịch, nhưng lúc đó
+  bước ghép chỉ giữ khóa tư vấn mà TT-7 không cần, nên không thành vòng. Lịch `cash.poll_bank`, hỏi trước khi đóng lượt
+  quá hạn, Kiểm tra lại, Tải giao dịch đều gọi nhà cung cấp **ngoài** transaction rồi ghi từng giao dịch trong transaction
+  riêng qua `Ingest`. Lệnh kiểm kết nối `cash.check_provider`: bấm kiểm khóa dòng `payment_provider_accounts` `FOR UPDATE`
+  rồi ghi lệnh vào `platform.jobs` (nhóm 13); kết quả ghi bằng một câu `UPDATE` có điều kiện `version`, trong transaction
+  đổi trạng thái lệnh.
 - `fulfillment` thêm dòng phí ship báo khách (Cài đặt CD-2): lấy `pg_advisory_xact_lock` theo tenant
   (`queries/fulfillment/fee_rules.sql` `LockFeeRuleLimit`) trước mọi khóa dòng, để hai người cùng thêm không vượt trần
   100 dòng. Sửa, xóa không lấy khóa này; không đường nào khác lấy, nên không khóa chéo.

@@ -98,6 +98,27 @@ func (q *Queries) AttemptLinkHash(ctx context.Context, id uuid.UUID) ([]byte, er
 	return link_token_sha256, err
 }
 
+const attemptWindow = `-- name: AttemptWindow :one
+SELECT created_at, expires_at
+FROM cash.payment_attempts
+WHERE order_id = $1
+ORDER BY id DESC
+LIMIT 1
+`
+
+type AttemptWindowRow struct {
+	CreatedAt time.Time
+	ExpiresAt time.Time
+}
+
+// Lượt mới nhất của đơn, để hỏi lại nhà cung cấp trong khoảng thời gian của nó (TT-6).
+func (q *Queries) AttemptWindow(ctx context.Context, orderID uuid.UUID) (AttemptWindowRow, error) {
+	row := q.db.QueryRow(ctx, attemptWindow, orderID)
+	var i AttemptWindowRow
+	err := row.Scan(&i.CreatedAt, &i.ExpiresAt)
+	return i, err
+}
+
 const cancelShippedLink = `-- name: CancelShippedLink :execrows
 UPDATE cash.payment_attempts
 SET status = 'cancelled', close_reason = 'shipped', closed_at = $1::timestamptz, version = version + 1
@@ -153,7 +174,7 @@ func (q *Queries) ClosePendingAttempts(ctx context.Context, arg ClosePendingAtte
 }
 
 const dueAttempts = `-- name: DueAttempts :many
-SELECT id, order_id
+SELECT id, order_id, created_at, expires_at
 FROM cash.payment_attempts
 WHERE status = 'pending' AND expires_at <= $1::timestamptz
 ORDER BY expires_at, id
@@ -166,8 +187,10 @@ type DueAttemptsParams struct {
 }
 
 type DueAttemptsRow struct {
-	ID      uuid.UUID
-	OrderID uuid.UUID
+	ID        uuid.UUID
+	OrderID   uuid.UUID
+	CreatedAt time.Time
+	ExpiresAt time.Time
 }
 
 // Lượt đang chờ đã quá hạn, quá hạn lâu nhất trước; không khóa. Index payment_attempts_due.
@@ -180,7 +203,12 @@ func (q *Queries) DueAttempts(ctx context.Context, arg DueAttemptsParams) ([]Due
 	items := []DueAttemptsRow{}
 	for rows.Next() {
 		var i DueAttemptsRow
-		if err := rows.Scan(&i.ID, &i.OrderID); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrderID,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -385,6 +413,26 @@ type MarkAttemptPaidParams struct {
 func (q *Queries) MarkAttemptPaid(ctx context.Context, arg MarkAttemptPaidParams) error {
 	_, err := q.db.Exec(ctx, markAttemptPaid, arg.PaidAt, arg.Now, arg.ID)
 	return err
+}
+
+const oldestOpenAttempt = `-- name: OldestOpenAttempt :one
+SELECT COALESCE(min(created_at), 'epoch'::timestamptz)::timestamptz AS created_at, count(*) > 0 AS found
+FROM cash.payment_attempts
+WHERE status = 'pending' OR (status = 'expired' AND closed_at > $1::timestamptz)
+`
+
+type OldestOpenAttemptRow struct {
+	CreatedAt time.Time
+	Found     bool
+}
+
+// Lúc tạo của lượt cũ nhất còn phải hỏi nhà cung cấp (TT-6): đang chờ, hoặc hết hạn sau mốc since (tiền có thể về muộn).
+// Không có lượt nào → found = false.
+func (q *Queries) OldestOpenAttempt(ctx context.Context, since time.Time) (OldestOpenAttemptRow, error) {
+	row := q.db.QueryRow(ctx, oldestOpenAttempt, since)
+	var i OldestOpenAttemptRow
+	err := row.Scan(&i.CreatedAt, &i.Found)
+	return i, err
 }
 
 const paymentDeadlines = `-- name: PaymentDeadlines :many

@@ -276,6 +276,10 @@ type Config struct {
 
 	FlashAdmitPerSecond, FlashAdmitGlobalPerSecond, FlashMaxInflight int
 
+	SePayAPIBaseURL string
+
+	HooksPublicBaseURL string
+
 	Meta MetaConfig
 
 	Zalo ZaloConfig

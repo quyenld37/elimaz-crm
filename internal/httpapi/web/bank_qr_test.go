@@ -338,6 +338,25 @@ func TestWebPaymentLink_ClosedByShipment(t *testing.T) {
 		b.Payment.Status != cash.AttemptCancelled || b.OrderCode != c.Code {
 		t.Fatalf("link của đơn đã gửi: %d %s", got.Code, got.Body.String())
 	}
+	// Link đã đóng không còn đưa chỗ chuyển tiền: không mã QR, không tài khoản nhận (lúc còn mở thì có).
+	var was, now struct {
+		Payment paymentBody `json:"payment"`
+	}
+	if json.Unmarshal(open.Body.Bytes(), &was) != nil || was.Payment.QRPayload == "" || was.Payment.AccountNumber != "0123456789" {
+		t.Fatalf("link đang mở phải có mã QR, tài khoản nhận: %s", open.Body.String())
+	}
+	if err := json.Unmarshal(got.Body.Bytes(), &now); err != nil {
+		t.Fatal(err)
+	}
+	if p := now.Payment; p.QRPayload != "" || p.AccountNumber != "" || p.AccountName != "" || p.BankBin != "" || p.BankName != "" ||
+		p.Amount != was.Payment.Amount || p.TransferCode != was.Payment.TransferCode {
+		t.Errorf("link đã đóng còn mã QR, tài khoản nhận: %+v", p)
+	}
+	for _, pay := range []string{"0123456789", "HKD ELIMAZ", was.Payment.QRPayload} {
+		if strings.Contains(got.Body.String(), pay) {
+			t.Errorf("link đã đóng còn trả %q", pay)
+		}
+	}
 	for _, private := range []string{"Mai", w.phone[1:], "Lê Lợi", c.OrderID.String(), w.ref, "PQR"} {
 		if strings.Contains(got.Body.String(), private) {
 			t.Errorf("câu trả lời lộ %q: %s", private, got.Body.String())

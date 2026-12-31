@@ -4347,6 +4347,98 @@ func (s *Server) handleCheckOrderDuplicatesRequest(args [0]string, argsEscaped b
 	}
 }
 
+// handleCheckPaymentAccountRequest handles checkPaymentAccount operation.
+//
+// Kết quả ghi vào lastCheckAt, lastCheckResult của tài khoản: ok; sepay_credentials (nhà
+// cung cấp không nhận khóa); sepay_account_missing (khóa đúng nhưng nhà cung cấp không
+// có tài khoản ngân hàng mang số tài khoản này); sepay_unavailable (chưa gọi được,
+// thử lại sau). Tài khoản đổi trong lúc kiểm thì kết quả bị bỏ. Chưa lưu khóa
+// API → 409 payment_account_not_ready.
+//
+// POST /api/v1/payment-accounts/{id}/check
+func (s *Server) handleCheckPaymentAccountRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CheckPaymentAccountOperation,
+			ID:   "checkPaymentAccount",
+		}
+	)
+	params, err := decodeCheckPaymentAccountParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response CheckPaymentAccountRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CheckPaymentAccountOperation,
+			OperationSummary: "Kiểm kết nối với nhà cung cấp bằng khóa API đang lưu (việc nền) (TT-6)",
+			OperationID:      "checkPaymentAccount",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = CheckPaymentAccountParams
+			Response = CheckPaymentAccountRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackCheckPaymentAccountParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CheckPaymentAccount(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CheckPaymentAccount(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeCheckPaymentAccountResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleCheckStaffEmailRequest handles checkStaffEmail operation.
 //
 // Email đã có tài khoản chưa (kiểm khi rời ô ở hộp Thêm nhân viên, Task 647, HV26);
@@ -25681,8 +25773,10 @@ func (s *Server) handleGetWebOrderPaymentRequest(args [1]string, argsEscaped boo
 //
 // Chỉ mã đơn, số tiền, mã QR, tài khoản nhận, hạn, tình trạng; không tên, SĐT,
 // địa chỉ khách, món hàng. Token sai, của shop khác, link đã hủy → 404 not_found;
-// riêng link tự hủy vì đơn đã gửi hãng → 200, closedReason shipped. Token là bí
-// mật: website không ghi vào log. Đọc thẳng database, không bộ đệm.
+// riêng link tự hủy vì đơn đã gửi hãng → 200, closedReason shipped, và payment không
+// còn mã QR, tài khoản nhận (qrPayload, bankBin, bankName, accountNumber, accountName là
+// chuỗi rỗng): link đã đóng thì không đưa chỗ chuyển tiền. Token là bí mật:
+// website không ghi vào log. Đọc thẳng database, không bộ đệm.
 //
 // GET /api/v1/web/payment-links/{token}
 func (s *Server) handleGetWebPaymentLinkRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -40757,6 +40851,109 @@ func (s *Server) handlePublishProductsRequest(args [0]string, argsEscaped bool, 
 	}
 }
 
+// handlePullBankTransactionsRequest handles pullBankTransactions operation.
+//
+// From, to là ngày theo giờ Việt Nam, tính cả hai đầu. Giao dịch đã có thì bỏ qua
+// (skipped); giao dịch mới được khớp với đơn như lúc tiền vừa về (added).
+// Khoảng ngày ngược hay quá 31 ngày → 422 invalid_input; chưa có tài khoản đang dùng
+// có khóa API → 409 payment_account_not_ready; chưa hỏi được nhà cung cấp → 503
+// payment_provider_unavailable (gửi lại được, giao dịch đã ghi không ghi lần hai).
+//
+// POST /api/v1/bank-transactions/pull
+func (s *Server) handlePullBankTransactionsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: PullBankTransactionsOperation,
+			ID:   "pullBankTransactions",
+		}
+	)
+	params, err := decodePullBankTransactionsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodePullBankTransactionsRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response PullBankTransactionsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    PullBankTransactionsOperation,
+			OperationSummary: "Tải giao dịch tiền vào từ nhà cung cấp theo khoảng ngày, tối đa 31 ngày (TT-6)",
+			OperationID:      "pullBankTransactions",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *PullBankTransactionsRequest
+			Params   = PullBankTransactionsParams
+			Response = PullBankTransactionsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackPullBankTransactionsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.PullBankTransactions(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.PullBankTransactions(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodePullBankTransactionsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handlePutAffiliatePayoutProfileRequest handles putAffiliatePayoutProfile operation.
 //
 // Nhân viên nhập hộ hồ sơ nhận tiền (mã hóa; phải duyệt lại sau mỗi lần
@@ -42373,6 +42570,97 @@ func (s *Server) handleReceiveReturnRequest(args [1]string, argsEscaped bool, w 
 	}
 
 	if err := encodeReceiveReturnResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleRecheckOrderPaymentRequest handles recheckOrderPayment operation.
+//
+// Hỏi giao dịch tiền vào trong khoảng thời gian của lượt chuyển khoản mới nhất
+// của đơn, ghi giao dịch tìm thấy như lúc tiền vừa về; màn đọc lại getOrder
+// để thấy kết quả. Đơn không có lượt nào → 404 not_found; chưa hỏi được nhà
+// cung cấp → 503 payment_provider_unavailable.
+//
+// POST /api/v1/orders/{id}/payment-recheck
+func (s *Server) handleRecheckOrderPaymentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: RecheckOrderPaymentOperation,
+			ID:   "recheckOrderPayment",
+		}
+	)
+	params, err := decodeRecheckOrderPaymentParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response RecheckOrderPaymentRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    RecheckOrderPaymentOperation,
+			OperationSummary: "Hỏi nhà cung cấp ngay xem tiền của đơn đã về chưa (TT-6)",
+			OperationID:      "recheckOrderPayment",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = RecheckOrderPaymentParams
+			Response = RecheckOrderPaymentRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackRecheckOrderPaymentParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.RecheckOrderPayment(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.RecheckOrderPayment(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeRecheckOrderPaymentResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

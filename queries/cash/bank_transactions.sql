@@ -17,6 +17,41 @@ SELECT *
 FROM cash.bank_transactions
 WHERE account_id = @account_id AND provider_txn_id = @provider_txn_id;
 
+-- name: LockBankTxnMatch :exec
+-- Khóa tư vấn theo (tài khoản nhận, số tiền) đến hết transaction (ADR-46 mục advisory): webhook và lần hỏi lại của cùng một
+-- khoản tiền mang hai mã khác nhau, phải lần lượt đi qua bước ghép mã. Lấy trước mọi khóa dòng.
+SELECT pg_advisory_xact_lock(hashtextextended(
+    'cash.bank_txn:' || sqlc.arg(account_id)::uuid::text || ':' || sqlc.arg(amount)::bigint::text, 0));
+
+-- name: KnownBankTransaction :one
+-- Dòng đã mang mã này: ghi theo chính mã đó, hoặc đã ghép với nó (mã của đường kia, TT-6).
+SELECT *
+FROM cash.bank_transactions
+WHERE account_id = @account_id AND (provider_txn_id = @txn_id::text OR twin_txn_id = @txn_id::text)
+ORDER BY id
+LIMIT 1;
+
+-- name: MatchBankTransactionTwin :one
+-- Ghép mã twin_txn_id (của đường đang ghi) vào dòng cùng khoản tiền do đường kia ghi trước: cùng tài khoản, cùng số tiền, chưa
+-- ghép mã nào; cùng mã tham chiếu ngân hàng và giờ trong khoảng [from_at, to_at], hoặc một bên không có mã tham chiếu thì
+-- đúng giờ occurred_at và đúng nội dung. Nhiều dòng khớp: lấy dòng cũ nhất. Không có → 0 dòng. Index bank_transactions_match.
+UPDATE cash.bank_transactions
+SET twin_txn_id = @twin_txn_id::text
+WHERE id = (
+    SELECT b.id
+    FROM cash.bank_transactions AS b
+    WHERE b.account_id = @account_id AND b.amount = @amount AND b.twin_txn_id IS NULL
+      AND (b.source = 'webhook') <> (@from_webhook::boolean)
+      AND ((@bank_ref::text <> '' AND b.bank_ref = @bank_ref::text
+            AND b.occurred_at BETWEEN @from_at::timestamptz AND @to_at::timestamptz)
+        OR ((@bank_ref::text = '' OR b.bank_ref = '')
+            AND b.occurred_at = @occurred_at::timestamptz AND b.content = @content::text))
+    ORDER BY b.occurred_at, b.id
+    LIMIT 1
+    FOR UPDATE
+)
+RETURNING *;
+
 -- name: SetBankTransactionVerdict :one
 -- Kết quả quyết của giao dịch vừa chèn trong cùng transaction (không tăng version: chưa ai thấy bản trước).
 UPDATE cash.bank_transactions

@@ -6369,7 +6369,7 @@ export type PaymentAccount = {
      */
     hasWebhookKey: boolean;
     /**
-     * Đường dẫn nhận webhook trên máy chủ này, ví dụ /hooks/sepay/<mã>
+     * Địa chỉ nhận webhook đầy đủ để dán vào trang nhà cung cấp, ví dụ https://hooks.<tên miền>/hooks/sepay/<mã>; máy chủ chưa đặt HOOKS_PUBLIC_BASE_URL thì chỉ có đường dẫn /hooks/sepay/<mã>
      */
     webhookUrl: string;
     /**
@@ -6377,7 +6377,7 @@ export type PaymentAccount = {
      */
     lastCheckAt?: string;
     /**
-     * ok, hoặc mã lỗi của lần kiểm gần nhất
+     * ok, hoặc mã lỗi của lần kiểm gần nhất: sepay_credentials, sepay_account_missing, sepay_unavailable (checkPaymentAccount)
      */
     lastCheckResult?: string;
     /**
@@ -6385,6 +6385,31 @@ export type PaymentAccount = {
      */
     lastWebhookAt?: string;
     version: number;
+};
+
+export type PullBankTransactionsRequest = {
+    /**
+     * Từ ngày, giờ Việt Nam
+     */
+    from: string;
+    /**
+     * Đến hết ngày, giờ Việt Nam; cách from tối đa 31 ngày
+     */
+    to: string;
+};
+
+/**
+ * Kết quả một lần hỏi giao dịch ở nhà cung cấp (TT-6)
+ */
+export type BankSyncResult = {
+    /**
+     * Giao dịch mới ghi
+     */
+    added: number;
+    /**
+     * Giao dịch đã có, bỏ qua
+     */
+    skipped: number;
 };
 
 export type PaymentAccountList = {
@@ -15449,6 +15474,73 @@ export type PutPaymentAccountCredentialsResponses = {
 
 export type PutPaymentAccountCredentialsResponse = PutPaymentAccountCredentialsResponses[keyof PutPaymentAccountCredentialsResponses];
 
+export type CheckPaymentAccountData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        /**
+         * Mã tài khoản nhận tiền
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/payment-accounts/{id}/check';
+};
+
+export type CheckPaymentAccountErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CheckPaymentAccountError = CheckPaymentAccountErrors[keyof CheckPaymentAccountErrors];
+
+export type CheckPaymentAccountResponses = {
+    /**
+     * Đã ghi việc kiểm
+     */
+    202: JobAccepted;
+};
+
+export type CheckPaymentAccountResponse = CheckPaymentAccountResponses[keyof CheckPaymentAccountResponses];
+
+export type PullBankTransactionsData = {
+    body: PullBankTransactionsRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/bank-transactions/pull';
+};
+
+export type PullBankTransactionsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type PullBankTransactionsError = PullBankTransactionsErrors[keyof PullBankTransactionsErrors];
+
+export type PullBankTransactionsResponses = {
+    /**
+     * pullBankTransactions
+     */
+    200: BankSyncResult;
+};
+
+export type PullBankTransactionsResponse = PullBankTransactionsResponses[keyof PullBankTransactionsResponses];
+
 export type StreamData = {
     body?: never;
     path?: never;
@@ -19674,6 +19766,39 @@ export type CancelOrderPaymentLinkResponses = {
 };
 
 export type CancelOrderPaymentLinkResponse = CancelOrderPaymentLinkResponses[keyof CancelOrderPaymentLinkResponses];
+
+export type RecheckOrderPaymentData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/orders/{id}/payment-recheck';
+};
+
+export type RecheckOrderPaymentErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type RecheckOrderPaymentError = RecheckOrderPaymentErrors[keyof RecheckOrderPaymentErrors];
+
+export type RecheckOrderPaymentResponses = {
+    /**
+     * recheckOrderPayment
+     */
+    200: BankSyncResult;
+};
+
+export type RecheckOrderPaymentResponse = RecheckOrderPaymentResponses[keyof RecheckOrderPaymentResponses];
 
 export type SwitchOrderToCodData = {
     body: VersionRequest;

@@ -169,6 +169,14 @@ type Config struct {
 	// tiến trình (64, 1–4096). cmd/crm đưa vào cache.GateOptions; khi Valkey ngừng cổng dùng 50% hai số mỗi giây.
 	FlashAdmitPerSecond, FlashAdmitGlobalPerSecond, FlashMaxInflight int
 
+	// SePayAPIBaseURL (api, worker; SEPAY_API_BASE_URL, TT-6) là gốc API tra giao dịch của SePay, không có "/" cuối. Mặc
+	// định API Live; máy chủ thử đặt https://userapi-sandbox.sepay.vn/v2 (token Test mode chỉ dùng được ở đó).
+	SePayAPIBaseURL string
+	// HooksPublicBaseURL (api; HOOKS_PUBLIC_BASE_URL, tùy chọn, TT-6) là gốc công khai của tiến trình ingest, không có "/"
+	// cuối: api ghép thành địa chỉ webhook đầy đủ của tài khoản nhận tiền. Rỗng: api trả đường dẫn. Ingest đọc cùng biến
+	// vào Meta.HooksPublicBaseURL (ở đó có biến là bật kênh Facebook).
+	HooksPublicBaseURL string
+
 	// Meta là cấu hình kênh Facebook (M4, Task 143): ingest, api, worker; rỗng với migrate.
 	Meta MetaConfig
 	// Zalo là cấu hình kênh Zalo OA (Task 670): ingest đọc mã xác thực tên miền.
@@ -351,6 +359,8 @@ func Load(role Role, getenv func(string) string) (Config, error) {
 		cfg.ImagePresetVersion = r.integer("IMAGE_PRESET_VERSION", 1, 1, 1000)
 		cfg.FieldEncKeys = r.fieldEncKeys()
 		r.valkey(&cfg)
+		cfg.SePayAPIBaseURL = r.urlOrDefault("SEPAY_API_BASE_URL", defaultSePayAPIBaseURL)
+		cfg.HooksPublicBaseURL = strings.TrimSuffix(r.httpURL("HOOKS_PUBLIC_BASE_URL"), "/")
 	case RoleMigrate:
 		cfg.Migrate = &MigrateConfig{OwnerURL: r.required("DATABASE_OWNER_URL")}
 	case RoleWorker:
@@ -371,6 +381,7 @@ func Load(role Role, getenv func(string) string) (Config, error) {
 		r.imagerEndpoint(&cfg)
 		cfg.FieldEncKeys = r.fieldEncKeys()
 		cfg.CarrierAppRouteKeys = r.carrierAppRouteKeys()
+		cfg.SePayAPIBaseURL = r.urlOrDefault("SEPAY_API_BASE_URL", defaultSePayAPIBaseURL)
 	}
 	if role != RoleMigrate {
 		// Hãng giả ở ingest (nguồn webhook), worker (lệnh) và api ("Gửi hãng", báo phí kiểm khả năng của adapter ngay ở
@@ -406,6 +417,9 @@ const (
 // DefaultImageRetryMax là mặc định của IMAGE_RETRY_MAX_HOURS: nhỏ hơn TmpObjectTTL một giờ để lượt thử cuối còn ảnh
 // gốc ở crm-tmp (trần tính từ lúc tệp vào processing; đường PUT ký sẵn hạn 15 phút; Task 426).
 const DefaultImageRetryMax = TmpObjectTTL - time.Hour
+
+// defaultSePayAPIBaseURL là gốc API Live của SePay (TT-6).
+const defaultSePayAPIBaseURL = "https://userapi.sepay.vn/v2"
 
 // defaultConnBudget là tổng kết nối của ứng dụng (ADR-42): ingest 5 + api 20 + worker 10 + kết nối LISTEN 1.
 const defaultConnBudget = 36

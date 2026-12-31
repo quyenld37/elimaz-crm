@@ -19,11 +19,18 @@ import (
 // cấp): bản tới sau không được ghi, phải xem tay ở bản nhận webhook.
 const MetricTxnIDConflict = "bank_txn_id_conflict"
 
+// twinWindow: hai bản của cùng một khoản tiền (webhook mang mã số, API tra giao dịch mang UUID) cùng mã tham chiếu ngân hàng
+// được coi là một khi giờ giao dịch lệch nhau không quá chừng này. Rộng có chủ ý: ghi trùng tiền nguy hiểm hơn nhiều so với
+// bỏ một khoản thứ hai cùng tài khoản, cùng số tiền, cùng mã tham chiếu trong một ngày (ngân hàng không cấp lại mã đó).
+const twinWindow = 24 * time.Hour
+
 // Ingest ghi giao dịch in của tài khoản accountID trong tx (WriteTx của tenantID) rồi quyết bằng Decide: tìm lượt theo mã
 // trong nội dung, khóa đơn (ADR-46 nhóm 7) rồi lượt (nhóm 9), ghi phiếu thu của hệ thống, đẩy tổng tiền về đơn, đóng lượt, gỡ
 // chờ chuyển khoản. Giao dịch luôn có dòng, kể cả khi không khớp đơn nào. Gọi lại với cùng mã giao dịch (webhook gửi lại,
-// webhook và tự hỏi cùng lúc) → trả dòng cũ, không ghi gì thêm. source: TxnWebhook, TxnPoll, TxnPull. Lỗi: ErrInvalidInput
-// (thiếu mã, thiếu giờ, số tiền không dương), ErrProviderAccountNotFound.
+// webhook và tự hỏi cùng lúc) → trả dòng cũ, không ghi gì thêm. Cùng một khoản tiền tới theo đường kia với mã khác (webhook
+// rồi tự hỏi lại, hay ngược lại) → ghép mã vào dòng cũ, cũng không ghi gì thêm (matchTwin). source: TxnWebhook, TxnPoll,
+// TxnPull. Mỗi transaction chỉ gọi một lần (ADR-46). Lỗi: ErrInvalidInput (thiếu mã, thiếu giờ, số tiền không dương),
+// ErrProviderAccountNotFound.
 func (s *Service) Ingest(ctx context.Context, tx pgx.Tx, tenantID, accountID uuid.UUID, in Incoming, source string) (BankTxnView, error) {
 	if in.ProviderTxnID == "" || in.OccurredAt.IsZero() || in.Amount <= 0 || in.Amount > maxMoney {
 		return BankTxnView{}, fmt.Errorf("%w: giao dịch ngân hàng", ErrInvalidInput)
@@ -33,13 +40,20 @@ func (s *Service) Ingest(ctx context.Context, tx pgx.Tx, tenantID, accountID uui
 	if err != nil {
 		return BankTxnView{}, err
 	}
+	if known, found, err := s.seenTxn(ctx, q, accountID, in, source); err != nil || found {
+		return known, err
+	}
 	id, err := q.InsertBankTransaction(ctx, store.InsertBankTransactionParams{
 		AccountID: accountID, Provider: acc.Provider, ProviderTxnID: in.ProviderTxnID, Amount: in.Amount,
 		OccurredAt: in.OccurredAt.UTC(), Content: string(in.Content), PayerAccount: string(in.PayerAccount),
 		PayerName: string(in.PayerName), BankRef: in.BankRef, ProviderCode: string(in.ProviderCode), Source: source, CreatedAt: now,
 	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return s.knownTxn(ctx, q, accountID, in)
+	if errors.Is(err, pgx.ErrNoRows) { // cùng mã mà khác số tiền: không qua cùng khóa tư vấn, chờ ở khóa duy nhất
+		r, err := q.BankTransactionByProviderID(ctx, store.BankTransactionByProviderIDParams{AccountID: accountID, ProviderTxnID: in.ProviderTxnID})
+		if err != nil {
+			return BankTxnView{}, fmt.Errorf("đọc giao dịch ngân hàng đã ghi: %w", err)
+		}
+		return s.knownTxn(r, in), nil
 	}
 	if err != nil {
 		return BankTxnView{}, fmt.Errorf("ghi giao dịch ngân hàng: %w", err)
@@ -57,18 +71,44 @@ func (s *Service) Ingest(ctx context.Context, tx pgx.Tx, tenantID, accountID uui
 	return bankTxnView(r), nil
 }
 
-// knownTxn trả giao dịch đã ghi trước đó; khác số tiền hay mã tham chiếu thì đếm MetricTxnIDConflict.
-func (s *Service) knownTxn(ctx context.Context, q *store.Queries, accountID uuid.UUID, in Incoming) (BankTxnView, error) {
-	r, err := q.BankTransactionByProviderID(ctx, store.BankTransactionByProviderIDParams{AccountID: accountID, ProviderTxnID: in.ProviderTxnID})
-	if err != nil {
-		return BankTxnView{}, fmt.Errorf("đọc giao dịch ngân hàng đã ghi: %w", err)
+// seenTxn trả dòng đã có của khoản tiền in: dòng mang đúng mã này, hoặc dòng do đường kia ghi (matchTwin). Lấy khóa tư vấn
+// theo (tài khoản, số tiền) trước, để hai đường của cùng một khoản tiền đi lần lượt.
+func (s *Service) seenTxn(ctx context.Context, q *store.Queries, accountID uuid.UUID, in Incoming, source string) (BankTxnView, bool, error) {
+	if err := q.LockBankTxnMatch(ctx, store.LockBankTxnMatchParams{AccountID: accountID, Amount: in.Amount}); err != nil {
+		return BankTxnView{}, false, fmt.Errorf("khóa ghép giao dịch ngân hàng: %w", err)
 	}
-	if s.d.Metrics != nil && (r.Amount != in.Amount || r.BankRef != in.BankRef) {
+	r, err := q.KnownBankTransaction(ctx, store.KnownBankTransactionParams{AccountID: accountID, TxnID: in.ProviderTxnID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		r, err = matchTwin(ctx, q, accountID, in, source)
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return BankTxnView{}, false, nil
+	}
+	if err != nil {
+		return BankTxnView{}, false, fmt.Errorf("tìm giao dịch ngân hàng đã ghi: %w", err)
+	}
+	return s.knownTxn(r, in), true, nil
+}
+
+// matchTwin ghép mã của in vào dòng cùng khoản tiền do đường kia ghi (webhook ↔ tự hỏi lại, bấm lấy): cùng tài khoản, cùng số
+// tiền, cùng mã tham chiếu ngân hàng trong twinWindow; một bên thiếu mã tham chiếu thì phải đúng giờ và đúng nội dung. Mỗi
+// dòng chỉ ghép một mã, nên hai khoản tiền thật giống hệt nhau vẫn thành hai dòng. Không có → pgx.ErrNoRows.
+func matchTwin(ctx context.Context, q *store.Queries, accountID uuid.UUID, in Incoming, source string) (store.CashBankTransaction, error) {
+	at := in.OccurredAt.UTC()
+	return q.MatchBankTransactionTwin(ctx, store.MatchBankTransactionTwinParams{ //nolint:wrapcheck // seenTxn bọc
+		TwinTxnID: in.ProviderTxnID, AccountID: accountID, Amount: in.Amount, FromWebhook: source == TxnWebhook, BankRef: in.BankRef,
+		FromAt: at.Add(-twinWindow), ToAt: at.Add(twinWindow), OccurredAt: at, Content: string(in.Content),
+	})
+}
+
+// knownTxn trả giao dịch r đã ghi trước đó; cùng mã mà khác số tiền hay mã tham chiếu thì đếm MetricTxnIDConflict.
+func (s *Service) knownTxn(r store.CashBankTransaction, in Incoming) BankTxnView {
+	if s.d.Metrics != nil && r.ProviderTxnID == in.ProviderTxnID && (r.Amount != in.Amount || r.BankRef != in.BankRef) {
 		s.d.Metrics.Inc(MetricTxnIDConflict, r.Provider, 1)
 	}
 	v := bankTxnView(r)
 	v.Duplicate = true
-	return v, nil
+	return v
 }
 
 // settleTxn tìm lượt của giao dịch id vừa chèn, làm theo Decide rồi ghi kết quả lên giao dịch.

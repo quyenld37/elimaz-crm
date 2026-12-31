@@ -347,6 +347,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   payment_link_disabled: "Chưa bật ở Cài đặt → Thanh toán",
   payment_link_unavailable: "Đơn không còn tạo được link thanh toán",
   payment_just_received: "Khách vừa chuyển khoản",
+  payment_provider_unavailable: "Chưa hỏi được ngân hàng, thử lại sau",
   invoice_provider_unknown: "Hãng hóa đơn này chưa được bật trên máy chủ",
   invoice_series_invalid: "Ký hiệu hóa đơn phải viết liền 6 đến 8 ký tự chữ hoa và số",
   invoice_tax_code_invalid: "Mã số thuế phải có 10 hoặc 13 chữ số",

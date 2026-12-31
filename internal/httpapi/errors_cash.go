@@ -22,6 +22,7 @@ const (
 	codePayLinkOff          = "payment_link_disabled"
 	codePayLinkUnavailable  = "payment_link_unavailable"
 	codePayJustReceived     = "payment_just_received"
+	codePayProviderDown     = "payment_provider_unavailable"
 )
 
 // cashError đổi lỗi nghiệp vụ của tiền, bảng kê COD (M3, Task M3-31) sang mã HTTP, rồi lỗi phiếu thu, nghĩa vụ hoàn
@@ -82,5 +83,9 @@ func paymentsError(err error) (status int, code string, ok bool) {
 		{cash.ErrPaymentJustReceived, http.StatusConflict, codePayJustReceived},
 		{cash.ErrPaymentLinkNotFound, http.StatusNotFound, codeNotFound},
 		{cash.ErrKeysMissing, http.StatusServiceUnavailable, codeKeysMissing},
+		// Hỏi nhà cung cấp theo lệnh của nhân viên (TT-6). Khóa bị từ chối cũng là "chưa hỏi được": màn chỉ cần biết thử lại
+		// sau; khóa sai thấy ở Cài đặt → Thanh toán (Kiểm tra kết nối).
+		{cash.ErrProviderUnavailable, http.StatusServiceUnavailable, codePayProviderDown},
+		{cash.ErrProviderRejected, http.StatusServiceUnavailable, codePayProviderDown},
 	})
 }

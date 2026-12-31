@@ -173,6 +173,10 @@ type CheckOrderDuplicatesRes interface {
 	checkOrderDuplicatesRes()
 }
 
+type CheckPaymentAccountRes interface {
+	checkPaymentAccountRes()
+}
+
 type CheckStaffEmailRes interface {
 	checkStaffEmailRes()
 }
@@ -1781,6 +1785,10 @@ type PublishProductsRes interface {
 	publishProductsRes()
 }
 
+type PullBankTransactionsRes interface {
+	pullBankTransactionsRes()
+}
+
 type PutAffiliatePayoutProfileRes interface {
 	putAffiliatePayoutProfileRes()
 }
@@ -1843,6 +1851,10 @@ type RecalcCustomerLevelsRes interface {
 
 type ReceiveReturnRes interface {
 	receiveReturnRes()
+}
+
+type RecheckOrderPaymentRes interface {
+	recheckOrderPaymentRes()
 }
 
 type RecordAffiliatePayoutPaidRes interface {

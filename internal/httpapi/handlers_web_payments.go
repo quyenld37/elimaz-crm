@@ -112,6 +112,11 @@ func (h *handler) GetWebPaymentLink(ctx context.Context, params gen.GetWebPaymen
 	if v.CloseReason != "" {
 		out.ClosedReason = gen.NewOptWebPaymentLinkClosedReason(gen.WebPaymentLinkClosedReason(v.CloseReason))
 	}
+	if v.Status != cash.AttemptPending && v.Status != cash.AttemptPaid {
+		// Link đã đóng (đơn đã gửi hãng, hết hạn): không đưa chỗ chuyển tiền nữa, tiền chuyển vào lúc này chỉ thành việc Cần xử lý.
+		p := &out.Payment
+		p.QrPayload, p.BankBin, p.BankName, p.AccountNumber, p.AccountName = "", "", "", "", ""
+	}
 	return out, nil
 }
 

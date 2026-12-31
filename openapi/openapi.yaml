@@ -1812,6 +1812,55 @@ paths:
                 $ref: "#/components/schemas/PaymentAccount"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/payment-accounts/{id}/check:
+    post:
+      operationId: checkPaymentAccount
+      summary: 'Kiểm kết nối với nhà cung cấp bằng khóa API đang lưu (việc nền) (TT-6)'
+      description: |
+        Kết quả ghi vào lastCheckAt, lastCheckResult của tài khoản: ok; sepay_credentials (nhà cung cấp không nhận khóa);
+        sepay_account_missing (khóa đúng nhưng nhà cung cấp không có tài khoản ngân hàng mang số tài khoản này);
+        sepay_unavailable (chưa gọi được, thử lại sau). Tài khoản đổi trong lúc kiểm thì kết quả bị bỏ. Chưa lưu khóa API →
+        409 payment_account_not_ready.
+      x-permission: payment.settings.manage
+      parameters:
+        - $ref: "#/components/parameters/PaymentAccountID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "202":
+          description: Đã ghi việc kiểm
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobAccepted"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/bank-transactions/pull:
+    post:
+      operationId: pullBankTransactions
+      summary: 'Tải giao dịch tiền vào từ nhà cung cấp theo khoảng ngày, tối đa 31 ngày (TT-6)'
+      description: |
+        from, to là ngày theo giờ Việt Nam, tính cả hai đầu. Giao dịch đã có thì bỏ qua (skipped); giao dịch mới được khớp
+        với đơn như lúc tiền vừa về (added). Khoảng ngày ngược hay quá 31 ngày → 422 invalid_input; chưa có tài khoản đang
+        dùng có khóa API → 409 payment_account_not_ready; chưa hỏi được nhà cung cấp → 503 payment_provider_unavailable
+        (gửi lại được, giao dịch đã ghi không ghi lần hai).
+      x-permission: cash.payments.record
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PullBankTransactionsRequest"
+      responses:
+        "200":
+          description: pullBankTransactions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankSyncResult"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/stream:
     get:
       operationId: stream
@@ -5206,6 +5255,27 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaymentAttempt"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/orders/{id}/payment-recheck:
+    post:
+      operationId: recheckOrderPayment
+      summary: 'Hỏi nhà cung cấp ngay xem tiền của đơn đã về chưa (TT-6)'
+      description: |
+        Hỏi giao dịch tiền vào trong khoảng thời gian của lượt chuyển khoản mới nhất của đơn, ghi giao dịch tìm thấy như lúc
+        tiền vừa về; màn đọc lại getOrder để thấy kết quả. Đơn không có lượt nào → 404 not_found; chưa hỏi được nhà cung cấp
+        → 503 payment_provider_unavailable.
+      x-permission: order.update
+      parameters:
+        - $ref: "#/components/parameters/OrderID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: recheckOrderPayment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankSyncResult"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/orders/{id}/payment-to-cod:
@@ -10236,7 +10306,9 @@ paths:
       description: |
         Chỉ mã đơn, số tiền, mã QR, tài khoản nhận, hạn, tình trạng; không tên, SĐT, địa chỉ khách, món hàng. Token sai, của
         shop khác, link đã hủy → 404 not_found; riêng link tự hủy vì đơn đã gửi hãng → 200,
-        closedReason shipped. Token là bí mật: website không ghi vào log. Đọc thẳng database, không bộ đệm.
+        closedReason shipped, và payment không còn mã QR, tài khoản nhận (qrPayload, bankBin, bankName, accountNumber,
+        accountName là chuỗi rỗng): link đã đóng thì không đưa chỗ chuyển tiền. Token là bí mật: website không ghi vào log.
+        Đọc thẳng database, không bộ đệm.
       x-auth: service_key
       x-permission: web.orders.read
       parameters:
@@ -16636,12 +16708,13 @@ components:
         - invoice_provider_unknown
         - invoice_series_invalid
         - invoice_tax_code_invalid
-        # Thanh toán trực tuyến (TT-3, TT-4, TT-8)
+        # Thanh toán trực tuyến (TT-3, TT-4, TT-6, TT-8)
         - payment_account_not_ready
         - payment_just_received
         - payment_link_disabled
         - payment_link_unavailable
         - payment_method_unavailable
+        - payment_provider_unavailable
         # Kho (M1-28, M1-29, M1-35)
         - document_not_draft
         - document_not_editable
@@ -26565,11 +26638,24 @@ components:
         status: {type: string, enum: [active, paused], description: 'active: đang dùng; paused: tạm dừng'}
         hasApiKey: {type: boolean, description: 'Đã lưu khóa API'}
         hasWebhookKey: {type: boolean, description: 'Đã lưu khóa webhook'}
-        webhookUrl: {type: string, description: 'Đường dẫn nhận webhook trên máy chủ này, ví dụ /hooks/sepay/<mã>'}
+        webhookUrl: {type: string, description: 'Địa chỉ nhận webhook đầy đủ để dán vào trang nhà cung cấp, ví dụ https://hooks.<tên miền>/hooks/sepay/<mã>; máy chủ chưa đặt HOOKS_PUBLIC_BASE_URL thì chỉ có đường dẫn /hooks/sepay/<mã>'}
         lastCheckAt: {type: string, format: date-time, description: 'Lần kiểm kết nối gần nhất; vắng khi chưa kiểm hoặc vừa đổi tài khoản, đổi khóa'}
-        lastCheckResult: {type: string, description: 'ok, hoặc mã lỗi của lần kiểm gần nhất'}
+        lastCheckResult: {type: string, description: 'ok, hoặc mã lỗi của lần kiểm gần nhất: sepay_credentials, sepay_account_missing, sepay_unavailable (checkPaymentAccount)'}
         lastWebhookAt: {type: string, format: date-time, description: 'Lần nhà cung cấp gọi về gần nhất'}
         version: {type: integer, format: int64}
+    PullBankTransactionsRequest:
+      type: object
+      required: [from, to]
+      properties:
+        from: {type: string, format: date, description: 'Từ ngày, giờ Việt Nam'}
+        to: {type: string, format: date, description: 'Đến hết ngày, giờ Việt Nam; cách from tối đa 31 ngày'}
+    BankSyncResult:
+      type: object
+      description: Kết quả một lần hỏi giao dịch ở nhà cung cấp (TT-6)
+      required: [added, skipped]
+      properties:
+        added: {type: integer, format: int32, minimum: 0, description: 'Giao dịch mới ghi'}
+        skipped: {type: integer, format: int32, minimum: 0, description: 'Giao dịch đã có, bỏ qua'}
     PaymentAccountList:
       type: object
       required: [items]

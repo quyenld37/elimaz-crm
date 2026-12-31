@@ -1187,6 +1187,75 @@ COMMIT;
 Chỉ số cần để ý: `bank_txn_id_conflict` (SePay gửi hai giao dịch khác nhau cùng mã; bản sau không được ghi, đối chiếu tay ở
 sao kê), `inbound_skipped` nhãn `sepay:out` (tiền ra, bình thường).
 
+## Thanh toán chuyển khoản: gọi SePay (TT-6)
+
+**Chưa lệnh nào trong mục này chạy thật** (viết 31/12/2026, trước lần deploy đầu tiên của TT-6; máy dev không chạy database).
+Chạy lần đầu thì chép kết quả vào đây. Hình dạng câu trả lời của SePay còn là giả định: `docs/carriers/sepay.md` mục "API v2".
+
+### Biến môi trường mới
+
+| Biến | Vai trò | Giá trị |
+|---|---|---|
+| `SEPAY_API_BASE_URL` | `api`, `worker` | Bỏ trống: `https://userapi.sepay.vn/v2` (Live). Máy chủ thử dùng khóa Test mode thì đặt `https://userapi-sandbox.sepay.vn/v2`; khóa Test mode gọi vào Live sẽ bị 401 |
+| `HOOKS_PUBLIC_BASE_URL` | `api` | Gốc công khai của `ingest`, ví dụ `https://hooks.<tên miền>`. Có thì màn Cài đặt → Thanh toán hiện địa chỉ webhook đầy đủ để dán vào SePay; bỏ trống thì chỉ hiện đường dẫn `/hooks/sepay/<mã>` |
+
+`docker/compose.prod.yml` chỉ chuyển `HOOKS_PUBLIC_BASE_URL` cho `crm-api`. **Đừng đặt biến này cho `crm-ingest`** khi chưa bật
+Facebook: ở `ingest` có biến này là bật kênh Facebook, thiếu `META_APP_SECRET`, `META_VERIFY_TOKEN` thì `ingest` không khởi động.
+Migration 0909 thêm một cột và hai index trên `cash.bank_transactions`. Thứ tự deploy: migrate → worker → api.
+
+### Kiểm sau khi deploy
+
+1. Cài đặt → Thanh toán: ô địa chỉ webhook bắt đầu bằng `https://hooks.`.
+2. Kết quả kiểm kết nối (`POST /api/v1/payment-accounts/{id}/check`; nút trên màn mở ở task màn hình) nằm ở tài khoản:
+
+```sql
+BEGIN READ ONLY;
+SELECT set_config('app.tenant_id', '<mã shop>', true);
+SELECT id, status, last_check_at, last_check_result, last_webhook_at FROM cash.payment_provider_accounts;
+COMMIT;
+```
+
+`ok`: khóa đúng và SePay có tài khoản này. `sepay_credentials`: SePay không nhận khóa (sai khóa, hoặc khóa Test mode gọi vào
+Live: xem `SEPAY_API_BASE_URL`). `sepay_account_missing`: khóa đúng nhưng SePay không có số tài khoản này. `sepay_unavailable`:
+chưa gọi được, bấm lại sau.
+
+### Chạy tay việc tự hỏi lại
+
+Lịch `cash.poll_bank` chạy mỗi 60 giây cho từng shop; không có lượt đang chờ (hay vừa hết hạn trong 60 phút) thì không gọi
+SePay. Xem lịch có chạy không, và cho chạy ngay ở nhịp kế (bằng `crm_owner`):
+
+```sql
+SELECT name, next_run_at, last_enqueued_at FROM platform.schedules WHERE name IN ('cash.poll_bank', 'cash.expire_attempts');
+UPDATE platform.schedules SET next_run_at = now() WHERE name = 'cash.poll_bank';
+SELECT status, result, last_error, finished_at FROM platform.jobs WHERE kind = 'cash.poll_bank' ORDER BY created_at DESC LIMIT 5;
+```
+
+`result` là `{"added": n, "skipped": m}`. `last_error = poll_bank_failed`: chưa hỏi được SePay, kỳ sau hỏi lại cùng khoảng nên
+không mất giao dịch. Hỏi cho một đơn: nút Kiểm tra lại (`POST /api/v1/orders/{id}/payment-recheck`). Lấy cả một khoảng ngày:
+Xác nhận thanh toán → Tải giao dịch (`POST /api/v1/bank-transactions/pull`, tối đa 31 ngày); tải lại không ghi trùng.
+
+### SePay ngừng trả lời
+
+Lượt quá hạn không bị hủy ngay: hệ thống hỏi SePay trước. Hỏi lỗi thì giữ đơn thêm tối đa 15 phút, sau đó vẫn hủy; chỉ số
+`bank_expire_unchecked` (nhãn `provider_down`) đếm số lượt bị đóng khi chưa hỏi được. Tiền về sau đó vào Xác nhận thanh
+toán → Cần xử lý (lý do `order_cancelled`), không mất. Webhook không phụ thuộc đường này.
+
+### Một khoản tiền thành hai dòng
+
+Webhook và API của SePay đặt hai mã khác nhau cho cùng một khoản tiền; CRM ghép bằng mã tham chiếu ngân hàng, số tiền, tài
+khoản, giờ, và ghi mã kia vào `twin_txn_id`. Kiểm:
+
+```sql
+BEGIN READ ONLY;
+SELECT set_config('app.tenant_id', '<mã shop>', true);
+SELECT id, source, provider_txn_id, twin_txn_id, amount, occurred_at, bank_ref, state, review_reason
+FROM cash.bank_transactions ORDER BY occurred_at DESC LIMIT 20;
+COMMIT;
+```
+
+Hai dòng cùng số tiền, cùng giờ, một dòng `webhook` một dòng `poll`/`pull`, cả hai `twin_txn_id` rỗng: giả định ghép sai
+(xem `docs/carriers/sepay.md`). Tiền không mất: dòng sau là "thừa tiền" ở Cần xử lý. Báo người làm máy chủ kèm hai `bank_ref`.
+
 ## Hóa đơn điện tử: đặt ca lỗi của Hãng thử (máy chủ thử, HD-7)
 
 Chỉ dùng trên máy chủ thử, khi `INVOICE_FAKE=1`. Hãng thử đọc ca lỗi từ cài đặt `invoice.fake_mode`; không có API

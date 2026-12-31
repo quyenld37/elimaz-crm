@@ -71,6 +71,9 @@ func wireM3(role config.Role, cfg config.Config, d m3Deps) (m3Parts, error) {
 	csh := cash.New(cash.Deps{
 		DB: d.DB, Queue: queue.NewQueue(), Bus: d.Bus, Events: d.Events, Carriers: reg, Metrics: d.Metrics, Files: d.Files,
 		Keys: keys,
+		// TT-6: hỏi SePay (tự hỏi lại, trước khi hủy đơn quá hạn, kiểm kết nối) và địa chỉ webhook đầy đủ cho màn Cài đặt.
+		Providers:    map[string]cash.Provider{cash.ProviderSePay: sepay.NewClient(sepay.ClientOptions{BaseURL: cfg.SePayAPIBaseURL})},
+		HooksBaseURL: cfg.HooksPublicBaseURL,
 	})
 	ful := fulfillment.New(fulfillment.Deps{
 		DB: d.DB, Queue: queue.NewQueue(), Bus: d.Bus, Events: d.Events, Carriers: reg, Keys: keys, Metrics: d.Metrics,
