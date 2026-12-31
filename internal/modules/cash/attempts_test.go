@@ -58,16 +58,19 @@ func newAttemptEnv(t *testing.T) *attemptEnv {
 		}
 	}
 	e.w = order.Writer{Events: reg, Queue: queue.NewQueue(), Realtime: e.bus}
-	e.must(func(ctx context.Context, tx pgx.Tx) error {
-		acc, err := e.svc.CreateProviderAccount(ctx, tx, e.tenant, payInput())
-		if err != nil {
-			return err //nolint:wrapcheck // test
-		}
-		_, err = e.svc.PutProviderKeys(ctx, tx, acc.ID, acc.Version, cash.ProviderKeys{API: payAPIKey, Webhook: payWebhookKey})
-		return err //nolint:wrapcheck // test
-	})
+	e.must(func(ctx context.Context, tx pgx.Tx) error { return e.addAccount(ctx, tx, e.tenant) })
 	e.settings(cash.PaySettings{WebCheckoutEnabled: true, OrderLinkEnabled: true, ExpiresMinutes: 30})
 	return e
+}
+
+// addAccount thêm tài khoản nhận tiền đủ hai khóa cho tenant trong tx.
+func (e *attemptEnv) addAccount(ctx context.Context, tx pgx.Tx, tenant uuid.UUID) error {
+	acc, err := e.svc.CreateProviderAccount(ctx, tx, tenant, payInput())
+	if err != nil {
+		return err //nolint:wrapcheck // test
+	}
+	_, err = e.svc.PutProviderKeys(ctx, tx, acc.ID, acc.Version, cash.ProviderKeys{API: payAPIKey, Webhook: payWebhookKey})
+	return err //nolint:wrapcheck // test
 }
 
 func (e *attemptEnv) must(fn func(ctx context.Context, tx pgx.Tx) error) {

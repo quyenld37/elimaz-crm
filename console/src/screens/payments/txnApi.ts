@@ -13,6 +13,7 @@ import {
   restoreOrderFromTransaction as restore,
   type BankTransaction,
   type ListBankTransactionsData,
+  type PaymentConnectionStatus,
   type ResolveBankTransactionRequest,
 } from "../../api";
 import { unwrap } from "../../app/errors";
@@ -20,6 +21,7 @@ import { unwrap } from "../../app/errors";
 export type BankTxn = BankTransaction;
 export type ReviewReason = NonNullable<BankTransaction["reviewReason"]>;
 export type Resolution = ResolveBankTransactionRequest["resolution"];
+export type PaymentConnectionCause = NonNullable<PaymentConnectionStatus["cause"]>;
 
 /** Bộ lọc của màn; `size` là số dòng một trang. */
 export type TxnQuery = Omit<NonNullable<ListBankTransactionsData["query"]>, "tab" | "limit"> & {

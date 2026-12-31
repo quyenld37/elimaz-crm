@@ -69,9 +69,15 @@ Webhook kiểu HMAC-SHA256, định dạng JSON, một giao dịch giả lập 1
 | Không lọc được theo số tài khoản (chỉ có `bank_account_id` là UUID của SePay): CRM lấy mọi tài khoản của công ty rồi lọc theo `account_number` từng dòng | giao dịch của đúng tài khoản | dòng không có `account_number` vẫn được nhận (thà dư việc Cần xử lý) |
 | Phân trang: `page`, `per_page` (tối đa 100), `meta.pagination.has_more` hoặc `last_page` | đọc hết các trang | thiếu cả hai: trang đủ 100 dòng thì đọc tiếp; trần 100 trang |
 | `GET /bank-accounts` trả `data[].account_number` | kiểm kết nối: thấy tài khoản | tên trường khác: báo `sepay_account_missing` dù khóa đúng |
+| `GET /bank-accounts` trả `data[].active` là `1` hoặc `0`: kết nối ngân hàng (API/SMS) của tài khoản đang bật hay tắt. **Chưa kiểm với API thật** (tên trường, kiểu giá trị, và `active = 0` có đúng nghĩa là tiền không về không) | tự kiểm kết nối: `sepay_bank_inactive` khi mọi dòng mang số tài khoản của shop đều ghi rõ tắt (`0`, `"0"`, `false`) | thiếu trường, `null`, giá trị lạ: coi như đang bật, không báo động. Tên trường khác: không bao giờ báo `sepay_bank_inactive` (mất một tín hiệu, không sai tiền). Theo tài liệu, tài khoản **chỉ dùng QR NAPAS luôn `active = 0`**: nếu shop dùng loại đó thì băng báo sai, phải sửa `api_shape.go` |
 | 429 kèm `Retry-After` hoặc `x-sepay-userapi-retry-after` (giây) | chờ rồi hỏi lại, tối đa 2 lần, mỗi lần tối đa 5 giây | không có header: chờ 1 giây |
 
-**Việc phải làm khi có khóa Test mode:** bấm Kiểm tra kết nối; chuyển thử một khoản, chờ webhook, rồi bấm Kiểm tra lại
+**Tự kiểm kết nối (31/12/2026).** Lịch `cash.check_providers` gọi `GET /bank-accounts` 2 phút một lần cho mỗi shop (một lời
+gọi một kỳ khi tài khoản nằm ở trang đầu; giới hạn của SePay là 3 yêu cầu một giây mỗi IP). Mất kết nối, cảnh báo và tự tải bù:
+`docs/RUNBOOK.md` mục "SePay ngừng trả lời". Tự tải bù dùng `GET /transactions` như nút Tải giao dịch, từng đoạn một ngày.
+
+**Việc phải làm khi có khóa Test mode:** lưu thân thật của `GET /bank-accounts` vào `testdata/` và đối chiếu trường `active`
+(tắt kết nối một tài khoản thử trong Test mode nếu làm được, xem `last_check_result` có thành `sepay_bank_inactive`); bấm Kiểm tra kết nối; chuyển thử một khoản, chờ webhook, rồi bấm Kiểm tra lại
 trên đơn và xem `cash.bank_transactions` còn **một** dòng có `twin_txn_id`. Hai dòng (dòng sau `possible_duplicate`, không có phiếu
 thu) là giả định về `reference_number` hay giờ sai: tiền không bị ghi hai lần, nhưng sửa `api_shape.go` trước khi dùng thật. Xem
 log worker có dòng "sepay: bỏ giao dịch không đọc được" không.

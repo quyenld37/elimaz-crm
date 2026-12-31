@@ -319,3 +319,52 @@ func TestSePayClient_Ping(t *testing.T) {
 		t.Errorf("thân lạ: %v %v", seen, err)
 	}
 }
+
+// Kết nối ngân hàng của tài khoản nhận (trường active của /bank-accounts): ghi rõ đang tắt (0, "0", false) thì Ping báo
+// cash.ErrBankLinkInactive; thiếu trường, null, giá trị lạ, hay còn một dòng cùng số tài khoản đang bật thì coi như đang bật,
+// không báo động giả. Tài khoản khác tắt không ảnh hưởng.
+func TestSePayClient_Ping_BankLink(t *testing.T) {
+	t.Parallel()
+	srv, c, _ := newClient(t)
+	row := func(active string) string {
+		if active != "" {
+			active = `,"active":` + active
+		}
+		return `{"account_number":"` + accountNo + `"` + active + `}`
+	}
+	other := `{"account_number":"7000000001","active":0}`
+	for name, tc := range map[string]struct {
+		rows     string
+		inactive bool
+	}{
+		"số 0":               {row("0"), true},
+		"chuỗi 0":            {row(`"0"`), true},
+		"false":              {row("false"), true},
+		"số 1":               {row("1"), false},
+		"chuỗi 1":            {row(`"1"`), false},
+		"true":               {row("true"), false},
+		"thiếu trường":       {row(""), false},
+		"null":               {row("null"), false},
+		"giá trị lạ":         {row(`"paused"`), false},
+		"kiểu lạ":            {row(`{"on":0}`), false},
+		"một dòng còn bật":   {row("0") + "," + row("1"), false},
+		"tài khoản khác tắt": {other + "," + row("1"), false},
+	} {
+		srv.Next(sepaytest.Reply{Status: 200, Body: `{"status":"success","data":[` + tc.rows + `]}`})
+		seen, err := c.Ping(t.Context(), cred())
+		if tc.inactive && (!seen || !errors.Is(err, cash.ErrBankLinkInactive)) {
+			t.Errorf("%s: muốn ErrBankLinkInactive, được %v %v", name, seen, err)
+		}
+		if !tc.inactive && (!seen || err != nil) {
+			t.Errorf("%s: muốn đang bật, được %v %v", name, seen, err)
+		}
+	}
+	// Máy chủ giả trả active theo đúng dạng tài liệu (1|0).
+	srv.AddAccounts(sepaytest.Account{ID: uuid.NewString(), Number: accountNo, Bank: "MBBank", BIN: "970422", Active: false})
+	if seen, err := c.Ping(t.Context(), cred()); !seen || !errors.Is(err, cash.ErrBankLinkInactive) {
+		t.Errorf("tài khoản tắt kết nối: %v %v", seen, err)
+	}
+	if errors.Is(cash.ErrBankLinkInactive, cash.ErrProviderUnavailable) || errors.Is(cash.ErrBankLinkInactive, cash.ErrProviderRejected) {
+		t.Error("ErrBankLinkInactive không được lẫn với hai lỗi gọi nhà cung cấp")
+	}
+}

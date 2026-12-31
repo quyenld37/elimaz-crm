@@ -52806,6 +52806,52 @@ func (o OptPaymentAttempt) Or(d PaymentAttempt) PaymentAttempt {
 	return d
 }
 
+// NewOptPaymentConnectionStatusCause returns new OptPaymentConnectionStatusCause with value set to v.
+func NewOptPaymentConnectionStatusCause(v PaymentConnectionStatusCause) OptPaymentConnectionStatusCause {
+	return OptPaymentConnectionStatusCause{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPaymentConnectionStatusCause is optional PaymentConnectionStatusCause.
+type OptPaymentConnectionStatusCause struct {
+	Value PaymentConnectionStatusCause
+	Set   bool
+}
+
+// IsSet returns true if OptPaymentConnectionStatusCause was set.
+func (o OptPaymentConnectionStatusCause) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPaymentConnectionStatusCause) Reset() {
+	var v PaymentConnectionStatusCause
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPaymentConnectionStatusCause) SetTo(v PaymentConnectionStatusCause) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPaymentConnectionStatusCause) Get() (v PaymentConnectionStatusCause, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPaymentConnectionStatusCause) Or(d PaymentConnectionStatusCause) PaymentConnectionStatusCause {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptPayoutYear returns new OptPayoutYear with value set to v.
 func NewOptPayoutYear(v PayoutYear) OptPayoutYear {
 	return OptPayoutYear{
@@ -62642,7 +62688,7 @@ type PaymentAccount struct {
 	// đổi khóa.
 	LastCheckAt OptDateTime `json:"lastCheckAt"`
 	// Ok, hoặc mã lỗi của lần kiểm gần nhất: sepay_credentials, sepay_account_missing,
-	// sepay_unavailable (checkPaymentAccount).
+	// sepay_unavailable, sepay_bank_inactive (checkPaymentAccount và lịch tự kiểm).
 	LastCheckResult OptString `json:"lastCheckResult"`
 	// Lần nhà cung cấp gọi về gần nhất.
 	LastWebhookAt OptDateTime `json:"lastWebhookAt"`
@@ -63150,8 +63196,14 @@ func (s *PaymentAttemptStatus) UnmarshalText(data []byte) error {
 // Ref: #/components/schemas/PaymentConnectionStatus
 type PaymentConnectionStatus struct {
 	Connected bool `json:"connected"`
-	// Mất kết nối từ lần kiểm này.
+	// Mất kết nối từ lần kiểm lỗi đầu tiên của đợt này.
 	Since OptDateTime `json:"since"`
+	// Có khi connected là false. unavailable: CRM không hỏi được nhà cung cấp (webhook không
+	// đi đường này, tiền có thể ghi chậm); credentials: nhà cung cấp không nhận khóa
+	// API; account_missing: nhà cung cấp không có tài khoản nhận; bank_inactive: tài khoản
+	// ngân hàng đang mất kết nối bên nhà cung cấp, tiền không về cho tới khi nối
+	// lại.
+	Cause OptPaymentConnectionStatusCause `json:"cause"`
 	// Lúc ghi giao dịch gần nhất.
 	LastTransactionAt OptDateTime `json:"lastTransactionAt"`
 }
@@ -63164,6 +63216,11 @@ func (s *PaymentConnectionStatus) GetConnected() bool {
 // GetSince returns the value of Since.
 func (s *PaymentConnectionStatus) GetSince() OptDateTime {
 	return s.Since
+}
+
+// GetCause returns the value of Cause.
+func (s *PaymentConnectionStatus) GetCause() OptPaymentConnectionStatusCause {
+	return s.Cause
 }
 
 // GetLastTransactionAt returns the value of LastTransactionAt.
@@ -63181,12 +63238,77 @@ func (s *PaymentConnectionStatus) SetSince(val OptDateTime) {
 	s.Since = val
 }
 
+// SetCause sets the value of Cause.
+func (s *PaymentConnectionStatus) SetCause(val OptPaymentConnectionStatusCause) {
+	s.Cause = val
+}
+
 // SetLastTransactionAt sets the value of LastTransactionAt.
 func (s *PaymentConnectionStatus) SetLastTransactionAt(val OptDateTime) {
 	s.LastTransactionAt = val
 }
 
 func (*PaymentConnectionStatus) getPaymentConnectionStatusRes() {}
+
+// Có khi connected là false. unavailable: CRM không hỏi được nhà cung cấp (webhook không
+// đi đường này, tiền có thể ghi chậm); credentials: nhà cung cấp không nhận khóa
+// API; account_missing: nhà cung cấp không có tài khoản nhận; bank_inactive: tài khoản
+// ngân hàng đang mất kết nối bên nhà cung cấp, tiền không về cho tới khi nối
+// lại.
+type PaymentConnectionStatusCause string
+
+const (
+	PaymentConnectionStatusCauseUnavailable    PaymentConnectionStatusCause = "unavailable"
+	PaymentConnectionStatusCauseCredentials    PaymentConnectionStatusCause = "credentials"
+	PaymentConnectionStatusCauseAccountMissing PaymentConnectionStatusCause = "account_missing"
+	PaymentConnectionStatusCauseBankInactive   PaymentConnectionStatusCause = "bank_inactive"
+)
+
+// AllValues returns all PaymentConnectionStatusCause values.
+func (PaymentConnectionStatusCause) AllValues() []PaymentConnectionStatusCause {
+	return []PaymentConnectionStatusCause{
+		PaymentConnectionStatusCauseUnavailable,
+		PaymentConnectionStatusCauseCredentials,
+		PaymentConnectionStatusCauseAccountMissing,
+		PaymentConnectionStatusCauseBankInactive,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PaymentConnectionStatusCause) MarshalText() ([]byte, error) {
+	switch s {
+	case PaymentConnectionStatusCauseUnavailable:
+		return []byte(s), nil
+	case PaymentConnectionStatusCauseCredentials:
+		return []byte(s), nil
+	case PaymentConnectionStatusCauseAccountMissing:
+		return []byte(s), nil
+	case PaymentConnectionStatusCauseBankInactive:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PaymentConnectionStatusCause) UnmarshalText(data []byte) error {
+	switch PaymentConnectionStatusCause(data) {
+	case PaymentConnectionStatusCauseUnavailable:
+		*s = PaymentConnectionStatusCauseUnavailable
+		return nil
+	case PaymentConnectionStatusCauseCredentials:
+		*s = PaymentConnectionStatusCauseCredentials
+		return nil
+	case PaymentConnectionStatusCauseAccountMissing:
+		*s = PaymentConnectionStatusCauseAccountMissing
+		return nil
+	case PaymentConnectionStatusCauseBankInactive:
+		*s = PaymentConnectionStatusCauseBankInactive
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 type PaymentMethod string
 

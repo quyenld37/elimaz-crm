@@ -178,8 +178,10 @@ trước (sự kiện vận đơn đổi đơn và tồn) khóa dòng nhóm trư
   lệnh xử lý tay tới sau thấy `version` đã tăng → `ErrBankTxnChanged`. Lịch `cash.poll_bank`, hỏi trước khi đóng lượt
   quá hạn, Kiểm tra lại, Tải giao dịch đều gọi nhà cung cấp **ngoài** transaction rồi ghi từng giao dịch trong transaction
   riêng qua `Ingest`. Lệnh kiểm kết nối `cash.check_provider`: bấm kiểm khóa dòng `payment_provider_accounts` `FOR UPDATE`
-  rồi ghi lệnh vào `platform.jobs` (nhóm 13); kết quả ghi bằng một câu `UPDATE` có điều kiện `version`, trong transaction
-  đổi trạng thái lệnh.
+  rồi ghi lệnh vào `platform.jobs` (nhóm 13); kết quả ghi trong transaction đổi trạng thái lệnh: khóa lại đúng dòng tài khoản đó `FOR UPDATE` (`LockProviderHealth`) rồi
+  một câu `UPDATE` có điều kiện `version`. Lịch `cash.check_providers` (tự kiểm kết nối, migration 0914) gọi nhà cung cấp
+  ngoài transaction, rồi mỗi lần ghi (kết quả kiểm, mốc đã cảnh báo, mốc tải bù) là một transaction ngắn chỉ chạm một dòng
+  `payment_provider_accounts`; tải bù đi qua Tải giao dịch (`Ingest`, mỗi giao dịch một transaction), không giữ khóa tài khoản.
 - `fulfillment` thêm dòng phí ship báo khách (Cài đặt CD-2): lấy `pg_advisory_xact_lock` theo tenant
   (`queries/fulfillment/fee_rules.sql` `LockFeeRuleLimit`) trước mọi khóa dòng, để hai người cùng thêm không vượt trần
   100 dòng. Sửa, xóa không lấy khóa này; không đường nào khác lấy, nên không khóa chéo.

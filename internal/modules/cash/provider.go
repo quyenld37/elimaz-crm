@@ -31,16 +31,19 @@ type Credentials struct {
 type Provider interface {
 	// ListIncoming trả giao dịch tiền vào của tài khoản cred trong [from, to].
 	ListIncoming(ctx context.Context, cred Credentials, from, to time.Time) ([]Incoming, error)
-	// Ping kiểm khóa API; accountSeen: nhà cung cấp có tài khoản mang số tài khoản của cred.
+	// Ping kiểm khóa API; accountSeen: nhà cung cấp có tài khoản mang số tài khoản của cred. Thấy tài khoản nhưng nhà cung cấp
+	// ghi rõ kết nối ngân hàng của nó đang tắt: trả (true, ErrBankLinkInactive).
 	Ping(ctx context.Context, cred Credentials) (accountSeen bool, err error)
 }
 
-// Lỗi gọi nhà cung cấp; lớp nối bọc một trong hai.
+// Lỗi gọi nhà cung cấp; lớp nối bọc một trong hai lỗi đầu. ErrBankLinkInactive chỉ Ping trả.
 var (
 	// ErrProviderUnavailable: chưa hỏi được nhà cung cấp (mạng, quá hạn, bận, trả lời lạ, chưa nối lớp nối).
 	ErrProviderUnavailable = errors.New("cash: chưa gọi được nhà cung cấp thanh toán")
 	// ErrProviderRejected: nhà cung cấp không nhận khóa API.
 	ErrProviderRejected = errors.New("cash: nhà cung cấp không nhận khóa API")
+	// ErrBankLinkInactive: nhà cung cấp trả lời được, có tài khoản nhận, nhưng kết nối ngân hàng của tài khoản đang tắt.
+	ErrBankLinkInactive = errors.New("cash: kết nối ngân hàng của tài khoản đang tắt ở nhà cung cấp")
 )
 
 const (
@@ -55,14 +58,17 @@ const (
 	checkCredentials    = "_credentials"     // nhà cung cấp không nhận khóa API
 	checkAccountMissing = "_account_missing" // khóa đúng nhưng nhà cung cấp không có tài khoản mang số này
 	checkUnavailable    = "_unavailable"     // chưa gọi được
+	checkBankInactive   = "_bank_inactive"   // thấy tài khoản nhưng kết nối ngân hàng của nó đang tắt ở nhà cung cấp
 )
 
 // bankSource là một tài khoản gọi được nhà cung cấp, kèm khóa đã mở.
 type bankSource struct {
-	id       uuid.UUID
-	provider string
-	version  int64
-	cred     Credentials
+	id        uuid.UUID
+	provider  string
+	version   int64
+	active    bool      // đang dùng (không tạm dừng)
+	checkedAt time.Time // lần kiểm kết nối gần nhất; zero: chưa kiểm
+	cred      Credentials
 }
 
 func (s *Service) bankSourceOf(r store.GetProviderAccountRow) (bankSource, error) {
@@ -70,9 +76,10 @@ func (s *Service) bankSourceOf(r store.GetProviderAccountRow) (bankSource, error
 	if err != nil {
 		return bankSource{}, err
 	}
-	return bankSource{id: r.ID, provider: r.Provider, version: r.Version, cred: Credentials{
-		APIKey: key, AccountNumber: logging.Secret(r.AccountNumber), BankBin: r.BankBin,
-	}}, nil
+	return bankSource{
+		id: r.ID, provider: r.Provider, version: r.Version, active: r.Status == ProviderAccountActive, checkedAt: r.LastCheckAt.Time,
+		cred: Credentials{APIKey: key, AccountNumber: logging.Secret(r.AccountNumber), BankBin: r.BankBin},
+	}, nil
 }
 
 // bankSources đọc các tài khoản có khóa API của tenantID trong một transaction ngắn, kể cả tài khoản tạm dừng.
@@ -189,6 +196,8 @@ func (s *Service) pingCode(ctx context.Context, src bankSource) string {
 	}
 	seen, err := p.Ping(ctx, src.cred)
 	switch {
+	case errors.Is(err, ErrBankLinkInactive):
+		return src.provider + checkBankInactive
 	case errors.Is(err, ErrProviderRejected):
 		return src.provider + checkCredentials
 	case err != nil:
@@ -199,7 +208,8 @@ func (s *Service) pingCode(ctx context.Context, src bankSource) string {
 	return checkOK
 }
 
-// OnDone ghi kết quả kiểm trong transaction đổi lệnh sang done, chỉ khi tài khoản chưa đổi từ lúc kiểm (version khớp).
+// OnDone ghi kết quả kiểm trong transaction đổi lệnh sang done, chỉ khi tài khoản chưa đổi từ lúc kiểm (version khớp). Người
+// bấm cần thấy ngay: lỗi nào cũng thành mất kết nối, đạt thì hết (recordCheck với manual).
 func (c checkProviderCommand) OnDone(ctx context.Context, j queue.Job, result json.RawMessage, tx pgx.Tx) error {
 	var p checkProviderPayload
 	var r checkProviderResult
@@ -209,10 +219,5 @@ func (c checkProviderCommand) OnDone(ctx context.Context, j queue.Job, result js
 	if err := errors.Join(json.Unmarshal(j.Payload, &p), json.Unmarshal(result, &r)); err != nil {
 		return fmt.Errorf("đọc kết quả kiểm kết nối: %w", err)
 	}
-	if err := store.New(tx).SetProviderCheckResult(ctx, store.SetProviderCheckResultParams{
-		Now: c.s.d.Now().UTC(), Result: r.Code, ID: p.AccountID, Version: r.Version,
-	}); err != nil {
-		return fmt.Errorf("ghi kết quả kiểm kết nối: %w", err)
-	}
-	return nil
+	return c.s.recordCheck(ctx, tx, p.AccountID, r.Version, r.Code, true)
 }

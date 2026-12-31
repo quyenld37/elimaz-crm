@@ -99532,6 +99532,39 @@ func (s *OptPaymentAttempt) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes PaymentConnectionStatusCause as json.
+func (o OptPaymentConnectionStatusCause) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes PaymentConnectionStatusCause from json.
+func (o *OptPaymentConnectionStatusCause) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptPaymentConnectionStatusCause to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptPaymentConnectionStatusCause) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptPaymentConnectionStatusCause) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes PayoutYear as json.
 func (o OptPayoutYear) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -115059,6 +115092,12 @@ func (s *PaymentConnectionStatus) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Cause.Set {
+			e.FieldStart("cause")
+			s.Cause.Encode(e)
+		}
+	}
+	{
 		if s.LastTransactionAt.Set {
 			e.FieldStart("lastTransactionAt")
 			s.LastTransactionAt.Encode(e, json.EncodeDateTime)
@@ -115066,10 +115105,11 @@ func (s *PaymentConnectionStatus) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfPaymentConnectionStatus = [3]string{
+var jsonFieldsNameOfPaymentConnectionStatus = [4]string{
 	0: "connected",
 	1: "since",
-	2: "lastTransactionAt",
+	2: "cause",
+	3: "lastTransactionAt",
 }
 
 // Decode decodes PaymentConnectionStatus from json.
@@ -115102,6 +115142,16 @@ func (s *PaymentConnectionStatus) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"since\"")
+			}
+		case "cause":
+			if err := func() error {
+				s.Cause.Reset()
+				if err := s.Cause.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"cause\"")
 			}
 		case "lastTransactionAt":
 			if err := func() error {
@@ -115165,6 +115215,50 @@ func (s *PaymentConnectionStatus) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *PaymentConnectionStatus) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PaymentConnectionStatusCause as json.
+func (s PaymentConnectionStatusCause) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes PaymentConnectionStatusCause from json.
+func (s *PaymentConnectionStatusCause) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PaymentConnectionStatusCause to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch PaymentConnectionStatusCause(v) {
+	case PaymentConnectionStatusCauseUnavailable:
+		*s = PaymentConnectionStatusCauseUnavailable
+	case PaymentConnectionStatusCauseCredentials:
+		*s = PaymentConnectionStatusCauseCredentials
+	case PaymentConnectionStatusCauseAccountMissing:
+		*s = PaymentConnectionStatusCauseAccountMissing
+	case PaymentConnectionStatusCauseBankInactive:
+		*s = PaymentConnectionStatusCauseBankInactive
+	default:
+		*s = PaymentConnectionStatusCause(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PaymentConnectionStatusCause) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PaymentConnectionStatusCause) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

@@ -827,7 +827,8 @@ func TestPaymentConnection(t *testing.T) {
 	}
 	set := func(result string) {
 		e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
-			_, err := tx.Exec(t.Context(), `UPDATE cash.payment_provider_accounts SET last_check_result = $1, last_check_at = now()`, result)
+			_, err := tx.Exec(t.Context(), `UPDATE cash.payment_provider_accounts SET last_check_result = $1, last_check_at = now(),
+				lost_since = CASE WHEN $1 = 'ok' THEN NULL ELSE now() END`, result)
 			return err //nolint:wrapcheck // test
 		})
 	}
@@ -836,11 +837,11 @@ func TestPaymentConnection(t *testing.T) {
 	}
 	set("sepay_credentials")
 	e.unmatched("1", 1000)
-	if s := status(); s.Connected || s.Since == nil || s.LastTransactionAt == nil {
+	if s := status(); s.Connected || s.Since == nil || s.LastTransactionAt == nil || s.Cause != cash.CauseCredentials {
 		t.Errorf("lần kiểm lỗi: %+v", s)
 	}
 	set("ok")
-	if s := status(); !s.Connected || s.Since != nil {
+	if s := status(); !s.Connected || s.Since != nil || s.Cause != "" {
 		t.Errorf("kiểm lại đạt: %+v", s)
 	}
 }
