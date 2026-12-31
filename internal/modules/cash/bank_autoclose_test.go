@@ -268,7 +268,7 @@ func TestAutoClose_ShippedUnderpaidBecomesCOD(t *testing.T) {
 	if cod, err := e.shipD2(o.ID); err != nil || cod != 480000 {
 		t.Fatalf("gửi hãng: thu hộ %d, %v", cod, err)
 	}
-	before, sum := e.get(o.ID), e.paymentsTotal(o.ID)
+	before, sum, otherBefore := e.get(o.ID), e.paymentsTotal(o.ID), e.get(otherOrder.ID)
 
 	e.closeShipped(o.ID)
 	e.closeShipped(o.ID)
@@ -279,8 +279,8 @@ func TestAutoClose_ShippedUnderpaidBecomesCOD(t *testing.T) {
 	}
 	e.wantStillOpen(stray.ID, cash.ReviewUnmatched)
 	e.wantStillOpen(other.ID, cash.ReviewUnderpaid)
-	if got := e.get(otherOrder.ID); got.Version != otherOrder.Version {
-		t.Errorf("đơn khác đổi version %d → %d", otherOrder.Version, got.Version)
+	if got := e.get(otherOrder.ID); got.Version != otherBefore.Version {
+		t.Errorf("đơn khác đổi version %d → %d", otherBefore.Version, got.Version)
 	}
 	if got := e.get(o.ID); got.Version != before.Version || got.CODAmount != 480000 || got.PrepaidTotal != 150000 || e.paymentsTotal(o.ID) != sum {
 		t.Errorf("tự đóng mà đơn đổi: version %d → %d, thu hộ %d, đã trả %d, phiếu %d → %d", before.Version, got.Version,
