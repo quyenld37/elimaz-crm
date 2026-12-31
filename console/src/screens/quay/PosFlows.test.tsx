@@ -210,7 +210,8 @@ it("hóa đơn đổi hàng: lệnh bán mang khoản trừ tiền trả hàng, 
 it("danh sách Bán lẻ: giảm tay và coupon hiện hai dòng riêng, coupon kèm tên mã", async () => {
   api({ listed: [{ ...BILL, orderDiscount: 20_000, couponCode: "QUAY3112", couponDiscount: 30_000 }] });
   renderScreens(screens, "/kenh-ban/ban-le");
-  await screen.findByText(/Coupon QUAY3112 30\.000/u);
+  const coupon = await screen.findByText(/Coupon QUAY3112/u);
+  expect(coupon.textContent).toMatch(/Coupon QUAY3112 30\.000/u);
   expect(screen.getByText(/Giảm hóa đơn 20\.000/u)).toBeTruthy();
 });
 

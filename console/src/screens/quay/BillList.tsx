@@ -67,7 +67,7 @@ const GOODS: Col = { id: "goods", label: "Sản phẩm", className: "w-48", line
 const TOTAL: Col = {
   id: "total",
   label: "Tổng tiền",
-  className: `w-28 ${RIGHT}`,
+  className: `w-36 ${RIGHT}`,
   cell: (b) => (
     <>
       <Money value={b.grandTotal} className="font-semibold" />
@@ -76,7 +76,7 @@ const TOTAL: Col = {
       )}
       {b.couponDiscount > 0 && (
         <div className="text-xs text-foreground-mid tabular-nums">
-          Coupon {b.couponCode ?? ""} {formatMoney(b.couponDiscount)}
+          Coupon {b.couponCode ?? ""} <span className="whitespace-nowrap">{formatMoney(b.couponDiscount)}</span>
         </div>
       )}
     </>
