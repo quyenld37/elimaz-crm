@@ -49,6 +49,8 @@ type BankTxnCursor struct {
 
 // BankTxnItem là một dòng của màn. Lượt đang chờ: State TxnWaiting, ID là mã lượt, At là lúc tạo, ExpiresAt có, các ô của giao
 // dịch rỗng. Expected: số đơn cần theo lượt của giao dịch (0: không biết). OrderCancelled: đơn của dòng đang ở đã hủy.
+// RefundedBeforeReopen: dòng "đơn đã hủy" còn ở Cần xử lý mà tiền của nó đã hoàn hết cho khách trước khi đơn mở lại (đơn
+// mở lại không nhận tiền này; store.CancelRefundPaidBeforeReopen).
 type BankTxnItem struct {
 	ID                              uuid.UUID
 	Waiting                         bool
@@ -58,6 +60,7 @@ type BankTxnItem struct {
 	OrderID                         *uuid.UUID
 	OrderCode                       string
 	OrderCancelled                  bool
+	RefundedBeforeReopen            bool
 	ProviderTxnID                   string
 	Content, PayerAccount           logging.Text
 	PayerName                       logging.Text
@@ -88,7 +91,7 @@ func bankTxnItem(r store.ListBankTxnRowsRow) BankTxnItem {
 	it := BankTxnItem{
 		ID: r.ID, Waiting: r.Kind == txnKindAttempt, At: r.At.UTC(), Amount: r.Amount, Expected: r.Expected, State: r.State,
 		ReviewReason: r.ReviewReason, Resolution: r.Resolution, OrderCode: r.OrderCode,
-		OrderCancelled: r.OrderStatus == order.StatusCancelled, ProviderTxnID: r.ProviderTxnID, Content: logging.Text(r.Content),
+		OrderCancelled: r.OrderStatus == order.StatusCancelled, RefundedBeforeReopen: r.RefundedBeforeReopen, ProviderTxnID: r.ProviderTxnID, Content: logging.Text(r.Content),
 		PayerAccount: logging.Text(r.PayerAccount), PayerName: logging.Text(r.PayerName), Version: r.Version,
 	}
 	if r.OrderID.Valid {

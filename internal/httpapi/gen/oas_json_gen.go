@@ -18033,6 +18033,12 @@ func (s *BankTransaction) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.RefundedBeforeReopen.Set {
+			e.FieldStart("refundedBeforeReopen")
+			s.RefundedBeforeReopen.Encode(e)
+		}
+	}
+	{
 		if s.Resolution.Set {
 			e.FieldStart("resolution")
 			s.Resolution.Encode(e)
@@ -18056,7 +18062,7 @@ func (s *BankTransaction) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfBankTransaction = [17]string{
+var jsonFieldsNameOfBankTransaction = [18]string{
 	0:  "id",
 	1:  "orderId",
 	2:  "orderCode",
@@ -18070,10 +18076,11 @@ var jsonFieldsNameOfBankTransaction = [17]string{
 	10: "state",
 	11: "reviewReason",
 	12: "orderCancelled",
-	13: "resolution",
-	14: "confirmedBy",
-	15: "expiresAt",
-	16: "version",
+	13: "refundedBeforeReopen",
+	14: "resolution",
+	15: "confirmedBy",
+	16: "expiresAt",
+	17: "version",
 }
 
 // Decode decodes BankTransaction from json.
@@ -18217,6 +18224,16 @@ func (s *BankTransaction) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"orderCancelled\"")
 			}
+		case "refundedBeforeReopen":
+			if err := func() error {
+				s.RefundedBeforeReopen.Reset()
+				if err := s.RefundedBeforeReopen.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"refundedBeforeReopen\"")
+			}
 		case "resolution":
 			if err := func() error {
 				s.Resolution.Reset()
@@ -18248,7 +18265,7 @@ func (s *BankTransaction) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"expiresAt\"")
 			}
 		case "version":
-			requiredBitSet[2] |= 1 << 0
+			requiredBitSet[2] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int64()
 				s.Version = int64(v)
@@ -18271,7 +18288,7 @@ func (s *BankTransaction) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b00000001,
 		0b00000101,
-		0b00000001,
+		0b00000010,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

@@ -6452,7 +6452,11 @@ export type BankTransaction = {
      */
     orderCancelled?: boolean;
     /**
-     * paid_later: dòng chuyển thiếu, hệ thống tự đóng khi đơn đã đủ tiền (không có confirmedBy)
+     * Chỉ có (true) ở dòng order_cancelled còn ở Cần xử lý: tiền này đã hoàn hết cho khách trước khi đơn được mở lại, đơn không nhận tiền này
+     */
+    refundedBeforeReopen?: boolean;
+    /**
+     * paid_later: dòng chuyển thiếu, hệ thống tự đóng khi đơn đã đủ tiền (không có confirmedBy). to_cod không có confirmedBy: dòng chuyển thiếu, hệ thống tự đóng khi đơn gửi hãng (phần còn lại là thu hộ của vận đơn)
      */
     resolution?: 'attached' | 'order_restored' | 'refund_opened' | 'refunded_manually' | 'not_order_money' | 'waiting_more' | 'to_cod' | 'refunded' | 'duplicate' | 'acknowledged' | 'paid_later';
     /**

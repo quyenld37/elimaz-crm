@@ -108,15 +108,30 @@ WHERE id = @id AND state = 'review'
 RETURNING *;
 
 -- name: CloseUnderpaidOfOrder :many
--- Đơn order_id vừa đủ tiền (bên gọi đang giữ khóa đơn, ADR-46 nhóm 7): mọi dòng chuyển thiếu còn ở Cần xử lý của đơn tự đóng
--- với paid_later, không có người đóng (hệ thống). version tăng để lệnh xử lý tay đang mở nhận 409. Index bank_transactions_order.
+-- Mọi dòng chuyển thiếu còn ở Cần xử lý của đơn order_id (bên gọi đang giữ khóa đơn, ADR-46 nhóm 7) tự đóng với resolution,
+-- không có người đóng (hệ thống): paid_later khi đơn vừa đủ tiền, to_cod khi đơn vừa gửi hãng (phần còn lại đã là thu hộ).
+-- version tăng để lệnh xử lý tay đang mở nhận 409. Index bank_transactions_order.
 UPDATE cash.bank_transactions
 SET state       = 'resolved',
-    resolution  = 'paid_later',
+    resolution  = @resolution::text,
     resolved_at = @now::timestamptz,
     version     = version + 1
 WHERE order_id = @order_id::uuid AND state = 'review' AND review_reason = 'underpaid'
 RETURNING id;
+
+-- name: CancelRefundPaidBeforeReopen :one
+-- Tiền của một giao dịch về lúc đơn order_id đã hủy (ghi lúc since) đã được hoàn hết cho khách trước khi đơn mở lại: khoản
+-- hoàn do hủy của đơn đã chi đủ (paid), đã khép vì đơn mở lại sau since, và có lần chi sau since (tiền về sau lần chi cuối
+-- thì khoản hoàn đã bị nâng lên và mở lại, hoặc bộ tính chưa kịp chạy: khi đó tiền nằm trong đơn). Đơn mở lại như vậy không
+-- nhận tiền này (ReopenOrder đẩy tổng phiếu đã trừ chi hoàn). ListBankTxnRows có cùng điều kiện ở cột refunded_before_reopen.
+SELECT EXISTS (
+    SELECT 1
+    FROM cash.refund_obligations AS ob
+    WHERE ob.order_id = @order_id::uuid AND ob.source = 'order_cancel' AND ob.status = 'paid'
+      AND ob.reopened_at >= @since::timestamptz
+      AND EXISTS (SELECT 1 FROM cash.payments AS p
+                  WHERE p.refund_obligation_id = ob.id AND p.received_at >= @since::timestamptz)
+) AS refunded;
 
 -- name: SetBankTransactionOrder :one
 -- Gắn dòng không khớp vào đơn sau khi đã ghi phiếu thu (đã khóa, đã kiểm version). state resolved thì resolution là attached;
@@ -145,7 +160,8 @@ WHERE order_id = @order_id;
 -- name: ListBankTxnRows :many
 -- Dòng của màn Xác nhận thanh toán: giao dịch tiền vào và lượt đang chờ khách chuyển (kind attempt, state waiting). tab: all |
 -- waiting | paid | review; paid là tiền đã nằm trong đơn. Mới nhất trước theo (at, id); trang sau: dòng đứng sau (before_at,
--- before_id). only_id: chỉ đọc một dòng (câu trả lời của lệnh ghi). Đơn ngoài phạm vi xem của người gọi thì không có dòng
+-- before_id). only_id: chỉ đọc một dòng (câu trả lời của lệnh ghi). refunded_before_reopen: dòng order_cancelled còn ở Cần
+-- xử lý mà tiền đã hoàn hết trước khi đơn mở lại (cùng điều kiện với CancelRefundPaidBeforeReopen). Đơn ngoài phạm vi xem của người gọi thì không có dòng
 -- (ord.order_visible, PQ-5); dòng chưa có đơn nhưng mã chuyển khoản tra ra lượt của một đơn (nghi trùng, đang giữ) thì xét
 -- theo đơn đó (scope_order_id). Dòng thật sự không dẫn tới đơn nào thì ai có quyền cũng thấy. Tên người xác nhận do lớp HTTP tra.
 WITH rows AS (
@@ -154,7 +170,15 @@ WITH rows AS (
            b.payer_name, COALESCE(b.transfer_code, '')::text AS transfer_code, b.resolved_by, b.version,
            COALESCE(a.amount, 0)::bigint AS expected, 'epoch'::timestamptz AS expires_at,
            COALESCE(b.order_id, (SELECT x.order_id FROM cash.payment_attempts AS x
-                                 WHERE x.transfer_code = b.transfer_code)) AS scope_order_id
+                                 WHERE x.transfer_code = b.transfer_code)) AS scope_order_id,
+           (b.state = 'review' AND b.review_reason = 'order_cancelled' AND EXISTS (
+               SELECT 1
+               FROM cash.refund_obligations AS ob
+               WHERE ob.order_id = b.order_id AND ob.source = 'order_cancel' AND ob.status = 'paid'
+                 AND ob.reopened_at >= b.created_at
+                 AND EXISTS (SELECT 1 FROM cash.payments AS p
+                             WHERE p.refund_obligation_id = ob.id AND p.received_at >= b.created_at)))::boolean
+               AS refunded_before_reopen
     FROM cash.bank_transactions AS b
     LEFT JOIN cash.payment_attempts AS a ON a.id = b.attempt_id
     WHERE @tab::text <> 'waiting'
@@ -165,13 +189,13 @@ WITH rows AS (
     SELECT p.id, p.created_at AS at, p.amount, 'attempt'::text AS kind, 'waiting'::text AS state, ''::text AS review_reason,
            ''::text AS resolution, p.order_id, ''::text AS provider_txn_id, ''::text AS content, ''::text AS payer_account,
            ''::text AS payer_name, p.transfer_code, NULL::uuid AS resolved_by, p.version, p.amount AS expected, p.expires_at,
-           p.order_id AS scope_order_id
+           p.order_id AS scope_order_id, false AS refunded_before_reopen
     FROM cash.payment_attempts AS p
     WHERE p.status = 'pending' AND @tab::text IN ('all', 'waiting')
 )
 SELECT r.id, r.at, r.amount, r.kind, r.state, r.review_reason, r.resolution, r.order_id, r.provider_txn_id, r.content,
        r.payer_account, r.payer_name, r.transfer_code, r.resolved_by, r.version, r.expected, r.expires_at,
-       COALESCE(o.code, '')::text AS order_code, COALESCE(o.status, '')::text AS order_status
+       r.refunded_before_reopen, COALESCE(o.code, '')::text AS order_code, COALESCE(o.status, '')::text AS order_status
 FROM rows AS r
 LEFT JOIN ord.orders_v AS o ON o.id = r.order_id
 WHERE (r.scope_order_id IS NULL OR ord.order_visible(r.scope_order_id))

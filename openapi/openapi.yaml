@@ -2092,7 +2092,8 @@ paths:
         được); khoản hoàn đã được ghi trả từ trước thì giao dịch đóng với resolution refunded. refunded_manually,
         not_order_money: chỉ dòng unmatched, bắt buộc note 5 đến 300 ký tự (thiếu → 422 invalid_input). waiting_more: chỉ dòng
         underpaid, đơn chưa hủy. duplicate: chỉ dòng possible_duplicate (là khoản trùng, không ghi tiền). acknowledged: chỉ
-        dòng old_code (tiền đã nằm trong đơn).
+        dòng old_code (tiền đã nằm trong đơn) và dòng order_cancelled mà đơn đã được mở lại; dòng order_cancelled có
+        refundedBeforeReopen (tiền đã hoàn hết cho khách trước khi đơn mở lại) thì giao dịch đóng với resolution refunded.
         Dòng underpaid mà đơn (chưa hủy) đã đủ tiền: waiting_more, refund_opened → 409 order_already_paid (dòng như vậy hệ
         thống tự đóng với resolution paid_later).
         version là version của giao dịch người bấm đã đọc: giao dịch vừa đổi (người khác xử lý, hệ thống vừa tự ghi tiền) → 409
@@ -26998,9 +26999,12 @@ components:
           type: string
           enum: [order_cancelled, order_shipped, underpaid, overpaid, unmatched, old_code, possible_duplicate]
         orderCancelled: {type: boolean, description: 'Đơn của dòng đang ở đã hủy (chuyển thiếu rồi quá hạn: đổi sang Khôi phục đơn)'}
+        refundedBeforeReopen:
+          type: boolean
+          description: 'Chỉ có (true) ở dòng order_cancelled còn ở Cần xử lý: tiền này đã hoàn hết cho khách trước khi đơn được mở lại, đơn không nhận tiền này'
         resolution:
           type: string
-          description: 'paid_later: dòng chuyển thiếu, hệ thống tự đóng khi đơn đã đủ tiền (không có confirmedBy)'
+          description: 'paid_later: dòng chuyển thiếu, hệ thống tự đóng khi đơn đã đủ tiền (không có confirmedBy). to_cod không có confirmedBy: dòng chuyển thiếu, hệ thống tự đóng khi đơn gửi hãng (phần còn lại là thu hộ của vận đơn)'
           enum: [attached, order_restored, refund_opened, refunded_manually, not_order_money, waiting_more, to_cod,
             refunded, duplicate, acknowledged, paid_later]
         confirmedBy: {type: string, description: 'Tên nhân viên đã xử lý; hệ thống tự khớp hay tự đóng thì vắng'}

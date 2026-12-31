@@ -38,7 +38,7 @@ func (s *Service) ReopenOrder(ctx context.Context, tx pgx.Tx, seller, id uuid.UU
 		return order.Order{}, fmt.Errorf("đẩy tổng đã thanh toán về đơn mở lại: %w", err)
 	}
 	if paid.Paid >= o.GrandTotal { // đơn mở lại đã đủ tiền: dòng chuyển thiếu của nó không còn gì để xử lý
-		if err := s.closeUnderpaid(ctx, tx, a.TenantID, id, now); err != nil {
+		if err := s.closeUnderpaid(ctx, tx, a.TenantID, id, ResolutionPaidLater, now); err != nil {
 			return order.Order{}, err
 		}
 	}

@@ -55,18 +55,24 @@ func (e *attemptEnv) short(id string, amount int64) (order.Order, cash.AttemptVi
 	return o, at, v
 }
 
-// wantAutoClosed đòi dòng v (bản đọc lúc còn ở Cần xử lý) đã tự đóng: paid_later, không có người đóng, version tăng, đúng một
-// dòng audit chỉ mang mã đơn và cách đóng, có báo màn hình.
+// wantAutoClosed đòi dòng v đã tự đóng vì đơn o đủ tiền (paid_later), xem wantAutoClosedAs.
 func (e *attemptEnv) wantAutoClosed(v cash.BankTxnView, o order.Order) {
 	e.t.Helper()
-	if n := e.count(`SELECT count(*) FROM cash.bank_transactions WHERE id = $1 AND state = 'resolved' AND resolution = 'paid_later'
-		AND review_reason = 'underpaid' AND resolved_by IS NULL AND resolved_at IS NOT NULL AND version = $2`, v.ID, v.Version+1); n != 1 {
-		e.t.Errorf("dòng chuyển thiếu chưa tự đóng với paid_later")
+	e.wantAutoClosedAs(v, o, cash.ResolutionPaidLater)
+}
+
+// wantAutoClosedAs đòi dòng v (bản đọc lúc còn ở Cần xử lý) đã tự đóng với cách đóng resolution: không có người đóng, version
+// tăng, đúng một dòng audit chỉ mang mã đơn và cách đóng, có báo màn hình.
+func (e *attemptEnv) wantAutoClosedAs(v cash.BankTxnView, o order.Order, resolution string) {
+	e.t.Helper()
+	if n := e.count(`SELECT count(*) FROM cash.bank_transactions WHERE id = $1 AND state = 'resolved' AND resolution = $3
+		AND review_reason = 'underpaid' AND resolved_by IS NULL AND resolved_at IS NOT NULL AND version = $2`, v.ID, v.Version+1, resolution); n != 1 {
+		e.t.Errorf("dòng chuyển thiếu chưa tự đóng với %s", resolution)
 	}
 	rows := e.audits.of(v.ID)
 	if len(rows) != 1 || rows[0].Action != cash.AuditBankTxnAutoClose || rows[0].TenantID != e.tenant ||
 		rows[0].EntityType != "cash.bank_transaction" || rows[0].After["orderId"] != o.ID.String() ||
-		rows[0].After["resolution"] != cash.ResolutionPaidLater || len(rows[0].After) != 3 {
+		rows[0].After["resolution"] != resolution || len(rows[0].After) != 3 {
 		e.t.Errorf("audit của lần tự đóng: %+v", rows)
 	}
 	if e.signals(v.ID) < 2 {
@@ -219,6 +225,103 @@ func (e *attemptEnv) stuck(v cash.BankTxnView) cash.BankTxnView {
 		return tx.QueryRow(ctx, `SELECT version FROM cash.bank_transactions WHERE id = $1`, v.ID).Scan(&v.Version)
 	})
 	return v
+}
+
+// closeShipped chạy phần cash của móc gửi hãng (fulfillment.Deps.OnShipped) cho đơn id, trong transaction riêng.
+func (e *attemptEnv) closeShipped(id uuid.UUID) {
+	e.t.Helper()
+	e.must(func(ctx context.Context, tx pgx.Tx) error { return e.svc.CloseUnderpaidShipped(ctx, tx, e.tenant, id) })
+}
+
+// Đơn có link 630.000, khách chuyển 100.000 (nhân viên bấm chờ thêm) rồi 50.000, đơn gửi hãng với thu hộ 480.000: dòng thiếu
+// còn mở tự đóng với to_cod, không có người đóng, có audit, vào Đã thanh toán; lệnh tay giữ version cũ → 409. Tiền, thu hộ,
+// version của đơn không đổi. Dòng đã xử lý tay, dòng không khớp, dòng thiếu của đơn khác giữ nguyên. Chạy lại không ghi thêm.
+// Vận đơn bị gỡ sau đó: dòng vẫn đóng, thu hộ của đơn vẫn là tổng trừ tiền đã nhận.
+func TestAutoClose_ShippedUnderpaidBecomesCOD(t *testing.T) {
+	t.Parallel()
+	e := newAttemptEnv(t)
+	otherOrder, _, other := e.short("9", 600000)
+	o := e.orderD2()
+	at := e.mustLink(o.ID).Attempt
+	waited, err := e.resolve(e.mustIngest(at.AccountID, e.transfer("1", at.TransferCode, 100000)), cash.ResolutionWaitingMore, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	open := e.mustIngest(at.AccountID, e.transfer("2", at.TransferCode, 50000))
+	if open.State != cash.TxnReview || open.ReviewReason != cash.ReviewUnderpaid {
+		t.Fatalf("lần chuyển thiếu thứ hai: %s/%s", open.State, open.ReviewReason)
+	}
+	stray := e.unmatched("3", 70000)
+	if cod, err := e.shipD2(o.ID); err != nil || cod != 480000 {
+		t.Fatalf("gửi hãng: thu hộ %d, %v", cod, err)
+	}
+	before, sum := e.get(o.ID), e.paymentsTotal(o.ID)
+
+	e.closeShipped(o.ID)
+	e.closeShipped(o.ID)
+	e.wantAutoClosedAs(open, o, cash.ResolutionToCOD)
+	e.wantClosed(waited.ID, cash.ResolutionWaitingMore)
+	if n := e.count(`SELECT count(*) FROM cash.bank_transactions WHERE id = $1 AND version = $2`, waited.ID, waited.Version); n != 1 || len(e.audits.of(waited.ID)) != 0 {
+		t.Error("dòng đã xử lý tay bị đổi khi đơn gửi hãng")
+	}
+	e.wantStillOpen(stray.ID, cash.ReviewUnmatched)
+	e.wantStillOpen(other.ID, cash.ReviewUnderpaid)
+	if got := e.get(otherOrder.ID); got.Version != otherOrder.Version {
+		t.Errorf("đơn khác đổi version %d → %d", otherOrder.Version, got.Version)
+	}
+	if got := e.get(o.ID); got.Version != before.Version || got.CODAmount != 480000 || got.PrepaidTotal != 150000 || e.paymentsTotal(o.ID) != sum {
+		t.Errorf("tự đóng mà đơn đổi: version %d → %d, thu hộ %d, đã trả %d, phiếu %d → %d", before.Version, got.Version,
+			got.CODAmount, got.PrepaidTotal, sum, e.paymentsTotal(o.ID))
+	}
+	items, _ := e.listTxns("paid", cash.BankTxnFilter{}, nil, 10)
+	found := false
+	for _, it := range items {
+		found = found || (it.ID == open.ID && it.Resolution == cash.ResolutionToCOD && it.ResolvedBy == nil)
+	}
+	if c := e.countTxns(cash.BankTxnFilter{}); !found || c.Review != 2 {
+		t.Errorf("tab Đã thanh toán thiếu dòng tự đóng (%v), hay Cần xử lý %d dòng, muốn 2", found, c.Review)
+	}
+	if err := e.app(func(tx pgx.Tx) error {
+		_, err := e.svc.ConvertBankTxnToCOD(t.Context(), tx, e.tenant, ref(open), e.actor())
+		return err //nolint:wrapcheck // test
+	}); !errors.Is(err, cash.ErrBankTxnChanged) {
+		t.Errorf("chuyển sang thu hộ với version cũ: %v", err)
+	}
+
+	e.must(func(ctx context.Context, tx pgx.Tx) error {
+		snap, err := order.LockSnapshot(ctx, tx, e.seller, o.ID)
+		if err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		_, err = e.w.DetachShipment(ctx, tx, e.seller, o.ID, *snap.CurrentShipmentID, e.orderActor(), e.now)
+		return err //nolint:wrapcheck // test
+	})
+	e.mustDeliver(e.orderEvent(o.ID, order.TopicOrderUpdated))
+	if n := e.count(`SELECT count(*) FROM cash.bank_transactions WHERE id = $1 AND state = 'resolved' AND resolution = 'to_cod'`, open.ID); n != 1 {
+		t.Error("gỡ vận đơn mà dòng đã tự đóng mở lại")
+	}
+	if got := e.get(o.ID); got.CODAmount != 480000 || got.PrepaidTotal != 150000 {
+		t.Errorf("sau khi gỡ vận đơn: thu hộ %d, đã trả %d", got.CODAmount, got.PrepaidTotal)
+	}
+}
+
+// Đơn đã đủ tiền mà dòng thiếu còn treo (dòng của bản cũ) lúc gửi hãng: đóng với paid_later, không phải to_cod.
+func TestAutoClose_ShippedPaidOrderStaysPaidLater(t *testing.T) {
+	t.Parallel()
+	e := newAttemptEnv(t)
+	o := e.orderD2()
+	at := e.mustLink(o.ID).Attempt
+	first := e.mustIngest(at.AccountID, e.transfer("1", at.TransferCode, 600000))
+	e.mustIngest(at.AccountID, e.transfer("2", at.TransferCode, 30000))
+	old := e.stuck(first)
+	if cod, err := e.shipD2(o.ID); err != nil || cod != 0 {
+		t.Fatalf("gửi hãng: thu hộ %d, %v", cod, err)
+	}
+	e.closeShipped(o.ID)
+	if n := e.count(`SELECT count(*) FROM cash.bank_transactions WHERE id = $1 AND state = 'resolved' AND resolution = 'paid_later'
+		AND resolved_by IS NULL AND version = $2`, old.ID, old.Version+1); n != 1 {
+		t.Error("dòng thiếu của đơn đã đủ tiền không đóng với paid_later khi gửi hãng")
+	}
 }
 
 // Dòng chuyển thiếu còn treo trên đơn đã đủ tiền (dòng của bản cũ, hay chạy đua): chờ thêm, hoàn tiền, chuyển sang thu hộ đều

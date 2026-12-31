@@ -247,7 +247,7 @@ func (s *Service) applyTotals(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID
 	if snap.Status == order.StatusCancelled || paid < snap.GrandTotal {
 		return nil
 	}
-	return s.closeUnderpaid(ctx, tx, tenantID, snap.ID, now)
+	return s.closeUnderpaid(ctx, tx, tenantID, snap.ID, ResolutionPaidLater, now)
 }
 
 // paymentActorID là actor_id của phiếu do a ghi: hệ thống (ID uuid.Nil) → NULL. Staff thiếu ID hay system có ID bị ràng buộc
