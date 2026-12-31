@@ -241,27 +241,6 @@ export const channelIcon = (channel: string): string =>
 export const channelKind = (channel: string): string =>
   channel === "facebook" ? "Facebook Page" : channel === "zalo" ? "Zalo OA" : channel;
 
-/** Địa chỉ xin quyền OA máy chủ trả: chỉ mở khi đúng https://oauth.zaloapp.com/… (không chuyển tới đường lạ). */
-export function isZaloAuthorizeUrl(raw: string): boolean {
-  try {
-    const u = new URL(raw);
-    return u.protocol === "https:" && u.hostname === "oauth.zaloapp.com";
-  } catch {
-    return false;
-  }
-}
-
-/** Tham số Zalo gửi kèm khi quay về màn Kênh; null khi không có. */
-export function zaloReturn(search: string): { code: string; state: string; oaId?: string } | { error: string } | null {
-  const q = new URLSearchParams(search);
-  const code = q.get("code") ?? "";
-  const state = q.get("state") ?? "";
-  const oaId = q.get("oa_id") ?? "";
-  if (q.get("error") !== null && code === "") return { error: q.get("error") ?? "" };
-  if (code === "" || state === "") return null;
-  return oaId === "" ? { code, state } : { code, state, oaId };
-}
-
 /** Địa chỉ đăng nhập Facebook máy chủ trả: chỉ mở khi đúng https://www.facebook.com/… (không chuyển tới đường lạ). */
 export function isFacebookAuthorizeUrl(raw: string): boolean {
   try {
