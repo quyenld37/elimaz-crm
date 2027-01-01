@@ -83,7 +83,7 @@ export function PrintNow({ n, kind, html }: { n: number; kind: PrintKind; html: 
       sandbox="allow-same-origin allow-modals"
       srcDoc={html}
       // Ngoài màn hình chứ không ẩn hẳn: khung ẩn không có kích thước nên không đo được chiều dài giấy cuộn.
-      className="pointer-events-none fixed top-0 left-[-200vw] h-screen w-[900px]"
+      className="pointer-events-none fixed top-0 left-[-2000px] h-screen w-[900px]"
       onLoad={(e) => {
         fitFrame(e.currentTarget, kind);
         printFrame(e.currentTarget);
