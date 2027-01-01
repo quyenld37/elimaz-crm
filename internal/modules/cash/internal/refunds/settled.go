@@ -16,9 +16,9 @@ import (
 const reasonReopened = "order_reopened"
 
 // Excess là phần khách trả thừa của một đơn đã giải quyết tới đâu. Settled: không còn đồng nào phải hoàn, kể cả tiền vừa về mà
-// consumer chưa tính vào khoản hoàn. Repaid: phần đó đã trả khách đủ (false: được miễn, hay không còn phải hoàn). Cancelled: đơn
-// đang hủy, nên phần phải hoàn là toàn bộ tiền khách trả.
-type Excess struct{ Settled, Repaid, Cancelled bool }
+// consumer chưa tính vào khoản hoàn. Repaid: phần thừa đã trả khách đủ (false: được miễn, hay không còn phải hoàn). OrderRepaid:
+// đơn đã hủy và tiền đơn cũng đã trả khách đủ, nên đơn không giữ tiền nào.
+type Excess struct{ Settled, Repaid, OrderRepaid bool }
 
 // ExcessOf xét đơn id trong tx, khóa đơn (đã khóa thì chỉ đọc lại) rồi khoản hoàn; chỉ đọc, không đổi khoản nào. Tính lại số
 // phải hoàn bằng đúng phép tính của consumer thay vì chỉ tin trạng thái khoản: khoản đã trả đủ của lần chuyển trước không nói gì
@@ -37,7 +37,7 @@ func ExcessOf(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Excess, error) {
 		return Excess{}, nil
 	}
 	if snap.Status == order.StatusCancelled {
-		return cancelledExcess(ctx, q, id)
+		return cancelledExcess(ctx, q, id, cur)
 	}
 	due, err := excessDue(ctx, q, snap)
 	if err != nil {
@@ -50,25 +50,29 @@ func ExcessOf(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Excess, error) {
 	return Excess{Settled: next.status != statusOpen, Repaid: next.status == statusPaid}, nil
 }
 
-// cancelledExcess là ExcessOf của đơn đang hủy: xong khi khoản order_cancel đã khép và không còn tiền nào khoản đó chưa tính.
-func cancelledExcess(ctx context.Context, q *store.Queries, id uuid.UUID) (Excess, error) {
+// cancelledExcess là ExcessOf của đơn đang hủy, excess là khoản order_excess của nó (không mở; rỗng: chưa có). Xong khi khoản
+// order_cancel đã khép và mọi đồng khách còn trả đều nằm trong phần đã chọn không hoàn (miễn khoản này hay khoản kia).
+func cancelledExcess(ctx context.Context, q *store.Queries, id uuid.UUID, excess refundRow) (Excess, error) {
 	paid, returns, err := cancelMoney(ctx, q, id)
 	if err != nil {
 		return Excess{}, err
 	}
-	cur, found, err := lockRefund(ctx, q, id, SourceOrderCancel)
+	cur, _, err := lockRefund(ctx, q, id, SourceOrderCancel)
 	if err != nil {
 		return Excess{}, err
 	}
-	due := max(paid-returns, 0)
-	out := Excess{Settled: due == 0, Repaid: found && cur.status == statusPaid, Cancelled: true}
-	if found && cur.status == statusOpen {
-		out.Settled = false
+	return Excess{
+		Settled: cur.status != statusOpen && paid-returns <= excess.forgiven()+cur.forgiven(),
+		Repaid:  excess.status == statusPaid, OrderRepaid: cur.status == statusPaid,
+	}, nil
+}
+
+// forgiven là phần chưa chi của nghĩa vụ mà người có quyền đã chọn không hoàn; khoản máy tự khép thì không có.
+func (r refundRow) forgiven() int64 {
+	if r.status != statusWaived || r.reason == reasonNotDue || r.reason == reasonReopened {
+		return 0
 	}
-	if found && cur.status == statusWaived && cur.reason != reasonReopened && cur.paid+due <= cur.amount {
-		out.Settled = true
-	}
-	return out, nil
+	return r.amount - r.paid
 }
 
 // lockRefund khóa nghĩa vụ không gắn phiếu trả của (đơn, nguồn); found false: chưa có.

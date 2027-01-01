@@ -2,6 +2,8 @@ package cash_test
 
 import (
 	"io/fs"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -141,6 +143,66 @@ func TestAutoClose_OverpaidThenCancelled(t *testing.T) {
 	e.wantOverClosed(v, o, cash.ResolutionRefunded)
 	if c := e.countTxns(cash.BankTxnFilter{}); c.Review != 0 || c.Paid != 0 {
 		t.Errorf("số đếm: %+v; muốn 0, 0", c)
+	}
+}
+
+// Đơn hủy, trả khách tiền đơn mà miễn phần thừa (hay ngược lại), theo thứ tự nào thì dòng cũng chỉ đóng khi cả hai khoản đã xong.
+func TestAutoClose_OverpaidCancelled_PartWaived(t *testing.T) {
+	t.Parallel()
+	e := newAttemptEnv(t)
+	for i, c := range []struct {
+		name, waive, resolution string
+		waiveFirst              bool
+	}{
+		{"trả tiền đơn rồi miễn phần thừa", cash.RefundOrderExcess, cash.ResolutionRefunded, false},
+		{"miễn phần thừa rồi trả tiền đơn", cash.RefundOrderExcess, cash.ResolutionRefunded, true},
+		{"trả phần thừa rồi miễn tiền đơn", cash.RefundOrderCancel, cash.ResolutionExcessRefunded, false},
+	} {
+		o, _, v := e.over(strconv.Itoa(i+1), 70000)
+		e.cancel(o.ID)
+		e.mustDeliver(e.orderEvent(o.ID, "order.cancelled"))
+		steps := []func(){
+			func() {
+				for _, ob := range e.obligations(o.ID) {
+					if ob.Source != c.waive {
+						e.mustPay(ob.ID, ob.Amount)
+					}
+				}
+			},
+			func() {
+				for _, ob := range e.obligations(o.ID) {
+					if ob.Source != c.waive {
+						continue
+					}
+					if _, err := e.waive(ob.ID, "khách cho shop"); err != nil {
+						t.Fatalf("%s: %v", c.name, err)
+					}
+				}
+			},
+		}
+		if c.waiveFirst {
+			slices.Reverse(steps)
+		}
+		steps[0]()
+		e.wantStillOpen(v.ID, cash.ReviewOverpaid)
+		steps[1]()
+		e.wantOverClosed(v, o, c.resolution)
+	}
+}
+
+// Dòng của bản cũ còn treo sau khi đã trả đủ phần thừa: bấm Chuyển sang Cần hoàn khách thì đóng với excess_refunded, không mở
+// khoản mới.
+func TestResolveOverpaid_AlreadyRepaid(t *testing.T) {
+	t.Parallel()
+	e := newAttemptEnv(t)
+	o, _, v := e.over("1", 70000)
+	e.mustPay(e.obligations(o.ID)[0].ID, 70000)
+	if _, err := e.resolve(e.stuck(v), cash.ResolutionRefundOpened, ""); err != nil {
+		t.Fatal(err)
+	}
+	e.wantClosed(v.ID, cash.ResolutionExcessRefunded)
+	if obs := e.obligations(o.ID); len(obs) != 1 || obs[0].Status != cash.RefundPaid || obs[0].PaidAmount != 70000 {
+		t.Errorf("khoản hoàn sau khi đóng: %+v", obs)
 	}
 }
 

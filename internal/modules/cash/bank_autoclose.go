@@ -132,7 +132,7 @@ func (s *Service) closeSettled(ctx context.Context, tx pgx.Tx, tenantID, orderID
 // không có người đóng, trong tx của bên gọi; khóa đơn (đã khóa thì chỉ đọc lại). Gọi ngay trong lần trả hay miễn khoản hoàn
 // (payRefund, WaiveRefund) và sau mỗi lần consumer tính lại. Còn phải hoàn một phần, hay tiền thừa vừa về chưa được tính vào khoản
 // hoàn (refunds.ExcessOf) → dòng ở lại. Cách đóng: đã trả đủ → ResolutionExcessRefunded; được miễn, không còn phải hoàn →
-// ResolutionExcessNotDue; đơn hủy mà mọi đồng đã hoàn → ResolutionRefunded (đơn không giữ tiền của dòng).
+// ResolutionExcessNotDue; đơn hủy mà tiền đơn đã hoàn đủ → ResolutionRefunded (đơn không giữ tiền của dòng).
 func (s *Service) closeOverpaid(ctx context.Context, tx pgx.Tx, tenantID, orderID uuid.UUID) error {
 	q := store.New(tx)
 	open, err := q.HasOpenOverpaid(ctx, orderID)
@@ -148,7 +148,7 @@ func (s *Service) closeOverpaid(ctx context.Context, tx pgx.Tx, tenantID, orderI
 	}
 	resolution := ResolutionExcessNotDue
 	switch {
-	case ex.Repaid && ex.Cancelled:
+	case ex.OrderRepaid:
 		resolution = ResolutionRefunded
 	case ex.Repaid:
 		resolution = ResolutionExcessRefunded
