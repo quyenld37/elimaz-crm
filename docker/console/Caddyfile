@@ -10,7 +10,7 @@
 	root * /srv
 	encode zstd gzip
 	header {
-		Content-Security-Policy "default-src 'self'; connect-src 'self' {$FILES_ORIGIN}; img-src 'self' data: blob: {$FILES_ORIGIN}; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
+		Content-Security-Policy "default-src 'self'; connect-src 'self' {$FILES_ORIGIN}; img-src 'self' data: blob: {$FILES_ORIGIN}; media-src 'self' blob: {$FILES_ORIGIN}; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
 		X-Content-Type-Options nosniff
 		Referrer-Policy same-origin
 		-Server

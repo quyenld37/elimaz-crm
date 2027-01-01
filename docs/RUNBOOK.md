@@ -12,13 +12,14 @@ Tệp này lớn dần theo từng task; Task 23 soát lại toàn bộ.
 - Header đề xuất cho mọi câu trả lời của `crm-console`:
 
   ```
-  Content-Security-Policy: default-src 'self'; connect-src 'self' https://<tên miền ảnh>; img-src 'self' data: blob: https://<tên miền ảnh>; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; connect-src 'self' https://<tên miền ảnh>; img-src 'self' data: blob: https://<tên miền ảnh>; media-src 'self' blob: https://<tên miền ảnh>; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: same-origin
   ```
 
   `connect-src`: `'self'` cho client sinh và luồng `/api/v1/stream` (cùng nguồn gốc); tên miền ảnh cho trình duyệt `PUT` tệp
-  thẳng lên kho; `img-src blob:` cho ảnh xem trước lúc chưa tải xong (chủ shop duyệt cả hai 01/01/2027). `<tên miền ảnh>` là
+  thẳng lên kho; `img-src blob:` cho ảnh xem trước lúc chưa tải xong; `media-src` cho video, ghi âm
+  trong hộp chat (chủ shop duyệt cả ba 01/01/2027). `<tên miền ảnh>` là
   gốc của `FILES_PUBLIC_BASE_URL` (không kèm đường dẫn), không dùng `*`. `style-src 'unsafe-inline'` (chủ shop duyệt
   26/12/2026): khung mẫu in, phiếu in viết kiểu ngay trong trang; thiếu thì phiếu in mất kiểu. Không thêm
   `'unsafe-inline'` vào `script-src` hay `default-src`: mã nội tuyến vẫn phải bị chặn.
