@@ -71,6 +71,13 @@ const READ = "cash.cod.read";
 const RECORD = "cash.refunds.record";
 const WRITE = "customer.write";
 const button = (name: RegExp | string) => screen.findByRole<HTMLButtonElement>("button", { name });
+/** Bấm nút xác nhận name của hộp rồi chờ máy chủ nhận đủ n lần ghi. */
+async function confirmPay(box: HTMLElement, name: string, fake: { writes: readonly unknown[] }, n: number) {
+  fireEvent.click(within(box).getByRole("button", { name }));
+  await waitFor(() => {
+    expect(fake.writes).toHaveLength(n);
+  });
+}
 const CHAT = "0195f3b2-0003-7000-8000-0000000000c1";
 const CHAT_READ = "conversation.read";
 
@@ -233,10 +240,7 @@ it("ghi đã trả bị từ chối vì khách vừa đổi tài khoản: hộp 
   expect(box.textContent).not.toContain("Vietcombank ••••5678");
   expect(box.textContent).not.toContain("Người khác vừa sửa mục này");
   expect(shout).not.toHaveBeenCalled();
-  fireEvent.click(within(box).getByRole("button", { name: "Ghi đã trả" }));
-  await waitFor(() => {
-    expect(fake.writes).toHaveLength(2);
-  });
+  await confirmPay(box, "Ghi đã trả", fake, 2);
   expect(fake.writes.map((w) => w.body)).toEqual([
     { amount: 100_000, reference: "Chuyển khoản", method: "transfer", bankAccountId: ACCOUNT.id },
     { amount: 100_000, reference: "Chuyển khoản", method: "transfer", bankAccountId: NEW.id },
@@ -279,10 +283,7 @@ it("sau lần từ chối, danh sách tự đọc lại ra tài khoản khác n�
   await screen.findByText("Techcombank ••••9888");
   expect(box.textContent).toContain("MBBank ••••4135");
   expect(box.textContent).not.toContain("Techcombank");
-  fireEvent.click(within(box).getByRole("button", { name: "Ghi đã trả" }));
-  await waitFor(() => {
-    expect(fake.writes).toHaveLength(2);
-  });
+  await confirmPay(box, "Ghi đã trả", fake, 2);
   expect(fake.writes[1]?.body).toMatchObject({ bankAccountId: B.id });
   // Máy chủ lại từ chối: lại một câu, lại ghim bản vừa đọc.
   await waitFor(() => {
@@ -299,10 +300,7 @@ it("ghi nhiều khoản: hộp ghim các khoản lúc mở, danh sách tự đ�
   rows[0] = row(1, { bankAccount: B });
   await view.qc.invalidateQueries();
   await screen.findByText("Vietcombank ••••4135");
-  fireEvent.click(within(box).getByRole("button", { name: "Ghi đã trả 3 khoản" }));
-  await waitFor(() => {
-    expect(fake.writes).toHaveLength(3);
-  });
+  await confirmPay(box, "Ghi đã trả 3 khoản", fake, 3);
   expect(fake.writes[0]?.body).toMatchObject({ bankAccountId: ACCOUNT.id });
 });
 
@@ -329,10 +327,7 @@ it("ghi đã trả 3 khoản, khoản giữa lỗi: mỗi khoản một khóa, k
   within(box).getByText("3 khoản");
   // 100.000 + (200.000 - 50.000) + 300.000
   expect(box.textContent).toContain("550.000");
-  fireEvent.click(within(box).getByRole("button", { name: "Ghi đã trả 3 khoản" }));
-  await waitFor(() => {
-    expect(fake.writes).toHaveLength(3);
-  });
+  await confirmPay(box, "Ghi đã trả 3 khoản", fake, 3);
   expect(fake.writes.map((w) => [w.path, w.body])).toEqual([
     [
       "/api/v1/refund-obligations/d1/payments",
@@ -348,10 +343,7 @@ it("ghi đã trả 3 khoản, khoản giữa lỗi: mỗi khoản một khóa, k
   expect(alert.textContent).toContain("Khoản hoàn hoặc tài khoản nhận hoàn của khách vừa đổi");
   expect([ticked("DH1"), ticked("DH2"), ticked("DH3")]).toEqual(["false", "true", "false"]);
   // Bấm lại chỉ gửi khoản lỗi, giữ khóa cũ của khoản đó.
-  fireEvent.click(within(box).getByRole("button", { name: "Ghi đã trả 1 khoản" }));
-  await waitFor(() => {
-    expect(fake.writes).toHaveLength(4);
-  });
+  await confirmPay(box, "Ghi đã trả 1 khoản", fake, 4);
   expect(fake.writes[3]?.path).toBe("/api/v1/refund-obligations/d2/payments");
   expect(fake.writes[3]?.key).toBe(fake.writes[1]?.key);
 });
@@ -364,10 +356,7 @@ it("đang ghi: khóa nút, cách trả và không đóng được hộp; gửi l
   const fake = show([READ, RECORD], [row(1), row(2), row(3)], { hold });
   const box = await pickAllAndOpen();
   fireEvent.click(within(box).getByRole("radio", { name: "Tiền mặt" }));
-  fireEvent.click(within(box).getByRole("button", { name: "Ghi đã trả 3 khoản" }));
-  await waitFor(() => {
-    expect(fake.writes).toHaveLength(1);
-  });
+  await confirmPay(box, "Ghi đã trả 3 khoản", fake, 1);
   expect(fake.writes[0]?.body).toEqual({ amount: 100_000, reference: "Tiền mặt", method: "cash" });
   within(box).getByText("Đang ghi 0/3 khoản…");
   expect(within(box).getByRole<HTMLButtonElement>("button", { name: "Hủy" }).disabled).toBe(true);
