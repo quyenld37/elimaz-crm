@@ -26,7 +26,7 @@ func newXetRepo(t *testing.T) xetRepo {
 // "không có". Nhóm chạy suy từ tệp như pr-changes: console/ là màn hình, docs/ và .md không gì cả, còn lại là máy chủ.
 func (r xetRepo) commit(t *testing.T, ciState string, files map[string]string) string {
 	t.Helper()
-	backend, console := false, false
+	backend, console, migration := false, false, false
 	for path, body := range files {
 		full := filepath.Join(r.dir, path)
 		if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
@@ -35,6 +35,7 @@ func (r xetRepo) commit(t *testing.T, ciState string, files map[string]string) s
 		if err := os.WriteFile(full, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
+		migration = migration || strings.HasPrefix(path, "migrations/")
 		switch {
 		case strings.HasPrefix(path, "console/"):
 			console = true
@@ -61,7 +62,7 @@ func (r xetRepo) commit(t *testing.T, ciState string, files map[string]string) s
 	}
 	out := status + "\npr-changes\tsuccess\npr-secrets\tsuccess\npr-static\t" + group(backend) + "\npr-test (1/8)\t" + group(backend) +
 		"\npr-console\t" + group(console) +
-		"\nimager-vips\tsuccess\nci\tskipped\n" // imager-vips chạy ở mọi lượt, kể cả chỉ đổi màn hình
+		"\npr-migration-cu (1)\t" + group(migration) + "\nimager-vips\tsuccess\nci\tskipped\n" // imager-vips chạy ở mọi lượt, kể cả chỉ đổi màn hình
 	if err := os.WriteFile(filepath.Join(r.ci, sha), []byte(out), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -245,6 +246,37 @@ func TestXet_ManyFiles(t *testing.T) {
 	}
 	tip := r.commit(t, "xanh", files)
 	_, kv := r.xet(t, tip, base, base)
+	wantXet(t, kv, tip, "true", "false")
+}
+
+// Job mã cũ đỏ thì lượt Go xanh về sau không xóa được nó: lượt sau không thử lại migration đó.
+func TestXet_MigrationRedThenGoGreen(t *testing.T) {
+	t.Parallel()
+	r := newXetRepo(t)
+	base := r.commit(t, "xanh", map[string]string{goFile: "1"})
+	red := r.commit(t, "đỏ", map[string]string{"migrations/0002_x.sql": "-- +goose Up\n"})
+	tip := r.commit(t, "xanh", map[string]string{goFile: "2"})
+	_, kv := r.xet(t, tip, base, base)
+	wantXet(t, kv, "", "false", "false")
+	if !strings.Contains(kv["ly_do"], red[:9]) || kv["bao"] != "true" {
+		t.Errorf("ly_do=%q bao=%q; mong nêu %s và báo", kv["ly_do"], kv["bao"], red[:9])
+	}
+}
+
+// Lần 1 thêm cột, lần 2 bỏ cột cũ, cả hai cùng chờ: CI thử lần 2 với mã của lần 1, không phải với bản đang chạy. Lên lần 1
+// trước, lượt sau mới lên lần 2.
+func TestXet_TwoMigrationsPendingGoOneByOne(t *testing.T) {
+	t.Parallel()
+	r := newXetRepo(t)
+	base := r.commit(t, "xanh", map[string]string{goFile: "1"})
+	first := r.commit(t, "xanh", map[string]string{"migrations/0002_them.sql": "x", goFile: "2"})
+	tip := r.commit(t, "xanh", map[string]string{"migrations/0003_bo.sql": "x", goFile: "3"})
+	_, kv := r.xet(t, tip, base, base)
+	wantXet(t, kv, first, "true", "false")
+	if !strings.Contains(kv["ly_do"], tip[:9]) {
+		t.Errorf("ly_do=%q; mong nêu bản còn chờ %s", kv["ly_do"], tip[:9])
+	}
+	_, kv = r.xet(t, tip, first, base)
 	wantXet(t, kv, tip, "true", "false")
 }
 
