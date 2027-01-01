@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ChatMessage, MessagePage } from "../../../api";
 import {
+  commentNotice,
   mergeLatest,
   placeMessages,
   playableVideoUrl,
@@ -128,4 +129,26 @@ it("playableVideoUrl: link video Facebook gọi thẳng máy chủ phát đượ
   );
   for (const url of ["https://video.xx.fbcdn.net/v.mp4", "https://content.pancake.vn/scontent.fbcdn.net/v.mp4"])
     expect(playableVideoUrl(url)).toBe(url);
+});
+
+describe("commentNotice", () => {
+  const url = "https://facebook.com/reel/1/?comment_id=2";
+  const body = `Bạn đang phản hồi bình luận của người dùng về bài viết trên Trang của mình. Xem bình luận.(${url})`;
+  const shop = { direction: "out", origin: "page_external", body } as const;
+
+  it("dòng Facebook tự chèn: trả link bình luận, đứng riêng, không gom với tin của shop", () => {
+    expect(commentNotice(m(1, shop))).toBe(url);
+    const placed = placeMessages([m(1, { ...shop, body: "Dạ còn ạ" }), m(2, shop)], Date.parse("2026-12-25T10:00:00Z"));
+    expect(placed.map((p) => [p.cont, p.last])).toEqual([
+      [false, true],
+      [false, true],
+    ]);
+  });
+
+  it("tin của khách, tin nhân viên gửi, tin viết thêm chữ, link ngoài Facebook: là tin thường", () => {
+    expect(commentNotice(m(1, { body }))).toBeNull();
+    expect(commentNotice(m(1, { ...shop, origin: "staff" }))).toBeNull();
+    expect(commentNotice(m(1, { ...shop, body: `${body} Shop còn size M ạ` }))).toBeNull();
+    expect(commentNotice(m(1, { ...shop, body: body.replace("facebook.com", "facebook.com.vn") }))).toBeNull();
+  });
 });

@@ -280,6 +280,13 @@ export function createMessages(w: World) {
           at(117, shop("Hoặc SĐT đặt hàng cũng được ạ", binh)),
           at(100, { kind: "system", origin: "system", direction: "out", body: "Bình giao hội thoại cho An" }),
           at(90, shop("Em An hỗ trợ chị tiếp nhé")),
+          // Facebook tự chèn dòng đầu khi nhắn riêng từ bình luận; CRM nhận về như tin của Page.
+          at(86, {
+            direction: "out",
+            origin: "page_external",
+            body: "Bạn đang phản hồi bình luận của người dùng về bài viết trên Trang của mình. Xem bình luận.(https://facebook.com/100/posts/200/?comment_id=300)",
+          }),
+          at(85, { ...shop("Dạ chào chị, em thấy mình hỏi mẫu trên bài viết ạ"), origin: "automation" }),
           at(80, shop("Khách này hay đổi hàng, kiểm kỹ trước khi gửi", chi, { kind: "note" })),
           last,
         ].map((m) => {

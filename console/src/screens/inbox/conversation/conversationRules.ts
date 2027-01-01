@@ -227,11 +227,25 @@ export interface PlacedMessage {
   last: boolean;
 }
 
-/** Khóa nhóm: tin liền nhau cùng khóa (cùng người, cùng ngày) gom lại; tin hệ thống, comment, ghi chú không gom. */
+/** Khóa nhóm: tin liền nhau cùng khóa (cùng người, cùng ngày) gom lại; tin hệ thống, comment, ghi chú, dòng Facebook tự chèn không gom. */
 function groupKey(m: ChatMessage): string | null {
   if (m.kind === "system" || m.kind === "comment" || m.kind === "note" || m.origin === "history") return null;
+  if (commentNotice(m) !== null) return null;
   if (m.direction === "in") return "in";
   return m.origin === "automation" ? "out:auto" : `out:${m.senderName ?? m.sender?.name ?? ""}`;
+}
+
+const COMMENT_NOTICE =
+  /^Bạn đang phản hồi bình luận của người dùng [^(]*\((https:\/\/(?:www\.)?facebook\.com\/[^\s)]+)\)$/;
+
+/**
+ * Tin riêng gửi từ bình luận thì Facebook tự chèn vào hội thoại một dòng "Bạn đang phản hồi bình luận…(link)", Pancake
+ * trả về như tin của Page. Trả link bình luận của dòng đó; tin thường → null.
+ */
+export function commentNotice(m: ChatMessage): string | null {
+  if (m.direction !== "out" || m.kind !== "message" || m.origin !== "page_external" || m.attachments.length > 0)
+    return null;
+  return COMMENT_NOTICE.exec((m.body ?? "").trim().normalize("NFC"))?.[1] ?? null;
 }
 
 /** Dải ngày và gom tin liền nhau: giờ và trạng thái gửi chỉ ghi dưới tin cuối của nhóm. */
