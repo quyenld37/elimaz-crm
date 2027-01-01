@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
-        moi: [3572a184c, 45456a25f]
+        moi: [440d13670d79, 5863a76be023]
     steps:
       - name: Lấy mã (cả lịch sử — cần commit cũ)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
