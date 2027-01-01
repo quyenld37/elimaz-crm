@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Kamal gọi trước khi đổi bản máy chủ, lúc bản cũ còn phục vụ: sao lưu database rồi migrate bằng image mới. Lỗi ở đâu thì
+# dừng ở đó, bản cũ vẫn chạy. Lùi bản thì bỏ qua: database không lùi, mà migrate của bản cũ từ chối migration nó không biết.
+# Chạy trên máy gọi Kamal (GitHub hoặc máy Mac), nối vào máy chủ bằng một lần ssh.
+set -euo pipefail
+
+if [ "${KAMAL_COMMAND:?}" = rollback ]; then
+  echo "Lùi bản: bỏ qua sao lưu và migrate, database giữ nguyên."
+  exit 0
+fi
+[[ ${KAMAL_VERSION:?} =~ ^[0-9a-f]{40}$ ]] || { echo "KAMAL_VERSION không phải mã commit đầy đủ" >&2; exit 2; }
+
+# </dev/null: lệnh docker đọc stdin sẽ nuốt mất phần còn lại của script gửi qua ssh.
+ssh -o BatchMode=yes -l "${CRM_SSH_USER:-crm}" "${KAMAL_HOSTS:?}" bash -s -- "$KAMAL_VERSION" <<'REMOTE'
+set -euo pipefail
+umask 077
+cd /srv/crm
+mkdir -p sao-luu
+tep="sao-luu/truoc-$(date -u +%Y%m%dT%H%M%SZ)-${1:0:9}.dump"
+trap 'rm -f "$tep.dang-ghi"' EXIT
+docker compose --env-file crm.env exec -T postgres pg_dump -U postgres -Fc crm </dev/null >"$tep.dang-ghi"
+mv "$tep.dang-ghi" "$tep"
+ls -1t sao-luu/truoc-*.dump | tail -n +6 | xargs -r rm -f --
+echo "Đã sao lưu: $tep"
+CRM_IMAGE="ghcr.io/quyenld37/crm:$1" docker compose --env-file crm.env --profile migrate run --rm -T crm-migrate </dev/null
+REMOTE

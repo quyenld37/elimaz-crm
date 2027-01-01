@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -31,7 +32,8 @@ var spoolName = regexp.MustCompile(`^(\d{13,})-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{
 var ErrCorruptSpoolFile = errors.New("tệp tạm webhook hỏng")
 
 // Spool là thư mục tệp tạm của ingest (volume riêng): mỗi lần nhận mà database không ghi được thành một tệp
-// <epochMs>-<uuid>.json, nạp lại theo tên tăng dần. Một tiến trình ingest trên một thư mục.
+// <epochMs>-<uuid>.json, nạp lại theo tên tăng dần. Lúc lên bản mới, hai tiến trình
+// ingest dùng chung một thư mục trong chốc lát: gói trùng do Save bỏ, tệp đã bị tiến trình kia xóa thì bỏ qua.
 type Spool struct {
 	Dir string
 }
@@ -134,24 +136,46 @@ func (s *Spool) Drain(ctx context.Context, d *db.DB) (n int, err error) {
 	}
 	var corrupt []error
 	for _, name := range names {
-		path := filepath.Join(s.Dir, name)
-		e, err := readEntry(path)
-		if err != nil {
-			if rerr := os.Rename(path, path+corruptSuffix); rerr != nil {
-				return n, fmt.Errorf("giữ lại tệp tạm hỏng %s: %w", name, rerr)
-			}
-			corrupt = append(corrupt, fmt.Errorf("%w: %s: %w", ErrCorruptSpoolFile, name, err))
+		loaded, err := s.drainFile(ctx, d, name)
+		if errors.Is(err, ErrCorruptSpoolFile) {
+			corrupt = append(corrupt, err)
 			continue
 		}
-		if _, err := Save(ctx, d, e); err != nil {
-			return n, errors.Join(append(corrupt, fmt.Errorf("nạp tệp tạm %s: %w", name, err))...)
+		if err != nil {
+			return n, errors.Join(append(corrupt, err)...)
 		}
-		if err := os.Remove(path); err != nil {
-			return n, fmt.Errorf("xóa tệp tạm đã nạp %s: %w", name, err)
+		if loaded {
+			n++
 		}
-		n++
 	}
 	return n, errors.Join(corrupt...)
+}
+
+// drainFile nạp một tệp rồi xóa. Tệp không còn (ingest kia, chạy chồng lúc lên bản mới, đã nạp xong) thì bỏ qua:
+// loaded=false, không lỗi.
+func (s *Spool) drainFile(ctx context.Context, d *db.DB, name string) (loaded bool, err error) {
+	path := filepath.Join(s.Dir, name)
+	e, err := readEntry(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		if rerr := os.Rename(path, path+corruptSuffix); errors.Is(rerr, fs.ErrNotExist) {
+			return false, nil
+		} else if rerr != nil {
+			return false, fmt.Errorf("giữ lại tệp tạm hỏng %s: %w", name, rerr)
+		}
+		return false, fmt.Errorf("%w: %s: %w", ErrCorruptSpoolFile, name, err)
+	}
+	if _, err := Save(ctx, d, e); err != nil {
+		return false, fmt.Errorf("nạp tệp tạm %s: %w", name, err)
+	}
+	if err := os.Remove(path); errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	} else if err != nil {
+		return false, fmt.Errorf("xóa tệp tạm đã nạp %s: %w", name, err)
+	}
+	return true, nil
 }
 
 func readEntry(path string) (Entry, error) {

@@ -1,0 +1,54 @@
+# Kamal: màn hình nhân viên (docker/console/Dockerfile). Dịch vụ riêng để bản chỉ đổi màn hình không đụng máy chủ.
+# Cùng tên miền với api; kamal-proxy đưa /api, /health về api (docker/kamal/crm.yml), phần còn lại về đây.
+service: crm-console
+image: quyenld37/crm-console
+minimum_version: 2.13.0
+retain_containers: 3
+deploy_timeout: 30
+# Thư mục không có: màn hình không có bước sao lưu, migrate.
+hooks_path: docker/kamal/hooks-console
+secrets_path: <%= ENV.fetch("CRM_KAMAL_SECRETS") %>
+
+registry:
+  server: ghcr.io
+  username: quyenld37
+  password: [KAMAL_REGISTRY_PASSWORD]
+builder:
+  arch: amd64
+ssh:
+  user: <%= ENV.fetch("CRM_SSH_USER", "crm") %>
+  forward_agent: false
+logging:
+  driver: local
+  options:
+    max-size: 20m
+    max-file: "5"
+env:
+  clear:
+    FILES_ORIGIN: <%= ENV.fetch("FILES_ORIGIN") %>
+proxy:
+  run:
+    # Như crm.yml: lệnh nào chạy trước cũng có thể là lệnh bật kamal-proxy.
+    publish: false
+    # Tắt nhật ký của proxy: mỗi dòng có cả query string, tức SĐT lúc tìm khách. Lỗi vẫn xem ở log của api, ingest.
+    # log_max_size rỗng để Kamal không thêm tham số mà driver none không nhận.
+    log_max_size: ""
+    options:
+      log-driver: none
+  host: <%= ENV.fetch("CRM_DOMAIN") %>
+  app_port: 8080
+  healthcheck:
+    path: /up
+    interval: 1
+    timeout: 3
+
+servers:
+  web:
+    hosts: [<%= ENV.fetch("CRM_HOST") %>]
+    stop_timeout: 30
+    options:
+      read-only: true
+      tmpfs: /tmp
+      cap-drop: ALL
+      security-opt: no-new-privileges:true
+      memory: 128m

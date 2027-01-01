@@ -1,0 +1,37 @@
+# Lớp gộp cho máy lên bản bằng Kamal (docs/plan/trien-khai-kamal.md): gộp SAU compose.prod.yml ở MỌI lệnh compose của máy
+# đó (đặt COMPOSE_FILE để không lệnh nào quên). Compose giữ hạ tầng; ba vai trò chạy lâu do Kamal bật và đổi bản
+# (docker/kamal/crm.yml), nên ở đây chúng vào một profile không bao giờ bật. crm-migrate vẫn chạy bằng compose.
+# Mạng `kamal` là nơi lưu lượng internet vào: cloudflared, kamal-proxy và container ứng dụng; tạo một lần bằng
+# `docker network create kamal`. Kho dữ liệu KHÔNG vào mạng này (cổng nội bộ của seaweedfs, jaeger không có xác thực):
+# ứng dụng tới chúng qua crm_default mà docker/kamal/crm.yml nối thêm.
+services:
+  crm-ingest:
+    profiles: [chay-bang-kamal]
+  crm-api:
+    profiles: [chay-bang-kamal]
+  crm-worker:
+    profiles: [chay-bang-kamal]
+  cloudflared:
+    networks: !override [kamal]
+  # Cổng S3 cho trình duyệt (tunnel: files → http://s3-cong-khai:8333): chỉ cổng 8333, mỗi yêu cầu ghi phải có chữ ký.
+  # Chuyển nguyên byte nên Host giữ nguyên tên miền mà api đã ký. Cùng kiểu với s3-imaging của compose.prod.yml.
+  s3-cong-khai:
+    logging:
+      driver: local
+      options:
+        max-size: 20m
+        max-file: "5"
+    # alpine/socat:1.8.0.3, digest lấy ngày 18/11/2026
+    image: alpine/socat:1.8.0.3@sha256:beb4a68d9e4fe6b0f21ea774a0fde6c31f580dde6368939ed70100c5385b015e
+    command: ["TCP-LISTEN:8333,fork,reuseaddr", "TCP:seaweedfs:8333"]
+    networks: [default, kamal]
+    read_only: true
+    user: "65534:65534"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: 64m
+networks:
+  kamal:
+    name: kamal
+    external: true

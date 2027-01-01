@@ -29,7 +29,8 @@ thuần (`docker/compose.prod.yml`), cách đã có test (`tests/deploy`).
    `restore_command`, khởi động tới hết WAL). Database rỗng (dựng mới hẳn) thì làm mục "Dựng PostgreSQL lần đầu" của
    RUNBOOK thay bước này. Sau khôi phục: `SELECT count(*) FROM platform.tenants` khác 0, `identity.users` đủ người.
 5. **Migrate và ba vai trò:** `run --rm crm-migrate` (chạy cả migration mới hơn bản sao lưu nếu image mới hơn), rồi
-   `up -d --wait crm-worker`, `crm-api`, `crm-ingest`, `cloudflared`, `jaeger`, `seaweedfs`, `imager`.
+   `up -d --wait crm-worker`, `crm-api`, `crm-ingest`, `cloudflared`, `jaeger`, `seaweedfs`, `imager`, `valkey-cache`,
+   `valkey-gate`. Kho tệp còn trống thì chạy thêm `--profile khoi-tao-kho run --rm s3-bootstrap`.
 6. **Kho tệp:** chép lại từ kho ngoài vào SeaweedFS (bản sao mỗi giờ, ADR-36; cách chép ở `docs/do-luong/seaweedfs-m1.md`).
 7. **Trỏ tên miền:** Cloudflare Tunnel mới (`CLOUDFLARE_TUNNEL_TOKEN` mới) trỏ `crm`, `hooks` tới tunnel; Access của
    `crm` giữ nguyên; `hooks` không qua Access, chỉ `/hooks/*` và `/health`; luật giới hạn tần suất của `hooks` còn.
@@ -49,6 +50,10 @@ ngoài máy chủ. Mọi ô "chủ shop" nghĩa là chủ shop tự cất ở ha
 | `WALG_LIBSODIUM_KEY` | Giải mã bản sao lưu | Chủ shop tạo một lần (bước 7.2) | **Chủ shop, hai nơi** — mất khóa này là mất mọi bản sao lưu |
 | `WALG_AWS_ACCESS_KEY_ID`, `WALG_AWS_SECRET_ACCESS_KEY`, `WALG_S3_PREFIX`, `WALG_AWS_ENDPOINT`, `WALG_AWS_REGION` | Kho ngoài | Tài khoản kho ngoài của chủ shop | Chủ shop |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `CRM_SEAWEEDFS_S3_CONFIG` | Kho tệp trên máy | Sinh mới lúc dựng | Tệp biến của máy |
+| `S3_PUBLIC_ENDPOINT` | Gốc công khai của kho tệp, trình duyệt tải ảnh thẳng lên | Tên miền `files` trên tunnel | Không bí mật |
+| `FIELD_ENC_KEYS` | Mở khóa hãng vận chuyển, tài khoản nhận tiền lưu trong database | Sinh một lần, dạng `k1:$(openssl rand -base64 32)` | **Chủ shop, hai nơi** — mất khóa này thì phải nhập lại mọi khóa đã lưu |
+| `VALKEY_CACHE_PASSWORD`, `VALKEY_GATE_PASSWORD`, `VALKEY_ADMIN_PASSWORD`, `CACHE_KEY_SECRET` | Bộ đệm và bộ đếm | Sinh mới lúc dựng (`openssl rand -hex 32`) | Tệp biến của máy |
+| `SPX_APP_ID`, `SPX_APP_SECRET`, `SPX_BASE_URL` | Ứng dụng SPX | Trang nhà phát triển SPX | Chủ shop |
 | `CLOUDFLARE_TUNNEL_TOKEN` | Đường hầm vào máy | Cloudflare Zero Trust | Chủ shop (tài khoản Cloudflare) |
 | `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ACCESS_MFA_CLAIM`, `ACCESS_MFA_VALUES` | Kiểm thẻ đăng nhập | Ứng dụng Access của `crm` | Không bí mật; ghi trong bản xuất |
 | `SESSION_KEYS` | Ký cookie đăng nhập khi `STAFF_AUTH=password` (ADR-53) | Sinh mới lúc dựng, dạng `k1:$(openssl rand -base64 32)` | Tệp biến của máy; mất thì mọi người đăng nhập lại |

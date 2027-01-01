@@ -1,0 +1,9 @@
+# Ngữ cảnh dựng của docker/console/Dockerfile: chỉ màn hình và Caddyfile (thay .dockerignore ở gốc, tệp đó loại console/).
+*
+!console
+!docker/console/Caddyfile
+**/.env
+**/.env*
+**/node_modules
+**/dist
+**/test-results

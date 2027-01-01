@@ -1,0 +1,163 @@
+# Kamal: ba vai trò của máy chủ CRM (docs/plan/trien-khai-kamal.md). Lên bản: scripts/ops/len-ban.sh, không gọi kamal
+# thẳng. Hạ tầng (PostgreSQL, Valkey, kho tệp, tunnel) ở docker/compose.prod.yml + compose.kamal.yml.
+# tests/deploy/kamal_test.go giữ: biến từng vai trò trùng compose, mức siết container, các mặc định của Kamal phải đổi.
+# Địa chỉ máy, tên miền, khóa không nằm ở đây (repo công khai): đọc từ biến môi trường và tệp CRM_KAMAL_SECRETS.
+service: crm
+image: quyenld37/crm
+minimum_version: 2.13.0
+# worker lên và khỏe trước, rồi mới tới api, ingest (RUNBOOK: migrate → worker → api).
+primary_role: worker
+# 3 bản cũ × 3 vai trò: Kamal đếm chung mọi container của service.
+retain_containers: 9
+deploy_timeout: 60
+drain_timeout: 20
+# pre-deploy: sao lưu database rồi migrate.
+hooks_path: docker/kamal/hooks
+secrets_path: <%= ENV.fetch("CRM_KAMAL_SECRETS") %>
+
+registry:
+  server: ghcr.io
+  username: quyenld37
+  password: [KAMAL_REGISTRY_PASSWORD]
+builder:
+  arch: amd64
+ssh:
+  user: <%= ENV.fetch("CRM_SSH_USER", "crm") %>
+  forward_agent: false
+logging:
+  driver: local
+  options:
+    max-size: 20m
+    max-file: "5"
+proxy:
+  run:
+    # Không mở cổng 80, 443 ra máy: lối vào duy nhất là Cloudflare Tunnel, qua mạng Docker kamal.
+    publish: false
+    # Tắt nhật ký của proxy: mỗi dòng có cả query string, tức SĐT lúc tìm khách. Lỗi vẫn xem ở log của api, ingest.
+    # log_max_size rỗng để Kamal không thêm tham số mà driver none không nhận.
+    log_max_size: ""
+    options:
+      log-driver: none
+
+# TÊN:NGUỒN — biến TÊN trong container lấy giá trị NGUỒN của tệp khóa.
+env:
+  clear:
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+  secret:
+    - CRM_ENV
+    - DATABASE_URL:CRM_APP_DATABASE_URL
+    - TELEGRAM_BOT_TOKEN
+    - TELEGRAM_CHAT_ID
+    - TELEGRAM_URGENT_CHAT_ID
+    - HEARTBEAT_URL
+    - FIELD_ENC_KEYS
+    - SPX_APP_ID
+    - SPX_APP_SECRET
+    - SPX_BASE_URL
+    - INVOICE_FAKE
+
+servers:
+  worker:
+    hosts: [<%= ENV.fetch("CRM_HOST") %>]
+    proxy: false
+    stop_timeout: 30
+    options: &options
+      read-only: true
+      tmpfs: /tmp
+      cap-drop: ALL
+      security-opt: no-new-privileges:true
+      memory: 512m
+      # Kamal luôn đặt container vào mạng kamal; các mạng này nối thêm.
+      network: [crm_default, crm_imaging]
+    env:
+      clear:
+        CRM_ROLE: worker
+        S3_ENDPOINT: http://seaweedfs:8333
+        IMAGER_URL: http://imager:4193
+        S3_IMAGER_ENDPOINT: http://s3-imaging:8333
+        BACKUP_EXPECTED: "true"
+        # Máy thử chưa có kho ngoài cho tệp (compose.prod.no-filesync.yml); có thì đổi cả hai nơi.
+        FILESYNC_EXPECTED: "false"
+        GOMEMLIMIT: 460MiB
+      secret:
+        - S3_BUCKET_PREFIX
+        - S3_ACCESS_KEY_ID
+        - S3_SECRET_ACCESS_KEY
+        - FILES_PUBLIC_BASE_URL
+        - PANCAKE_MEDIA_ENABLED
+        - DB_DISK_BUDGET_BYTES
+        - SEPAY_API_BASE_URL
+  api:
+    hosts: [<%= ENV.fetch("CRM_HOST") %>]
+    stop_timeout: 30
+    options:
+      <<: *options
+      network: crm_default
+    proxy:
+      host: <%= ENV.fetch("CRM_DOMAIN") %>
+      app_port: 4190
+      path_prefixes: [/api, /health]
+      strip_path_prefix: false
+      response_timeout: 60
+      buffering:
+        requests: false
+        responses: false
+      healthcheck:
+        path: /health/ready
+        interval: 1
+        timeout: 3
+    env:
+      clear:
+        CRM_ROLE: api
+        PORT: "4190"
+        GOMEMLIMIT: 460MiB
+      secret:
+        - S3_ENDPOINT:S3_PUBLIC_ENDPOINT
+        - S3_BUCKET_PREFIX
+        - S3_ACCESS_KEY_ID
+        - S3_SECRET_ACCESS_KEY
+        - FILES_PUBLIC_BASE_URL
+        - PANCAKE_MEDIA_ENABLED
+        - VALKEY_CACHE_URL
+        - VALKEY_GATE_URL
+        - CACHE_KEY_SECRET
+        - WEBSITE_ORIGIN
+        - STAFF_AUTH
+        - SESSION_KEYS
+        - ACCESS_TEAM_DOMAIN
+        - ACCESS_AUD
+        - ACCESS_MFA_CLAIM
+        - ACCESS_MFA_VALUES
+        - CONSOLE_ORIGINS
+        - HEALTH_TOKEN
+        - SEPAY_API_BASE_URL
+        - HOOKS_PUBLIC_BASE_URL
+  ingest:
+    hosts: [<%= ENV.fetch("CRM_HOST") %>]
+    stop_timeout: 30
+    options:
+      <<: *options
+      memory: 256m
+      network: crm_default
+      # Tệp webhook tạm khi database không ghi được; hai bản chồng nhau dùng chung (internal/platform/webhooks/spool.go).
+      volume: crm_spool:/var/spool/crm
+    proxy:
+      host: <%= ENV.fetch("HOOKS_DOMAIN") %>
+      app_port: 4191
+      path_prefixes: [/hooks, /health]
+      strip_path_prefix: false
+      buffering:
+        requests: false
+        responses: false
+      healthcheck:
+        path: /health/ready
+        interval: 1
+        timeout: 3
+    env:
+      clear:
+        CRM_ROLE: ingest
+        PORT: "4191"
+        SPOOL_DIR: /var/spool/crm
+        GOMEMLIMIT: 230MiB
+      secret:
+        - SELFTEST_WEBHOOK_SECRET
