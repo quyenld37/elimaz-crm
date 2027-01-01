@@ -1667,6 +1667,7 @@ export { FullDialog, useLeaveGuard } from "./FullDialog"; // Khung to xem, sửa
 export { DialogBar, DialogPending } from "./DialogBar"; // Hàng đầu của khung to có nút Đóng; DialogPending: thân khung khi không tìm thấy, lỗi, đang tải.
 export { useTabInView } from "./useTabInView"; // Hàng tab dài hơn màn điện thoại: cuộn tới tab đang đứng.
 export { forgetLeave, holdUnload, letUnload, useLeaveBlock, useRouterLeaveBlock } from "./useLeaveBlock"; // Back, menu, tải lại khi còn chữ chưa lưu: form gọi useLeaveBlock, vỏ app gọi useRouterLeaveBlock đúng một lần.
+export { OPENED_HERE, useDialogLink } from "./useDialogLink"; // Khung chi tiết, form nằm trên đường link của danh sách: Back và nút Đóng đều về danh sách.
 export { FormDialog, useReport } from "./FormDialog"; // Khung to có form: hàng tên và nút Đóng; form báo còn chữ chưa lưu, đang ghi bằng useReport.
 export type { FormReport } from "./FormDialog";
 export { FormFooter, Labeled, MomentField } from "./FormParts"; // Ô có nhãn kèm lỗi, gợi ý; chân form có Hủy, Lưu.

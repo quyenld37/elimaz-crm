@@ -2,7 +2,7 @@
 // react-router chỉ giữ một useBlocker mỗi lúc, nên chỉ vỏ app gọi nó (useRouterLeaveBlock); form chỉ ghi tên vào danh
 // sách (useLeaveBlock), nên popup con mở từ trong form khác vẫn được hỏi.
 import { useEffect, useEffectEvent, useRef, type RefObject } from "react";
-import { useBlocker, useLocation } from "react-router";
+import { NavigationType, useBlocker, useLocation } from "react-router";
 import type { useLeaveGuard } from "./FullDialog";
 
 type Leave = Pick<ReturnType<typeof useLeaveGuard>, "setDirty" | "isDirty" | "guard">;
@@ -50,6 +50,15 @@ export function forgetLeave(): void {
   for (const f of forms) f.current.leave.setDirty(false);
 }
 
+let allowed = false;
+/**
+ * Gọi ngay trước navigate(-1) khi tự đóng form: đã hỏi xong thì cho lùi luôn. Lùi trang tới trễ một nhịp, form kịp vẽ
+ * lại và báo còn chữ dở lần nữa.
+ */
+export function allowBack(): void {
+  allowed = dirtyForm() === undefined;
+}
+
 export function useLeaveBlock(
   leave: Leave,
   { keptOnPage = false, keeps }: { keptOnPage?: boolean; keeps?: (search: string) => boolean } = {},
@@ -67,10 +76,13 @@ export function useLeaveBlock(
 }
 
 export function useRouterLeaveBlock(): void {
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
-      dirtyForm(currentLocation.pathname === nextLocation.pathname ? nextLocation.search : null) !== undefined,
-  );
+  const blocker = useBlocker(({ currentLocation, nextLocation, historyAction }) => {
+    const pass = allowed && historyAction === NavigationType.Pop;
+    allowed = false;
+    return (
+      !pass && dirtyForm(currentLocation.pathname === nextLocation.pathname ? nextLocation.search : null) !== undefined
+    );
+  });
   const { pathname } = useLocation();
   const onBlocked = useEffectEvent((go: () => void, to: { pathname: string; search: string }) => {
     ask(go, to.pathname === pathname ? to.search : null);
