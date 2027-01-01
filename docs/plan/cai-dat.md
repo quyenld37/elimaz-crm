@@ -26,7 +26,7 @@ Phần B:
 
 **Để sau, đang khóa:**
 
-- [ ] 10. Nhật ký thao tác (✅ dựng xong 01/01/2027, chờ chủ shop xem), Việc nền lỗi (khóa)
+- [ ] 10. Nhật ký thao tác (✅ lên trang thật 01/01/2027, pull request 469, 470, 472), Việc nền lỗi (khóa)
 - [ ] 11. Các mục máy chủ chưa có gì
 
 ## Từng mục của Nhanh: làm hay khóa

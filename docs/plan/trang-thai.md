@@ -41,26 +41,32 @@ sửa ở module N thì sửa trước, rồi mới làm tiếp N+1.
 ## Đang ở đâu
 
 **Bảng tổng duy nhất của cả dự án.** Từng task và bằng chứng: `ky-thuat/tien-do-3-module.md` (Sản phẩm, Kho hàng, Khách hàng),
-`ky-thuat/tien-do-cac-module-con-lai.md` (các module còn lại). Cập nhật gần nhất: 28/12/2026.
+`ky-thuat/tien-do-cac-module-con-lai.md` (các module còn lại). Cập nhật gần nhất: 01/01/2027, bản trên trang thật `b0fc6d4ec`.
 
 | # | Module | Màn hình | Chủ shop chốt màn | Máy chủ | Nối API | Nghiệm thu máy chủ thật | Còn lại |
 |---|---|---|---|---|---|---|---|
 | 1 | Đơn hàng | 10/10 | ✅ 23/12, 27/12, 29/12 | 15/15 | ✅ 27/12, 29/12 | ✅ 28/12, 29/12 | Tài khoản SPX chạy thật, in ra giấy. Mở khóa 28/12: Yêu cầu về đơn, Đặt cọc, Cần gọi lại, Chuyển chậm: đạt trên trang thật, chốt giao diện 29/12; còn thử quyền CSKH |
 | 2 | Sản phẩm | 9/9 | ✅ 25/12, 28/12 | 6/6 | ✅ 28/12 | ✅ 28/12, 29/12 | Thử tab Website bằng tài khoản nhân viên và điện thoại thật |
 | 3 | Kho hàng | 9/9 | ✅ 25/12 | 6/6 | ✅ 25/12 | ✅ 28/12 |  |
-| 4 | Khách hàng | 7/7 | ✅ 25/12 | 3/3 | ✅ 25/12 | ⬜ Chưa | Nghiệm thu với máy chủ thật |
+| 4 | Khách hàng | 7/7 | ✅ 25/12 | 3/3 | ✅ 25/12 | ⬜ Chưa ghi nhận trọn luồng | Nghiệm thu trọn luồng. Chăm sóc khách ở dòng 14, Tích điểm ở dòng 15 |
 | 5 | Tổng quan | 4/4 | ✅ 25/12 | 4/4 | ✅ 26/12 | ✅ 28/12 |  |
 | 6 | Báo cáo | 6/6 | ✅ 26/12 | 5/5 | ✅ 26/12 | ✅ 28/12 |  |
-| 7 | Khuyến mãi | 7/7 | ✅ 27/12, 29/12 | 6/6 | ✅ 25/12, 29/12 | ✅ 28/12 (Coupon), 29/12 (còn lại) | Website chưa bán giá flash |
+| 7 | Khuyến mãi | 7/7 | ✅ 27/12, 29/12 | 6/6 | ✅ 25/12, 29/12 | ✅ 28/12 (Coupon), 29/12 (còn lại) | Flash sale đạt trên website 30/12 |
 | 8 | Cài đặt | 6/6 | ✅ 25/12 | 3/3 | ✅ 25/12 | ✅ 27/12 | SPX thật, in ra giấy |
-| 8 | Phân quyền | 7/7 | ✅ 26/12 | 8/8 | ✅ 28/12 | ✅ 28/12 | Đã bật đăng nhập mới trên máy chủ dev; còn thử điện thoại thật |
-| 9 | Hộp chat | 8/9 | ✅ 27/12 | 5/5 | ✅ 28/12 | ✅ 28/12, chỉ xem | Gỡ màn cũ (Màn 9b): chờ chủ shop OK danh sách xóa. Chưa bật gửi thật |
-| 10 | CTV | 8/8 | ✅ 28/12 | 11/11 | ✅ 28/12 | ✅ 28/12, trên CI | Chưa bật chương trình: chờ chủ shop |
-| 11 | Website | 8/8 | ⬜ Chưa ghi nhận | 3/4 | ✅ 28/12 | ✅ 28/12, một phần | Đơn ghi website (WS-3). Trang thật chưa thử tạo, thu hồi khóa |
-| | **Cả 12 module** | **81/90** | | **70/76** | | | |
+| 8 | Phân quyền | 7/7 | ✅ 26/12 | 8/8 | ✅ 28/12 | ✅ 28/12, 29/12 | Quyền đủ việc cho từng nhóm đã lên 01/01 (pull request 462); còn thử bằng tài khoản bán hàng, kho và điện thoại thật |
+| 9 | Hộp chat | 11/11 | ✅ 27/12, 01/01 | 5/5 | ✅ 28/12, 01/01 | ✅ 31/12 (gửi thật Facebook, Zalo OA qua Pancake) | Đã gỡ đường nối thẳng Zalo OA (pull request 446). Tab Tự động đã lên, các quy tắc đang tắt: hỏi chủ shop trước khi bật |
+| 10 | CTV | 8/8 | ✅ 28/12 | 11/11 | ✅ 28/12 | ✅ 29/12 | Chương trình đang Mở |
+| 11 | Website | 8/8 | ⬜ Chưa ghi nhận | 4/4 | ✅ 28/12 | ✅ 30/12 | Trang thật chưa thử tạo, thu hồi khóa |
+| | **Cộng dòng 1 đến 11** | **92/92** | | **76/76** | | | |
 | 12 | Kênh bán: bán tại quầy | 8/8 | ✅ A1 đến A8 chốt 30/12 | 6/6 | ✅ 31/12 | ✅ 31/12 | Q-1 đến Q-7 xong; bản `64e9737e5` trên trang thật, chạy thử trọn luồng đạt. Chờ chủ shop chốt: giảm tay trên món có chiến dịch, trừ phiếu trả của ca trước |
-| 13 | Thanh toán trực tuyến | 6/6 | ✅ | 0/9 | ⬜ | ⬜ | Plan module và plan kỹ thuật duyệt 30/12; màn giả dựng xong, chủ shop chốt giao diện 30/12; đang làm máy chủ từ TT-1. TT-0 chờ tài khoản ngân hàng và OK tạo tài khoản SePay. Web làm ở phiên web |
-| | Live, Sổ kế toán, Tiền COD | 🔒 Khóa | | 🔒 Khóa | | | Chưa có plan kỹ thuật |
+| 13 | Thanh toán trực tuyến | 6/6 | ✅ 30/12 | 8/9 | ✅ 31/12 | ✅ 31/12, một phần (SePay Test mode) | TT-1 đến TT-8 đã gộp. Còn TT-0: một lần chuyển tiền thật 10.000đ |
+| 14 | Chăm sóc khách | 9/10 | ✅ 28/12, 29/12 | ✅ Đợt 1, 2 | ✅ 29/12 | ✅ 29/12 | Việc 10, gửi tự động: màn giả đã chốt, chưa nối; cần gói Zalo OA và mẫu tin |
+| 15 | Tích điểm | 6/6 | ⬜ Chưa ghi nhận (31/12 chốt sáu điều về luật) | 6/6 | ✅ 30/12 | ✅ 30/12 | Trừ thiếu điểm khi giao lại đơn đã đảo: chủ shop cho để sau |
+| 16 | Hóa đơn điện tử | 9/9 | ✅ 30/12 | 6/6 | ✅ 31/12 | ✅ 01/01, một phần (hãng giả) | Chưa chọn hãng thật. Đơn bán tại quầy chưa xuất được. Chưa thử hóa đơn điều chỉnh trên trang thật |
+| 17 | Sổ kế toán | 2/2 | ✅ 30/12 | 1/1 | ✅ 30/12 | ✅ 30/12 | Sổ S2c, S2d, S2e khóa |
+| 18 | Nhật ký thao tác | 1/1 | ⬜ Chưa ghi nhận | 1/1 | ✅ 01/01 | ✅ 01/01 | Chưa xem trên điện thoại ở trang thật |
+| 19 | Đối soát COD | 0/7 🔒 | | 4/4 | ⬜ | ⬜ | Máy chủ DS-1 đến DS-4 xong; chủ shop giữ khóa màn 01/01 |
+| | Live | 🔒 Khóa 01/01 | | | | | Chủ shop giữ khóa. Live AI là việc riêng |
 
 Plan kỹ thuật (bản gọt 24/12, chủ shop duyệt): chỉ viết cho phần máy chủ và vùng rủi ro, ngay trước khi làm module đó.
 Module thuần màn hình thì dựng thẳng từ plan module (mỗi việc đã đủ 6 mục).
@@ -143,3 +149,4 @@ Mỗi dòng: ngày · làn · module, việc · làm gì · bằng chứng. Dòn
 - 30/12/2026 · điều phối · Thanh toán trực tuyến · **chủ shop chốt giao diện sáu màn Phần A** ("Chốt giao diện"), pull request 395 · bắt đầu máy chủ TT-1.
 - 30/12/2026 · làn A · Kênh bán · Q-6: các màn quầy gọi API thật, bỏ `pendingApi.ts` · quyền `pos.sell`, `pos.return`, `pos.shift`; sửa và lưu được mẫu Hóa đơn bán lẻ; Kho lọc được kiểu Bán lẻ, Trả hàng · nhánh `feat/kenh-ban-q6-noi-man`; tự bấm trọn luồng trên bản giả, số Kết ca cộng tay khớp · chưa thử với máy chủ thật, chưa in ra giấy.
 - 31/12/2026 · điều phối · Kênh bán · Q-6 gộp (pull request 400); chủ shop "Đồng ý deploy": bản `64e9737e5` lên trang thật 10:06, chạy thử trọn luồng quầy đạt (mở ca, 3 hóa đơn, 1 phiếu trả, đổi hàng, chi phí, kết ca 780.000đ chênh 0)
+- 01/01/2027 · điều phối · Cập nhật bảng tổng theo mã và trang thật · đối chiếu tên các pull request đã gộp 294 đến 472 với plan module và ghi chú nghiệm thu; bản trên trang thật `b0fc6d4ec` · chưa ghi nhận: nghiệm thu trọn luồng Khách hàng, chốt màn Website, chốt màn Tích điểm và Nhật ký thao tác, thử bằng tài khoản bán hàng và kho.

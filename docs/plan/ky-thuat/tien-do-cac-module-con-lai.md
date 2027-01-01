@@ -230,7 +230,7 @@ Plan: `website-man-hinh.md`, `website-may-chu.md`.
 | Màn 8 | Tự kiểm trọn luồng | Opus | ✅ Đã pass | 28/12 | Pull request 197 đã gộp: tsc, eslint sạch; vitest 1614 test đạt; bấm 12 bước ở 1512, 768, 375 trên dữ liệu giả; `bang-chung/website/README.md`. Chưa kiểm điện thoại thật, Safari |
 | WS-1 | Bảng website, khóa gắn website, quyền | Opus | ✅ Đã pass | 28/12 | Pull request 210 đã gộp: reviewer ĐẠT, CI xanh |
 | WS-2 | Banner, bộ phối, hãng giao, nhận đơn theo website | Opus | ✅ Đã pass | 28/12 | Pull request 228 đã gộp: reviewer ĐẠT, CI xanh |
-| WS-3 | Đơn ghi website | Opus | ⬜ Chưa |  | Đơn chưa lưu đến từ website nào. Mới có một website nên chưa gấp |
+| WS-3 | Đơn ghi website | Opus | ✅ Xong | Pull request 258, lên trang thật 28/12 | |
 | WS-4 | Cài đặt website | Sonnet | ✅ Đã pass | 28/12 | Pull request 233 đã gộp: reviewer ĐẠT, CI xanh |
 | Màn 9 | Nối API thật | Sonnet | ✅ Đã pass | 28/12 | Pull request 197, 247 đã gộp; lưu, tải lại, xóa banner, bộ phối, cài đặt trên trang thật đạt (pull request 249) |
 | Việc 10 | Website chuyển sang lấy dữ liệu từ CRM |  | 🔒 Khóa |  |  |
