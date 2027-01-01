@@ -66,7 +66,7 @@ export function LatestOrders() {
             const Icon = CHANNEL_ICON[o.channel ?? "manual"] ?? UserRound;
             return (
               <li key={o.id}>
-                <Link to={linkTo(o.id)} replace className="flex gap-3 px-4 py-3 hover:bg-muted">
+                <Link to={linkTo(o.id)} className="flex gap-3 px-4 py-3 hover:bg-muted">
                   <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-foreground-mid">
                     <Icon className="size-4" aria-hidden />
                   </span>
