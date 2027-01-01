@@ -25,7 +25,7 @@ import {
   ListPager,
   OpenItem,
   OpenTable,
-  useLinkParams,
+  usePeekLink,
 } from "../../shared/khung";
 import { CommissionDrawer } from "./CommissionDrawer";
 import {
@@ -66,7 +66,7 @@ const ALL = "all";
 
 export function CommissionTable({ affiliateId }: { affiliateId?: string }) {
   const own = affiliateId !== undefined;
-  const [sp, change] = useLinkParams();
+  const [sp, change] = usePeekLink();
   // Hồ sơ mở đè lên Sổ hoa hồng: chỉ bảng trên cùng vẽ ngăn kéo và chi tiết đơn.
   const onTop = own || !sp.has("ctv");
   const param = own ? "hh-tt" : "tt";

@@ -1,13 +1,12 @@
 // Mã đơn bấm xem đơn ngay trên màn (?don=…, khung Peek của màn Đơn); mã CTV bấm mở hồ sơ (?ctv=…).
-import { useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
-import { patchParams, usePerms } from "../../shared/khung";
+import { usePeekLink, usePerms } from "../../shared/khung";
 
 const LINK = "h-auto max-w-full justify-start p-0 font-semibold text-primary-strong";
 
 export function OrderLink({ id, code }: { id: string; code: string }) {
-  const [, setSp] = useSearchParams();
+  const [, set] = usePeekLink();
   const { can } = usePerms();
   if (!can("order.read")) return <span className="font-semibold tabular-nums">{code}</span>;
   return (
@@ -15,7 +14,7 @@ export function OrderLink({ id, code }: { id: string; code: string }) {
       variant="link"
       className={cn(LINK, "tabular-nums")}
       onClick={() => {
-        setSp((prev) => patchParams(prev, { don: id, tab: "" }), { replace: true });
+        set({ don: id, tab: "" });
       }}
     >
       {code}
@@ -24,14 +23,14 @@ export function OrderLink({ id, code }: { id: string; code: string }) {
 }
 
 export function CtvLink({ id, name, code }: { id: string; name: string; code: string }) {
-  const [, setSp] = useSearchParams();
+  const [, set] = usePeekLink();
   return (
     <div className="min-w-0">
       <Button
         variant="link"
         className={cn(LINK, "text-foreground")}
         onClick={() => {
-          setSp((prev) => patchParams(prev, { ctv: id, the: "" }), { replace: true });
+          set({ ctv: id, the: "" });
         }}
       >
         <span className="min-w-0 text-left break-words whitespace-normal">{name}</span>

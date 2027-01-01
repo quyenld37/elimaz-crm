@@ -99,3 +99,6 @@ export function filterStaff(rows: readonly StaffMember[], f: StaffFilter): Staff
       (text === "" || fold(`${r.displayName} ${r.username ?? ""} ${r.email}`).includes(text)),
   );
 }
+
+/** Tham số trên đường link mở form thêm, sửa nhân viên. */
+export const STAFF_OPENERS = ["sua"];

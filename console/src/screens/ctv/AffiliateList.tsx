@@ -31,7 +31,7 @@ import {
   OpenItem,
   OpenTable,
   TableLoading,
-  useLinkParams,
+  usePeekLink,
   useTabInView,
 } from "../../shared/khung";
 import { AffiliateFromLink } from "./AffiliateDialog";
@@ -62,7 +62,7 @@ const ALIGN: Partial<Record<ColumnId, string>> = {
 const ALL_TIERS = "all";
 
 export function AffiliateList() {
-  const [sp, change] = useLinkParams();
+  const [sp, change] = usePeekLink();
   const { tab, tier, erased } = readUrl(sp);
   const { can } = usePerms();
   const phone = useIsMobile();

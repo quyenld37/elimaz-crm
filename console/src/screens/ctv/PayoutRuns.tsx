@@ -1,7 +1,6 @@
 // Kỳ chi /ctv/ky-chi (plan docs/plan/ctv.md việc 5): danh sách các kỳ, popup Lập kỳ. Bấm một kỳ mở PayoutRunDialog (?ky=…).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { useSearchParams } from "react-router";
 import { CalendarPlus, Landmark, Plus } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -37,7 +36,7 @@ import {
   StatusBadge,
   failToast,
   formatCount,
-  patchParams,
+  useDialogLink,
   useColumns,
   usePerms,
   type ColumnSpec,
@@ -71,8 +70,11 @@ const MOST = 200;
 const paidText = (r: PayoutRun) =>
   r.kind === "trial" || r.status === "cancelled" ? "—" : `${formatCount(r.paidCount)}/${formatCount(r.payable)}`;
 
+/** Tham số mở một kỳ. */
+const OPENERS = ["ky"];
+
 export function PayoutRuns() {
-  const [sp, setSp] = useSearchParams();
+  const [sp, set] = useDialogLink(OPENERS);
   const { can } = usePerms();
   const phone = useIsMobile();
   const columns = useColumns("crm.ctv.ky-chi.cot", COLUMNS);
@@ -87,7 +89,7 @@ export function PayoutRuns() {
   const prepare = can("affiliate.payout.prepare");
   const locked = payoutLock(settings.data) !== undefined;
   const open = (id: string) => {
-    setSp((prev) => patchParams(prev, { ky: id }), { replace: true });
+    set({ ky: id });
   };
 
   const add = (
@@ -206,7 +208,7 @@ export function PayoutRuns() {
           id={opened}
           listed={rows.find((r) => r.id === opened)}
           onClose={() => {
-            setSp((prev) => patchParams(prev, { ky: "" }), { replace: true });
+            set({ ky: "" });
           }}
         />
       )}

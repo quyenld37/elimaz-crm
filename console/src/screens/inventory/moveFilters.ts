@@ -1,12 +1,10 @@
 // Bộ lọc dùng chung của hai tab ở /kho/phieu, nằm trong đường link; ô ID thì không.
 import { useState } from "react";
-import { useSearchParams } from "react-router";
 import type { ListStockMovesData } from "../../api";
 import { useNow } from "../../app/useNow";
 import {
   type Choice,
   DAY_MS,
-  patchParams,
   type Range,
   RANGES,
   RANGE_TEXT,
@@ -14,6 +12,7 @@ import {
   pageNav,
   rangeQuery,
   useDebounced,
+  useDialogLink,
   vnMidnight,
 } from "../../shared/khung";
 import { MOVE_SOURCE_TEXT, type MoveSource } from "../../shared/moveLine";
@@ -38,12 +37,12 @@ export const KIND_OPTIONS: readonly Choice[] = [
   })),
 ];
 
+/** Tham số mở phiếu đang xem, form sửa, form lập phiếu. */
+const OPENERS = ["xem", "sua", "moi"];
+
 /** Bộ lọc trong đường link; đổi bộ lọc không thêm một bước "quay lại". */
 export function useFilters() {
-  const [sp, setSp] = useSearchParams();
-  const set = (patch: Record<string, string>) => {
-    setSp((prev) => patchParams(prev, patch), { replace: true });
-  };
+  const [sp, set] = useDialogLink(OPENERS);
   return {
     set,
     /** Tab Sản phẩm xuất nhập kho (việc 9). */

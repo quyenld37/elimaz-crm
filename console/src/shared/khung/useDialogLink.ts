@@ -10,7 +10,7 @@ export const OPENED_HERE = { moTaiCho: true };
 const openedHere = (state: unknown) => typeof state === "object" && state !== null && "moTaiCho" in state;
 
 /** `openers`: tham số mở một khung; `inside`: tham số chỉ có nghĩa trong khung (tab, khối). Cả hai khai ngoài component. */
-export function useDialogLink(openers: readonly string[], inside: readonly string[]) {
+export function useDialogLink(openers: readonly string[], inside: readonly string[] = []) {
   const [sp, setSp] = useSearchParams();
   const state: unknown = useLocation().state;
   const navigate = useNavigate();
@@ -47,3 +47,11 @@ export function useDialogLink(openers: readonly string[], inside: readonly strin
   };
   return [sp, set] as const;
 }
+
+const PEEK_OPENERS = ["don", "ctv", "hh"];
+const PEEK_INSIDE = ["tab", "the", "hh-tt"];
+/**
+ * Các khung mở chồng nhau được trên một màn: đơn (?don), hồ sơ CTV (?ctv), ngăn kéo hoa hồng (?hh). Khai chung để đóng
+ * khung trên thì khung dưới còn, đóng khung cuối mới lùi.
+ */
+export const usePeekLink = () => useDialogLink(PEEK_OPENERS, PEEK_INSIDE);
