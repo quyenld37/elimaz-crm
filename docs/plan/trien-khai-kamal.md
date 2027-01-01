@@ -72,8 +72,9 @@ Khóa và mật khẩu chủ shop tự nhập trên trang GitHub, không dán v�
 ## Phần kỹ thuật
 
 **Kiến trúc:** `cloudflared` → `kamal-proxy:80` (không mở cổng ra máy) → `crm-console` (mọi đường), `api` (`/api`,
-`/health`), `ingest` (host `hooks2`). Compose và Kamal chung mạng Docker tên `kamal`. `worker` thêm mạng `crm_imaging`
-để tới `imager`. Migration chạy bằng dịch vụ `crm-migrate` của compose, gọi từ hook `pre-deploy`.
+`/health`), `ingest` (host `hooks2`). Mạng Docker `kamal` là nơi lưu lượng internet vào; kho dữ liệu ở mạng
+riêng `crm_default`, ba vai trò nối vào cả hai. `worker` thêm `crm_imaging` để tới `imager`. Trình duyệt tải ảnh qua
+`s3-cong-khai`, chỉ chuyển cổng S3. Migration chạy bằng dịch vụ `crm-migrate` của compose, gọi từ hook `pre-deploy`.
 
 **Công cụ:** Kamal 2.13.0 (gem, cần Ruby 3: trên GitHub cài bằng action ghim mã, trên Mac `brew install ruby`), Docker Engine ≥ 25 (một container
 vào nhiều mạng), GHCR, Caddy 2 phục vụ tệp tĩnh.
@@ -165,11 +166,11 @@ lượt dừng. Gói không mất nhưng có cảnh báo giả và các tệp sa
 
 **Tệp:** tạo `docker/compose.kamal.yml`; test `tests/deploy/kamal_test.go`.
 
-**Tạo ra cho task sau:** mạng `kamal` (external), mạng `crm_imaging`, volume `crm_spool`, dịch vụ `crm-migrate`.
+**Tạo ra cho task sau:** mạng `kamal` (external), `crm_default`, `crm_imaging`, volume `crm_spool`, dịch vụ `crm-migrate`.
 
 - [ ] Viết `TestKamalCompose_LeavesAppToKamal`: gộp hai tệp thì `crm-ingest`, `crm-api`, `crm-worker` biến mất; mọi dịch
-  vụ khác còn; bật `--profile migrate` thì có `crm-migrate`; mạng `default` tên `kamal` và external; `cloudflared` ở
-  `default`; `imager` chỉ ở `imaging`; không dịch vụ nào có `ports`.
+  vụ khác còn; bật `--profile migrate` thì có `crm-migrate`; `cloudflared` chỉ ở `kamal`, không chung mạng với
+  kho dữ liệu (`TestKamalCompose_IngressApartFromData`); `imager` chỉ ở `imaging`; không dịch vụ nào có `ports`.
 - [ ] Viết tệp:
 
   ```yaml
@@ -177,9 +178,10 @@ lượt dừng. Gói không mất nhưng có cảnh báo giả và các tệp sa
     crm-ingest: { profiles: [chay-bang-kamal] }
     crm-api: { profiles: [chay-bang-kamal] }
     crm-worker: { profiles: [chay-bang-kamal] }
-    cloudflared: { networks: [default, edge] }
+    cloudflared: { networks: !override [kamal] }
+    s3-cong-khai: { networks: [default, kamal] }   # socat, chỉ cổng 8333 của seaweedfs
   networks:
-    default: { name: kamal, external: true }
+    kamal: { name: kamal, external: true }
   ```
 
 - [ ] CI xanh. Commit: `feat(deploy): compose nhường ba vai trò cho Kamal`.
@@ -239,7 +241,7 @@ lượt dừng. Gói không mất nhưng có cảnh báo giả và các tệp sa
       hosts: [<%= ENV.fetch("CRM_HOST") %>]
       proxy: false
       stop_timeout: 30
-      options: { network: crm_imaging }
+      options: { network: [crm_default, crm_imaging] }
     api:
       hosts: [<%= ENV.fetch("CRM_HOST") %>]
       stop_timeout: 30
@@ -353,7 +355,7 @@ Task 1 tới 7 chạm vùng rủi ro và tệp deploy: chạy agent `reviewer` m
 - [ ] GitHub, environment `may-thu`, chỉ nhánh `main`: chủ shop nhập `KAMAL_SECRETS` (cả tệp), `DEPLOY_SSH_KEY`,
   `DEPLOY_KNOWN_HOSTS`, `CRM_HOST`, `HEALTH_TOKEN`, khóa Telegram. Bản dự phòng ở `~/.config/elimaz-crm/` trên Mac, quyền 600.
 - [ ] `docker network create kamal`, bật `postgres`, tạo role theo RUNBOOK "Dựng PostgreSQL lần đầu", rồi bật phần còn lại.
-- [ ] Tunnel: `crm2` và `hooks2` → `http://kamal-proxy:80`; `files2` → `http://seaweedfs:8333`. Tệp danh tính SeaweedFS có
+- [ ] Tunnel: `crm2` và `hooks2` → `http://kamal-proxy:80`; `files2` → `http://s3-cong-khai:8333`. Tệp danh tính SeaweedFS có
   khối `anonymous` chỉ `Read:crm-public`.
 - [ ] `kamal server bootstrap`, bấm tay `viec=ha-tang` rồi `viec=len`. Nạp dữ liệu giả bằng `crm seed-staging` qua `crm-migrate`, đặt mật khẩu
   bằng `crm identity set-password`.
