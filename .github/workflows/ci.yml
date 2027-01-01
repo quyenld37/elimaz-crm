@@ -3,8 +3,8 @@
 # backend thì thêm e2e và dựng image chính một lần gắn nhãn theo mã commit. Bấm tay: `luot=toan-bo` chạy đúng `make ci`
 # như máy dev cộng e2e (trước khi deploy, khi lượt sau gộp thiếu nhóm); `luot=mutation` chạy mutation testing vùng cao (Task 493: lượt tới 6
 # giờ theo lịch tuần tiêu hết 2.000 phút miễn phí mỗi tháng).
-# Luật của tệp này nằm ở tests/deploy/ci_test.go (chạy trong make ci và pr-test). Đẩy image lên registry cần OK riêng
-# của chủ shop.
+# Luật của tệp này nằm ở tests/deploy/ci_test.go (chạy trong make ci và pr-test). Tệp này không giữ khóa nào và không đẩy
+# image; đẩy image và tự lên bản máy thử ở len-ban.yml (chủ shop chốt 01/01/2027).
 name: ci
 
 on:
@@ -42,6 +42,8 @@ jobs:
   #   pr-test     backend: mọi test Go có -race, chia 8 phần.
   #   pr-console  màn hình: tsc, eslint, prettier, vitest, bản dựng.
   #   pr-cross    chỉ đổi màn hình: hai bước kiểm phía Go quét cả mã màn hình (trùng mã, cấm gọi Nhanh).
+  #   pr-console-image  đổi cách dựng image màn hình hay cấu hình Kamal: dựng và kiểm image, cho Kamal đọc cấu hình.
+  #   pr-migration-cu   có migration mới: test module của mã cũ chạy trên schema mới, chia 4 phần.
   #   pr-secrets  mọi lượt: quét lộ bí mật (gitleaks) trên các commit mới.
   #   pr-xong     một kết quả duy nhất cho cả pull request.
   # Trên main, có đổi backend: thêm e2e và image. Toàn bộ `make ci` (job ci) chỉ chạy khi bấm tay.
@@ -52,6 +54,9 @@ jobs:
     outputs:
       backend: ${{ steps.groups.outputs.backend }}
       console: ${{ steps.groups.outputs.console }}
+      image_console: ${{ steps.groups.outputs.image_console }}
+      migration: ${{ steps.groups.outputs.migration }}
+      base: ${{ steps.groups.outputs.base }}
     steps:
       - name: Lấy mã (cả lịch sử — so với nhánh gốc)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -69,6 +74,9 @@ jobs:
           if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
             echo "backend=true" | tee -a "$GITHUB_OUTPUT"
             echo "console=true" | tee -a "$GITHUB_OUTPUT"
+            echo "image_console=true" | tee -a "$GITHUB_OUTPUT"
+            # Không có mã cũ để thử với migration mới.
+            echo "migration=false" | tee -a "$GITHUB_OUTPUT"
             exit 0
           fi
           # --no-renames: tệp bị dời đi vẫn hiện ở đường dẫn cũ; quotePath=false: tên có dấu không bị bọc nháy.
@@ -83,8 +91,15 @@ jobs:
           cross=$(printf '%s\n' "$files" | grep -E "$cross_re" || true)
           if [ -n "$other$cross" ]; then backend=true; fi
           case $'\n'"$files" in *$'\n'console/*) console=true ;; esac
-          echo "backend=$backend" | tee -a "$GITHUB_OUTPUT"
-          echo "console=$console" | tee -a "$GITHUB_OUTPUT"
+          # Mọi thứ quyết định image màn hình dựng được hay không, trừ mã nguồn (pr-console đã dựng bằng vite).
+          image_re='^(docker/(console|kamal)/|scripts/ops/(image-check-console|cai-kamal)\.sh$|\.github/|console/(package|tsconfig|vite\.config|index\.html|public/|\.npmrc))'
+          migration_re='^migrations/[^/]+\.sql$'
+          image_console=false; migration=false
+          if printf '%s\n' "$files" | grep -E "$image_re" >/dev/null; then image_console=true; fi
+          if printf '%s\n' "$files" | grep -E "$migration_re" >/dev/null; then migration=true; fi
+          for v in "backend=$backend" "console=$console" "image_console=$image_console" "migration=$migration" "base=$base"; do
+            echo "$v" | tee -a "$GITHUB_OUTPUT"
+          done
 
   pr-static:
     if: github.event_name != 'workflow_dispatch' && needs.pr-changes.outputs.backend == 'true'
@@ -339,6 +354,92 @@ jobs:
           make jscpd
           go test -count=1 -run '^TestNoNhanh' ./tests/arch
 
+  pr-console-image:
+    if: github.event_name != 'workflow_dispatch' && needs.pr-changes.outputs.image_console == 'true'
+    needs: pr-changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Dựng và kiểm image màn hình
+        run: scripts/ops/image-check-console.sh
+      - name: Cài Kamal đã ghim
+        run: |
+          scripts/ops/cai-kamal.sh "$RUNNER_TEMP/kamal"
+          echo "$RUNNER_TEMP/kamal/bin" >> "$GITHUB_PATH"
+      - name: Kamal đọc được hai cấu hình (giá trị giả)
+        env:
+          CRM_HOST: may-chu.invalid
+          CRM_DOMAIN: crm.invalid
+          HOOKS_DOMAIN: hooks.invalid
+          FILES_ORIGIN: https://files.invalid
+          CRM_KAMAL_SECRETS: docker/kamal/khoa.example
+          KAMAL_REGISTRY_PASSWORD: gia
+        run: |
+          kamal config -c docker/kamal/crm.yml --version="$GITHUB_SHA"
+          kamal config -c docker/kamal/console.yml --version="$GITHUB_SHA"
+
+  # Migration chạy lúc bản cũ còn phục vụ. Đỏ ở đây: bản đang chạy sẽ lỗi trên schema mới trong lúc đổi bản, và không lùi
+  # bản được nữa. Cách chia làm hai lần lên bản: .claude/rules/migrations.md.
+  pr-migration-cu:
+    if: github.event_name != 'workflow_dispatch' && needs.pr-changes.outputs.migration == 'true'
+    needs: pr-changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: Lấy mã (cả lịch sử — cần commit cũ)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Mã cũ với migration mới
+        id: cay
+        env:
+          BASE: ${{ needs.pr-changes.outputs.base }}
+        run: |
+          scripts/ci/ma-cu-migration-moi.sh "$BASE" HEAD "$RUNNER_TEMP/cu"
+          if [ -d "$RUNNER_TEMP/cu" ]; then echo "co=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.cay.outputs.co == 'true'
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Cache Go (chỉ phần 1 của pr-test trên main lưu; ở đây chỉ đọc)
+        if: steps.cay.outputs.co == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+            go-${{ runner.os }}-
+      - name: PostgreSQL 18, SeaweedFS của compose dev
+        if: steps.cay.outputs.co == 'true'
+        run: make db-up db-ci-fast
+      - name: Kéo sẵn image Valkey (chỉ kéo, không dựng container)
+        if: steps.cay.outputs.co == 'true'
+        run: docker compose -p "$COMPOSE_PROJECT" -f docker/compose.dev.yml --profile valkey pull -q valkey-cache
+      # Không -race: cùng bộ test đó đã chạy -race lúc mã cũ được gộp; ở đây chỉ hỏi SQL cũ còn chạy trên schema mới không.
+      - name: Test module của mã cũ, phần ${{ matrix.shard }}/4
+        if: steps.cay.outputs.co == 'true'
+        env:
+          SHARD: ${{ matrix.shard }}
+          TEST_FLAGS: -vet=off
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/cu"
+          all=$(go list ./internal/modules/...)
+          # Hai gói nặng nhất xếp trước để rơi vào hai phần khác nhau.
+          pkgs=$(printf '%s\n' "$all" | awk '{ print ($0 ~ /\/modules\/(reporting|cash)$/ ? 0 : 1), $0 }' | sort -s -n -k1,1 | cut -d' ' -f2- |
+            awk -v i="$SHARD" 'NR % 4 == i % 4' | tr '\n' ' ')
+          if [ -z "${pkgs// /}" ]; then echo "phần $SHARD/4 không có gói nào: dừng, không báo xanh giả" >&2; exit 1; fi
+          make --no-print-directory test-part PLAIN="$pkgs"
+
   pr-secrets:
     if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
@@ -392,7 +493,7 @@ jobs:
   # hoặc được bỏ qua (nhóm không bị phần đổi chạm tới).
   pr-xong:
     if: always() && github.event_name != 'workflow_dispatch' && github.event_name == 'pull_request'
-    needs: [pr-changes, pr-static, pr-lint, pr-test, pr-console, pr-cross, pr-secrets]
+    needs: [pr-changes, pr-static, pr-lint, pr-test, pr-console, pr-console-image, pr-cross, pr-migration-cu, pr-secrets]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
