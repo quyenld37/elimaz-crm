@@ -52,6 +52,7 @@ func splitRoutes() []splitRoute {
 		{"customer.detail", "listCustomerPurchases"},
 		{"customer.detail", "listCustomerPointEntries"},
 		{"customer.detail", "getCustomerDeliveryStats"},
+		{"customer.detail", "getCustomerBankAccount"},
 		{"customer.create", "createCustomer"},
 		{"customer.write", "updateCustomer"},
 		{"customer.write", "addCustomerIdentity"},

@@ -1489,6 +1489,13 @@ type Handler interface {
 	//
 	// GET /api/v1/customers/{id}
 	GetCustomer(ctx context.Context, params GetCustomerParams) (GetCustomerRes, error)
+	// GetCustomerBankAccount implements getCustomerBankAccount operation.
+	//
+	// Đọc ở hồ sơ gốc, chỉ có 4 số cuối. Không có đường xem số đầy đủ theo
+	// mã khách: xem qua khoản hoàn đang mở (revealRefundBankAccount). Khách không có → 404.
+	//
+	// GET /api/v1/customers/{id}/bank-account
+	GetCustomerBankAccount(ctx context.Context, params GetCustomerBankAccountParams) (GetCustomerBankAccountRes, error)
 	// GetCustomerDeliveryStats implements getCustomerDeliveryStats operation.
 	//
 	// Số đơn giao xong, hoàn và mức "khách hay hoàn" của khách (Task M3-21).

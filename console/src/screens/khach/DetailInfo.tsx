@@ -1,4 +1,4 @@
-// Tab Thông tin của một khách: số giao dịch, thông tin, địa chỉ, ghi chú.
+// Tab Thông tin của một khách: số giao dịch, thông tin, địa chỉ, tài khoản ngân hàng, ghi chú.
 import { addressText } from "../../shared/address";
 import { NewAreaLine } from "../../shared/NewAreaLine";
 import { MapPin } from "lucide-react";
@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { LockedItems, Money, Section, StatusBadge, displayPhone, formatCount, formatDate } from "../../shared/khung";
 import { levelsQuery, loyaltyOf, loyaltySettingsQuery } from "../../shared/loyalty";
 import { isMasked } from "../../shared/phone";
+import { CustomerBank } from "./CustomerBank";
 import { CustomerNotes } from "./CustomerNotes";
 
 export const phonesOf = (c: Customer) => c.identities.filter((i) => i.kind === "phone").map((i) => i.value);
@@ -118,6 +119,7 @@ export function DetailInfo({ c }: { c: Customer }) {
             </div>
           ))}
         </Section>
+        <CustomerBank c={c} />
         <Section title="Nhãn và tệp">
           <LockedItems items={["Nhãn", "Upload"]} />
         </Section>

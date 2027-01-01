@@ -282,6 +282,7 @@ var Routes = []Route{
 	{Method: "POST", Pattern: "POST /api/v1/customers/{id}/addresses", OperationID: "addCustomerAddress", Permission: "customer.write", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "DELETE", Pattern: "DELETE /api/v1/customers/{id}/addresses/{addressId}", OperationID: "deleteCustomerAddress", Permission: "customer.write", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "PATCH", Pattern: "PATCH /api/v1/customers/{id}/addresses/{addressId}", OperationID: "updateCustomerAddress", Permission: "customer.write", Write: true, IdempotencyMode: "required", Auth: "access"},
+	{Method: "GET", Pattern: "GET /api/v1/customers/{id}/bank-account", OperationID: "getCustomerBankAccount", Permission: "customer.detail", Auth: "access"},
 	{Method: "PUT", Pattern: "PUT /api/v1/customers/{id}/bank-account", OperationID: "putCustomerBankAccount", Permission: "customer.write", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/customers/{id}/calls", OperationID: "listCustomerCalls", Permission: "conversation.read", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/customers/{id}/calls", OperationID: "createCallLog", Permission: "conversation.reply", Write: true, IdempotencyMode: "required", Auth: "access"},

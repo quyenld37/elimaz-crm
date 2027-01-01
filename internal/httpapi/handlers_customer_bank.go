@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -55,6 +56,33 @@ func (h *handler) saveBankAccount(ctx context.Context, tx pgx.Tx, customerID uui
 
 // isRefundBankRefusal: lỗi nghiệp vụ của đường tài khoản đi theo khoản hoàn, từ cash (khoản hoàn) hoặc customer (hồ sơ).
 func isRefundBankRefusal(err error) bool { return isCashRefusal(err) || isCustomerRefusal(err) }
+
+// GetCustomerBankAccount (GET /api/v1/customers/{id}/bank-account, customer.detail): tài khoản nhận tiền hoàn dạng che để
+// hiện trong hồ sơ khách. Hồ sơ gốc đã xóa hay "Khách lẻ" → storable false, không kèm tài khoản (như danh sách hoàn).
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) GetCustomerBankAccount(ctx context.Context, params gen.GetCustomerBankAccountParams) (gen.GetCustomerBankAccountRes, error) {
+	out := &gen.CustomerBankAccountSlot{}
+	err := h.catalogRead(ctx, func(tx pgx.Tx) error {
+		slots, err := customer.BankAccountsOf(ctx, tx, []uuid.UUID{params.ID})
+		if err != nil {
+			return err //nolint:wrapcheck // customer đã bọc
+		}
+		slot, ok := slots[params.ID]
+		if !ok {
+			return customer.ErrNotFound
+		}
+		*out = gen.CustomerBankAccountSlot{Storable: slot.Storable}
+		if slot.Storable && slot.Account != nil {
+			out.BankAccount = gen.NewOptCustomerBankAccount(bankAccountOut(*slot.Account))
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("tài khoản nhận hoàn của khách: %w", err)
+	}
+	return out, nil
+}
 
 // PutCustomerBankAccount (PUT /api/v1/customers/{id}/bank-account, customer.write): người sửa hồ sơ khách lưu tài khoản
 // nhận tiền hoàn; customer ghi audit (chỉ tên trường) trong cùng transaction.

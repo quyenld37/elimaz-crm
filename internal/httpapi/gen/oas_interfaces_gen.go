@@ -809,6 +809,10 @@ type GetCurrentPosShiftRes interface {
 	getCurrentPosShiftRes()
 }
 
+type GetCustomerBankAccountRes interface {
+	getCustomerBankAccountRes()
+}
+
 type GetCustomerDeliveryStatsRes interface {
 	getCustomerDeliveryStatsRes()
 }

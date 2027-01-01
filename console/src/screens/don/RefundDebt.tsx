@@ -36,7 +36,8 @@ import { failToast } from "./orderActions";
 import { ORDER_TOPIC, reloadOrder } from "./orderData";
 import { PayMethodPick, type PayMethod } from "./refund";
 import { AccountLine } from "./RefundAccount";
-import { TEXT_DEBT_CHANGED, accountLabel, payBody } from "./refundAccountRules";
+import { accountLabel } from "../../shared/customerBank";
+import { TEXT_DEBT_CHANGED, payBody } from "./refundAccountRules";
 import { DEBT_REFRESH, debtKey, freshDebt } from "./refundKeys";
 import { DEBT_REASON, payProblem, remaining } from "./refundRules";
 

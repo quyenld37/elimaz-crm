@@ -4907,6 +4907,24 @@ paths:
         default:
           $ref: "#/components/responses/Error"
   /api/v1/customers/{id}/bank-account:
+    get:
+      operationId: getCustomerBankAccount
+      summary: 'Tài khoản ngân hàng nhận tiền hoàn của khách, dạng che'
+      description: >-
+        Đọc ở hồ sơ gốc, chỉ có 4 số cuối. Không có đường xem số đầy đủ theo mã khách: xem qua khoản hoàn đang mở
+        (revealRefundBankAccount). Khách không có → 404.
+      x-permission: customer.detail
+      parameters:
+        - $ref: "#/components/parameters/CustomerID"
+      responses:
+        "200":
+          description: Chỗ lưu tài khoản của khách
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerBankAccountSlot"
+        default:
+          $ref: "#/components/responses/Error"
     put:
       operationId: putCustomerBankAccount
       summary: 'Lưu tài khoản ngân hàng nhận tiền hoàn của khách; đã có thì thay'
@@ -28967,6 +28985,15 @@ components:
         savedAt:
           type: string
           format: date-time
+    CustomerBankAccountSlot:
+      type: object
+      required: [storable]
+      properties:
+        storable:
+          type: boolean
+          description: Hồ sơ gốc còn lưu được tài khoản (chưa xóa, không phải "Khách lẻ"); false thì không có bankAccount
+        bankAccount:
+          $ref: "#/components/schemas/CustomerBankAccount"
     CustomerBankAccountFull:
       type: object
       required: [id, bankBin, bankName, bankLast4, accountHolder, savedAt, bankAccount]

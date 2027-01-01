@@ -346,8 +346,9 @@ phiếu vẫn còn, hiện "Chưa ghi hoàn tiền" và nút ghi lại, không t
 - **Phiếu chi giữ tài khoản:** Ghi đã trả bằng Chuyển khoản thì phiếu chi chép ngân hàng, chủ tài khoản, 4 số cuối và mã bản tài khoản lúc đó; khách đổi tài khoản sau này phiếu cũ không đổi. Màn gửi kèm mã bản tài khoản đang hiện; lúc ghi mà khách vừa được thêm hay đổi tài khoản thì máy chủ từ chối (409), danh sách đọc lại, người ghi xem tài khoản mới rồi ghi lại. Tiền mặt, hoặc khách chưa có tài khoản: ghi như cũ. Trả tiền ngay tại quầy (phiếu trả hàng): không chép.
 - **Ghi nhiều khoản:** người có `cash.refunds.record` tích các khoản đang mở → thanh nổi "Ghi đã trả (n)" → một hộp: số khoản, tổng tiền, một cách trả cho cả lượt → máy ghi lần lượt từng khoản, trả đủ phần còn phải hoàn. Khoản lỗi còn tích kèm lý do, khoản xong bỏ tích; đang ghi thì khóa mọi nút.
 - **API:** `putCustomerBankAccount`, `putRefundBankAccount`, `revealRefundBankAccount`; `payRefundObligation` thêm `method` (`transfer`, `cash`) và `bankAccountId`; `listRefundObligations` trả thêm `customerId`, `bankAccount` (có `id`). Không có API ghi nhiều khoản. Bảng `customer.customer_bank_accounts`, cột `refund_*` của `cash.payments` (migration 0916).
-- **Test:** `internal/modules/customer/bank_account_test.go`, `internal/modules/cash/refund_account_test.go`, `internal/httpapi/handlers_customer_bank_test.go`, `console/src/screens/don/refundAccountRules.test.ts`, `console/src/screens/don/RefundList.test.tsx`.
-- **Chưa làm:** màn hồ sơ khách chưa có khối tài khoản (thêm, sửa ở dòng cần hoàn); lịch sử phiếu chi chưa hiện tài khoản đã chép.
+- **Test:** `internal/modules/customer/bank_account_test.go`, `internal/modules/cash/refund_account_test.go`, `internal/httpapi/handlers_customer_bank_test.go`, `console/src/screens/don/refundAccountRules.test.ts`, `console/src/shared/customerBank.test.ts`, `console/src/screens/don/RefundList.test.tsx`.
+- **Trong hồ sơ khách:** có khối riêng, xem `docs/plan/khach-hang.md` việc 2.
+- **Chưa làm:** lịch sử phiếu chi chưa hiện tài khoản đã chép.
 
 ### 7e. Xóa đơn, như Nhanh (chủ shop 24/12: "CRM mới phải có chứ")
 **Mở từ đâu:** mục Xóa (chữ đỏ) trong menu trạng thái ở danh sách và trong menu Thao tác của chi tiết đơn. Tab **Lịch sử sửa xóa** cạnh danh sách đơn (là mục trong menu phụ Đơn hàng hay một tab trên hàng tab của danh sách: xem mục Rà 24/12 ở cuối tệp).

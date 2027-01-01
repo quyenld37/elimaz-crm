@@ -170,7 +170,7 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `fulfillment.ship` | theo đích: warehouse | M1 | owner, controller, cs_lead, cs, director | Tạo, gửi vận đơn từ kho được giao |
 | `customer.read` | none | M2 | owner, controller, store_manager, cashier, cs_lead, director | Xem, tìm danh sách khách (hồ sơ cần `customer.detail`) |
 | `customer.write` | none | M2 | owner, controller, store_manager, cashier, cs_lead, director | Sửa hồ sơ khách, danh tính, địa chỉ, ghi chú, gắn nhãn; lưu tài khoản ngân hàng nhận tiền hoàn của khách (không xem được số đầy đủ) |
-| `customer.detail` | none | Phân quyền PQ-1 | owner, controller, cs_lead, director | Xem hồ sơ khách, dòng thời gian, thống kê giao hàng, sổ điểm; lịch sử mua cần thêm `order.read` |
+| `customer.detail` | none | Phân quyền PQ-1 | owner, controller, cs_lead, director | Xem hồ sơ khách, dòng thời gian, thống kê giao hàng, sổ điểm, tài khoản nhận tiền hoàn dạng che (4 số cuối); lịch sử mua cần thêm `order.read` |
 | `customer.create` | none | Phân quyền PQ-1 | owner, controller, director | Thêm khách hàng |
 | `customer.delete` | none | Phân quyền PQ-1 | owner | Xóa, khôi phục khách; xem danh sách khách đã xóa |
 | `customer.phone.read` | none | Phân quyền PQ-6 | owner | Xem đủ SĐT khách ở mọi API, phiếu in và tệp xuất; thiếu thì chỉ thấy 4 số cuối (xem mục "Che SĐT khách") |
