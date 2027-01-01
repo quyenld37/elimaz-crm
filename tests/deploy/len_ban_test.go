@@ -440,7 +440,12 @@ func TestLenBanWorkflow_Rules(t *testing.T) {
 			t.Errorf("job xet: không đọc được %s thì chỉ lượt tự động được dừng", v)
 		}
 	}
-	needJob(t, w, "tiep")
+	// Thiếu hàm trạng thái thì GitHub tự thêm success(), tính cả job dung-* bị bỏ qua: lên riêng máy chủ là job tiep không chạy.
+	for _, name := range []string{"len", "tiep"} {
+		if !strings.Contains(needJob(t, w, name).If, "!cancelled()") {
+			t.Errorf("job %s: if thiếu !cancelled()", name)
+		}
+	}
 	checkLenBanJobs(t, w, string(raw))
 }
 

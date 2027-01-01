@@ -265,7 +265,10 @@ jobs:
   # nên không lặp vô hạn. Token của workflow chỉ gọi được workflow khác bằng workflow_dispatch.
   tiep:
     needs: [xet, len]
-    if: needs.len.outputs.ket_qua == 'dat' && needs.xet.outputs.viec == 'len' && contains(needs.xet.outputs.ly_do, 'chờ lên bản trước nó')
+    # !cancelled(): không có nó thì GitHub tự thêm success(), job dung-* bị bỏ qua kéo job này bỏ qua theo.
+    if: >-
+      !cancelled() && needs.len.result == 'success' && needs.len.outputs.ket_qua == 'dat' && needs.xet.outputs.viec == 'len'
+      && contains(needs.xet.outputs.ly_do, 'chờ lên bản trước nó')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -308,17 +311,18 @@ jobs:
           [ "$MAN_HINH" != true ] || phan="${phan:+$phan và }màn hình"
           viec="lên"; [ "$VIEC" != lui ] || viec="lùi về"
           ban=${SHA:0:9} gap=false
-          if [ "$XET" != success ]; then tin="⚠️ Máy thử: không xét được bản để lên (không nối được máy chủ hoặc các vai trò chạy khác bản)."
+          if [ "$XET" != success ]; then tin="⚠️ Máy thử: không xét được bản để lên (máy chủ hoặc GitHub không trả lời, hoặc các vai trò chạy khác bản)."
           elif [[ $DUNG == *failure* ]]; then tin="❌ Máy thử: dựng image $ban lỗi, chưa đụng máy chủ."
           elif [ "$VIEC" = ha-tang ]; then tin="✅ Đã dựng image PostgreSQL, imager bản $ban. Đổi trên máy chủ bằng tay."
-          elif [ -z "$SHA" ]; then tin="⏸ Máy thử chưa lên bản mới: $LY_DO. Muốn lên bằng tay: Actions, mục len-ban, viec=len."
+          elif [ -z "$SHA" ]; then tin="⏸ Máy thử chưa lên bản mới: $LY_DO."
+            [[ $LY_DO != *"chờ lên bản trước nó"* ]] || tin+=" Cần lên bằng tay: Actions, mục len-ban, viec=len."
           elif [ "$KET_QUA" = dat ]; then
             tin="✅ Máy thử đã $viec bản $ban ($phan)."
             [ "$SUC_KHOE" = dat ] || tin+=" ⚠️ Nhưng kiểm sức khỏe chưa đạt sau 3 phút."
             [ "$NHAC_HA_TANG" != true ] || tin+=" Bản này có đổi hạ tầng (compose, database, kho tệp): phần đó cần làm tay."
             [ -z "$LY_DO" ] || tin+=" Còn bản mới hơn chưa lên: $LY_DO."
             [ "$VIEC" != lui ] || tin+=" Kiểm TU_DONG_LEN đã tắt, không thì lần gộp sau lên lại bản lỗi."
-          elif [ "$KET_QUA" = hong ]; then tin="❌ Máy thử: $viec bản $ban ($phan) hỏng, phần hỏng vẫn chạy bản cũ."
+          elif [ "$KET_QUA" = hong ]; then tin="❌ Máy thử: $viec bản $ban ($phan) hỏng, không phần nào bị tắt. Xem nhật ký để biết phần nào đang chạy bản nào."
           else tin="🚨 Máy thử: $viec bản $ban hỏng và KHÔNG về được bản cũ. Cần xem ngay." gap=true
           fi
           kenh=$KENH; [ "$gap" = false ] || kenh=$KENH_GAP
