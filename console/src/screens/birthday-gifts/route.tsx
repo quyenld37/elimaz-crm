@@ -11,7 +11,7 @@ export const screens: readonly ScreenRoute[] = [
     group: "Khuyến mãi",
     permission: "promotion.read",
     badge: <GiftNavCount />,
-    order: 30,
+    order: 60,
     element: <BirthdayPage />,
   },
 ];

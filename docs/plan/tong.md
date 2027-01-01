@@ -96,6 +96,7 @@ Các mảnh đã dời khỏi màn Đơn hàng ngày 23/12 để mọi module d�
 
 ## Quy ước chung, các plan không nhắc lại
 
+- **Thứ tự mục con của menu** (chủ shop 01/01/2027, thay thứ tự của Nhanh): theo độ quan trọng, việc hằng ngày trước, mục lịch sử cuối cùng. Khai ở `order` trong `route.tsx` và `LOCKED` ở `console/src/app/menu.ts`.
 - **Khóa:** hiện đúng chỗ như Nhanh, chữ mờ, có hình ổ khóa, không bấm được. Cuối menu có dòng "Mục có khóa sẽ làm sau". Mục khóa trong menu không mở ra màn làm dở.
 - **Bảng:** vừa màn hình, chỉ các dòng cuộn; đầu bảng, chân bảng đứng yên. Có nút Cột để ẩn, hiện, ghim. Phân trang Trước, Sau; 20, 50, 100 dòng. Không có ô thống kê trên đầu danh sách.
 - **Thêm, sửa, xem:** mở popup trên danh sách, không chuyển trang. Đóng lại vẫn đúng chỗ đang xem. Nút bỏ ghi "Hủy". Điện thoại là ngăn kéo từ dưới lên.

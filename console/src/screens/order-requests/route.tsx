@@ -18,7 +18,7 @@ export const screens: readonly ScreenRoute[] = [
     group: "Đơn hàng",
     permission: "order.requests.read",
     also: ["/don/yeu-cau/:id"],
-    order: 25,
+    order: 22,
     element: <RequestList />,
     badge: <RequestNavCount />,
   },

@@ -13,7 +13,7 @@ export const screens: readonly ScreenRoute[] = [
     label: "Xác nhận thanh toán",
     group: "Đơn hàng",
     permission: "cash.payments.record",
-    order: 27,
+    order: 21,
     element: <TxnList />,
     badge: <TxnNavCount />,
   },

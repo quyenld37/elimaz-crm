@@ -7,7 +7,7 @@ import { screens } from "./route";
 
 const PATH = "/don/xac-nhan-thanh-toan";
 const LABEL = "Xác nhận thanh toán";
-const OTHERS = ["Đơn trùng", "Đóng gói", "Biên bản bàn giao", "Chờ gửi vận chuyển", "Chờ duyệt gửi", "Khiếu nại"];
+const OTHERS = ["Chờ duyệt gửi", "Chờ gửi vận chuyển", "Đóng gói", "Biên bản bàn giao", "Đơn trùng", "Khiếu nại"];
 const grant = (permission: string) => ({ permission, scope: { type: "all" as const, id: "" } });
 const orders = (...perms: string[]) =>
   buildMenu([...don, ...screens], perms.map(grant))
@@ -16,9 +16,9 @@ const orders = (...perms: string[]) =>
 const OLD = ["/refund-obligations", "Nghĩa vụ hoàn", "Tiền", "cash.cod.read", true, [], 40];
 
 it("đúng đường, quyền, thứ tự không trùng màn khác của Đơn hàng; giữ đường cũ", () => {
-  expect(routeRows(screens)).toEqual([[PATH, LABEL, "Đơn hàng", "cash.payments.record", false, [], 27], OLD]);
-  // 25: Yêu cầu về đơn hàng.
-  expect([25, ...routeRows(don).map((r) => r[6])]).not.toContain(27);
+  expect(routeRows(screens)).toEqual([[PATH, LABEL, "Đơn hàng", "cash.payments.record", false, [], 21], OLD]);
+  // 22: Yêu cầu về đơn hàng.
+  expect([22, ...routeRows(don).map((r) => r[6])]).not.toContain(21);
 });
 
 it("có quyền thì mục mở, có số đếm; không có quyền thì mất mục đó, các mục khóa còn lại vẫn đủ", () => {
