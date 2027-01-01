@@ -125,7 +125,7 @@ func TestStaffAPI_SetAccess(t *testing.T) {
 	put := func(who, key string, id uuid.UUID, body string) *httptest.ResponseRecorder {
 		return e.do(http.MethodPut, accessPath(id), who, key, body)
 	}
-	expect(t, "M xếp K vào nhóm có quyền M thiếu", put(staffM, "g1", k, accessBody(v, "controller")), http.StatusForbidden, "grant_exceeds_actor")
+	expect(t, "M xếp K vào nhóm có quyền M thiếu", put(staffM, "g1", k, accessBody(v, "accounting")), http.StatusForbidden, "grant_exceeds_actor")
 	m := mustOK(t, "M xếp K vào Bán hàng ở hai kho", put(staffM, "g2", k, accessBody(v, "sales", e.w1, e.w2)), http.StatusOK)
 	if m["version"] != float64(v+1) || m["roleKey"] != "sales" || m["isOwner"] != false || m["hasOwnPermissions"] != false ||
 		len(listOf(t, m, "warehouseIds")) != 2 || len(listOf(t, m, "grants")) != 2 {

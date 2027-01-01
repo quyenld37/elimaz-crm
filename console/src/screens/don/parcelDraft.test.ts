@@ -35,7 +35,7 @@ it("khai giá: nhập số thì gửi đúng số đó, để trống thì theo 
 const FULL = {
   weight: "700",
   declared: "1.000.000",
-  partial: true,
+  partial: false,
   pick: "tk1|2",
   feeOnRefuse: "45.000",
   length: "40",
@@ -48,6 +48,12 @@ it("lưu ở máy chủ rồi đọc lại ra đúng các ô đã nhập, kể c
   for (const d of [FULL, RAW, EMPTY_PARCEL, blank]) expect(parcelFrom(draftOf(d))).toEqual(d);
   expect(draftOf(blank)).toEqual({ partialDelivery: false, feeOnRefuse: 0 });
   expect(draftOf(RAW).feeOnRefuse).toBeUndefined();
+});
+
+it("giao một phần đang khóa: đơn đã nhớ từ trước đọc ra cũng là không", () => {
+  const d = parcelFrom({ ...draftOf(FULL), partialDelivery: true });
+  expect(d.partial).toBe(false);
+  expect(parcelForm({ subtotal: 1, discountTotal: 0 }, withRefuseFee(d, 0)).partial).toBe("");
 });
 
 it("chỉ gửi lựa chọn khi khác bản đã nhớ", () => {

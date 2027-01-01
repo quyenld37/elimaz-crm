@@ -199,8 +199,8 @@ func TestResetPassword_HigherRole(t *testing.T) {
 	reset := func(who, key, id, pw string) *httptest.ResponseRecorder {
 		return e.do(http.MethodPut, staffPasswordPath(id), who, key, resetBody(pw))
 	}
-	expect(t, "M tạo người có quyền M thiếu", create(staffM, "c1", "cao.hon", "controller"), http.StatusForbidden, "grant_exceeds_actor")
-	high, _ := mustOK(t, "A tạo", create(staffA, "c2", "cao.hon", "controller"), http.StatusCreated)["id"].(string)
+	expect(t, "M tạo người có quyền M thiếu", create(staffM, "c1", "cao.hon", "accounting"), http.StatusForbidden, "grant_exceeds_actor")
+	high, _ := mustOK(t, "A tạo", create(staffA, "c2", "cao.hon", "accounting"), http.StatusCreated)["id"].(string)
 	low, _ := mustOK(t, "M tạo", create(staffM, "c3", "ban.hang", "sales"), http.StatusCreated)["id"].(string)
 
 	expect(t, "M đặt cho người quyền cao hơn", reset(staffM, "r1", high, newPassword), http.StatusForbidden, "grant_exceeds_actor")

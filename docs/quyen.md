@@ -98,8 +98,9 @@ chữ số: `******`). Mã: `phoneGate`, `maskPhone` trong `internal/httpapi/pho
 - **Tìm**: người thiếu khóa chỉ tìm được bằng đủ số hoặc đúng 4 số cuối; phần khác → 422 `query_too_short`.
 - **Ghi**: SĐT có dấu `*` → 422 `phone_masked`, với mọi người. Không gửi `phone` khi sửa đơn, sửa địa chỉ khách là giữ số cũ;
   khi tạo đơn, máy chủ lấy số từ đơn được chỉ rồi tới khách (`order.PhoneSource`).
-- **Lúc đưa lên**: migration 0850 cấp khóa cho người đang có quyền riêng và vai trò tự định nghĩa. 14 nhóm mẫu không có sẵn:
-  người theo nhóm thấy số đã che, kể cả trên phiếu in, tới khi chủ shop tích dòng "Hiển thị số điện thoại khách hàng".
+- **Lúc đưa lên**: migration 0850 cấp khóa cho người đang có quyền riêng và vai trò tự định nghĩa. Từ
+  01/01/2027 (chủ shop: phân quyền đầy đủ, đừng khắt khe) các nhóm bán hàng, chăm sóc, kho và quản lý có sẵn khóa này; Nhập
+  liệu, Đối soát viên, Kế toán, Thu mua, Nhà cung cấp vẫn thấy số đã che.
 
 ## Nhóm quyền
 
@@ -154,26 +155,26 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `catalog.manage` | none | M1 | owner, controller, reconciler, accounting, store_manager, stock_keeper, stock_staff, director | Khóa kèm của việc sửa sản phẩm (`updateProduct`): không tự cho sửa gì, handler đòi thêm `catalog.update`, `catalog.status` theo trường đổi (PQ-2) |
 | `catalog.import` | none | M1 | owner | Nhập sản phẩm bằng tệp Excel: bao gồm tạo, sửa và đổi trạng thái mẫu (cột Trạng thái), không đòi `catalog.create`, `catalog.update`, `catalog.status`; muốn mở cho nhân viên thì phải kiểm thêm `catalog.status` trước (PQ-2). Tải tệp lên và áp bản nhập cần thêm `catalog.cost.read` vì tệp ghi, xóa được giá nhập |
 | `catalog.cost.read` | none | Sản phẩm SP-2 | owner, purchaser, stock_keeper, director | Xem giá nhập, giá vốn của sản phẩm; gõ, sửa, bỏ giá nhập (cùng `catalog.create` hay `catalog.update`). Thiếu quyền: API sản phẩm không trả `costPrice`, `avgCost`; tổng tồn (`getInventoryStockTotals`) không trả `costValue`, `missingCost`, `missingCostRows`; báo cáo tồn (`getInventoryStock`, cả kết quả chạy nền người khác mở) không trả `costValue`; gửi `costPrice` → 403, không ghi gì; ghi sổ phiếu nhập kèm `updateImportPrice` → 403; Tổng quan không trả `profit`, `missingCost` (doanh số trừ lợi nhuận ra giá vốn) (KHO-2) |
-| `order.create` | none | M1 | owner, controller, reconciler, store_manager, cashier, cs_lead, cs, stock_keeper, stock_staff, director | Tạo đơn; kèm lưu địa chỉ giao vào hồ sơ khách chưa có địa chỉ nào (không cần `customer.write`, chủ shop 28/12/2026) |
-| `order.read` | none | M1 | owner, controller, reconciler, accounting, store_manager, cashier, cs_lead, cs, stock_keeper, stock_staff, director | Xem đơn (Kho nhận từ M2) |
-| `files.upload` | none | M1 | owner, controller, accounting, store_manager, cs_lead, cs, sales, director | Tải ảnh, tệp lên kho tệp (Kế toán nhận từ DS-3, 30/12/2026: tải bảng kê COD; Bán hàng nhận từ M4: gửi ảnh cho khách) |
+| `order.create` | none | M1 | owner, controller, reconciler, store_manager, cashier, cs_lead, cs, sales, stock_keeper, stock_staff, director | Tạo đơn; kèm lưu địa chỉ giao vào hồ sơ khách chưa có địa chỉ nào (không cần `customer.write`, chủ shop 28/12/2026) |
+| `order.read` | none | M1 | owner, controller, reconciler, accounting, store_manager, cashier, cs_lead, cs, sales, stock_keeper, stock_staff, director | Xem đơn (Kho nhận từ M2) |
+| `files.upload` | none | M1 | owner, controller, accounting, store_manager, cs_lead, cs, sales, stock_keeper, stock_staff, director | Tải ảnh, tệp lên kho tệp (Kế toán nhận từ DS-3, 30/12/2026: tải bảng kê COD; Bán hàng nhận từ M4: gửi ảnh cho khách) |
 | `platform.files.manage` | toàn shop | M1 | owner | Quản trị kho tệp (khôi phục, tình trạng bản sao) |
 | `inventory.suppliers.manage` | none | M1 | owner | Quản lý danh bạ nhà cung cấp |
 | `identity.roles.manage` | toàn shop | M1 | owner | Phân quyền: bảng tích của nhóm, quyền riêng từng người (PQ-4) |
 | `identity.view_limits.manage` | toàn shop | M7 | owner | Phân quyền xem dữ liệu: giới hạn xem đơn (PQ-5) |
-| `inventory.read` | theo đích: warehouse | M1 | owner, controller, reconciler, accounting, store_manager, cashier, cs_lead, stock_keeper, stock_staff, director | Khóa kèm của các màn kho: xem kho, nhà cung cấp, sổ kho, kiểm kho mở sổ của kho được giao; từng danh sách cần khóa riêng bên dưới (PQ-2) |
-| `inventory.documents.create` | theo đích: warehouse | M1 | owner, controller, stock_keeper | Soạn, hủy nháp phiếu nhập, xuất, hàng lỗi; phiếu của nhà cung cấp cần thêm `inventory.receipt.create` hay `inventory.supplier_return.create` (PQ-2) |
-| `inventory.documents.post` | theo đích: warehouse | M1 | owner, controller, stock_keeper | Ghi sổ phiếu kho (lưu phiếu nhập, xuất cần cả `inventory.documents.create`; Kho nhận từ KHO-1); khóa kèm của việc sửa phiếu đã ghi sổ (KHO-5), cần thêm khóa sửa theo loại phiếu; xóa phiếu dùng `inventory.documents.delete` (PQ-2). Phiếu điều chỉnh còn cần `inventory.stocktake.apply` |
+| `inventory.read` | theo đích: warehouse | M1 | owner, controller, reconciler, accounting, store_manager, cashier, cs_lead, cs, purchaser, sales, stock_keeper, stock_staff, director | Khóa kèm của các màn kho: xem kho, nhà cung cấp, sổ kho, kiểm kho mở sổ của kho được giao; từng danh sách cần khóa riêng bên dưới (PQ-2) |
+| `inventory.documents.create` | theo đích: warehouse | M1 | owner, controller, store_manager, purchaser, stock_keeper, stock_staff, director | Soạn, hủy nháp phiếu nhập, xuất, hàng lỗi; phiếu của nhà cung cấp cần thêm `inventory.receipt.create` hay `inventory.supplier_return.create` (PQ-2) |
+| `inventory.documents.post` | theo đích: warehouse | M1 | owner, controller, store_manager, purchaser, stock_keeper, stock_staff, director | Ghi sổ phiếu kho (lưu phiếu nhập, xuất cần cả `inventory.documents.create`; Kho nhận từ KHO-1); khóa kèm của việc sửa phiếu đã ghi sổ (KHO-5), cần thêm khóa sửa theo loại phiếu; xóa phiếu dùng `inventory.documents.delete` (PQ-2). Phiếu điều chỉnh còn cần `inventory.stocktake.apply` |
 | `inventory.stocktake` | theo đích: warehouse | M1 | owner, controller, reconciler, store_manager, cs_lead, stock_keeper, stock_staff, director | Đếm kiểm kho |
 | `inventory.stocktake.apply` | theo đích: warehouse | M1 | owner, controller, store_manager, cs_lead, stock_keeper, stock_staff, director | Áp chênh lệch kiểm kho vào sổ; soạn, ghi dòng, ghi sổ phiếu điều chỉnh (cùng quyền của phiếu kho) |
-| `fulfillment.read` | theo đích: warehouse | M1 | owner, controller, reconciler, accounting, store_manager, cashier, cs_lead, cs, stock_keeper, stock_staff, director | Xem vận đơn của kho được giao |
-| `fulfillment.ship` | theo đích: warehouse | M1 | owner, controller, cs_lead, cs, director | Tạo, gửi vận đơn từ kho được giao |
-| `customer.read` | none | M2 | owner, controller, store_manager, cashier, cs_lead, director | Xem, tìm danh sách khách (hồ sơ cần `customer.detail`) |
-| `customer.write` | none | M2 | owner, controller, store_manager, cashier, cs_lead, director | Sửa hồ sơ khách, danh tính, địa chỉ, ghi chú, gắn nhãn; lưu tài khoản ngân hàng nhận tiền hoàn của khách (không xem được số đầy đủ) |
-| `customer.detail` | none | Phân quyền PQ-1 | owner, controller, cs_lead, director | Xem hồ sơ khách, dòng thời gian, thống kê giao hàng, sổ điểm; lịch sử mua cần thêm `order.read` |
-| `customer.create` | none | Phân quyền PQ-1 | owner, controller, director | Thêm khách hàng |
+| `fulfillment.read` | theo đích: warehouse | M1 | owner, controller, reconciler, accounting, store_manager, cashier, cs_lead, cs, sales, stock_keeper, stock_staff, director | Xem vận đơn của kho được giao |
+| `fulfillment.ship` | theo đích: warehouse | M1 | owner, controller, store_manager, cs_lead, cs, sales, stock_keeper, stock_staff, director | Tạo, gửi vận đơn từ kho được giao |
+| `customer.read` | none | M2 | owner, controller, store_manager, cashier, cs_lead, cs, sales, director | Xem, tìm danh sách khách (hồ sơ cần `customer.detail`) |
+| `customer.write` | none | M2 | owner, controller, store_manager, cashier, cs_lead, cs, sales, director | Sửa hồ sơ khách, danh tính, địa chỉ, ghi chú, gắn nhãn; lưu tài khoản ngân hàng nhận tiền hoàn của khách (không xem được số đầy đủ) |
+| `customer.detail` | none | Phân quyền PQ-1 | owner, controller, store_manager, cashier, cs_lead, cs, sales, director | Xem hồ sơ khách, dòng thời gian, thống kê giao hàng, sổ điểm; lịch sử mua cần thêm `order.read` |
+| `customer.create` | none | Phân quyền PQ-1 | owner, controller, store_manager, cashier, cs_lead, cs, sales, director | Thêm khách hàng |
 | `customer.delete` | none | Phân quyền PQ-1 | owner | Xóa, khôi phục khách; xem danh sách khách đã xóa |
-| `customer.phone.read` | none | Phân quyền PQ-6 | owner | Xem đủ SĐT khách ở mọi API, phiếu in và tệp xuất; thiếu thì chỉ thấy 4 số cuối (xem mục "Che SĐT khách") |
+| `customer.phone.read` | none | Phân quyền PQ-6 | owner, controller, store_manager, cashier, cs_lead, cs, sales, stock_keeper, stock_staff, director | Xem đủ SĐT khách ở mọi API, phiếu in và tệp xuất; thiếu thì chỉ thấy 4 số cuối (xem mục "Che SĐT khách") |
 | `customer.care.read` | none | Chăm sóc khách | owner, store_manager, cs_lead, cs, sales, director | Xem việc cần chăm sóc, lịch sử, kịch bản, phản hồi, nhóm khách, khách chờ hàng, báo cáo; cờ và SĐT sai trong hồ sơ khách. Đơn, hội thoại của việc chỉ hiện theo giới hạn xem đơn và Page được xem |
 | `customer.care.work` | none | Chăm sóc khách | owner, store_manager, cs_lead, cs, sales, director | Thêm việc, ghi kết quả liên hệ, sửa kết quả của mình trong ngày; ghi, bỏ khách chờ hàng |
 | `customer.care.manage` | none | Chăm sóc khách | owner, store_manager, cs_lead, director | Bật, tắt, sửa kịch bản; số lần liên hệ mỗi tuần; danh sách phản hồi; nhóm khách |
@@ -184,59 +185,59 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `pos.sell` | none | Bán tại quầy Q-2 | owner, store_manager, cashier, cs_lead, director | Bán tại quầy: lập và xem hóa đơn |
 | `pos.shift` | none | Bán tại quầy Q-2 | owner, store_manager, cashier, cs_lead, director | Kết ca: mở ca, chi phí, kết ca, lịch sử, Báo cáo kết ca |
 | `pos.return` | none | Bán tại quầy Q-4 | owner, store_manager, cashier, cs_lead, director | Trả hàng tại quầy: lập và xem phiếu trả |
-| `invoice.settings.manage` | toàn shop | Hóa đơn điện tử HD-1 | owner | Cài đặt hóa đơn điện tử: dòng Đơn hàng, luật khi xuất, thông tin người mua mặc định, pháp nhân và tài khoản hãng |
-| `invoice.product.manage` | toàn shop | Hóa đơn điện tử HD-2 | owner | Tên xuất hóa đơn (thêm, sửa, bật tắt) và ghép sản phẩm với tên; danh sách sản phẩm ghép có giá bán |
-| `invoice.read` | toàn shop | Hóa đơn điện tử HD-3 | owner | Danh sách, số trên tab và chi tiết hóa đơn điện tử; hóa đơn của một đơn. Chỉ thấy hóa đơn của đơn mình được xem (giới hạn xem đơn); SĐT người mua che theo quyền xem SĐT |
-| `invoice.draft.create` | toàn shop | Hóa đơn điện tử HD-3 | owner | Tạo hóa đơn nháp cho đơn đã giao, Tạo lại hóa đơn chưa gửi hãng, xem và điền thông tin xuất hóa đơn của đơn |
-| `invoice.draft.delete` | toàn shop | Hóa đơn điện tử HD-3 | owner | Xóa hóa đơn nháp, hóa đơn cần xử lý |
-| `invoice.issue` | toàn shop | Hóa đơn điện tử HD-4 | owner | Phát hành hóa đơn nháp tới hãng, Cập nhật thông tin (hỏi hãng trạng thái, mã cơ quan thuế). Chỉ làm được trên hóa đơn của đơn mình được xem |
+| `invoice.settings.manage` | toàn shop | Hóa đơn điện tử HD-1 | owner, accounting, director | Cài đặt hóa đơn điện tử: dòng Đơn hàng, luật khi xuất, thông tin người mua mặc định, pháp nhân và tài khoản hãng |
+| `invoice.product.manage` | toàn shop | Hóa đơn điện tử HD-2 | owner, accounting, director | Tên xuất hóa đơn (thêm, sửa, bật tắt) và ghép sản phẩm với tên; danh sách sản phẩm ghép có giá bán |
+| `invoice.read` | toàn shop | Hóa đơn điện tử HD-3 | owner, accounting, store_manager, director | Danh sách, số trên tab và chi tiết hóa đơn điện tử; hóa đơn của một đơn. Chỉ thấy hóa đơn của đơn mình được xem (giới hạn xem đơn); SĐT người mua che theo quyền xem SĐT |
+| `invoice.draft.create` | toàn shop | Hóa đơn điện tử HD-3 | owner, accounting, director | Tạo hóa đơn nháp cho đơn đã giao, Tạo lại hóa đơn chưa gửi hãng, xem và điền thông tin xuất hóa đơn của đơn |
+| `invoice.draft.delete` | toàn shop | Hóa đơn điện tử HD-3 | owner, accounting, director | Xóa hóa đơn nháp, hóa đơn cần xử lý |
+| `invoice.issue` | toàn shop | Hóa đơn điện tử HD-4 | owner, accounting, director | Phát hành hóa đơn nháp tới hãng, Cập nhật thông tin (hỏi hãng trạng thái, mã cơ quan thuế). Chỉ làm được trên hóa đơn của đơn mình được xem |
 | `payment.settings.manage` | toàn shop | Thanh toán trực tuyến TT-3 | owner | Cài đặt thanh toán trực tuyến: hai công tắc, hạn thanh toán, tài khoản nhận tiền và khóa của nhà cung cấp |
-| `order.update` | none | M2 | owner, data_entry, controller, reconciler, store_manager, cashier, cs_lead, cs, stock_keeper, stock_staff, director | Sửa đơn (kiểm phiên bản); ghi chú cần `order.note`, đổi giảm tay cần thêm `order.discount`, đổi giá bán cần thêm `order.price` |
-| `order.confirm` | none | M2 | owner, controller, cs_lead, cs | Xác nhận đơn, chốt đơn nháp, mở lại đơn đã hủy (ADR-51) |
-| `order.cancel` | none | M2 | owner, controller, cs_lead, cs, director | Hủy đơn, xử lý yêu cầu hủy, đặt trạng thái chờ khách; hủy đơn đã gửi hãng cần thêm `fulfillment.cancel` ở kho của đơn (PQ-1) |
+| `order.update` | none | M2 | owner, data_entry, controller, reconciler, store_manager, cashier, cs_lead, cs, sales, stock_keeper, stock_staff, director | Sửa đơn (kiểm phiên bản); ghi chú cần `order.note`, đổi giảm tay cần thêm `order.discount`, đổi giá bán cần thêm `order.price` |
+| `order.confirm` | none | M2 | owner, controller, store_manager, cs_lead, cs, sales, director | Xác nhận đơn, chốt đơn nháp, mở lại đơn đã hủy (ADR-51) |
+| `order.cancel` | none | M2 | owner, controller, store_manager, cs_lead, cs, sales, director | Hủy đơn, xử lý yêu cầu hủy, đặt trạng thái chờ khách; hủy đơn đã gửi hãng cần thêm `fulfillment.cancel` ở kho của đơn (PQ-1) |
 | `order.delete` | none | Đơn hàng PR 3 | owner, director | Xóa đơn chưa gửi hãng hoặc đơn hủy không còn vận đơn (không khôi phục); xem Lịch sử sửa xóa cần `order.deleted.read` |
-| `order.copy` | none | Phân quyền PQ-1 | owner, controller, cs_lead, cs | Sao chép đơn: `createOrder` có `copiedFromOrderId`, cùng `order.create` (kiểm trong handler) |
-| `order.note` | none | Phân quyền PQ-1 | owner, controller, cs_lead, cs | Thêm ghi chú đơn |
-| `order.discount` | none | Phân quyền PQ-1 | owner, controller, cs_lead, cs | Tự sửa chiết khấu: giảm tay cho đơn, cho dòng khi tạo, sửa đơn, tạo đơn thay thế của phiếu đổi (kiểm trong handler). Thiếu quyền vẫn sửa được phần khác của đơn đang có giảm tay; mã giảm giá không tính là giảm tay |
-| `order.price` | none | Phân quyền PQ-1 | owner | Sửa giá sản phẩm khi lên, sửa đơn: `unitPrice` khác giá niêm yết (đơn mới, dòng mới, đơn sao chép) hay khác giá đang lưu (dòng đang có), kiểm trong handler và module `order`. Thiếu quyền vẫn sửa được phần khác của đơn đang có giá gõ tay, kể cả khi giá niêm yết đã đổi. Đơn thay thế của phiếu đổi dùng chung chỗ kiểm; hợp đồng chưa có ô giá cho đơn này |
-| `order.deleted.read` | none | Phân quyền PQ-1 | owner, controller, cs_lead, cs, director | Xem danh sách đơn đã xóa (Lịch sử sửa xóa) |
-| `order.return.read` | none | Phân quyền PQ-1 | owner | Xem danh sách, chi tiết phiếu trả hàng, đổi hàng |
+| `order.copy` | none | Phân quyền PQ-1 | owner, controller, store_manager, cashier, cs_lead, cs, sales, director | Sao chép đơn: `createOrder` có `copiedFromOrderId`, cùng `order.create` (kiểm trong handler) |
+| `order.note` | none | Phân quyền PQ-1 | owner, controller, store_manager, cashier, cs_lead, cs, sales, stock_keeper, stock_staff, director | Thêm ghi chú đơn |
+| `order.discount` | none | Phân quyền PQ-1 | owner, controller, store_manager, cs_lead, cs, sales, director | Tự sửa chiết khấu: giảm tay cho đơn, cho dòng khi tạo, sửa đơn, tạo đơn thay thế của phiếu đổi (kiểm trong handler). Thiếu quyền vẫn sửa được phần khác của đơn đang có giảm tay; mã giảm giá không tính là giảm tay |
+| `order.price` | none | Phân quyền PQ-1 | owner, controller, store_manager, cs_lead, director | Sửa giá sản phẩm khi lên, sửa đơn: `unitPrice` khác giá niêm yết (đơn mới, dòng mới, đơn sao chép) hay khác giá đang lưu (dòng đang có), kiểm trong handler và module `order`. Thiếu quyền vẫn sửa được phần khác của đơn đang có giá gõ tay, kể cả khi giá niêm yết đã đổi. Đơn thay thế của phiếu đổi dùng chung chỗ kiểm; hợp đồng chưa có ô giá cho đơn này |
+| `order.deleted.read` | none | Phân quyền PQ-1 | owner, controller, store_manager, cs_lead, cs, director | Xem danh sách đơn đã xóa (Lịch sử sửa xóa) |
+| `order.return.read` | none | Phân quyền PQ-1 | owner, controller, reconciler, accounting, store_manager, cashier, cs_lead, cs, sales, stock_keeper, stock_staff, director | Xem danh sách, chi tiết phiếu trả hàng, đổi hàng |
 | `order.discount.approve` | none | M2 | owner | Duyệt đơn giảm tay vượt ngưỡng; tự lên đơn giảm vượt ngưỡng không phải chờ |
-| `order.return` | none | M2 | owner | Tạo phiếu trả hàng, đổi hàng (M3 dùng lại); đổi hàng cần thêm `order.create` ở kho của đơn gốc, giảm dòng ở đơn thay thế cần thêm `order.discount` |
-| `order.return.receive` | none | M2 | owner | Nhận hàng trả về kho, ghi tình trạng từng dòng (M3 dùng lại) |
+| `order.return` | none | M2 | owner, controller, store_manager, cs_lead, cs, sales, director | Tạo phiếu trả hàng, đổi hàng (M3 dùng lại); đổi hàng cần thêm `order.create` ở kho của đơn gốc, giảm dòng ở đơn thay thế cần thêm `order.discount` |
+| `order.return.receive` | none | M2 | owner, controller, store_manager, stock_keeper, stock_staff, director | Nhận hàng trả về kho, ghi tình trạng từng dòng (M3 dùng lại) |
 | `order.duplicates.resolve` | none | M2 | owner | Xử lý cặp đơn có thể trùng; hủy đơn đã gửi hãng cần thêm `fulfillment.cancel` ở kho của đơn (PQ-1) |
-| `order.settings.manage` | toàn shop | M2 | owner, controller | Cài đặt đơn của shop (ngưỡng duyệt giảm giá…); ngưỡng nhóm khách (Task 573) |
-| `promotion.read` | none | M2 | owner, controller, cs_lead | Xem mã giảm giá, đợt mã (M5 dùng lại) |
-| `promotion.manage` | toàn shop | M2 | owner, controller, cs_lead | Tạo, sửa, ngừng mã giảm giá và đợt mã |
-| `promotion.loyalty.manage` | toàn shop | Tích điểm TD-1 | owner, controller, cs_lead | Cài đặt tích điểm (bật, tắt, tỷ lệ tích và tiêu); đọc cài đặt chỉ cần đăng nhập. Từ TD-2: sửa hạng khách, tính lại hạng |
-| `fulfillment.carrier_accounts.read` | none | M3 | owner, controller | Xem kết nối hãng vận chuyển (tài khoản hãng, trạng thái kết nối; không bao giờ thấy khóa API) |
-| `fulfillment.carrier_accounts.manage` | toàn shop | M3 | owner, controller | Thêm, sửa, tắt tài khoản hãng, nhập khóa API, kiểm kết nối, địa chỉ lấy hàng của kho, đồng bộ địa giới |
-| `fulfillment.settings.manage` | toàn shop | M3 | owner, controller | Cài đặt vận chuyển của shop (ngưỡng đơn kẹt, chu kỳ tra, hạn gọi lại, mức khách hay hoàn…); xem, thêm, sửa, xóa dòng của bảng phí ship báo khách (CD-2; hỏi phí gợi ý lúc lên đơn dùng `order.create`) |
+| `order.settings.manage` | toàn shop | M2 | owner, controller, director | Cài đặt đơn của shop (ngưỡng duyệt giảm giá…); ngưỡng nhóm khách (Task 573) |
+| `promotion.read` | none | M2 | owner, controller, store_manager, cs_lead, director | Xem mã giảm giá, đợt mã (M5 dùng lại) |
+| `promotion.manage` | toàn shop | M2 | owner, controller, store_manager, cs_lead, director | Tạo, sửa, ngừng mã giảm giá và đợt mã |
+| `promotion.loyalty.manage` | toàn shop | Tích điểm TD-1 | owner, controller, store_manager, cs_lead, director | Cài đặt tích điểm (bật, tắt, tỷ lệ tích và tiêu); đọc cài đặt chỉ cần đăng nhập. Từ TD-2: sửa hạng khách, tính lại hạng |
+| `fulfillment.carrier_accounts.read` | none | M3 | owner, controller, director | Xem kết nối hãng vận chuyển (tài khoản hãng, trạng thái kết nối; không bao giờ thấy khóa API) |
+| `fulfillment.carrier_accounts.manage` | toàn shop | M3 | owner, controller, director | Thêm, sửa, tắt tài khoản hãng, nhập khóa API, kiểm kết nối, địa chỉ lấy hàng của kho, đồng bộ địa giới |
+| `fulfillment.settings.manage` | toàn shop | M3 | owner, controller, director | Cài đặt vận chuyển của shop (ngưỡng đơn kẹt, chu kỳ tra, hạn gọi lại, mức khách hay hoàn…); xem, thêm, sửa, xóa dòng của bảng phí ship báo khách (CD-2; hỏi phí gợi ý lúc lên đơn dùng `order.create`) |
 | `fulfillment.auto_dispatch.manage` | toàn shop | M3 (Task 580) | owner | Cài đặt tự gửi hãng (bật/tắt toàn shop, theo hãng, theo kênh; giữ đơn, khung giờ, ngưỡng luật, thẻ chặn/ưu tiên) và xem nhật ký đổi cài đặt |
 | `fulfillment.auto_dispatch.go_live` | toàn shop | M3 (Task 580) | owner | Chuyển tự gửi từ chạy thử bóng sang gửi thật (chỉ Chủ; Quản lý vẫn tắt, bật chạy bóng, sửa ngưỡng) |
-| `fulfillment.quote` | theo đích: warehouse | M3 | owner, controller, cs_lead, cs, director | So phí các hãng cho đơn giao từ kho được giao |
-| `fulfillment.cancel` | theo đích: warehouse | M3 | owner, controller, cs_lead, cs, director | Hủy vận đơn ở hãng, đổi hãng; hủy đơn đã gửi hãng (cùng `order.cancel`, kiểm ở kho của đơn, PQ-1) |
-| `fulfillment.print` | theo đích: warehouse | M3 | owner, controller, cs_lead, cs, director | In tem theo lô, phiếu nhặt hàng của kho được giao |
-| `fulfillment.pack` | theo đích: warehouse | M3 | owner, controller, cs_lead, cs, director | Đánh dấu đơn đã đóng gói |
+| `fulfillment.quote` | theo đích: warehouse | M3 | owner, controller, store_manager, cs_lead, cs, sales, stock_keeper, stock_staff, director | So phí các hãng cho đơn giao từ kho được giao |
+| `fulfillment.cancel` | theo đích: warehouse | M3 | owner, controller, store_manager, cs_lead, cs, sales, stock_keeper, stock_staff, director | Hủy vận đơn ở hãng, đổi hãng; hủy đơn đã gửi hãng (cùng `order.cancel`, kiểm ở kho của đơn, PQ-1) |
+| `fulfillment.print` | theo đích: warehouse | M3 | owner, controller, store_manager, cs_lead, cs, sales, stock_keeper, stock_staff, director | In tem theo lô, phiếu nhặt hàng của kho được giao |
+| `fulfillment.pack` | theo đích: warehouse | M3 | owner, controller, store_manager, cs_lead, cs, sales, stock_keeper, stock_staff, director | Đánh dấu đơn đã đóng gói |
 | `fulfillment.manual_status` | theo đích: warehouse | M3 | owner | Cập nhật tay trạng thái vận đơn (hãng tự giao, nhập mã tay) |
 | `fulfillment.correct` | none | M3 | owner | Sửa sai vận đơn (đảo "Thành công"), giao một phần |
 | `fulfillment.incidents.work` | none | Sự cố giao hàng | owner, store_manager, director | Xử lý sự cố giao hàng: ghi hàng mất/hỏng, kết quả hủy, đóng việc. Chỉ vận đơn của kho xem được |
-| `fulfillment.callbacks.work` | none | M3 | owner, data_entry, controller, reconciler, store_manager, cashier, cs_lead, cs, stock_keeper, stock_staff, director | Làm danh sách gọi lại khách giao thất bại: ghi kết quả, nhận việc |
+| `fulfillment.callbacks.work` | none | M3 | owner, data_entry, controller, reconciler, store_manager, cashier, cs_lead, cs, sales, stock_keeper, stock_staff, director | Làm danh sách gọi lại khách giao thất bại: ghi kết quả, nhận việc |
 | `inventory.aged.read` | theo đích: warehouse | M3 | owner | Xem hàng giữ quá hạn của kho được giao |
 | `cash.cod.read` | none | M3 | owner, accounting, director | Xem tiền COD theo vận đơn, bảng kê, lệch đối soát, quá hạn, khoản phải hoàn (kèm ngân hàng, 4 số cuối, chủ tài khoản nhận tiền hoàn của khách) |
 | `cash.statements.import` | none | M3 | owner, accounting | Nhập bảng kê COD của hãng (Kế toán nhận từ DS-3, chủ shop 30/12/2026) |
 | `cash.statements.confirm` | none | M3 | owner, accounting | Chốt bảng kê COD (ghi tiền về sổ; Kế toán nhận từ DS-3, chủ shop 30/12/2026) |
 | `cash.adjust` | none | M3 | owner | Điều chỉnh sổ COD có xem trước và lý do |
-| `cash.payments.record` | none | M3 | owner, data_entry, controller, reconciler, store_manager, cashier, cs_lead, cs, stock_keeper, stock_staff, director | Ghi phiếu thu, cọc, chuyển khoản trên đơn |
-| `cash.refunds.record` | none | M3 | owner, accounting | Ghi phiếu chi trả khoản hoàn tiền cho khách; lưu và xem số đầy đủ tài khoản ngân hàng nhận tiền hoàn của khách của một khoản hoàn đang mở (mỗi lần xem ghi nhật ký) |
+| `cash.payments.record` | none | M3 | owner, data_entry, controller, reconciler, store_manager, cashier, cs_lead, cs, sales, stock_keeper, stock_staff, director | Ghi phiếu thu, cọc, chuyển khoản trên đơn |
+| `cash.refunds.record` | none | M3 | owner, accounting, director | Ghi phiếu chi trả khoản hoàn tiền cho khách; lưu và xem số đầy đủ tài khoản ngân hàng nhận tiền hoàn của khách của một khoản hoàn đang mở (mỗi lần xem ghi nhật ký) |
 | `cash.refunds.waive` | none | M3 | owner | Đóng khoản hoàn "không hoàn" kèm lý do (khách đồng ý mất cọc) |
 | `identity.service_keys.manage` | toàn shop | M5 | owner | Tạo, xem, thu hồi khóa dịch vụ của website (khóa hiện một lần) |
 | `order.web_intake.manage` | toàn shop | M5 | owner, director | Tạm dừng (kèm lý do), mở lại nhận đơn web; xem trạng thái cần quyền này hoặc `order.read` |
-| `order.requests.read` | none | M5 | owner, controller, reconciler, accounting, store_manager, cashier, cs_lead, cs, stock_keeper, stock_staff, director | Xem yêu cầu về đơn của khách (hủy, đổi, trả, câu hỏi), ảnh kèm (link có hạn); nhận báo hiệu yêu cầu mới |
-| `order.requests.manage` | none | M5 | owner, data_entry, controller, reconciler, store_manager, cashier, cs_lead, cs, stock_keeper, stock_staff, director | Trả lời khách, ghi chú nội bộ, đổi trạng thái yêu cầu về đơn |
-| `promotion.birthday.manage` | toàn shop | M5 | owner, controller, cs_lead | Cài đặt quà sinh nhật, Tạo mã ngay, đánh dấu Đã nhắn, xuất danh sách khách sinh nhật (xem dùng `promotion.read`) |
-| `promotion.flash.read` | none | M5 | owner, controller, cs_lead | Xem đợt flash sale và món của đợt (Task 199) |
-| `promotion.flash.manage` | toàn shop | M5 | owner, controller, cs_lead | Tạo, sửa đợt flash sale nháp; thêm, sửa, bỏ món (giá flash, số suất, giới hạn mỗi khách, phút giữ) (Task 199) |
+| `order.requests.read` | none | M5 | owner, controller, reconciler, accounting, store_manager, cashier, cs_lead, cs, sales, stock_keeper, stock_staff, director | Xem yêu cầu về đơn của khách (hủy, đổi, trả, câu hỏi), ảnh kèm (link có hạn); nhận báo hiệu yêu cầu mới |
+| `order.requests.manage` | none | M5 | owner, data_entry, controller, reconciler, store_manager, cashier, cs_lead, cs, sales, stock_keeper, stock_staff, director | Trả lời khách, ghi chú nội bộ, đổi trạng thái yêu cầu về đơn |
+| `promotion.birthday.manage` | toàn shop | M5 | owner, controller, store_manager, cs_lead, director | Cài đặt quà sinh nhật, Tạo mã ngay, đánh dấu Đã nhắn, xuất danh sách khách sinh nhật (xem dùng `promotion.read`) |
+| `promotion.flash.read` | none | M5 | owner, controller, store_manager, cs_lead, director | Xem đợt flash sale và món của đợt (Task 199) |
+| `promotion.flash.manage` | toàn shop | M5 | owner, controller, store_manager, cs_lead, director | Tạo, sửa đợt flash sale nháp; thêm, sửa, bỏ món (giá flash, số suất, giới hạn mỗi khách, phút giữ) (Task 199) |
 | `content.read` | toàn shop | M5 | owner, director | Xem banner trang chủ website, trạng thái hiện/ẩn, xem trước (Task 453) |
 | `content.manage` | toàn shop | M5 | owner, director | Sửa, sắp xếp, bật/tắt banner trang chủ website; tải ảnh banner dùng thêm `files.upload` (Task 453) |
 | `website.manage` | toàn shop | Website WS-1 | owner, director | Cài đặt của từng website (thông tin cửa hàng, liên hệ; WS-4). Có quyền này là xem được danh sách website |
@@ -247,17 +248,17 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `conversation.assign` | theo đích: page | M4 | owner, cs_lead, director | Giao hội thoại cho nhân viên khác trên Page được giao |
 | `conversation.settings` | theo đích: page | M4 | owner, cs_lead, director | Cài đặt hộp chat của Page: nhãn, mẫu trả lời, quy tắc tự động, khung giờ live, xoay vòng |
 | `live.operate` | theo đích: page | M4 | owner | Theo dõi, kết thúc phiên Live; chốt đơn từ comment Live, nhắc khách thiếu địa chỉ (cần thêm `order.create`) |
-| `report.sales.read` | theo đích: page | M6 | owner, controller, reconciler, accounting, cs_lead, cs, purchaser, stock_keeper, director | Khóa kèm của báo cáo bán hàng, quyết định xem được đơn của Page nào: danh sách chọn bộ lọc, lần chạy nền của mình; từng báo cáo cần thêm khóa riêng bên dưới (PQ-1). Đơn không gắn Page chỉ người gán toàn shop thấy (Task 225) |
-| `report.revenue.read` | none | Phân quyền PQ-1 | owner, controller, reconciler, accounting, cs_lead, cs, purchaser, director | Báo cáo doanh thu: tổng quan, đơn, hãng, giảm giá (cùng `report.sales.read`) |
-| `report.order_status.read` | none | Phân quyền PQ-1 | owner, controller, reconciler, accounting, cs_lead, cs, director | Báo cáo Trạng thái đơn hàng (cùng `report.sales.read`) |
-| `report.source.read` | none | Phân quyền PQ-1 | owner, controller, cs_lead, cs | Phần nguồn của báo cáo Kênh bán và nguồn (cùng `report.sales.read`; kiểm trong handler) |
-| `report.channel.read` | none | Phân quyền PQ-1 | owner, controller, cs_lead, cs | Phần kênh của báo cáo Kênh bán và nguồn (cùng `report.sales.read`; kiểm trong handler) |
-| `report.best_sellers.read` | none | Phân quyền PQ-1 | owner, controller, reconciler, accounting, cs_lead, purchaser, stock_keeper, director | Báo cáo sản phẩm bán chạy (cùng `report.sales.read`) |
-| `report.inventory.read` | theo đích: warehouse | M6 | owner, controller, cs_lead | Xem báo cáo tồn hôm nay, tồn ngày đã qua, xuất nhập tồn của kho được giao (Task 225) |
+| `report.sales.read` | theo đích: page | M6 | owner, controller, reconciler, accounting, store_manager, cs_lead, cs, purchaser, stock_keeper, director | Khóa kèm của báo cáo bán hàng, quyết định xem được đơn của Page nào: danh sách chọn bộ lọc, lần chạy nền của mình; từng báo cáo cần thêm khóa riêng bên dưới (PQ-1). Đơn không gắn Page chỉ người gán toàn shop thấy (Task 225) |
+| `report.revenue.read` | none | Phân quyền PQ-1 | owner, controller, reconciler, accounting, store_manager, cs_lead, cs, purchaser, director | Báo cáo doanh thu: tổng quan, đơn, hãng, giảm giá (cùng `report.sales.read`) |
+| `report.order_status.read` | none | Phân quyền PQ-1 | owner, controller, reconciler, accounting, store_manager, cs_lead, cs, director | Báo cáo Trạng thái đơn hàng (cùng `report.sales.read`) |
+| `report.source.read` | none | Phân quyền PQ-1 | owner, controller, store_manager, cs_lead, cs, director | Phần nguồn của báo cáo Kênh bán và nguồn (cùng `report.sales.read`; kiểm trong handler) |
+| `report.channel.read` | none | Phân quyền PQ-1 | owner, controller, store_manager, cs_lead, cs, director | Phần kênh của báo cáo Kênh bán và nguồn (cùng `report.sales.read`; kiểm trong handler) |
+| `report.best_sellers.read` | none | Phân quyền PQ-1 | owner, controller, reconciler, accounting, store_manager, cs_lead, purchaser, stock_keeper, director | Báo cáo sản phẩm bán chạy (cùng `report.sales.read`) |
+| `report.inventory.read` | theo đích: warehouse | M6 | owner, controller, store_manager, cs_lead, stock_keeper, director | Xem báo cáo tồn hôm nay, tồn ngày đã qua, xuất nhập tồn của kho được giao (Task 225) |
 | `report.export` | toàn shop | M6 | owner | Xuất báo cáo bán hàng, tồn kho, danh sách sản phẩm ra Excel, tải tệp của mình (Task 225) |
 | `report.exports.manage` | toàn shop | M6 | owner | Xem, tải lần chạy và tệp xuất của mọi nhân viên, chỉ ở họ báo cáo mà người đó đọc được toàn shop: bán hàng cần `report.sales.read` toàn shop, tồn cần `report.inventory.read` toàn shop, khách cần `customer.export` (Task 225; review độc lập M6, Task 244) |
 | `customer.export` | toàn shop | M6 | owner | Xuất danh sách khách ra Excel (cột SĐT đủ số khi có `customer.phone.read`, không thì 4 số cuối; mỗi lần tạo, tải ghi nhật ký; tệp giữ 24 giờ) (Task 225) |
-| `catalog.launch.publish` | none | M7 | owner, controller, reconciler, stock_keeper, stock_staff, director | Hiện hàng loạt sản phẩm nháp đủ điều kiện lên kệ, ẩn lại sản phẩm đang bán (đêm mở; Task 260, 261) |
+| `catalog.launch.publish` | none | M7 | owner, controller, reconciler, store_manager, stock_keeper, stock_staff, director | Hiện hàng loạt sản phẩm nháp đủ điều kiện lên kệ, ẩn lại sản phẩm đang bán (đêm mở; Task 260, 261) |
 | `inventory.stocktake.opening` | theo đích: warehouse | M7 | owner | Tạo, đăng, kiểm lại phiên kiểm kho mở sổ của kho trống được giao (đếm thêm dùng `inventory.stocktake`; Task 260, 262) |
 | `inventory.legacy_return.create` | theo đích: warehouse | M7 | owner | Nhập hàng hoàn của đơn cũ (trước CRM) vào kho được giao bằng phiếu nhập có mã tham chiếu duy nhất, xem danh sách (Task 260, 264) |
 | `fulfillment.unmatched.read` | none | M7 | owner | Xem sự kiện hãng của vận đơn ngoài hệ thống (mã vận đơn, hãng, số lần; không dữ liệu khách; Task 260, 265) |
@@ -282,30 +283,30 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `shop.settings.manage` | toàn shop | Cài đặt CD-1 | owner | Cài đặt chung: sửa thông tin shop in lên phiếu (đọc chỉ cần đăng nhập); xem, sửa địa chỉ lấy hàng của kho (PQ-2, trước là `fulfillment.settings.manage`). Migration 0817 cấp cho mọi vai trò đang có `fulfillment.settings.manage` |
 | `print.templates.read` | none | Cài đặt CD-3 | owner, director | Xem lịch sử mẫu in, so bản cũ với bản mới (đọc mẫu đang dùng chỉ cần đăng nhập). Migration 0823 cấp cho mọi vai trò đang có `fulfillment.settings.manage` |
 | `print.templates.manage` | toàn shop | Cài đặt CD-3 | owner, director | Sửa mẫu in, số bản in, quay về mẫu gốc. Migration 0823 cấp như trên |
-| `catalog.detail` | none | Phân quyền PQ-2 | owner, controller, stock_keeper, director | Xem chi tiết sản phẩm, phân loại của sản phẩm |
-| `catalog.create` | none | Phân quyền PQ-2 | owner, controller, accounting, stock_keeper, stock_staff, director | Thêm sản phẩm (`createProduct`) ở trạng thái Mới; tạo ở trạng thái khác cần thêm `catalog.status`, thiếu → 403, không tạo gì |
-| `catalog.update` | none | Phân quyền PQ-2 | owner, controller, reconciler, stock_keeper, stock_staff, director | Sửa sản phẩm: tên, mô tả, bài viết, số đo (`updateProduct`, cùng `catalog.manage`, kiểm trong handler); mẫu mã, thứ tự, màu của ảnh, ảnh gốc, phân loại, nhãn |
+| `catalog.detail` | none | Phân quyền PQ-2 | owner, controller, reconciler, accounting, store_manager, cashier, cs_lead, cs, purchaser, sales, stock_keeper, stock_staff, director | Xem chi tiết sản phẩm, phân loại của sản phẩm |
+| `catalog.create` | none | Phân quyền PQ-2 | owner, controller, accounting, store_manager, stock_keeper, stock_staff, director | Thêm sản phẩm (`createProduct`) ở trạng thái Mới; tạo ở trạng thái khác cần thêm `catalog.status`, thiếu → 403, không tạo gì |
+| `catalog.update` | none | Phân quyền PQ-2 | owner, controller, reconciler, store_manager, stock_keeper, stock_staff, director | Sửa sản phẩm: tên, mô tả, bài viết, số đo (`updateProduct`, cùng `catalog.manage`, kiểm trong handler); mẫu mã, thứ tự, màu của ảnh, ảnh gốc, phân loại, nhãn |
 | `catalog.status` | none | Phân quyền PQ-2 | owner, controller, accounting, store_manager, stock_keeper, director | Đổi trạng thái sản phẩm (`updateProduct`, cùng `catalog.manage`, kiểm trong handler): chỉ tính khi trạng thái khác bản đang lưu. Tạo sản phẩm ở trạng thái khác Mới (`createProduct`, cùng `catalog.create`) |
 | `catalog.delete` | none | Phân quyền PQ-2 | owner, controller, director | Xóa, khôi phục sản phẩm; xem danh sách sản phẩm đã xóa |
-| `catalog.image.upload` | none | Phân quyền PQ-2 | owner, controller | Gắn ảnh vào sản phẩm (tải tệp lên cần `files.upload`) |
+| `catalog.image.upload` | none | Phân quyền PQ-2 | owner, controller, store_manager, cs_lead, stock_keeper, stock_staff, director | Gắn ảnh vào sản phẩm (tải tệp lên cần `files.upload`) |
 | `catalog.image.delete` | none | Phân quyền PQ-2 | owner, controller, director | Xóa, khôi phục ảnh sản phẩm |
-| `catalog.attribute.manage` | none | Phân quyền PQ-2 | owner, controller, cs_lead | Thêm, sửa, xóa thuộc tính |
-| `catalog.attribute_value.manage` | none | Phân quyền PQ-2 | owner, controller, cs_lead | Thêm, sửa, xóa giá trị thuộc tính |
+| `catalog.attribute.manage` | none | Phân quyền PQ-2 | owner, controller, store_manager, cs_lead, stock_keeper, director | Thêm, sửa, xóa thuộc tính |
+| `catalog.attribute_value.manage` | none | Phân quyền PQ-2 | owner, controller, store_manager, cs_lead, stock_keeper, director | Thêm, sửa, xóa giá trị thuộc tính |
 | `catalog.category.manage` | none | Phân quyền PQ-2 | owner, controller, store_manager, cs_lead, stock_keeper, director | Thêm, sửa, lưu trữ danh mục sản phẩm |
-| `inventory.balance.read` | theo đích: warehouse | Phân quyền PQ-2 | owner, controller, reconciler, store_manager, cashier, cs_lead, stock_keeper, stock_staff, director | Xem sản phẩm tồn kho, đếm tồn |
-| `inventory.documents.read` | theo đích: warehouse | Phân quyền PQ-2 | owner, controller, stock_keeper | Xem danh sách phiếu kho và danh sách gộp xuất nhập kho |
-| `inventory.documents.detail` | theo đích: warehouse | Phân quyền PQ-2 | owner, controller, stock_keeper | Xem chi tiết phiếu kho và một phiếu của danh sách gộp |
+| `inventory.balance.read` | theo đích: warehouse | Phân quyền PQ-2 | owner, controller, reconciler, accounting, store_manager, cashier, cs_lead, cs, purchaser, sales, stock_keeper, stock_staff, director | Xem sản phẩm tồn kho, đếm tồn |
+| `inventory.documents.read` | theo đích: warehouse | Phân quyền PQ-2 | owner, controller, store_manager, purchaser, stock_keeper, stock_staff, director | Xem danh sách phiếu kho và danh sách gộp xuất nhập kho |
+| `inventory.documents.detail` | theo đích: warehouse | Phân quyền PQ-2 | owner, controller, store_manager, purchaser, stock_keeper, stock_staff, director | Xem chi tiết phiếu kho và một phiếu của danh sách gộp |
 | `inventory.stocktake.read` | theo đích: warehouse | Phân quyền PQ-2 | owner, controller, reconciler, accounting, store_manager, cs_lead, stock_keeper, stock_staff, director | Xem danh sách, chi tiết phiếu kiểm kho |
-| `inventory.move_lines.read` | theo đích: warehouse | Phân quyền PQ-2 | owner, controller | Xem danh sách sản phẩm xuất nhập kho |
-| `inventory.receipt.create` | theo đích: warehouse | Phân quyền PQ-2 | owner, controller, stock_keeper | Phiếu nhập của nhà cung cấp: tạo, ghi dòng, hủy nháp (cùng `inventory.documents.create`), ghi sổ (cùng `inventory.documents.post`); kiểm trong handler theo phiếu đang lưu |
-| `inventory.supplier_return.create` | theo đích: warehouse | Phân quyền PQ-2 | owner, controller, stock_keeper | Phiếu trả hàng nhà cung cấp (phiếu xuất có đối tác nhà cung cấp): như trên |
-| `inventory.documents.update` | theo đích: warehouse | Phân quyền PQ-2 | owner, controller, stock_keeper | Sửa phiếu nhập, xuất đã ghi sổ không phải của nhà cung cấp (cùng `inventory.documents.post`; kiểm trong transaction theo phiếu đang lưu) |
-| `inventory.supplier_documents.update` | theo đích: warehouse | Phân quyền PQ-2 | owner, controller | Sửa phiếu nhập, phiếu trả nhà cung cấp đã ghi sổ (như trên); đổi đối tác giữa nhà cung cấp và khác cần cả hai khóa sửa; đổi thành phiếu nhà cung cấp cần thêm `inventory.receipt.create` hay `inventory.supplier_return.create` |
-| `inventory.documents.note` | theo đích: warehouse | Phân quyền PQ-2 | owner, controller, stock_keeper | Đổi ghi chú của phiếu đã ghi sổ (cùng khóa sửa phiếu) |
+| `inventory.move_lines.read` | theo đích: warehouse | Phân quyền PQ-2 | owner, controller, store_manager, stock_keeper, stock_staff, director | Xem danh sách sản phẩm xuất nhập kho |
+| `inventory.receipt.create` | theo đích: warehouse | Phân quyền PQ-2 | owner, controller, store_manager, purchaser, stock_keeper, stock_staff, director | Phiếu nhập của nhà cung cấp: tạo, ghi dòng, hủy nháp (cùng `inventory.documents.create`), ghi sổ (cùng `inventory.documents.post`); kiểm trong handler theo phiếu đang lưu |
+| `inventory.supplier_return.create` | theo đích: warehouse | Phân quyền PQ-2 | owner, controller, store_manager, purchaser, stock_keeper, stock_staff, director | Phiếu trả hàng nhà cung cấp (phiếu xuất có đối tác nhà cung cấp): như trên |
+| `inventory.documents.update` | theo đích: warehouse | Phân quyền PQ-2 | owner, controller, store_manager, stock_keeper, director | Sửa phiếu nhập, xuất đã ghi sổ không phải của nhà cung cấp (cùng `inventory.documents.post`; kiểm trong transaction theo phiếu đang lưu) |
+| `inventory.supplier_documents.update` | theo đích: warehouse | Phân quyền PQ-2 | owner, controller, stock_keeper, director | Sửa phiếu nhập, phiếu trả nhà cung cấp đã ghi sổ (như trên); đổi đối tác giữa nhà cung cấp và khác cần cả hai khóa sửa; đổi thành phiếu nhà cung cấp cần thêm `inventory.receipt.create` hay `inventory.supplier_return.create` |
+| `inventory.documents.note` | theo đích: warehouse | Phân quyền PQ-2 | owner, controller, store_manager, purchaser, stock_keeper, stock_staff, director | Đổi ghi chú của phiếu đã ghi sổ (cùng khóa sửa phiếu) |
 | `inventory.documents.delete` | theo đích: warehouse | Phân quyền PQ-2 | owner | Xóa phiếu nhập, xuất đã ghi sổ |
-| `inventory.move_lines.update` | theo đích: warehouse | Phân quyền PQ-2 | owner, controller | Sửa phiếu đã ghi sổ mà đổi số lượng, giá hay thêm dòng (cùng khóa sửa phiếu) |
+| `inventory.move_lines.update` | theo đích: warehouse | Phân quyền PQ-2 | owner, controller, stock_keeper, director | Sửa phiếu đã ghi sổ mà đổi số lượng, giá hay thêm dòng (cùng khóa sửa phiếu) |
 | `inventory.move_lines.delete` | theo đích: warehouse | Phân quyền PQ-2 | owner | Sửa phiếu đã ghi sổ mà bỏ dòng (cùng khóa sửa phiếu) |
-| `order.source.manage` | toàn shop | Phân quyền PQ-2 | owner, controller, director | Thêm, sửa nguồn đơn (đọc chỉ cần đăng nhập) |
+| `order.source.manage` | toàn shop | Phân quyền PQ-2 | owner, controller, store_manager, cs_lead, director | Thêm, sửa nguồn đơn (đọc chỉ cần đăng nhập) |
 | `web.catalog.read` | none | M5 | | Khóa dịch vụ: đọc sản phẩm, giá, tồn cho website |
 | `web.orders.create` | none | M5 | | Khóa dịch vụ: tạo đơn web |
 | `web.orders.read` | none | M5 | | Khóa dịch vụ: tra đơn kênh web theo mã đơn web |

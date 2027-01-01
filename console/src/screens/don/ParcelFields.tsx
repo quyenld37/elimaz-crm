@@ -152,16 +152,8 @@ export function ParcelFields({
         </Field>
       </div>
       <div className={cn("flex flex-wrap", compact ? "gap-x-2" : "gap-2")}>
-        <Option
-          id="gui-mot-phan"
-          plain={compact}
-          label="Giao hàng một phần"
-          checked={value.partial}
-          disabled={disabled}
-          onChange={(partial) => {
-            onChange({ ...value, partial });
-          }}
-        />
+        {/* Chủ shop 01/01/2027: khóa tới khi có màn ghi khách nhận món nào. */}
+        <Option id="gui-mot-phan" plain={compact} label="Giao hàng một phần" locked />
         <Option
           id="gui-tu-choi"
           plain={compact}
