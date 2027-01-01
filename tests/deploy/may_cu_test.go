@@ -129,7 +129,7 @@ func TestMayCu_BuildReportsImageFailure(t *testing.T) {
 		t.Setenv("IMAGE_HONG", hong)
 		dir := mayCu(t, map[string]string{"internal/a.go": "hai"})
 		moi := filepath.Join(dir, "src.new-bbbbbbb")
-		if out, err := exec.CommandContext(t.Context(), "tar", "czf", filepath.Join(dir, "crm-main-bbbbbbb.tgz"), "-C", moi, ".").CombinedOutput(); err != nil { //nolint:gosec // đường dẫn tạm của test
+		if out, err := exec.CommandContext(t.Context(), "tar", "czf", filepath.Join(dir, "crm-main-bbbbbbb.tgz"), "-C", moi, ".").CombinedOutput(); err != nil {
 			t.Fatalf("tar: %v\n%s", err, out)
 		}
 		if err := os.RemoveAll(moi); err != nil {
