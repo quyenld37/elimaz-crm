@@ -218,7 +218,7 @@ func TestKamalConfig_Hardening(t *testing.T) {
 func TestKamalConfig_EnvMatchesCompose(t *testing.T) {
 	p := config(t, "-p", "crm", "-f", "docker/compose.prod.yml", "-f", "docker/compose.prod.no-filesync.yml", "--env-file", prodEnvExample)
 	crm := readKamal(t, "crm.yml")
-	b, err := os.ReadFile("../../docker/kamal/secrets.example")
+	b, err := os.ReadFile("../../docker/kamal/khoa.example")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,7 +243,7 @@ func TestKamalConfig_EnvMatchesCompose(t *testing.T) {
 				}
 				got[name] = true
 				if !example[source] {
-					t.Errorf("%s: %s lấy từ %s, secrets.example không có tên này", role, name, source)
+					t.Errorf("%s: %s lấy từ %s, khoa.example không có tên này", role, name, source)
 				}
 			}
 		}
@@ -260,7 +260,7 @@ func TestKamalConfig_EnvMatchesCompose(t *testing.T) {
 	// Tệp này nằm trong GitHub: không mang khóa của chủ bảng và của kho sao lưu, chỉ compose trên máy chủ cần chúng.
 	for name := range example {
 		if strings.Contains(name, "OWNER") || strings.HasPrefix(name, "WALG_") || name == "POSTGRES_PASSWORD" {
-			t.Errorf("secrets.example có %s", name)
+			t.Errorf("khoa.example có %s", name)
 		}
 	}
 }
@@ -269,7 +269,7 @@ func TestKamalConfig_EnvMatchesCompose(t *testing.T) {
 func TestKamalConfig_NoHostInRepo(t *testing.T) {
 	ip := regexp.MustCompile(`\b\d{1,3}(\.\d{1,3}){3}\b`)
 	err := filepath.WalkDir("../../docker/kamal", func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
+		if err != nil || d.IsDir() || d.Name() == "Gemfile.lock" { // số phiên bản gói có dạng a.b.c.d
 			return err
 		}
 		b, err := os.ReadFile(path)

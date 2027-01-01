@@ -1,0 +1,306 @@
+# Tự lên bản máy thử mới sau khi gộp (chủ shop chốt 01/01/2027; docs/plan/trien-khai-kamal.md): ci trên main xanh → chọn
+# bản → dựng image → Kamal đổi bản → báo Telegram. Chỉ chạy khi biến TU_DONG_LEN của repo là "bat".
+# Bấm tay (trang Actions, mục len-ban): viec=len lên một commit của main; viec=lui lùi về bản còn trên máy chủ (đổi
+# TU_DONG_LEN sang "tat" TRƯỚC, không thì lần gộp sau lên lại bản lỗi); viec=ha-tang dựng image PostgreSQL và imager.
+# Luật của tệp này: tests/deploy/len_ban_test.go. Khóa chỉ ở environment may-thu, chỉ nhánh main đọc được.
+name: len-ban
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      viec:
+        description: "len: lên bản. lui: lùi bản (database không lùi). ha-tang: dựng image PostgreSQL, imager."
+        type: choice
+        options: [len, lui, ha-tang]
+        default: len
+      sha:
+        description: "Mã commit đủ 40 ký tự, đã nằm trên main"
+        type: string
+        required: true
+      phan:
+        description: "Phần cần lên hay lùi"
+        type: choice
+        options: [het, may-chu, man-hinh]
+        default: het
+
+permissions:
+  contents: read
+
+concurrency:
+  # Một lượt lên bản mỗi lúc, không hủy giữa chừng. Lượt không đủ điều kiện đứng nhóm riêng: GitHub chỉ giữ một lượt chờ,
+  # để chung thì nó thế chỗ lượt thật.
+  group: ${{ (github.event_name == 'workflow_dispatch' || (vars.TU_DONG_LEN == 'bat' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')) && 'len-ban-may-thu' || format('len-ban-bo-qua-{0}', github.run_id) }}
+  cancel-in-progress: false
+
+jobs:
+  xet:
+    if: github.event_name == 'workflow_dispatch' || (vars.TU_DONG_LEN == 'bat' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: may-thu
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      viec: ${{ steps.xet.outputs.viec }}
+      sha: ${{ steps.xet.outputs.sha }}
+      may_chu: ${{ steps.xet.outputs.may_chu }}
+      man_hinh: ${{ steps.xet.outputs.man_hinh }}
+      nhac_ha_tang: ${{ steps.xet.outputs.nhac_ha_tang }}
+      bao: ${{ steps.xet.outputs.bao }}
+      ly_do: ${{ steps.xet.outputs.ly_do }}
+      may_chu_cu: ${{ steps.xet.outputs.may_chu_cu }}
+      man_hinh_cu: ${{ steps.xet.outputs.man_hinh_cu }}
+    steps:
+      - name: Lấy mã (cả lịch sử của main)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/kamal
+        if: inputs.viec != 'ha-tang'
+        with:
+          kamal-secrets: ${{ secrets.KAMAL_SECRETS }}
+          ssh-key: ${{ secrets.DEPLOY_SSH_KEY }}
+          known-hosts: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          host: ${{ secrets.CRM_HOST }}
+      - name: Chọn bản
+        id: xet
+        env:
+          CRM_HOST: ${{ secrets.CRM_HOST }}
+          CRM_SSH_USER: ${{ vars.CRM_SSH_USER || 'crm' }}
+          CRM_DOMAIN: ${{ vars.CRM_DOMAIN }}
+          HOOKS_DOMAIN: ${{ vars.HOOKS_DOMAIN }}
+          FILES_ORIGIN: ${{ vars.FILES_ORIGIN }}
+          KAMAL_REGISTRY_PASSWORD: khong-dung
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VIEC: ${{ inputs.viec || 'tu-dong' }}
+          SHA: ${{ inputs.sha }}
+          PHAN: ${{ inputs.phan }}
+        run: |
+          set -euo pipefail
+          ghi() { printf '%s\n' "$@" | tee -a "$GITHUB_OUTPUT"; }
+          if [ "$VIEC" != tu-dong ]; then
+            [[ $SHA =~ ^[0-9a-f]{40}$ ]] || { echo "sha phải đủ 40 ký tự" >&2; exit 1; }
+            git merge-base --is-ancestor "$SHA" HEAD || { echo "$SHA không nằm trên main" >&2; exit 1; }
+          fi
+          if [ "$VIEC" = ha-tang ]; then ghi viec=ha-tang "sha=$SHA" bao=true; exit 0; fi
+          may_chu_cu=$(scripts/ops/ban-dang-chay.sh may-chu)
+          man_hinh_cu=$(scripts/ops/ban-dang-chay.sh man-hinh)
+          ghi "may_chu_cu=$may_chu_cu" "man_hinh_cu=$man_hinh_cu"
+          if [ "$VIEC" = tu-dong ]; then
+            ghi viec=len
+            scripts/ops/xet-len-ban.sh "$(git rev-parse HEAD)" "$may_chu_cu" "$man_hinh_cu" | tee -a "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          mc=true mh=true
+          [ "$PHAN" != may-chu ] || mh=false
+          [ "$PHAN" != man-hinh ] || mc=false
+          ghi "viec=$VIEC" "sha=$SHA" "may_chu=$mc" "man_hinh=$mh" bao=true
+
+  # Các job dung-*: chạy mã của gói npm và Go nên không đọc khóa nào; image đã có trên GHCR thì bỏ qua. Máy chủ đã qua
+  # make image-check ở job image của ci.
+  dung-may-chu:
+    needs: xet
+    if: needs.xet.outputs.viec == 'len' && needs.xet.outputs.sha != '' && needs.xet.outputs.may_chu == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/quyenld37/crm:${{ needs.xet.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.xet.outputs.sha }}
+          persist-credentials: false
+      - name: Dựng và đẩy image máy chủ
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<<"$GITHUB_TOKEN"
+          if docker buildx imagetools inspect "$IMAGE" >/dev/null 2>&1; then echo "Đã có $IMAGE"; exit 0; fi
+          docker build --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" -t "$IMAGE" .
+          docker push -q "$IMAGE"
+
+  dung-man-hinh:
+    needs: xet
+    if: needs.xet.outputs.viec == 'len' && needs.xet.outputs.sha != '' && needs.xet.outputs.man_hinh == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      CRM_CONSOLE_IMAGE: ghcr.io/quyenld37/crm-console:${{ needs.xet.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.xet.outputs.sha }}
+          persist-credentials: false
+      - name: Dựng, kiểm và đẩy image màn hình
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<<"$GITHUB_TOKEN"
+          if docker buildx imagetools inspect "$CRM_CONSOLE_IMAGE" >/dev/null 2>&1; then echo "Đã có $CRM_CONSOLE_IMAGE"; exit 0; fi
+          scripts/ops/image-check-console.sh
+          docker push -q "$CRM_CONSOLE_IMAGE"
+
+  dung-ha-tang:
+    needs: xet
+    if: needs.xet.outputs.viec == 'ha-tang'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    env:
+      SHA: ${{ needs.xet.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.xet.outputs.sha }}
+          persist-credentials: false
+      - name: Dựng và đẩy image PostgreSQL, imager
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<<"$GITHUB_TOKEN"
+          docker build --build-context backup=scripts/backup -t "ghcr.io/quyenld37/crm-postgres:$SHA" docker/postgres
+          docker build -f docker/imager/Dockerfile -t "ghcr.io/quyenld37/crm-imager:$SHA" .
+          docker push "ghcr.io/quyenld37/crm-postgres:$SHA"
+          docker push "ghcr.io/quyenld37/crm-imager:$SHA"
+
+  len:
+    needs: [xet, dung-may-chu, dung-man-hinh]
+    if: >-
+      !cancelled() && needs.xet.result == 'success' && needs.xet.outputs.sha != '' && needs.xet.outputs.viec != 'ha-tang'
+      && needs.dung-may-chu.result != 'failure' && needs.dung-man-hinh.result != 'failure'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: may-thu
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      ket_qua: ${{ steps.len.outputs.ket_qua }}
+      suc_khoe: ${{ steps.khoe.outputs.suc_khoe }}
+    steps:
+      # Cấu hình Kamal lấy ở đúng commit sắp chạy: danh sách biến môi trường đi cùng mã.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.xet.outputs.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/kamal
+        with:
+          kamal-secrets: ${{ secrets.KAMAL_SECRETS }}
+          ssh-key: ${{ secrets.DEPLOY_SSH_KEY }}
+          known-hosts: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          host: ${{ secrets.CRM_HOST }}
+      - name: Lên hoặc lùi bản
+        id: len
+        env:
+          CRM_HOST: ${{ secrets.CRM_HOST }}
+          CRM_SSH_USER: ${{ vars.CRM_SSH_USER || 'crm' }}
+          CRM_DOMAIN: ${{ vars.CRM_DOMAIN }}
+          HOOKS_DOMAIN: ${{ vars.HOOKS_DOMAIN }}
+          FILES_ORIGIN: ${{ vars.FILES_ORIGIN }}
+          KAMAL_REGISTRY_PASSWORD: ${{ github.token }}
+          VIEC: ${{ needs.xet.outputs.viec }}
+          SHA: ${{ needs.xet.outputs.sha }}
+          MAY_CHU: ${{ needs.xet.outputs.may_chu }}
+          MAN_HINH: ${{ needs.xet.outputs.man_hinh }}
+          MAY_CHU_CU: ${{ needs.xet.outputs.may_chu_cu }}
+          MAN_HINH_CU: ${{ needs.xet.outputs.man_hinh_cu }}
+        run: |
+          set -uo pipefail
+          docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<<"$KAMAL_REGISTRY_PASSWORD" || exit 1
+          ma=0
+          if [ "$VIEC" = lui ]; then
+            phan=het
+            [ "$MAY_CHU" = true ] || phan=man-hinh
+            [ "$MAN_HINH" = true ] || phan=may-chu
+            scripts/ops/lui-ban.sh "$SHA" "$phan" || ma=3
+          else
+            scripts/ops/len-ban-tu-dong.sh "$SHA" "$MAY_CHU" "$MAN_HINH" "$MAY_CHU_CU" "$MAN_HINH_CU" || ma=$?
+          fi
+          case $ma in 0) kq=dat ;; 3) kq=khong-lui-duoc ;; *) kq=hong ;; esac
+          echo "ket_qua=$kq" >>"$GITHUB_OUTPUT"
+          # Token của lượt này hết hạn khi job xong; để lại trên máy chủ thì lần kéo image bằng tay sau đó bị từ chối.
+          kamal registry logout --skip-local -c docker/kamal/console.yml >/dev/null 2>&1 || true
+          exit "$ma"
+      # Kiểm cả đường từ ngoài vào (Cloudflare, tunnel, kamal-proxy, api, database, worker). Chỉ báo, không tự lùi: việc
+      # chờ lâu trong hàng đợi cũng làm đỏ.
+      - name: Kiểm sức khỏe từ ngoài, tối đa 3 phút
+        id: khoe
+        env:
+          CRM_DOMAIN: ${{ vars.CRM_DOMAIN }}
+          HEALTH_TOKEN: ${{ secrets.HEALTH_TOKEN }}
+        run: |
+          set -uo pipefail
+          for _ in $(seq 1 18); do
+            ma=$(curl -sS -m 10 -o /dev/null -w '%{http_code}' -H @- "https://$CRM_DOMAIN/health/deep" <<<"Authorization: Bearer $HEALTH_TOKEN" || true)
+            if [ "$ma" = 200 ]; then echo "suc_khoe=dat" >>"$GITHUB_OUTPUT"; exit 0; fi
+            sleep 10
+          done
+          echo "/health/deep vẫn trả $ma sau 3 phút" >&2
+          echo "suc_khoe=do" >>"$GITHUB_OUTPUT"
+
+  bao:
+    needs: [xet, dung-may-chu, dung-man-hinh, dung-ha-tang, len]
+    if: always() && needs.xet.result != 'skipped' && (needs.xet.result != 'success' || needs.xet.outputs.bao == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: may-thu
+    permissions: {}
+    steps:
+      - name: Báo Telegram
+        env:
+          TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          KENH: ${{ secrets.TELEGRAM_CHAT_ID }}
+          KENH_GAP: ${{ secrets.TELEGRAM_URGENT_CHAT_ID }}
+          VIEC: ${{ needs.xet.outputs.viec }}
+          SHA: ${{ needs.xet.outputs.sha }}
+          MAY_CHU: ${{ needs.xet.outputs.may_chu }}
+          MAN_HINH: ${{ needs.xet.outputs.man_hinh }}
+          NHAC_HA_TANG: ${{ needs.xet.outputs.nhac_ha_tang }}
+          LY_DO: ${{ needs.xet.outputs.ly_do }}
+          XET: ${{ needs.xet.result }}
+          DUNG: ${{ needs.dung-may-chu.result }} ${{ needs.dung-man-hinh.result }} ${{ needs.dung-ha-tang.result }}
+          KET_QUA: ${{ needs.len.outputs.ket_qua }}
+          SUC_KHOE: ${{ needs.len.outputs.suc_khoe }}
+          LUOT: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          phan=""
+          [ "$MAY_CHU" != true ] || phan="máy chủ"
+          [ "$MAN_HINH" != true ] || phan="${phan:+$phan và }màn hình"
+          viec="lên"; [ "$VIEC" != lui ] || viec="lùi về"
+          ban=${SHA:0:9} gap=false
+          if [ "$XET" != success ]; then tin="⚠️ Máy thử: không xét được bản để lên (không nối được máy chủ hoặc các vai trò chạy khác bản)."
+          elif [[ $DUNG == *failure* ]]; then tin="❌ Máy thử: dựng image $ban lỗi, chưa đụng máy chủ."
+          elif [ "$VIEC" = ha-tang ]; then tin="✅ Đã dựng image PostgreSQL, imager bản $ban. Đổi trên máy chủ bằng tay."
+          elif [ -z "$SHA" ]; then tin="⏸ Máy thử chưa lên bản mới: $LY_DO."
+          elif [ "$KET_QUA" = dat ]; then
+            tin="✅ Máy thử đã $viec bản $ban ($phan)."
+            [ "$SUC_KHOE" = dat ] || tin+=" ⚠️ Nhưng kiểm sức khỏe chưa đạt sau 3 phút."
+            [ "$NHAC_HA_TANG" != true ] || tin+=" Bản này có đổi hạ tầng (compose, database, kho tệp): phần đó cần làm tay."
+            [ "$VIEC" != lui ] || tin+=" Kiểm TU_DONG_LEN đã tắt, không thì lần gộp sau lên lại bản lỗi."
+          elif [ "$KET_QUA" = hong ]; then tin="❌ Máy thử: $viec bản $ban hỏng, bản cũ vẫn đang phục vụ."
+          else tin="🚨 Máy thử: $viec bản $ban hỏng và KHÔNG về được bản cũ. Cần xem ngay." gap=true
+          fi
+          kenh=$KENH; [ "$gap" = false ] || kenh=$KENH_GAP
+          # Địa chỉ có token đi qua stdin, không nằm trong tham số lệnh.
+          printf 'url = "https://api.telegram.org/bot%s/sendMessage"\n' "$TOKEN" |
+            curl -fsS -m 20 -o /dev/null -K - --data-urlencode "chat_id=$kenh" --data-urlencode "text=$tin"$'\n'"$LUOT"
