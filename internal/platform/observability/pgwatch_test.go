@@ -11,11 +11,15 @@ import (
 )
 
 // Dựng thật: một transaction mở (đồng hồ giả 6 phút sau cho phần so sánh), một phiên chờ khóa, 15 kết nối crm_app
-// với ConnBudget = 20 → đúng ba key của PostgreSQL; database yên → không key nào trong ba.
+// đang bận với ConnBudget = 20 → đúng ba key của PostgreSQL; database yên, 15 kết nối đó còn rảnh → không key nào trong ba.
 func TestPGWatchLive(t *testing.T) {
 	pgKeys := []string{"long-tx", "lock-wait", "pg-connections"}
 	e := newEnv(t)
 	fresh(t, e)
+	conns := make([]*pgx.Conn, 0, 15)
+	for range 15 {
+		conns = append(conns, connect(t, e.appURL))
+	}
 	o := observability.RuleOptions{ConnBudget: 20}
 	keys, _ := check(t, e, o)
 	for _, k := range pgKeys {
@@ -54,11 +58,11 @@ func TestPGWatchLive(t *testing.T) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	conns := make([]*pgx.Conn, 0, 15)
-	for range 15 {
-		conns = append(conns, connect(t, e.appURL))
+	for _, c := range conns {
+		if _, err := c.Exec(t.Context(), "BEGIN"); err != nil {
+			t.Fatal(err)
+		}
 	}
-	_ = conns
 
 	o.Now = time.Now().Add(6 * time.Minute)
 	keys, f := check(t, e, o)
@@ -67,5 +71,15 @@ func TestPGWatchLive(t *testing.T) {
 		if s, _ := f.find(k); s.severity != "normal" {
 			t.Fatalf("%s mức %q", k, s.severity)
 		}
+	}
+}
+
+// Autovacuum của platform.jobs chạy khi khoảng 5% dòng đã chết (mặc định 20%): với vài trăm nghìn việc đã xong còn giữ,
+// mức mặc định cao hơn ngưỡng jobs-dead-tuples nên cảnh báo kêu trước khi PostgreSQL kịp dọn.
+func TestJobsAutovacuum(t *testing.T) {
+	e := newEnv(t)
+	if e.count(t, `SELECT count(*) FROM pg_class WHERE oid = 'platform.jobs'::regclass
+		AND 'autovacuum_vacuum_scale_factor=0.05' = ANY (reloptions)`) != 1 {
+		t.Fatal("platform.jobs chưa đặt autovacuum_vacuum_scale_factor = 0.05")
 	}
 }

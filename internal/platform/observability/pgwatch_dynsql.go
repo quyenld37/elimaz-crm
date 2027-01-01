@@ -22,10 +22,12 @@ const (
 	archiverSQL = `SELECT (current_setting('archive_mode') <> 'off')::bool, last_archived_time, last_failed_time, stats_reset,
 		extract(epoch FROM now() - last_archived_time)::float8
 		FROM pg_catalog.pg_stat_archiver`
+	// Cột thứ ba: kết nối đang làm việc của ứng dụng. Không đếm kết nối rảnh: pool luôn giữ sẵn gần đủ trần, đếm cả chúng
+	// thì pg-connections kêu suốt lúc bình thường.
 	activitySQL = `SELECT
 		count(*) FILTER (WHERE backend_type = 'client backend' AND xact_start < $1 AND pid <> pg_backend_pid()),
 		count(*) FILTER (WHERE wait_event_type = 'Lock' AND query_start < $2),
-		count(*) FILTER (WHERE usename = current_user)
+		count(*) FILTER (WHERE usename = current_user AND state <> 'idle')
 		FROM pg_catalog.pg_stat_activity WHERE datname = current_database()`
 	deadTuplesSQL = `SELECT coalesce((SELECT n_dead_tup FROM pg_catalog.pg_stat_user_tables
 		WHERE schemaname = 'platform' AND relname = 'jobs'), 0)`

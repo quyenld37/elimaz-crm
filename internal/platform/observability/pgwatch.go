@@ -32,8 +32,9 @@ type pgStats struct {
 	lastArchived, lastFailed, statsReset time.Time
 	// lastArchivedAgeS: tuổi (giây) của lastArchived theo đồng hồ PostgreSQL; nil khi chưa đẩy lần nào (chỉ /health/deep
 	// dùng; luật wal-archive so lastArchived với đồng hồ database o.dbNow).
-	lastArchivedAgeS           *int64
-	dbBytes, walBytes          int64
+	lastArchivedAgeS  *int64
+	dbBytes, walBytes int64
+	// appConns: kết nối đang bận của ứng dụng (không đếm kết nối rảnh trong pool).
 	longTx, lockWait, appConns int64
 	jobsDeadTuples             int64
 	slow                       []slowQuery
@@ -78,7 +79,7 @@ func pgRules(s pgStats, o RuleOptions) []alert {
 	if o.ConnBudget > 0 && float64(s.appConns) > connMaxShare*float64(o.ConnBudget) {
 		out = append(out, alert{
 			"pg-connections", SeverityNormal,
-			fmt.Sprintf("pg-connections: %d kết nối của ứng dụng, quá 70%% ngân sách %d", s.appConns, o.ConnBudget),
+			fmt.Sprintf("pg-connections: %d kết nối của ứng dụng đang bận, quá 70%% ngân sách %d", s.appConns, o.ConnBudget),
 		})
 	}
 	if s.lockWait > 0 {
