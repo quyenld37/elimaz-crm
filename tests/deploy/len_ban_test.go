@@ -2,7 +2,6 @@ package deploy_test
 
 import (
 	"fmt"
-	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -44,7 +43,7 @@ func (r xetRepo) commit(t *testing.T, ciState string, files map[string]string) s
 		}
 	}
 	git(t, r.dir, "add", "-A")
-	git(t, r.dir, "commit", "-q", "-m", "đổi "+strings.Join(slices.Sorted(maps.Keys(files)), ", "))
+	git(t, r.dir, "commit", "-q", "-m", fmt.Sprintf("đổi %d tệp", len(files)))
 	sha := strings.TrimSpace(git(t, r.dir, "rev-parse", "HEAD"))
 	if ciState == "không có" {
 		return sha
