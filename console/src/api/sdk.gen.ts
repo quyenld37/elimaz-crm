@@ -616,6 +616,9 @@ import type {
   GetCurrentPosShiftData,
   GetCurrentPosShiftErrors,
   GetCurrentPosShiftResponses,
+  GetCustomerBankAccountData,
+  GetCustomerBankAccountErrors,
+  GetCustomerBankAccountResponses,
   GetCustomerData,
   GetCustomerDeliveryStatsData,
   GetCustomerDeliveryStatsErrors,
@@ -4738,6 +4741,19 @@ export const removeCustomerIdentity = <ThrowOnError extends boolean = false>(
 ): RequestResult<RemoveCustomerIdentityResponses, RemoveCustomerIdentityErrors, ThrowOnError> =>
   (options.client ?? client).delete<RemoveCustomerIdentityResponses, RemoveCustomerIdentityErrors, ThrowOnError>({
     url: "/api/v1/customers/{id}/identities/{identityId}",
+    ...options,
+  });
+
+/**
+ * Tài khoản ngân hàng nhận tiền hoàn của khách, dạng che
+ *
+ * Đọc ở hồ sơ gốc, chỉ có 4 số cuối. Không có đường xem số đầy đủ theo mã khách: xem qua khoản hoàn đang mở (revealRefundBankAccount). Khách không có → 404.
+ */
+export const getCustomerBankAccount = <ThrowOnError extends boolean = false>(
+  options: Options<GetCustomerBankAccountData, ThrowOnError>,
+): RequestResult<GetCustomerBankAccountResponses, GetCustomerBankAccountErrors, ThrowOnError> =>
+  (options.client ?? client).get<GetCustomerBankAccountResponses, GetCustomerBankAccountErrors, ThrowOnError>({
+    url: "/api/v1/customers/{id}/bank-account",
     ...options,
   });
 

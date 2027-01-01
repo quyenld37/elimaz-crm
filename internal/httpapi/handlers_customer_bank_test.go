@@ -128,6 +128,42 @@ func TestCustomerBankAccountAPI_PermissionsAndMasking(t *testing.T) {
 	}
 }
 
+// Hồ sơ khách đọc tài khoản dạng che (customer.detail), cả khi khách không có khoản hoàn nào: chưa có → storable, không kèm
+// tài khoản; có → 4 số cuối, không lộ số đầy đủ; hồ sơ đã xóa → không lưu được, không kèm tài khoản; khách lạ → 404; chỉ
+// có customer.write → 403.
+func TestGetCustomerBankAccount(t *testing.T) {
+	t.Parallel()
+	e := newBankEnv(t)
+	o := e.cancelledDepositOrder(t)
+	path := "/api/v1/customers/" + o.CustomerID.String() + "/bank-account"
+	if code, b := e.send(http.MethodGet, path, m3Owner, ""); code != http.StatusOK || b["storable"] != true || b["bankAccount"] != nil {
+		t.Fatalf("chưa có tài khoản: %d %v", code, b)
+	}
+	if code, b := e.send(http.MethodGet, path, bankCS, ""); code != http.StatusForbidden {
+		t.Errorf("thiếu customer.detail: %d %v, mong 403", code, b)
+	}
+	strange := "/api/v1/customers/" + uuid.NewString() + "/bank-account"
+	if code, b := e.send(http.MethodGet, strange, m3Owner, ""); code != http.StatusNotFound {
+		t.Errorf("khách lạ: %d %v, mong 404", code, b)
+	}
+	code, saved := e.send(http.MethodPut, path, bankCS, bankBodyA)
+	if code != http.StatusOK {
+		t.Fatalf("lưu: %d %v", code, saved)
+	}
+	code, b := e.send(http.MethodGet, path, m3Owner, "")
+	acct, _ := b["bankAccount"].(map[string]any)
+	if code != http.StatusOK || acct["id"] != saved["id"] || acct["bankLast4"] != "5678" || acct["accountHolder"] != "NGUYEN THI LAN" {
+		t.Errorf("đã có tài khoản: %d %v", code, b)
+	}
+	if strings.Contains(fmt.Sprint(b), bankNumberA) {
+		t.Errorf("lộ số đầy đủ: %v", b)
+	}
+	e.staff.ExecSQL(t, e.tenant, `UPDATE customer.customers SET deleted_at = now() WHERE id = $1`, o.CustomerID)
+	if code, b := e.send(http.MethodGet, path, m3Owner, ""); code != http.StatusOK || b["storable"] != false || b["bankAccount"] != nil {
+		t.Errorf("hồ sơ đã xóa: %d %v", code, b)
+	}
+}
+
 // Ghi đã trả bằng chuyển khoản chụp tài khoản đang lưu vào phiếu chi; khách đổi tài khoản sau đó thì phiếu cũ giữ nguyên,
 // lần chuyển khoản sau chụp tài khoản mới. Người ghi phải gửi lại đúng mã bản tài khoản đã xem (bankAccountId): khách vừa
 // thêm hay đổi tài khoản → 409 version_conflict, không ghi phiếu. Tiền mặt, không gửi method: phiếu không có ảnh chụp, như

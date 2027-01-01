@@ -1163,7 +1163,6 @@ function withAccount(d: Obj): Obj {
   return { ...d, customerId, ...chat, ...(nth === 1 ? { accountAskedAt: d.createdAt } : {}) };
 }
 function saveAccount(customerId: string, body: Obj): Reply {
-  if (!PEOPLE_ROWS.some((p) => p.id === customerId)) return err(404, "not_found");
   const ok6 = /^\d{6}$/u.test(str(body.bankBin)) && /^\d{6,19}$/u.test(str(body.bankAccount));
   if (!ok6 || str(body.bankName) === "" || str(body.accountHolder).trim() === "") return err(422, "invalid_input");
   const a = {
@@ -1928,8 +1927,13 @@ export function donGia(
     });
   }
 
-  // Lưu tài khoản nhận hoàn: người sửa hồ sơ khách đi đường của khách (customer.write).
+  // Tài khoản nhận hoàn theo khách: xem dạng che (customer.detail), lưu (customer.write).
   const byCustomer = /^\/customers\/([^/]+)\/bank-account$/u.exec(path);
+  if (byCustomer !== null && method === "GET") {
+    if (!can("customer.detail")) return err(403, "forbidden");
+    const a = BANK_ACCOUNTS.get(str(byCustomer[1]));
+    return ok({ storable: true, ...(a === undefined ? {} : { bankAccount: maskedAccount(a) }) });
+  }
   if (byCustomer !== null && method === "PUT") {
     return can("customer.write") ? saveAccount(str(byCustomer[1]), body) : err(403, "forbidden");
   }

@@ -19308,6 +19308,91 @@ func (s *Server) handleGetCustomerRequest(args [1]string, argsEscaped bool, w ht
 	}
 }
 
+// handleGetCustomerBankAccountRequest handles getCustomerBankAccount operation.
+//
+// Đọc ở hồ sơ gốc, chỉ có 4 số cuối. Không có đường xem số đầy đủ theo
+// mã khách: xem qua khoản hoàn đang mở (revealRefundBankAccount). Khách không có → 404.
+//
+// GET /api/v1/customers/{id}/bank-account
+func (s *Server) handleGetCustomerBankAccountRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetCustomerBankAccountOperation,
+			ID:   "getCustomerBankAccount",
+		}
+	)
+	params, err := decodeGetCustomerBankAccountParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetCustomerBankAccountRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetCustomerBankAccountOperation,
+			OperationSummary: "Tài khoản ngân hàng nhận tiền hoàn của khách, dạng che",
+			OperationID:      "getCustomerBankAccount",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetCustomerBankAccountParams
+			Response = GetCustomerBankAccountRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetCustomerBankAccountParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetCustomerBankAccount(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetCustomerBankAccount(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetCustomerBankAccountResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleGetCustomerDeliveryStatsRequest handles getCustomerDeliveryStats operation.
 //
 // Số đơn giao xong, hoàn và mức "khách hay hoàn" của khách (Task M3-21).

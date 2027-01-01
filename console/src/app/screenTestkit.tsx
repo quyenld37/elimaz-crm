@@ -1,7 +1,7 @@
 // Dùng trong test vitest của các màn (src/screens/<tên>/*Testkit.tsx): trả lời JSON của API giả, đọc thân yêu cầu ghi,
 // dựng các màn của một route.tsx trong router bộ nhớ. Chỉ test nhập tệp này.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { vi } from "vitest";
@@ -103,4 +103,21 @@ export function stubApi<F extends WriteQueue>(
     }),
   );
   return fake;
+}
+
+/** Điền hộp thêm, sửa tài khoản nhận hoàn (shared/CustomerBankForm) rồi bấm Lưu; trả thân mà máy chủ phải nhận. */
+export async function saveBankForm(box: HTMLElement) {
+  const bank = within(box).getByLabelText("Ngân hàng *");
+  fireEvent.focus(bank);
+  fireEvent.change(bank, { target: { value: "vietcom" } });
+  fireEvent.click(await screen.findByText("Vietcombank"));
+  fireEvent.change(within(box).getByLabelText("Số tài khoản *"), { target: { value: "1903 1234 5678" } });
+  fireEvent.change(within(box).getByLabelText("Tên chủ tài khoản *"), { target: { value: "nguyen thi lan" } });
+  fireEvent.click(within(box).getByRole("button", { name: "Lưu tài khoản" }));
+  return {
+    bankBin: "970436",
+    bankName: "Vietcombank",
+    bankAccount: "190312345678",
+    accountHolder: "NGUYEN THI LAN",
+  };
 }

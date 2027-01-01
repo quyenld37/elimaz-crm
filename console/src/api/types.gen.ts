@@ -7731,6 +7731,14 @@ export type CustomerBankAccount = {
     savedAt: string;
 };
 
+export type CustomerBankAccountSlot = {
+    /**
+     * Hồ sơ gốc còn lưu được tài khoản (chưa xóa, không phải "Khách lẻ"); false thì không có bankAccount
+     */
+    storable: boolean;
+    bankAccount?: CustomerBankAccount;
+};
+
 export type CustomerBankAccountFull = {
     id: string;
     bankBin: string;
@@ -19374,6 +19382,33 @@ export type RemoveCustomerIdentityResponses = {
 };
 
 export type RemoveCustomerIdentityResponse = RemoveCustomerIdentityResponses[keyof RemoveCustomerIdentityResponses];
+
+export type GetCustomerBankAccountData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/customers/{id}/bank-account';
+};
+
+export type GetCustomerBankAccountErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetCustomerBankAccountError = GetCustomerBankAccountErrors[keyof GetCustomerBankAccountErrors];
+
+export type GetCustomerBankAccountResponses = {
+    /**
+     * Chỗ lưu tài khoản của khách
+     */
+    200: CustomerBankAccountSlot;
+};
+
+export type GetCustomerBankAccountResponse = GetCustomerBankAccountResponses[keyof GetCustomerBankAccountResponses];
 
 export type PutCustomerBankAccountData = {
     body: CustomerBankAccountInput;

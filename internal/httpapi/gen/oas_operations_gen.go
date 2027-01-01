@@ -209,6 +209,7 @@ const (
 	GetCouponBatchOperation                 OperationName = "GetCouponBatch"
 	GetCurrentPosShiftOperation             OperationName = "GetCurrentPosShift"
 	GetCustomerOperation                    OperationName = "GetCustomer"
+	GetCustomerBankAccountOperation         OperationName = "GetCustomerBankAccount"
 	GetCustomerDeliveryStatsOperation       OperationName = "GetCustomerDeliveryStats"
 	GetCustomerExportOperation              OperationName = "GetCustomerExport"
 	GetCustomerExportFileOperation          OperationName = "GetCustomerExportFile"

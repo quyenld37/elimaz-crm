@@ -25751,6 +25751,36 @@ func (s *CustomerBankAccountInput) SetAccountHolder(val string) {
 	s.AccountHolder = val
 }
 
+// Ref: #/components/schemas/CustomerBankAccountSlot
+type CustomerBankAccountSlot struct {
+	// Hồ sơ gốc còn lưu được tài khoản (chưa xóa, không phải "Khách lẻ"); false thì
+	// không có bankAccount.
+	Storable    bool                   `json:"storable"`
+	BankAccount OptCustomerBankAccount `json:"bankAccount"`
+}
+
+// GetStorable returns the value of Storable.
+func (s *CustomerBankAccountSlot) GetStorable() bool {
+	return s.Storable
+}
+
+// GetBankAccount returns the value of BankAccount.
+func (s *CustomerBankAccountSlot) GetBankAccount() OptCustomerBankAccount {
+	return s.BankAccount
+}
+
+// SetStorable sets the value of Storable.
+func (s *CustomerBankAccountSlot) SetStorable(val bool) {
+	s.Storable = val
+}
+
+// SetBankAccount sets the value of BankAccount.
+func (s *CustomerBankAccountSlot) SetBankAccount(val OptCustomerBankAccount) {
+	s.BankAccount = val
+}
+
+func (*CustomerBankAccountSlot) getCustomerBankAccountRes() {}
+
 // Total, tags, tabs đếm khách gốc chưa xóa. common, lapsed, frequent, bigSpender, prospect,
 // thresholds không còn dùng ở màn mới (mỗi khách thuộc đúng một nhóm, cộng năm
 // nhóm bằng total).
@@ -29883,6 +29913,7 @@ func (*ErrorStatusCode) getConversationRes()                {}
 func (*ErrorStatusCode) getCouponBatchRes()                 {}
 func (*ErrorStatusCode) getCouponRes()                      {}
 func (*ErrorStatusCode) getCurrentPosShiftRes()             {}
+func (*ErrorStatusCode) getCustomerBankAccountRes()         {}
 func (*ErrorStatusCode) getCustomerDeliveryStatsRes()       {}
 func (*ErrorStatusCode) getCustomerExportFileRes()          {}
 func (*ErrorStatusCode) getCustomerExportRes()              {}

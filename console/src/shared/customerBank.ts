@@ -1,0 +1,42 @@
+// Luật của tài khoản ngân hàng nhận tiền hoàn của khách, dùng chung cho Cần hoàn khách và hồ sơ khách.
+import type { CustomerBankAccount, CustomerBankAccountInput } from "../api";
+import { bankOf } from "./nganHang";
+
+export interface AccountDraft {
+  /** Chữ trong ô Ngân hàng; chỉ tính là đã chọn khi có bankBin. */
+  bankText: string;
+  bankBin: string;
+  bankAccount: string;
+  accountHolder: string;
+}
+
+/** Dán "0123 456 789" hay có chấm, gạch vẫn nhận. */
+export const digits = (s: string) => s.replace(/[\s.-]/gu, "");
+/** Chủ tài khoản viết hoa, gọn khoảng trắng, như máy chủ lưu. */
+export const holderText = (s: string) => s.trim().replace(/\s+/gu, " ").toUpperCase();
+
+/** Cùng luật với máy chủ (customer.SaveBankAccount). Tên chủ tài khoản không buộc trùng tên khách. */
+export function accountProblems(d: AccountDraft): Partial<Record<"bankBin" | "bankAccount" | "accountHolder", string>> {
+  const errors: Partial<Record<"bankBin" | "bankAccount" | "accountHolder", string>> = {};
+  if (bankOf(d.bankBin) === undefined) errors.bankBin = "Chọn một ngân hàng trong danh sách";
+  if (!/^\d{6,19}$/u.test(d.bankAccount)) errors.bankAccount = "Số tài khoản từ 6 đến 19 số, không có chữ";
+  const holder = holderText(d.accountHolder);
+  if (holder === "") errors.accountHolder = "Nhập tên chủ tài khoản";
+  else if (Array.from(holder).length > 120) errors.accountHolder = "Tên dài quá 120 ký tự";
+  return errors;
+}
+
+/** Thân gửi máy chủ; null khi còn ô sai. */
+export function accountInput(d: AccountDraft): CustomerBankAccountInput | null {
+  const bank = bankOf(d.bankBin);
+  if (bank === undefined || Object.keys(accountProblems(d)).length > 0) return null;
+  return {
+    bankBin: bank.bin,
+    bankName: bank.name,
+    bankAccount: d.bankAccount,
+    accountHolder: holderText(d.accountHolder),
+  };
+}
+
+/** "Vietcombank ••••5678": tên ngắn theo danh sách ngân hàng, mã lạ thì dùng tên máy chủ lưu. */
+export const accountLabel = (a: CustomerBankAccount) => `${bankOf(a.bankBin)?.name ?? a.bankName} ••••${a.bankLast4}`;

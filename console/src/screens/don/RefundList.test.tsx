@@ -5,7 +5,15 @@ import { useLocation } from "react-router";
 import { toast } from "sonner";
 import { afterEach, expect, it, vi } from "vitest";
 import type { RefundObligation } from "../../api";
-import { emptyWrites, meReply, renderScreens, reply, stubApi, type WriteQueue } from "../../app/screenTestkit";
+import {
+  emptyWrites,
+  meReply,
+  renderScreens,
+  reply,
+  stubApi,
+  type WriteQueue,
+  saveBankForm,
+} from "../../app/screenTestkit";
 import { RefundList } from "./RefundList";
 
 afterEach(() => {
@@ -102,19 +110,7 @@ it("khoản chưa có tài khoản: người sửa hồ sơ khách thêm đượ
   within(box).getByText("Số tài khoản từ 6 đến 19 số, không có chữ");
   within(box).getByText("Nhập tên chủ tài khoản");
   expect(fake.writes).toEqual([]);
-  const bank = within(box).getByLabelText("Ngân hàng *");
-  fireEvent.focus(bank);
-  fireEvent.change(bank, { target: { value: "vietcom" } });
-  fireEvent.click(await screen.findByText("Vietcombank"));
-  fireEvent.change(within(box).getByLabelText("Số tài khoản *"), { target: { value: "1903 1234 5678" } });
-  fireEvent.change(within(box).getByLabelText("Tên chủ tài khoản *"), { target: { value: "nguyen thi lan" } });
-  fireEvent.click(within(box).getByRole("button", { name: "Lưu tài khoản" }));
-  const sent = {
-    bankBin: "970436",
-    bankName: "Vietcombank",
-    bankAccount: "190312345678",
-    accountHolder: "NGUYEN THI LAN",
-  };
+  const sent = await saveBankForm(box);
   await waitFor(() => {
     expect(fake.writes.map((w) => [w.method, w.path, w.body])).toEqual([
       ["PUT", `/api/v1/customers/${CUSTOMER}/bank-account`, sent],
