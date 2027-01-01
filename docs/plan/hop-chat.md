@@ -102,7 +102,7 @@ Phần B:
 
 **Hiện gì:**
 - **Đầu khung:** tên khách; dòng phụ "nền tảng · trang · người phụ trách"; nút **Nhận xử lý** khi chưa ai nhận; nút trạng thái (Đang mở, Chờ khách, Xong, Spam). Có đồng nghiệp cùng mở thì hiện "An đang xem" hoặc "An đang trả lời", để hai người không cùng trả lời một khách.
-- **Tin:** khách bên trái nền xám, shop bên phải nền xanh nhạt. Tin liền nhau của một người gom thành nhóm, chỉ tin cuối ghi giờ. Có dòng ngày ngăn giữa các ngày. Tin shop ghi tên nhân viên; tin tự động ghi "Tin tự động".
+- **Tin:** khách bên trái nền xám, shop bên phải nền xanh nhạt. Tin liền nhau của một người gom thành nhóm, chỉ tin cuối ghi giờ. Có dòng ngày ngăn giữa các ngày. Tin shop ghi tên nhân viên; tin tự động ghi "Tin tự động". Dòng Facebook tự chèn khi nhắn riêng từ bình luận thu thành một chú thích nhỏ giữa khung: "Nhắn riêng từ bình luận · Xem bình luận".
 - **Ghi chú nội bộ:** nền vàng nhạt, ghi "Chỉ nhân viên thấy".
 - **Ảnh, video:** hiện thẳng trong khung, bấm để xem to.
 - **Ô soạn, dính đáy:** hai tab Trả lời và Ghi chú nội bộ; ô gõ tự cao theo chữ; nút Ảnh/Video (khóa tới khi chốt hợp đồng upload, việc 9), nút Mẫu; nút **Gửi** là nút đặc duy nhất của màn. Bên phải ghi "Còn 19 giờ để trả lời" khi Facebook giới hạn 24 giờ; còn dưới 1 giờ thì chữ vàng.

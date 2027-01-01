@@ -17,7 +17,14 @@ import { Spinner } from "@/components/ui/spinner";
 import { cn } from "cn";
 import { Popup, PopupBody, PopupFooter, failToast } from "../../../shared/khung";
 import { canResend, canRetry } from "./composerRules";
-import { isLong, playableVideoUrl, statusView, thousands, type PlacedMessage } from "./conversationRules";
+import {
+  commentNotice,
+  isLong,
+  playableVideoUrl,
+  statusView,
+  thousands,
+  type PlacedMessage,
+} from "./conversationRules";
 import { drafts, type Outgoing } from "./drafts";
 import { idem, putMessages, refreshConversation } from "./messageWrites";
 import { VN_TIME_ZONE } from "../../../app/time";
@@ -61,6 +68,7 @@ export const MessageBubble = memo(function MessageBubble({
   const sender = senderOf(m);
   const status = out && !note ? statusView(m) : null;
   const body = m.body ?? "";
+  const notice = commentNotice(m);
   const side = out && !start ? "end" : "start";
   return (
     <div className={cont ? "pt-1" : "pt-4"}>
@@ -71,6 +79,15 @@ export const MessageBubble = memo(function MessageBubble({
       )}
       {m.kind === "system" ? (
         <p className="text-center text-xs text-foreground-mid">{body}</p>
+      ) : notice !== null ? (
+        <p className="text-center text-xs text-foreground-mid">
+          Nhắn riêng từ bình luận ·{" "}
+          <Button variant="link" size="sm" className="h-auto p-0 text-xs text-primary-strong max-md:h-11" asChild>
+            <a href={notice} target="_blank" rel="noreferrer">
+              Xem bình luận
+            </a>
+          </Button>
+        </p>
       ) : (
         <Message align={side}>
           <MessageContent className="gap-1">
