@@ -322,7 +322,8 @@ type CheckResult struct {
 // Check kiểm mã code cho đơn in mà không đổi gì, không khóa: đổi khách gắn mã về gốc hiện tại, ownsBoundPhone,
 // Evaluate (gồm hết lượt → exhausted, RemainingUses 0), rồi tổng lượt của nhóm khách in.CustomerRootID (đủ →
 // customer_limit; Nil → bỏ qua). Mã bị từ chối là kết quả (OK = false), không phải lỗi; kết quả có thể khác lúc Redeem
-// nếu người khác dùng mã giữa hai lần.
+// nếu người khác dùng mã giữa hai lần. Đơn đang sửa in.OrderID còn giữ lượt của chính mã này: chỉ xét luật phụ thuộc
+// tiền (amountOf), đúng như Reprice lúc lưu, không tính lượt của đơn đó là hết lượt; RemainingUses nil.
 func Check(ctx context.Context, tx pgx.Tx, code string, in EvalInput) (CheckResult, error) {
 	q := store.New(tx)
 	row, err := q.CouponByCode(ctx, code)
@@ -338,6 +339,16 @@ func Check(ctx context.Context, tx pgx.Tx, code string, in EvalInput) (CheckResu
 	}
 	if err := ownsBoundPhone(ctx, tx, c, &in); err != nil {
 		return CheckResult{}, err
+	}
+	if in.OrderID != uuid.Nil {
+		held, err := q.ActiveRedemptionByOrder(ctx, in.OrderID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return CheckResult{}, fmt.Errorf("đọc lượt mã của đơn: %w", err)
+		}
+		if err == nil && held.CouponID == c.ID {
+			discount, reason := amountOf(c, in.Base)
+			return CheckResult{OK: reason == "", CouponID: c.ID, Discount: discount, Reason: reason}, nil
+		}
 	}
 	res := CheckResult{CouponID: c.ID}
 	if c.MaxUses != nil {

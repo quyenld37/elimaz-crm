@@ -589,6 +589,58 @@ func TestCheck(t *testing.T) {
 	}
 }
 
+// Sửa đơn đang giữ mã (lỗi gặp 01/01/2027): lượt của chính đơn không làm mã hết lượt hay khách hết lượt; kết quả khớp
+// Reprice, kể cả mã đã tắt. Đơn khác, đơn không giữ mã, hay mã khác vẫn kiểm như đơn mới.
+func TestCheck_EditingOrderKeepsCoupon(t *testing.T) {
+	e := newEnv(t)
+	id := e.coupon(spec{maxUses: ptr(int32(1)), perCustomer: ptr(int32(1)), minSubtotal: 300000})
+	code := e.code(id)
+	cust := e.customer()
+	o := e.order(cust)
+	if _, err := e.redeem(code, o, e.input(cust, 400000)); err != nil {
+		t.Fatal(err)
+	}
+	check := func(code string, order uuid.UUID, base int64) promotion.CheckResult {
+		t.Helper()
+		in := e.input(cust, base)
+		in.OrderID = order
+		var r promotion.CheckResult
+		if err := e.app(func(tx pgx.Tx) error {
+			var err error
+			r, err = promotion.Check(e.t.Context(), tx, code, in)
+			return err //nolint:wrapcheck // test
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	if r := check(code, o, 450000); !r.OK || r.Discount != 45000 || r.Reason != "" {
+		t.Fatalf("đơn đang giữ mã: %+v, mong giảm 45.000", r)
+	}
+	if r := check(code, o, 299999); r.OK || r.Reason != promotion.ReasonMinSubtotal {
+		t.Fatalf("dưới mức tối thiểu: %+v", r)
+	}
+	for name, order := range map[string]uuid.UUID{"đơn mới": uuid.Nil, "đơn khác": e.order(cust)} {
+		if r := check(code, order, 450000); r.OK || r.Reason != promotion.ReasonExhausted {
+			t.Fatalf("%s: %+v, mong hết lượt", name, r)
+		}
+	}
+	other := e.code(e.coupon(spec{minSubtotal: 500000}))
+	if r := check(other, o, 450000); r.OK || r.Reason != promotion.ReasonMinSubtotal {
+		t.Fatalf("đổi sang mã khác: %+v", r)
+	}
+	e.staff.Exec(e.t, e.tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(e.t.Context(), `UPDATE promotion.coupons SET status = 'disabled' WHERE id = $1`, id)
+		return err //nolint:wrapcheck // test
+	})
+	if r := check(code, o, 450000); !r.OK || r.Discount != 45000 {
+		t.Fatalf("mã đã tắt, đơn vẫn giữ: %+v", r)
+	}
+	if e.usedCount(id) != 1 {
+		t.Fatal("Check đổi lượt")
+	}
+}
+
 // Mutation M2-32 (redeem.go:278 `&&` → `||`): mã không giới hạn lượt mỗi khách, kiểm cho một khách có thật → áp được,
 // không đọc lượt của khách (không panic vì PerCustomerLimit nil).
 func TestCheck_NoPerCustomerLimit(t *testing.T) {

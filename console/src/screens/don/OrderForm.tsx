@@ -461,6 +461,7 @@ export function OrderForm({
   const couponQuery = {
     code: coupon,
     base: preBase,
+    ...(order === undefined ? {} : { orderId: order.id }),
     ...(pickedId === "" ? {} : { customerId: pickedId }),
     ...(pickedId !== "" || fullPhone === undefined ? {} : { phone: fullPhone }),
   };

@@ -7593,6 +7593,13 @@ paths:
           required: false
           schema:
             $ref: "#/components/schemas/OrderChannel"
+        - name: orderId
+          in: query
+          required: false
+          description: 'Đơn đang sửa: mã đơn này đang giữ chỉ xét lại theo tiền, không báo hết lượt'
+          schema:
+            type: string
+            format: uuid
       responses:
         "200":
           description: checkCoupon

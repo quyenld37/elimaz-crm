@@ -4153,6 +4153,10 @@ func (s *Server) handleCheckCouponRequest(args [0]string, argsEscaped bool, w ht
 					Name: "channel",
 					In:   "query",
 				}: params.Channel,
+				{
+					Name: "orderId",
+					In:   "query",
+				}: params.OrderId,
 			},
 			Raw: r,
 		}
