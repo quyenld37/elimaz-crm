@@ -73,8 +73,8 @@ export const totalRemaining = (rows: readonly RefundObligation[]) => rows.reduce
 
 /**
  * Tin xin tài khoản nhận hoàn, nhân viên đọc lại rồi tự gửi. Máy chủ nhận ra "đã nhắn xin" nhờ mã đơn và chữ "tài khoản"
- * trong tin đã gửi: sửa câu thì giữ hai thứ đó. Xưng "bạn" như lời nhắn của Quà sinh nhật (không đoán anh, chị từ tên).
+ * trong tin đã gửi: sửa câu thì giữ hai thứ đó. Xưng "anh/chị": không đoán anh, chị từ tên (chủ shop 01/01/2027).
  */
 export const askMessage = (d: RefundObligation): string =>
   `Dạ shop ELIMAZ hoàn ${formatMoney(remaining(d))} cho đơn ${d.orderCode ?? ""} ạ. ` +
-  "Bạn gửi giúp shop ngân hàng, số tài khoản và tên chủ tài khoản để shop chuyển khoản nhé.";
+  "Anh/chị gửi giúp shop ngân hàng, số tài khoản và tên chủ tài khoản để shop chuyển khoản nhé.";
