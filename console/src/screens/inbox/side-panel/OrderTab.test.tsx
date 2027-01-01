@@ -443,13 +443,18 @@ it("lưu đơn giao nơi khác xong: đơn kế tiếp lấy địa chỉ vừa 
   expect(await screen.findByText(/18 Trần Duy Hưng/)).toBeTruthy();
 });
 
-it("SĐT người nhận của đơn gần nhất đang che: gửi mã đơn để máy chủ lấy đúng số", async () => {
+/** Mở form của khách có đơn gần nhất che SĐT người nhận, thêm một món. */
+async function openMasked() {
   oldProfile();
   const address = { name: "Người Nhận", phone: "******2222", line: "5 Hàng Bông", provinceCode: "01", wardCode: "001" };
   orders = [pastOrder("o-cu", "", { shipAddress: address })];
   open();
   expect(await screen.findByText(/5 Hàng Bông/)).toBeTruthy();
   await pickNew();
+}
+
+it("SĐT người nhận của đơn gần nhất đang che: gửi mã đơn để máy chủ lấy đúng số", async () => {
+  await openMasked();
   await save();
   await waitFor(() => {
     expect(posts).toHaveLength(1);
@@ -459,12 +464,7 @@ it("SĐT người nhận của đơn gần nhất đang che: gửi mã đơn đ�
 });
 
 it("SĐT che của đơn gần nhất, sang hội thoại khác rồi quay lại: vẫn gửi mã đơn đó", async () => {
-  oldProfile();
-  const address = { name: "Người Nhận", phone: "******2222", line: "5 Hàng Bông", provinceCode: "01", wardCode: "001" };
-  orders = [pastOrder("o-cu", "", { shipAddress: address })];
-  open();
-  expect(await screen.findByText(/5 Hàng Bông/)).toBeTruthy();
-  await pickNew();
+  await openMasked();
   go("sang B");
   await line();
   go("sang A");

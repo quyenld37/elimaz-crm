@@ -364,18 +364,24 @@ func testCursorRoundTrip(t *testing.T) {
 	}
 }
 
+// searchShop mở database riêng với một người bán mặc định, chưa có hàng.
+func searchShop(t *testing.T) (s *testkit.Staff, tenant, seller uuid.UUID) {
+	t.Helper()
+	s = testkit.OpenStaff(t)
+	tenant = s.Tenant(t, "A")
+	s.Exec(t, tenant, func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), `INSERT INTO catalog.sellers (tenant_id, code, name, kind)
+			VALUES ($1, 'ELIMAZ', 'ELIMAZ', 'own') RETURNING id`, tenant).Scan(&seller) //nolint:wrapcheck // test
+	})
+	return s, tenant, seller
+}
+
 // KHO-1: activeOnly bỏ mẫu Ngừng bán, Hết hàng và biến thể Ngừng bán, trừ khi chữ tìm khớp đúng SKU hay mã vạch. Lọc
 // trước khi cắt giới hạn: 30 hàng Ngừng bán đứng trước (tên ngắn hơn, SKU và mã mẫu nhỏ hơn) không che hàng đang bán.
 func TestSearchVariants_ActiveOnly(t *testing.T) {
 	t.Parallel()
-	s := testkit.OpenStaff(t)
-	tenant := s.Tenant(t, "A")
-	var seller uuid.UUID
+	s, tenant, seller := searchShop(t)
 	s.Exec(t, tenant, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(t.Context(), `INSERT INTO catalog.sellers (tenant_id, code, name, kind)
-			VALUES ($1, 'ELIMAZ', 'ELIMAZ', 'own') RETURNING id`, tenant).Scan(&seller); err != nil {
-			return err //nolint:wrapcheck // test
-		}
 		add := func(code, name, status, variantStatus, barcode string) {
 			t.Helper()
 			if _, err := tx.Exec(t.Context(), `WITH p AS (
@@ -434,20 +440,14 @@ func TestSearchVariants_ActiveOnly(t *testing.T) {
 // Gõ mã mẫu, màu, size cách nhau bằng dấu cách, như khách nhắn: ra đúng biến thể.
 func TestSearchVariants_CodeColorSize(t *testing.T) {
 	t.Parallel()
-	s := testkit.OpenStaff(t)
-	tenant := s.Tenant(t, "A")
-	var seller uuid.UUID
+	s, tenant, seller := searchShop(t)
 	s.Exec(t, tenant, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(t.Context(), `INSERT INTO catalog.sellers (tenant_id, code, name, kind)
-			VALUES ($1, 'ELIMAZ', 'ELIMAZ', 'own') RETURNING id`, tenant).Scan(&seller); err != nil {
-			return err //nolint:wrapcheck // test
-		}
 		_, err := tx.Exec(t.Context(), `WITH p AS (
 			INSERT INTO catalog.products (tenant_id, seller_id, code, name, name_search, status)
 			SELECT $1, $2, c, 'Áo ' || c, 'ao ' || lower(c), 'active' FROM unnest(ARRAY['EA26.103', 'EA26.1031']) AS c
 			RETURNING id, code)
 			INSERT INTO catalog.variants (tenant_id, seller_id, product_id, sku, barcode, color, size, price, status)
-			SELECT $1, $2, p.id, p.code || '-' || x.k || '-' || z, p.code || x.k || z, x.color, z, 1000, 'active'
+			SELECT $1, $2, p.id, p.code || '-' || x.k || '-' || z, replace(p.code, '.', '') || x.k || z, x.color, z, 1000, 'active'
 			FROM p, (VALUES ('VANG', 'Vàng'), ('TRANGSUA', 'Trắng sữa')) AS x(k, color), unnest(ARRAY['S', 'M', 'XL']) AS z`,
 			tenant, seller)
 		return err //nolint:wrapcheck // test
