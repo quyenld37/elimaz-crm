@@ -3945,7 +3945,7 @@ type Handler interface {
 	// SearchVariants implements searchVariants operation.
 	//
 	// Tìm biến thể của người bán theo barcode (đúng), SKU, mã mẫu (tiền tố), tên
-	// không dấu; barcode khớp trước.
+	// không dấu, hoặc mã mẫu đủ kèm màu, size ("EA26.103 vang m"); barcode khớp trước.
 	//
 	// GET /api/v1/catalog/variants/search
 	SearchVariants(ctx context.Context, params SearchVariantsParams) (SearchVariantsRes, error)

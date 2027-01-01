@@ -25669,7 +25669,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "GET":
 											r.name = SearchVariantsOperation
-											r.summary = "Tìm biến thể của người bán theo barcode (đúng), SKU, mã mẫu (tiền tố), tên không dấu; barcode khớp trước"
+											r.summary = "Tìm biến thể của người bán theo barcode (đúng), SKU, mã mẫu (tiền tố), tên không dấu, hoặc mã mẫu đủ kèm màu, size (\"EA26.103 vang m\"); barcode khớp trước"
 											r.operationID = "searchVariants"
 											r.operationGroup = ""
 											r.pathPattern = "/api/v1/catalog/variants/search"

@@ -5567,7 +5567,7 @@ func (UnimplementedHandler) ScheduleFlashSale(ctx context.Context, req *FlashSch
 // SearchVariants implements searchVariants operation.
 //
 // Tìm biến thể của người bán theo barcode (đúng), SKU, mã mẫu (tiền tố), tên
-// không dấu; barcode khớp trước.
+// không dấu, hoặc mã mẫu đủ kèm màu, size ("EA26.103 vang m"); barcode khớp trước.
 //
 // GET /api/v1/catalog/variants/search
 func (UnimplementedHandler) SearchVariants(ctx context.Context, params SearchVariantsParams) (r SearchVariantsRes, _ error) {

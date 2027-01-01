@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -678,7 +679,8 @@ type SearchOpts struct {
 
 // SearchVariants tìm biến thể của người bán sellerID theo barcode (đúng cả chuỗi, phân biệt hoa thường), SKU, mã mẫu (tiền tố, không phân biệt hoa
 // thường), tên không dấu (các từ theo thứ tự) qua catalog.search_variants_v2; tối đa o.Limit dòng, barcode khớp
-// trước. Chạy trong tenancy.WithTenant. Lỗi: ErrInvalidInput.
+// trước. Không khớp gì thì hiểu từ đầu là mã mẫu đủ, các từ sau là màu, size ("EA26.103 vang m"). Chạy trong
+// tenancy.WithTenant. Lỗi: ErrInvalidInput.
 func SearchVariants(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, q string, o SearchOpts) ([]VariantHit, error) {
 	if o.Limit < 1 || o.Limit > MaxSearchLimit {
 		return nil, fmt.Errorf("giới hạn %d: %w", o.Limit, ErrInvalidInput)
@@ -687,9 +689,26 @@ func SearchVariants(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, q string
 	if err != nil {
 		return nil, err
 	}
+	hits, err := searchVariants(ctx, tx, sellerID, folded, strings.TrimSpace(q), o)
+	if err != nil || len(hits) > 0 {
+		return hits, err
+	}
+	words := strings.Fields(folded)
+	if len(words) < 2 {
+		return hits, nil
+	}
+	code := words[0]
+	hits, err = searchVariants(ctx, tx, sellerID, code, code, SearchOpts{ActiveOnly: o.ActiveOnly, Limit: MaxSearchLimit})
+	if err != nil {
+		return nil, err
+	}
+	return pickColorSize(hits, code, words[1:], o.Limit), nil
+}
+
+func searchVariants(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, folded, raw string, o SearchOpts) ([]VariantHit, error) {
 	rows, err := tx.Query(ctx, `SELECT variant_id, product_id, sku, barcode, product_code, product_name, color, size,
 	price, sellable, product_status FROM catalog.search_variants_v2($1, $2, $3, $4, $5)`,
-		sellerID, folded, strings.TrimSpace(q), o.Limit, o.ActiveOnly)
+		sellerID, folded, raw, o.Limit, o.ActiveOnly)
 	if err != nil {
 		return nil, fmt.Errorf("tìm biến thể: %w", err)
 	}
@@ -698,4 +717,31 @@ func SearchVariants(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, q string
 		return nil, fmt.Errorf("tìm biến thể: %w", err)
 	}
 	return hits, nil
+}
+
+// pickColorSize giữ biến thể của mẫu có mã đúng bằng code mà mọi từ trong words (đã bỏ dấu, chữ thường; bỏ qua "mau",
+// "size") khớp một từ của màu hoặc size; tối đa limit dòng. Có dòng khớp cả từ thì chỉ trả các dòng đó, không thì khớp
+// đoạn đầu từ (đang gõ dở).
+func pickColorSize(hits []VariantHit, code string, words []string, limit int) []VariantHit {
+	pick := func(match func(have, want string) bool) []VariantHit {
+		var out []VariantHit
+		for _, h := range hits {
+			if !strings.EqualFold(h.ProductCode, code) || len(out) == limit {
+				continue
+			}
+			have := strings.FieldsFunc(textnorm.Fold(h.Color+" "+h.Size), func(r rune) bool {
+				return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+			})
+			if !slices.ContainsFunc(words, func(w string) bool {
+				return w != "mau" && w != "size" && !slices.ContainsFunc(have, func(x string) bool { return match(x, w) })
+			}) {
+				out = append(out, h)
+			}
+		}
+		return out
+	}
+	if exact := pick(func(have, want string) bool { return have == want }); len(exact) > 0 {
+		return exact
+	}
+	return pick(strings.HasPrefix)
 }
