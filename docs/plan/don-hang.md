@@ -164,7 +164,7 @@ trong hộp thoại trên danh sách. Điện thoại: ngăn kéo toàn màn.
 1. **Khách hàng:** SĐT, tên, địa chỉ, tỉnh và xã/phường, ghi chú khách hàng (để in), ghi chú CSKH (nội bộ); thanh số đơn thành công và hoàn.
 2. **Sản phẩm:** ô tìm; bảng: ảnh, tên - màu - size, giá bán, SL, tồn, tiền hàng, chiết khấu (% hoặc đ), đơn giá sau chiết khấu, thành tiền; dòng tổng.
 3. **Vận chuyển:** phí ship báo khách, mã khuyến mại, giao một phần, dễ vỡ, gộp kiện, khai giá, phí thu khi khách từ chối nhận, khối lượng, kích thước, **bảng giá để chọn hãng và dịch vụ** (đơn chưa gửi hãng, kể cả đơn mới chưa lưu).
-4. **Đơn hàng:** nguồn đơn hàng, nhân viên bán hàng. **Thanh toán:** chiết khấu cả đơn, mã giảm giá. **Đơn hàng gần đây** của khách.
+4. **Đơn hàng:** nguồn đơn hàng, nhân viên bán hàng (tự điền người đang tạo đơn, đổi được; chủ shop 01/01/2027). **Thanh toán:** chiết khấu cả đơn, mã giảm giá. **Đơn hàng gần đây** của khách.
 5. **Thanh dưới, luôn thấy:** Trạng thái đơn, Thu khách, Lưu, Lưu và in.
 
 **Bấm từng bước:**
