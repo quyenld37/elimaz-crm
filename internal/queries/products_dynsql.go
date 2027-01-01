@@ -693,7 +693,7 @@ func SearchVariants(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, q string
 	if err != nil || len(hits) > 0 {
 		return hits, err
 	}
-	words := strings.Fields(folded)
+	words := strings.FieldsFunc(folded, func(r rune) bool { return r == ' ' || r == ',' })
 	if len(words) < 2 {
 		return hits, nil
 	}

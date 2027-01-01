@@ -292,8 +292,7 @@ export function OrderForm({
   // `orderId`: số đó là số người nhận của một dòng đơn, không phải của hồ sơ khách.
   // `name`: tên đang có của khách, chỉ dùng ở cột Hộp chat.
   const [kept, setKept] = useState<{ phone: string; name?: string; orderId?: string | undefined }>(() => ({
-    ...(was?.base ?? { phone: address.phone, name: address.name }),
-    orderId: seed?.phoneFromOrderId,
+    ...(was?.base ?? { phone: address.phone, name: address.name, orderId: seed?.phoneFromOrderId }),
   }));
   // Đơn đang copy; đổi khách thì thôi, vì máy chủ sẽ lấy SĐT của đơn gốc nếu khách lại trùng.
   const [copiedFrom, setCopiedFrom] = useState(draft?.fromId);
@@ -666,7 +665,7 @@ export function OrderForm({
     memory?.keep({
       customer,
       address,
-      base: { phone: kept.phone, name: kept.name ?? "" },
+      base: { phone: kept.phone, name: kept.name ?? "", orderId: kept.orderId },
       filledFor: filledFor.current,
       lines,
       nextKey: nextKey.current,

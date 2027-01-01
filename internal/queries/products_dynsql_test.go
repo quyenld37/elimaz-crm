@@ -456,6 +456,7 @@ func TestSearchVariants_CodeColorSize(t *testing.T) {
 		"EA26.103 vang m":          {"EA26.103-VANG-M"},
 		"ea26.103 Vàng M":          {"EA26.103-VANG-M"},
 		"EA26.103 màu vàng size M": {"EA26.103-VANG-M"},
+		"EA26.103, vàng, size M":   {"EA26.103-VANG-M"},
 		"EA26.103 m vang":          {"EA26.103-VANG-M"},
 		"EA26.103 trang s":         {"EA26.103-TRANGSUA-S"},
 		"EA26.103 va":              {"EA26.103-VANG-M", "EA26.103-VANG-S", "EA26.103-VANG-XL"},

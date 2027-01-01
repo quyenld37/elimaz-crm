@@ -458,6 +458,24 @@ it("SĐT người nhận của đơn gần nhất đang che: gửi mã đơn đ�
   expect(posts[0]?.body).not.toHaveProperty("shipAddress.phone");
 });
 
+it("SĐT che của đơn gần nhất, sang hội thoại khác rồi quay lại: vẫn gửi mã đơn đó", async () => {
+  oldProfile();
+  const address = { name: "Người Nhận", phone: "******2222", line: "5 Hàng Bông", provinceCode: "01", wardCode: "001" };
+  orders = [pastOrder("o-cu", "", { shipAddress: address })];
+  open();
+  expect(await screen.findByText(/5 Hàng Bông/)).toBeTruthy();
+  await pickNew();
+  go("sang B");
+  await line();
+  go("sang A");
+  expect(await screen.findByText(/5 Hàng Bông/)).toBeTruthy();
+  await save();
+  await waitFor(() => {
+    expect(posts).toHaveLength(1);
+  });
+  expect(posts[0]?.body).toMatchObject({ phoneFromOrderId: "o-cu" });
+});
+
 it("chưa có đơn nào dùng được: vẫn điền địa chỉ mặc định", async () => {
   oldProfile();
   orders = [pastOrder("huy", "1 Đơn Hủy", { label: "cancelled" })];
