@@ -2,12 +2,11 @@
 // thái yêu cầu không tự đụng vào đơn; nhân viên bấm ở đây. Đăng ký vào khung ở route.tsx.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { useSearchParams } from "react-router";
 import { Banknote, CircleX, Undo2 } from "lucide-react";
 import { listRefundObligations, type OrderRequestKind } from "../../api";
 import { unwrap } from "../../app/errors";
 import { Button } from "@/components/ui/button";
-import { PERM, patchParams, usePerms } from "../../shared/khung";
+import { PERM, usePeekLink, usePerms } from "../../shared/khung";
 import { CancelOrder } from "./CancelOrder";
 import { useOrder } from "./orderData";
 import { cancelKindOf, orderMenu } from "./orderMenu";
@@ -21,7 +20,7 @@ export function RequestJobs({ orderId, kind }: { orderId: string; kind: OrderReq
 
 function Jobs({ orderId, kind }: { orderId: string; kind: OrderRequestKind }) {
   const { can } = usePerms();
-  const [, setSp] = useSearchParams();
+  const [, open] = usePeekLink();
   const [job, setJob] = useState<"cancel" | "return" | null>(null);
   const o = useOrder(orderId).data;
   const debts = useQuery({
@@ -72,7 +71,7 @@ function Jobs({ orderId, kind }: { orderId: string; kind: OrderRequestKind }) {
             variant="outline"
             onClick={() => {
               // Khối Cần hoàn khách nằm ở chi tiết đơn.
-              setSp((prev) => patchParams(prev, { don: orderId, tab: "" }), { replace: true });
+              open({ don: orderId, tab: "" });
             }}
           >
             <Banknote /> Hoàn tiền khách

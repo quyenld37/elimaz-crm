@@ -18,11 +18,11 @@ import {
   displayPhone,
   formatCount,
   formatDateTime,
-  useLinkParams,
+  useDialogLink,
   usePerms,
 } from "../../shared/khung";
 import type { PosBill } from "../../api";
-import { BILL_PARAM, Goods, ReturnBadge, billQuery, payLines } from "./billParts";
+import { BILL_OPENERS, BILL_PARAM, Goods, ReturnBadge, billQuery, payLines } from "./billParts";
 import { BillReprint } from "./BillPrint";
 import { Row } from "./PosPay";
 import { PosReturnForm } from "./PosReturnForm";
@@ -30,7 +30,7 @@ import { returnableQty } from "./returnMoney";
 
 /** Đặt trong màn danh sách: đường link có `?hd=<mã>` thì mở chi tiết hóa đơn đó. */
 export function BillDetailHost() {
-  const [sp, change] = useLinkParams();
+  const [sp, change] = useDialogLink(BILL_OPENERS);
   const id = sp.get(BILL_PARAM);
   if (id === null || id === "") return null;
   return (

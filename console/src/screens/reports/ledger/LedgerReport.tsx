@@ -136,7 +136,7 @@ function LedgerTable({ made, canOpen, actions }: { made: Made; canOpen: boolean;
   };
   const codeCell = (r: LedgerRow) =>
     canOpen && slots !== undefined ? (
-      <Link to={linkTo(r.orderId)} replace className="font-semibold text-primary-strong hover:underline">
+      <Link to={linkTo(r.orderId)} className="font-semibold text-primary-strong hover:underline">
         {r.code}
       </Link>
     ) : (

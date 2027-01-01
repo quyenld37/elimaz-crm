@@ -18,21 +18,31 @@ import {
   formatCount,
   formatDate,
   useDebounced,
-  useLinkParams,
+  useDialogLink,
   usePerms,
 } from "../../../shared/khung";
 import { searchable } from "../tabRules";
 import { careKey, listCareStaff, listCareTasks } from "./careApi";
 import { useCareList } from "./useCare";
 import { KindBadge, Phone } from "./careParts";
-import { contactText, GROUPS, GROUP_TEXT, KINDS, KIND_TEXT, dueText, groupOf, reachOf } from "./careRules";
+import {
+  contactText,
+  GROUPS,
+  GROUP_TEXT,
+  KINDS,
+  KIND_TEXT,
+  TASK_OPENERS,
+  dueText,
+  groupOf,
+  reachOf,
+} from "./careRules";
 import type { CareTask } from "../../../api";
 import { WorkPopup } from "./WorkPopup";
 
 const REACH_ICON = { message: MessageCircle, call: PhoneIcon, visit: PhoneIcon, none: PhoneOff } as const;
 
 export function TaskList() {
-  const [sp, change] = useLinkParams();
+  const [sp, change] = useDialogLink(TASK_OPENERS);
   const phone = useIsMobile();
   const now = useNow();
   const work = usePerms().can("customer.care.work");

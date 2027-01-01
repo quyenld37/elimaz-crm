@@ -14,14 +14,14 @@ import {
   PageHeader,
   TextField,
   cleanPhone,
-  useLinkParams,
+  useDialogLink,
   vnMidnight,
   vnMoment,
   vnToday,
 } from "../../shared/khung";
 import { BillDetailHost } from "./BillDetail";
 import { BillRows, fetchBills, findCols } from "./BillList";
-import { BILL_PARAM, PHONE, POS_KEYS, useDocList } from "./billParts";
+import { BILL_OPENERS, BILL_PARAM, PHONE, POS_KEYS, useDocList } from "./billParts";
 
 const TEXT_ASK = "Bạn vui lòng điền ID hóa đơn hoặc Số điện thoại khách hàng";
 
@@ -33,7 +33,7 @@ function dayRange(day: string): { createdFrom?: string; createdTo?: string } {
 }
 
 export function FindBill() {
-  const [, change] = useLinkParams();
+  const [, change] = useDialogLink(BILL_OPENERS);
   const today = vnMidnight(useNow(), 0);
   const [form, setForm] = useState({ code: "", phone: "", day: "" });
   // Chỉ tìm khi bấm Tìm hoặc Enter, theo đúng chữ lúc bấm.

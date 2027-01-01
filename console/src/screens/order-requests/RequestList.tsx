@@ -31,7 +31,7 @@ import {
   sizeParam,
   useCursors,
   useDebounced,
-  useLinkParams,
+  useDialogLink,
   usePerms,
   vnMidnight,
   SIZES,
@@ -53,8 +53,12 @@ const TABS = [
   { key: "tat", text: "Tất cả", statuses: [...OPEN_STATUSES, ...CLOSED_STATUSES] },
 ] as const;
 
+/** Tham số mở một yêu cầu, một đơn. */
+const OPENERS = ["yc", "don"];
+const INSIDE = ["tab"];
+
 export function RequestList() {
-  const [sp, change] = useLinkParams();
+  const [sp, change] = useDialogLink(OPENERS, INSIDE);
   const { can } = usePerms();
   const phone = useIsMobile();
   const today = vnMidnight(useNow(), 0);

@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Eye, FileDown, FileText, RefreshCw, RotateCw, Send, Trash2 } from "lucide-react";
-import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import type { Invoice } from "../../api";
 import { ApiError } from "../../app/errors";
@@ -46,7 +45,7 @@ import {
   displayPhone,
   failToast,
   formatDateTime,
-  patchParams,
+  useDialogLink,
   sizeParam,
   useColumns,
   useDebounced,
@@ -117,10 +116,13 @@ function watchAfter(what: InvoiceAct) {
 
 const dayOptions = (label: string) => DAY_RANGES.map((r) => ({ id: r, label: `${label}: ${RANGE_TEXT[r]}` }));
 
+/** Tham số mở một hóa đơn. */
+const OPENERS = ["hd"];
+
 export function InvoicesTab() {
   const qc = useQueryClient();
   const { can } = usePerms();
-  const [sp, setSp] = useSearchParams();
+  const [sp, set] = useDialogLink(OPENERS);
   const phone = useIsMobile();
   const today = vnMidnight(useNow(), 0);
   const tab: InvoiceTab = TABS.find((t) => t.key === sp.get("tab"))?.key ?? "all";
@@ -173,9 +175,6 @@ export function InvoicesTab() {
     if (!issuing) void reloadEntity(qc);
   }, [issuing, qc]);
 
-  const set = (patch: Record<string, string>) => {
-    setSp(patchParams(sp, patch), { replace: true });
-  };
   const picked = rows.filter((i) => pages.picked.has(i.id)).map((i) => i.id);
   const acts = bulkActs(can);
   const filtered = tab !== "all" || refQ !== "" || numberQ !== "" || reason !== undefined || action !== undefined;
@@ -198,7 +197,7 @@ export function InvoicesTab() {
     else void run(what, ids);
   };
   const open = (i: Invoice) => {
-    setSp(patchParams(sp, { hd: i.id }));
+    set({ hd: i.id });
   };
   const download = async (i: Invoice) => {
     setDownloading(i.id);
@@ -582,10 +581,10 @@ export function InvoicesTab() {
           }}
           onDownload={(i) => void download(i)}
           onRelated={(orderCode) => {
-            setSp(patchParams(sp, { hd: "", ma: orderCode, tab: "", tao: "all" }));
+            set({ hd: "", ma: orderCode, tab: "", tao: "all" });
           }}
           onClose={() => {
-            setSp(patchParams(sp, { hd: "" }));
+            set({ hd: "" });
           }}
         />
       )}
