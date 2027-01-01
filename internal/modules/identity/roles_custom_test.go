@@ -79,8 +79,8 @@ func TestUpdateRole_CannotExceedActor(t *testing.T) {
 	_, err = e.updateRole(m, d.ID, d.Version, d.Name, append(permStrings(d.Permissions), "audit.read")...)
 	wantErr(t, "M thêm audit.read vào nhóm của mình", err, identity.ErrGrantExceedsActor)
 	// Gỡ quyền M không có cũng bị chặn.
-	ctl := e.roleByKey("controller")
-	_, err = e.updateRole(m, ctl.ID, ctl.Version, ctl.Name, "catalog.read")
+	acc := e.roleByKey("accounting")
+	_, err = e.updateRole(m, acc.ID, acc.Version, acc.Name, "catalog.read")
 	wantErr(t, "M gỡ quyền mình thiếu", err, identity.ErrGrantExceedsActor)
 
 	// Quyền theo kho chỉ ở một kho không đủ: sửa nhóm là cho mọi kho.

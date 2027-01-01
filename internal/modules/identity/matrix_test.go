@@ -20,6 +20,7 @@ const (
 	rowProductStatus = "san-pham/quan-ly-san-pham/doi-trang-thai-san-pham" // catalog.status, kèm catalog.manage
 	rowOrders        = "don-hang/quan-ly-don-hang/danh-sach-don-dat-hang"  // order.read, kèm fulfillment.read
 	rowPrintLabel    = "don-hang/quan-ly-don-hang/in-nhan-don-hang"        // fulfillment.print
+	rowDocumentEdit  = "kho-hang/phieu-xnk/sua-hoa-don-xnk"                // Nhân viên kho không có sẵn, theo kho
 	rowRoles         = "doanh-nghiep/nhan-vien/phan-quyen-nhan-vien"       // identity.roles.manage
 	rowPointsAdjust  = "crm/tich-diem/tich-diem/tang-tru-diem-cua-khach"   // customer.points.adjust
 )
@@ -455,22 +456,22 @@ func TestClearOwn_BackToRole(t *testing.T) {
 	t.Parallel()
 	e := newStaffEnv(t)
 	a, k := e.actor(emailA), e.ids[emailK]
-	c, err := e.setOwn(a, k, rowPrintLabel)
+	c, err := e.setOwn(a, k, rowDocumentEdit)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(c.Result.Own, []string{rowPrintLabel}) || !slices.Equal(c.Result.Role, readyFor("stock_staff")) || c.Result.Version != 2 ||
-		!slices.Equal(c.RowsBefore, readyFor("stock_staff")) || !slices.Equal(c.RowsAfter, []string{rowPrintLabel}) {
+	if !slices.Equal(c.Result.Own, []string{rowDocumentEdit}) || !slices.Equal(c.Result.Role, readyFor("stock_staff")) || c.Result.Version != 2 ||
+		!slices.Equal(c.RowsBefore, readyFor("stock_staff")) || !slices.Equal(c.RowsAfter, []string{rowDocumentEdit}) {
 		t.Fatalf("sau khi đặt: %+v", c)
 	}
 	at1, at2 := atKho(1), atKho(2)
-	if u := e.actor(emailK); identity.Can(u, "order.read", nil) || !identity.Can(u, "fulfillment.print", &at1) || identity.Can(u, "fulfillment.print", &at2) {
+	if u := e.actor(emailK); identity.Can(u, "order.read", nil) || !identity.Can(u, "inventory.documents.update", &at1) || identity.Can(u, "inventory.documents.update", &at2) {
 		t.Fatalf("quyền của K: %v", u.Grants)
 	}
 	if c, err = e.clearOwn(a, k); err != nil || c.Result.Own != nil || c.Result.Version != 3 {
 		t.Fatalf("bỏ quyền riêng: %+v, %v", c, err)
 	}
-	if u := e.actor(emailK); !identity.Can(u, "order.read", nil) || identity.Can(u, "fulfillment.print", nil) || e.staff(k).HasOwn {
+	if u := e.actor(emailK); !identity.Can(u, "order.read", nil) || identity.Can(u, "inventory.documents.update", nil) || e.staff(k).HasOwn {
 		t.Fatalf("K phải về quyền nhóm: %v", u.Grants)
 	}
 }
@@ -515,8 +516,8 @@ func TestOwnPermissions_ExceedsActor(t *testing.T) {
 	const manager = "quan-nhom@elimaz.test"
 	e.assignOwnGroup(manager, "vendor")
 	m, k := e.actor(manager), e.ids[emailK]
-	_, err := e.setOwn(m, k, rowOrders, rowPrintLabel)
-	wantErr(t, "thêm In nhãn", err, identity.ErrGrantExceedsActor)
+	_, err := e.setOwn(m, k, rowOrders, rowDocumentEdit)
+	wantErr(t, "thêm Sửa phiếu kho", err, identity.ErrGrantExceedsActor)
 	if _, err := e.setOwn(m, k, rowOrders); err != nil {
 		t.Fatalf("chỉ bớt: %v", err)
 	}

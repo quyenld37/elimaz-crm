@@ -112,13 +112,7 @@ describe("quy ước trên mọi src/screens/*/route.tsx", () => {
     expect(labels("Quản trị")?.at(-1)).toBe("Nhật ký thao tác");
     // M4: nhóm "Hộp chat" đứng đầu menu, mục.
     expect(navSections(SCREENS, all)[0]?.group).toBe("Hộp chat");
-    expect(labels("Hộp chat")).toEqual([
-      "Hộp chat",
-      "Live",
-      "Đã chốt, thiếu địa chỉ",
-      "Kênh kết nối",
-      "Cài đặt hộp chat",
-    ]);
+    expect(labels("Hộp chat")).toEqual(["Hộp chat", "Kênh kết nối", "Cài đặt hộp chat"]);
   });
 
   it("SCREENS xếp theo nhóm menu (NAV_GROUPS) rồi order", () => {

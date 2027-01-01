@@ -234,10 +234,11 @@ func (c orderContract) returnsPhone(t *testing.T, rt Route) bool {
 func TestPhoneMask_OwnAccount(t *testing.T) {
 	t.Parallel()
 	e, owner, _ := newOwnerPwEnv(t)
-	_, session := e.hoaBan(owner)
+	mustOK(t, "tạo kế toán", e.call(http.MethodPost, usersURL, accountBody("hoa.toan", map[string]any{"roleKey": "accounting"}), owner), http.StatusCreated)
+	session, _ := e.signIn("hoa.toan", newPassword)
 	me := e.call(http.MethodGet, "/api/v1/me", "", session)
 	if mustOK(t, "getMe", me, http.StatusOK); strings.Contains(me.Body.String(), string(permPhoneRead)) {
-		t.Fatalf("nhóm bán hàng có sẵn %s, phép thử không chứng minh gì", permPhoneRead)
+		t.Fatalf("nhóm kế toán có sẵn %s, phép thử không chứng minh gì", permPhoneRead)
 	}
 	put := e.call(http.MethodPut, accountURL, `{"displayName":"Hoa","email":"","phone":"0901234567"}`, session)
 	for name, m := range map[string]map[string]any{

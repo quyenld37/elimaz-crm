@@ -231,7 +231,7 @@ bảng giá SPX (dịch vụ, số ngày, phí), nút **Gửi hãng vận chuy�
 2. Chọn dịch vụ → bấm Gửi hãng vận chuyển → hỏi lại một lần, ghi rõ phí và số tiền thu hộ.
 3. Xong → hiện mã vận đơn, đơn sang Chờ thu gom, có nút **In đơn** để in ngay.
 
-**Khóa gì:** hãng ngoài SPX, mã khuyến mại, dễ vỡ, gộp kiện. Giao một phần, phí thu khi từ chối: dùng được, trừ Hỏa tốc của SPX (Hỏa tốc cũng không thu hộ).
+**Khóa gì:** hãng ngoài SPX, mã khuyến mại, dễ vỡ, gộp kiện, giao một phần (chủ shop khóa 01/01/2027, tới khi có màn ghi khách nhận món nào). Phí thu khi từ chối: dùng được, trừ Hỏa tốc của SPX (Hỏa tốc cũng không thu hộ).
 Chọn dịch vụ ở tab Xác nhận thì tab Gửi vận chuyển và gửi nhiều đơn dùng đúng dịch vụ đó. Lựa chọn lưu theo đơn ở máy chủ khi bấm Lưu đơn (28/12); đơn chưa lưu cũng hiện bảng giá SPX.
 
 **Khi lỗi:** SPX từ chối → hiện lý do, giữ nguyên ô đã nhập để sửa. Phí hết hạn → tự báo giá lại. **Chưa rõ SPX đã nhận chưa** → "Chưa rõ hãng đã nhận", nút Kiểm tra với
