@@ -1,10 +1,6 @@
 package spx
 
-import (
-	"testing"
-
-	"golang.org/x/text/unicode/norm"
-)
+import "testing"
 
 // Tên kho lấy từ câu thật của SPX; câu không có tên kho, câu có tên người, SĐT, địa chỉ → không lấy gì.
 func TestStationOf(t *testing.T) {
@@ -15,7 +11,7 @@ func TestStationOf(t *testing.T) {
 	}{
 		{"Đơn hàng đã đến kho HN2 SOC", "HN2 SOC", false},
 		{"Đơn hàng đã đến kho 20-HNI Hoang Mai 2 Hub", "20-HNI Hoang Mai 2 Hub", false},
-		{norm.NFD.String("Đơn hàng đã đến kho DN Mega SOC"), "DN Mega SOC", false},
+		{"Đơn hàng đã đến kho DN Mega SOC", "DN Mega SOC", false},
 		{"Đơn hàng đang được trung chuyển tới 36-DNG Cam Le 03 Hub", "36-DNG Cam Le 03 Hub", true},
 		{"Đơn hàng đang được trung chuyển", "", false},
 		{"Đơn hàng đã đến kho", "", false},

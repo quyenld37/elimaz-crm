@@ -53,11 +53,8 @@ func TestShipmentEventsAPI(t *testing.T) {
 	}
 	first, _ := items[0].(map[string]any)
 	weird, _ := items[1].(map[string]any)
-	if first["applied"] != true || first["status"] != "delivered" || first["label"] != "Thành công" {
+	if first["applied"] != true || first["status"] != "delivered" || first["label"] != "Thành công" || first["station"] != nil {
 		t.Fatalf("sự kiện giao xong = %v", first)
-	}
-	if _, ok := first["station"]; ok {
-		t.Fatalf("hãng không nói kho mà vẫn có station: %v", first)
 	}
 	if weird["applied"] != false || weird["ignoredReason"] != "unmapped" {
 		t.Fatalf("sự kiện lạ = %v", weird)

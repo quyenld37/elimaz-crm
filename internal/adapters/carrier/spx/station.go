@@ -1,10 +1,6 @@
 package spx
 
-import (
-	"regexp"
-
-	"golang.org/x/text/unicode/norm"
-)
+import "regexp"
 
 // stationPattern tách tên kho từ câu của một chặng: "Đơn hàng đã đến kho HN2 SOC", "Đơn hàng đang được trung chuyển tới
 // 36-DNG Cam Le 03 Hub" (câu thật, đọc ở hành trình SPX bên Nhanh 01/01/2027). Chỉ nhận tên đứng ngay sau hai cụm này,
@@ -13,7 +9,7 @@ var stationPattern = regexp.MustCompile(`(?i)^\s*đơn hàng (?:(đang được 
 
 // stationOf trả tên kho trong câu message của một chặng và heading (đang chuyển tới kho, chưa đến); không có → "".
 func stationOf(message string) (station string, heading bool) {
-	m := stationPattern.FindStringSubmatch(norm.NFC.String(message))
+	m := stationPattern.FindStringSubmatch(message)
 	if m == nil {
 		return "", false
 	}
