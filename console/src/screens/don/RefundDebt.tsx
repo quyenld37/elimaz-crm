@@ -1,7 +1,7 @@
 // Khoản cần hoàn khách: thẻ trên chi tiết đơn, hộp "Đã trả" và "Không hoàn". Máy chỉ ghi khoản phải hoàn; nhân viên tự
 // chuyển tiền rồi ghi lại ở đây.
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Ban, HandCoins } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -37,7 +37,7 @@ import { ORDER_TOPIC, reloadOrder } from "./orderData";
 import { PayMethodPick, type PayMethod } from "./refund";
 import { AccountLine } from "./RefundAccount";
 import { TEXT_DEBT_CHANGED, accountLabel, payBody } from "./refundAccountRules";
-import { DEBT_REFRESH, debtKey } from "./refundKeys";
+import { DEBT_REFRESH, debtKey, freshDebt } from "./refundKeys";
 import { DEBT_REASON, payProblem, remaining } from "./refundRules";
 
 export { DEBT_REFRESH, debtKey };
@@ -156,9 +156,19 @@ function PayDebt({ d, onClose }: { d: RefundObligation; onClose: () => void }) {
   const qc = useQueryClient();
   const [method, setMethod] = useState<PayMethod>("Chuyển khoản");
   const [text, setText] = useState(moneyInput(remaining(d)));
-  // Tài khoản lúc mở hộp là tài khoản người ghi đã chuyển tiền vào: danh sách tự đọc lại không được lặng lẽ đổi nó; khách
-  // vừa đổi tài khoản thì máy chủ từ chối (409) và người ghi mở lại hộp để thấy tài khoản mới.
-  const [account] = useState(d.bankAccount);
+  // Tài khoản trong hộp luôn được ghim: lúc mở hộp là tài khoản người ghi đã chuyển tiền vào, danh sách tự đọc lại không
+  // được lặng lẽ đổi nó. Khách vừa đổi tài khoản thì máy chủ từ chối (409): hộp báo một câu, đọc lại khoản hoàn và ghim
+  // lại đúng một lần tài khoản vừa đọc, để người ghi xem lại rồi bấm lại. Khách lại đổi thì lại 409, lại một lần xem.
+  const [account, setAccount] = useState(d.bankAccount);
+  const [reading, setReading] = useState(false);
+  // Đọc lại xong mà khoản không còn mở thì hộp đã đóng theo dòng: câu báo chuyển sang toast.
+  const open = useRef(true);
+  useEffect(
+    () => () => {
+      open.current = false;
+    },
+    [],
+  );
   const amount = parseMoney(text) ?? 0;
   const problem = payProblem(d, amount);
   const write = useWriteAction((key, body: PayRefundObligationRequest) =>
@@ -170,12 +180,38 @@ function PayDebt({ d, onClose }: { d: RefundObligation; onClose: () => void }) {
       }),
     ),
   );
+  const busy = write.pending || reading;
+  const pay = async () => {
+    const r = await write.run(payBody({ ...d, bankAccount: account }, amount, method));
+    if (r.ok) {
+      reload(qc, d.orderId);
+      toast.success(`Đã ghi trả tiền cho khách, đơn ${d.orderCode ?? ""}`);
+      onClose();
+      return;
+    }
+    if (!isConflict(r.error)) {
+      reload(qc, d.orderId);
+      failToast("Chưa ghi được khoản hoàn", r.error);
+      return;
+    }
+    setReading(true);
+    reload(qc, d.orderId);
+    // Đọc thẳng khoản hoàn (không chờ danh sách trên màn): ghim đúng bản vừa đọc. Đọc lỗi thì giữ bản đang ghim, lần
+    // bấm sau máy chủ lại từ chối.
+    const fresh = await freshDebt(d).catch(() => undefined);
+    if (!open.current) {
+      toast.error(TEXT_DEBT_CHANGED);
+      return;
+    }
+    if (fresh !== undefined) setAccount(fresh.bankAccount);
+    setReading(false);
+  };
   return (
     <Popup
       icon={HandCoins}
       title="Đã trả tiền cho khách"
       text="Bấm sau khi đã đưa tiền hoặc chuyển khoản. CRM không tự chuyển tiền."
-      busy={write.pending}
+      busy={busy}
       onClose={onClose}
     >
       <PopupBody>
@@ -187,7 +223,7 @@ function PayDebt({ d, onClose }: { d: RefundObligation; onClose: () => void }) {
             label="Số tiền đã trả"
             placeholder="0"
             value={text}
-            disabled={write.pending}
+            disabled={busy}
             invalid={problem !== undefined}
             onChange={setText}
           />
@@ -202,33 +238,24 @@ function PayDebt({ d, onClose }: { d: RefundObligation; onClose: () => void }) {
             )
           )}
         </Field>
-        <PayMethodPick value={method} disabled={write.pending} onChange={setMethod} />
+        <PayMethodPick value={method} disabled={busy} onChange={setMethod} />
         {method === "Chuyển khoản" && account !== undefined && (
           <p className="text-xs text-foreground-mid">
             Phiếu chi ghi kèm tài khoản đã chuyển: <span className="tabular-nums">{accountLabel(account)}</span>,{" "}
             {account.accountHolder}.
           </p>
         )}
-        {write.message !== null && <PopupError>{write.message}</PopupError>}
+        {write.message !== null && (
+          <PopupError>{isConflict(write.error) ? TEXT_DEBT_CHANGED : write.message}</PopupError>
+        )}
       </PopupBody>
       <PopupFooter
         confirm="Ghi đã trả"
         icon={HandCoins}
-        busy={write.pending}
+        busy={busy}
         disabled={problem !== undefined}
         onCancel={onClose}
-        onConfirm={() =>
-          void write.run(payBody({ ...d, bankAccount: account }, amount, method)).then((r) => {
-            reload(qc, d.orderId);
-            if (!r.ok) {
-              if (isConflict(r.error)) toast.error(TEXT_DEBT_CHANGED);
-              else failToast("Chưa ghi được khoản hoàn", r.error);
-              return;
-            }
-            toast.success(`Đã ghi trả tiền cho khách, đơn ${d.orderCode ?? ""}`);
-            onClose();
-          })
-        }
+        onConfirm={() => void pay()}
       />
     </Popup>
   );
