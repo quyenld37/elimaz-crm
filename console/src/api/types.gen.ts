@@ -23140,6 +23140,10 @@ export type CheckCouponData = {
          */
         phone?: PhoneInput;
         channel?: OrderChannel;
+        /**
+         * Đơn đang sửa: mã đơn này đang giữ chỉ xét lại theo tiền, không báo hết lượt
+         */
+        orderId?: string;
     };
     url: '/api/v1/coupon-check';
 };

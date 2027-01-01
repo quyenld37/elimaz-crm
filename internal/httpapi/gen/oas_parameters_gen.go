@@ -5292,6 +5292,9 @@ type CheckCouponParams struct {
 	// Không ghi vào log.
 	Phone   OptPhoneInput   `json:",omitempty,omitzero"`
 	Channel OptOrderChannel `json:",omitempty,omitzero"`
+	// Đơn đang sửa: mã đơn này đang giữ chỉ xét lại theo tiền, không báo hết
+	// lượt.
+	OrderId OptUUID `json:",omitempty,omitzero"`
 }
 
 func unpackCheckCouponParams(packed middleware.Parameters) (params CheckCouponParams) {
@@ -5334,6 +5337,15 @@ func unpackCheckCouponParams(packed middleware.Parameters) (params CheckCouponPa
 		}
 		if v, ok := packed[key]; ok {
 			params.Channel = v.(OptOrderChannel)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "orderId",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.OrderId = v.(OptUUID)
 		}
 	}
 	return params
@@ -5611,6 +5623,47 @@ func decodeCheckCouponParams(args [0]string, argsEscaped bool, r *http.Request) 
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "channel",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: orderId.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "orderId",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotOrderIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotOrderIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.OrderId.SetTo(paramsDotOrderIdVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "orderId",
 			In:   "query",
 			Err:  err,
 		}

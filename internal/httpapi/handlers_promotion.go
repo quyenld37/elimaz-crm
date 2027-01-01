@@ -408,12 +408,13 @@ func (h *handler) ListCouponRedemptions(ctx context.Context, params gen.ListCoup
 
 // CheckCoupon (GET /api/v1/coupon-check, order.create): kiểm mã cho form lên đơn, không đổi lượt dùng. customerId đổi
 // về hồ sơ gốc (không có → 400); không có người bán của đơn: chỉ mã không giới hạn người bán đạt (Q-T71-7).
+// orderId là đơn đang sửa: mã đơn đó đang giữ không bị tính là hết lượt.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CheckCoupon(ctx context.Context, params gen.CheckCouponParams) (gen.CheckCouponRes, error) {
 	in := promotion.EvalInput{
 		Base: int64(params.Base), Channel: string(params.Channel.Value), Phone: logging.Phone(params.Phone.Value),
-		Now: h.now(),
+		OrderID: params.OrderId.Value, Now: h.now(),
 	}
 	var res promotion.CheckResult
 	if err := h.catalogRead(ctx, func(tx pgx.Tx) (err error) {

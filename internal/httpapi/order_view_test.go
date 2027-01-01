@@ -317,7 +317,8 @@ func orderLists(t *testing.T, seeded map[string]bool) []Route {
 	for _, op := range slices.Sorted(maps.Keys(rules)) {
 		rt := routeOf(t, op)
 		optional := contract.optionalQuery(t, rt, rules[op])
-		if optional {
+		// checkCoupon chỉ trả số giảm của mã, không có dữ liệu đơn; gọi thiếu orderId là xét mã như đơn mới.
+		if optional && op != "checkCoupon" {
 			seeded[op] = true
 		}
 		if rt.Method == http.MethodGet && (optional || len(rules[op].refs) == 0) {

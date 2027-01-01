@@ -22,6 +22,7 @@ type EvalInput struct {
 	CustomerRootID uuid.UUID     // hồ sơ gốc hiện tại của khách (sau gộp)
 	Phone          logging.Phone // SĐT của đơn (người nhận, hay SĐT nhập cho khách lúc tạo), dạng nào cũng được
 	SellerID       uuid.UUID     // người bán của đơn
+	OrderID        uuid.UUID     // đơn đang sửa (chỉ Check dùng; Nil: đơn mới)
 	Now            time.Time
 	// WalkIn: hóa đơn quầy không ghi khách. Mọi hóa đơn như vậy chung một hồ sơ, không đếm được lượt từng khách nên mã có
 	// giới hạn mỗi khách bị từ chối (customer_limit).

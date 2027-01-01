@@ -310,6 +310,21 @@ func ownsBoundPhone(ctx context.Context, tx pgx.Tx, c Coupon, in *EvalInput) err
 	return nil
 }
 
+// heldByOrder: đơn orderID đang giữ lượt của mã couponID; orderID Nil (đơn mới) là không.
+func heldByOrder(ctx context.Context, q *store.Queries, orderID, couponID uuid.UUID) (bool, error) {
+	if orderID == uuid.Nil {
+		return false, nil
+	}
+	held, err := q.ActiveRedemptionByOrder(ctx, orderID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("đọc lượt mã của đơn: %w", err)
+	}
+	return held.CouponID == couponID, nil
+}
+
 // CheckResult là kết quả kiểm mã cho form lên đơn (CouponCheck của hợp đồng API).
 type CheckResult struct {
 	OK            bool
@@ -322,7 +337,8 @@ type CheckResult struct {
 // Check kiểm mã code cho đơn in mà không đổi gì, không khóa: đổi khách gắn mã về gốc hiện tại, ownsBoundPhone,
 // Evaluate (gồm hết lượt → exhausted, RemainingUses 0), rồi tổng lượt của nhóm khách in.CustomerRootID (đủ →
 // customer_limit; Nil → bỏ qua). Mã bị từ chối là kết quả (OK = false), không phải lỗi; kết quả có thể khác lúc Redeem
-// nếu người khác dùng mã giữa hai lần.
+// nếu người khác dùng mã giữa hai lần. Đơn đang sửa in.OrderID còn giữ lượt của chính mã này: chỉ xét luật phụ thuộc
+// tiền (amountOf), đúng như Reprice lúc lưu, không tính lượt của đơn đó là hết lượt; RemainingUses nil.
 func Check(ctx context.Context, tx pgx.Tx, code string, in EvalInput) (CheckResult, error) {
 	q := store.New(tx)
 	row, err := q.CouponByCode(ctx, code)
@@ -338,6 +354,14 @@ func Check(ctx context.Context, tx pgx.Tx, code string, in EvalInput) (CheckResu
 	}
 	if err := ownsBoundPhone(ctx, tx, c, &in); err != nil {
 		return CheckResult{}, err
+	}
+	held, err := heldByOrder(ctx, q, in.OrderID, c.ID)
+	if err != nil {
+		return CheckResult{}, err
+	}
+	if held {
+		discount, reason := amountOf(c, in.Base)
+		return CheckResult{OK: reason == "", CouponID: c.ID, Discount: discount, Reason: reason}, nil
 	}
 	res := CheckResult{CouponID: c.ID}
 	if c.MaxUses != nil {
