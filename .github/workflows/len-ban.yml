@@ -322,7 +322,7 @@ jobs:
             [ "$NHAC_HA_TANG" != true ] || tin+=" Bản này có đổi hạ tầng (compose, database, kho tệp): phần đó cần làm tay."
             [ -z "$LY_DO" ] || tin+=" Còn bản mới hơn chưa lên: $LY_DO."
             [ "$VIEC" != lui ] || tin+=" Kiểm TU_DONG_LEN đã tắt, không thì lần gộp sau lên lại bản lỗi."
-          elif [ "$KET_QUA" = hong ]; then tin="❌ Máy thử: $viec bản $ban ($phan) hỏng, không phần nào bị tắt. Xem nhật ký để biết phần nào đang chạy bản nào."
+          elif [ "$KET_QUA" = hong ]; then tin="❌ Máy thử: $viec bản $ban ($phan) hỏng. Xem nhật ký để biết phần nào đang chạy bản nào."
           else tin="🚨 Máy thử: $viec bản $ban hỏng và KHÔNG về được bản cũ. Cần xem ngay." gap=true
           fi
           kenh=$KENH; [ "$gap" = false ] || kenh=$KENH_GAP
