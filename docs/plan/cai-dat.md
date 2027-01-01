@@ -26,7 +26,7 @@ Phần B:
 
 **Để sau, đang khóa:**
 
-- [ ] 10. Nhật ký thao tác, Việc nền lỗi
+- [ ] 10. Nhật ký thao tác (✅ dựng xong 01/01/2027, chờ chủ shop xem), Việc nền lỗi (khóa)
 - [ ] 11. Các mục máy chủ chưa có gì
 
 ## Từng mục của Nhanh: làm hay khóa
@@ -168,7 +168,9 @@ Dữ liệu giả, ở 1512, 768 và 375 (thêm nhân viên kiểm ở `phan-quy
 
 **Đã thay bằng `phan-quyen.md`, việc 3** (bảng tích ô của 14 nhóm quyền, như Nhanh), làm ở phiên Phân quyền. Luồng cũ "thêm vai trò, đặt tên, tích quyền" đã bỏ khỏi plan này, không dựng.
 
-## Việc 10 (khóa, để sau). Nhật ký thao tác, Việc nền lỗi
+## Việc 10. Nhật ký thao tác (làm 01/01/2027), Việc nền lỗi (khóa, để sau)
+
+Chủ shop 01/01/2027: "làm nhanh thì làm đi". Nhật ký thao tác mở ở Cài đặt → Hệ thống, ai có quyền `audit.read` thì thấy. Lọc theo khoảng ngày, người làm, loại thao tác, loại mục; 50 dòng mỗi trang; đơn, khách, sản phẩm có link "Mở xem". Sức khỏe hệ thống, Sự kiện lỗi, Tệp bị mất chưa có màn nên chuyển thành mục khóa.
 
 Nhanh có Log profile; hai màn này lấy theo máy chủ CRM. **Mở từ đâu:** Cài đặt → nhóm Hệ thống, chỉ tài khoản chủ thấy.
 
@@ -176,7 +178,7 @@ Nhanh có Log profile; hai màn này lấy theo máy chủ CRM. **Mở từ đâ
 
 **Bấm từng bước:** lọc theo người, ngày; bấm Chạy lại thì hỏi lại trước. **Khóa gì:** không có. **Khi lỗi:** việc đã được người khác chạy lại → tải lại.
 
-**API và cách kiểm:** `listAuditLogs`, `listJobs`, `retryJob`. Kiểm: không có SĐT, địa chỉ khách trong nhật ký.
+**API và cách kiểm:** `listAuditLogs`, `countAuditLogs`, `listAuditActors`, `listJobs`, `retryJob`. Kiểm: không có SĐT, địa chỉ khách trong nhật ký.
 
 ## Việc 11 (khóa, để sau). Các mục máy chủ chưa có gì
 

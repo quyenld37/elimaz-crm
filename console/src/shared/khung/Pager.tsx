@@ -75,7 +75,8 @@ export function Pager({
   to: number;
   total: number | undefined;
   size: string;
-  onSize: (v: string) => void;
+  /** Không có: máy chủ trả số dòng cố định mỗi trang, ẩn ô chọn. */
+  onSize?: (v: string) => void;
   onPrev: (() => void) | undefined;
   onNext: (() => void) | undefined;
 }) {
@@ -85,18 +86,20 @@ export function Pager({
         {formatCount(from)} - {formatCount(to)}
         {total !== undefined && ` / ${formatCount(Math.max(total, to))}`}
       </span>
-      <Select value={size} onValueChange={onSize}>
-        <SelectTrigger aria-label="Số dòng mỗi trang" size="sm" className="max-md:hidden">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {SIZES.map((s) => (
-            <SelectItem key={s} value={s}>
-              {s} dòng
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      {onSize !== undefined && (
+        <Select value={size} onValueChange={onSize}>
+          <SelectTrigger aria-label="Số dòng mỗi trang" size="sm" className="max-md:hidden">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {SIZES.map((s) => (
+              <SelectItem key={s} value={s}>
+                {s} dòng
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
       <div className="flex gap-2">
         <Button variant="outline" disabled={onPrev === undefined} onClick={onPrev}>
           <ChevronLeft /> Trước

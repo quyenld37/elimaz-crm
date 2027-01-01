@@ -15,8 +15,10 @@ const NOT_LISTED = [
   "/settings/carriers",
   "/settings/fulfillment",
   "/settings/auto-dispatch",
-  "/nhat-ky-thao-tac",
+  "/suc-khoe",
+  "/he-thong/su-kien-loi",
   "/he-thong/viec-nen",
+  "/he-thong/tep-bi-mat",
 ];
 
 describe("trang Cài đặt", () => {
