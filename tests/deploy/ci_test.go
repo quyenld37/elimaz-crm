@@ -913,6 +913,10 @@ func TestOldCodeNewSchema_Tree(t *testing.T) {
 	}
 	old := write(map[string]string{"internal/a.go": "cũ", "migrations/embed.go": "cũ", "migrations/0001_a.sql": "a"})
 	next := write(map[string]string{"internal/a.go": "mới", "migrations/embed.go": "mới", "migrations/0002_b.sql": "b"})
+	if err := os.Rename(filepath.Join(dir, "migrations/0001_a.sql"), filepath.Join(dir, "migrations/0009_a.sql")); err != nil {
+		t.Fatal(err)
+	}
+	renumbered := write(nil)
 	marked := write(map[string]string{"migrations/0003_c.sql": "-- len-tay: đổi tên cột\n"})
 	run := func(newer string) (string, string) {
 		tree := filepath.Join(t.TempDir(), "cu")
@@ -923,6 +927,9 @@ func TestOldCodeNewSchema_Tree(t *testing.T) {
 			t.Fatalf("%v\n%s", err, out)
 		}
 		return tree, string(out)
+	}
+	if tree, _ := run(renumbered); !fileExists(filepath.Join(tree, "migrations/0009_a.sql")) || fileExists(filepath.Join(tree, "migrations/0001_a.sql")) {
+		t.Error("migration đổi số phải thay tệp cũ, không để cả hai")
 	}
 	tree, _ := run(next)
 	for path, want := range map[string]string{"internal/a.go": "cũ", "migrations/embed.go": "cũ", "migrations/0001_a.sql": "a", "migrations/0002_b.sql": "b"} {
@@ -936,4 +943,9 @@ func TestOldCodeNewSchema_Tree(t *testing.T) {
 	} else if _, err := os.Stat(tree); err == nil {
 		t.Error("đã dựng cây mã cũ dù migration ghi len-tay")
 	}
+}
+
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }

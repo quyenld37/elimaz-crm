@@ -15,5 +15,7 @@ while IFS= read -r m; do
 done < <(g diff --no-renames --name-only --diff-filter=AM "$cu" "$moi" -- 'migrations/*.sql')
 
 g worktree add -q --detach "$cay" "$cu"
+# Bỏ hết tệp cũ trước: tệp đã đổi số mà còn nằm lại thì cùng một migration chạy hai lần.
+g -C "$cay" rm -q --ignore-unmatch -- 'migrations/*.sql'
 g -C "$cay" checkout -q "$moi" -- 'migrations/*.sql'
 echo "Mã ${cu:0:9}, migration ${moi:0:9}: $(g -C "$cay" diff --cached --name-only | tr '\n' ' ')"
