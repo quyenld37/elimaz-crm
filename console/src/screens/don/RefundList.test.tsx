@@ -2,6 +2,7 @@
 // Danh sách "Cần hoàn khách": tài khoản nhận hoàn theo quyền, thêm và xem số tài khoản, ghi đã trả nhiều khoản.
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useLocation } from "react-router";
+import { toast } from "sonner";
 import { afterEach, expect, it, vi } from "vitest";
 import type { RefundObligation } from "../../api";
 import { emptyWrites, meReply, renderScreens, reply, stubApi, type WriteQueue } from "../../app/screenTestkit";
@@ -10,6 +11,7 @@ import { RefundList } from "./RefundList";
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 const CUSTOMER = "0195f3b2-0001-7000-8000-00000000000c";
@@ -202,6 +204,43 @@ it("khoản đã trả một phần: số đã hoàn nằm dưới số tiền c
   expect(paid.closest("td")?.textContent).toContain("250.000");
   expect(screen.queryByRole("columnheader", { name: "Đã hoàn" })).toBeNull();
   expect(screen.getAllByText("Đã hoàn", { exact: false, selector: "td div" })).toHaveLength(1);
+});
+
+it("ghi đã trả bị từ chối vì khách vừa đổi tài khoản: hộp báo đúng một câu, hiện tài khoản mới, bấm lại gửi mã mới", async () => {
+  const shout = vi.spyOn(toast, "error");
+  const NEW = {
+    ...ACCOUNT,
+    id: "0195f3b2-0002-7000-8000-0000000000a2",
+    bankBin: "970422",
+    bankName: "MBBank",
+    bankLast4: "4135",
+  };
+  const rows = [row(1, { bankAccount: ACCOUNT })];
+  const fake = show([READ, RECORD], rows, {
+    replies: [{ status: 409, body: { error: "version_conflict", request_id: "t" } }],
+  });
+  fireEvent.click(await button("Đã trả khách"));
+  const box = await screen.findByRole("dialog");
+  expect(box.textContent).toContain("Vietcombank ••••5678");
+  // Khách đổi tài khoản ở máy khác: lần đọc lại sau sẽ ra tài khoản mới.
+  rows[0] = row(1, { bankAccount: NEW });
+  fireEvent.click(within(box).getByRole("button", { name: "Ghi đã trả" }));
+  await within(box).findByText("Khoản hoàn hoặc tài khoản nhận hoàn của khách vừa đổi. Xem lại rồi ghi lại.");
+  await waitFor(() => {
+    expect(box.textContent).toContain("MBBank ••••4135");
+  });
+  expect(box.textContent).not.toContain("Vietcombank ••••5678");
+  expect(box.textContent).not.toContain("Người khác vừa sửa mục này");
+  expect(shout).not.toHaveBeenCalled();
+  fireEvent.click(within(box).getByRole("button", { name: "Ghi đã trả" }));
+  await waitFor(() => {
+    expect(fake.writes).toHaveLength(2);
+  });
+  expect(fake.writes.map((w) => w.body)).toEqual([
+    { amount: 100_000, reference: "Chuyển khoản", method: "transfer", bankAccountId: ACCOUNT.id },
+    { amount: 100_000, reference: "Chuyển khoản", method: "transfer", bankAccountId: NEW.id },
+  ]);
+  expect(fake.writes[0]?.key).not.toBe(fake.writes[1]?.key);
 });
 
 async function pickAllAndOpen() {
