@@ -1,0 +1,18 @@
+# Lớp gộp cho máy lên bản bằng Kamal (docs/plan/trien-khai-kamal.md): gộp SAU compose.prod.yml ở MỌI lệnh compose của máy
+# đó (đặt COMPOSE_FILE để không lệnh nào quên). Compose giữ hạ tầng; ba vai trò chạy lâu do Kamal bật và đổi bản
+# (docker/kamal/crm.yml), nên ở đây chúng vào một profile không bao giờ bật. crm-migrate vẫn chạy bằng compose.
+# Mạng default là mạng `kamal` mà Kamal đặt container ứng dụng vào; tạo một lần: docker network create kamal.
+# cloudflared vào thêm mạng đó để tới kamal-proxy.
+services:
+  crm-ingest:
+    profiles: [chay-bang-kamal]
+  crm-api:
+    profiles: [chay-bang-kamal]
+  crm-worker:
+    profiles: [chay-bang-kamal]
+  cloudflared:
+    networks: [default, edge]
+networks:
+  default:
+    name: kamal
+    external: true

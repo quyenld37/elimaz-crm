@@ -26,7 +26,9 @@ type project struct {
 }
 
 type network struct {
-	Internal bool `json:"internal"`
+	Name     string `json:"name"`
+	External bool   `json:"external"`
+	Internal bool   `json:"internal"`
 }
 
 type service struct {
