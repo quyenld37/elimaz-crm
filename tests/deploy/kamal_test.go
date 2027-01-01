@@ -393,3 +393,16 @@ func TestLuiBan_UnavailableVersion(t *testing.T) {
 		}
 	}
 }
+
+// Kamal dọn container theo nhãn service, gộp cả ba vai trò: giữ 3 bản thì phải giữ 9 container.
+func TestKamalConfig_KeepsThreeVersions(t *testing.T) {
+	for name, want := range map[string]string{"crm": "9", "console": "3"} {
+		b, err := os.ReadFile("../../docker/kamal/" + name + ".yml") //nolint:gosec // tệp của repo
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(b), "\nretain_containers: "+want+"\n") {
+			t.Errorf("%s.yml: retain_containers phải là %s", name, want)
+		}
+	}
+}

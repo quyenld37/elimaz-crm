@@ -70,7 +70,8 @@ func (r xetRepo) commit(t *testing.T, ciState string, files map[string]string) s
 }
 
 // fakeGH trả lời hai lệnh mà xet-len-ban.sh gọi, đọc từ thư mục ci; mã lượt chạy chính là sha.
-const fakeGH = `case "$1 $2" in
+const fakeGH = `[ -z "$GH_HONG" ] || { echo "HTTP 403: rate limit" >&2; exit 1; }
+case "$1 $2" in
 "run list") while [ $# -gt 0 ]; do [ "$1" = --commit ] && s=$2; shift; done
   [ ! -f "$CI_GIA/$s" ] || echo "$s $(head -1 "$CI_GIA/$s")" ;;
 "run view") tail -n +2 "$CI_GIA/$3" ;;
@@ -280,6 +281,31 @@ func TestXet_TwoMigrationsPendingGoOneByOne(t *testing.T) {
 	wantXet(t, kv, tip, "true", "false")
 }
 
+// GitHub không trả lời thì phải đỏ: coi như "chưa có CI" thì bản không lên mà không ai hay.
+func TestXet_GitHubDown(t *testing.T) {
+	t.Parallel()
+	r := newXetRepo(t)
+	base := r.commit(t, "xanh", map[string]string{goFile: "1"})
+	tip := r.commit(t, "xanh", map[string]string{goFile: "2"})
+	bin, _ := fakeCommands(t, map[string]string{"gh": fakeGH})
+	env := []string{"CI_GIA=" + r.ci, "XET_REPO=" + r.dir, "GH_HONG=1"}
+	if code, out := runScript(t, bin, env, "scripts/ops/xet-len-ban.sh", tip, base, base); code == 0 {
+		t.Errorf("gh lỗi mà thoát 0:\n%s", out)
+	}
+}
+
+// Màn hình đứng yên nhiều ngày: CI cũ của nó không liên quan tới lần lên máy chủ.
+func TestXet_UnchangedPartNotChecked(t *testing.T) {
+	t.Parallel()
+	r := newXetRepo(t)
+	console := r.commit(t, "xanh", map[string]string{goFile: "1"})
+	r.commit(t, "không có", map[string]string{goFile: "2"})
+	server := r.commit(t, "xanh", map[string]string{goFile: "3"})
+	tip := r.commit(t, "xanh", map[string]string{goFile: "4"})
+	_, kv := r.xet(t, tip, server, console)
+	wantXet(t, kv, tip, "true", "false")
+}
+
 func TestXet_MigrationNeedsHand(t *testing.T) {
 	t.Parallel()
 	r := newXetRepo(t)
@@ -408,6 +434,13 @@ func TestLenBanWorkflow_Rules(t *testing.T) {
 	if !regexp.MustCompile(`(?m)^  cancel-in-progress: false$`).Match(raw) {
 		t.Error("không được hủy lượt đang lên bản giữa chừng (cancel-in-progress: false)")
 	}
+	// Lùi, lên bằng tay phải chạy được cả khi các vai trò đang lệch bản: đó là lúc cần chúng nhất.
+	for _, v := range []string{"may_chu_cu", "man_hinh_cu"} {
+		if len(runs(needJob(t, w, "xet"), regexp.MustCompile(v+`=\$\(.*\) \|\| \[ "\$VIEC" != tu-dong \]`))) != 1 {
+			t.Errorf("job xet: không đọc được %s thì chỉ lượt tự động được dừng", v)
+		}
+	}
+	needJob(t, w, "tiep")
 	checkLenBanJobs(t, w, string(raw))
 }
 
@@ -422,6 +455,12 @@ func checkLenBanJobs(t *testing.T, w workflow, raw string) {
 		}
 		if end := regexp.MustCompile(`(?m)^  [\w-]+:$`).FindStringIndex(body); end != nil {
 			body = body[:end[0]]
+		}
+		if name == "tiep" { // chỉ gọi lại chính workflow này, không cần khóa
+			if strings.Contains(body, "secrets.") || len(j.Permissions) != 1 || j.Permissions["actions"] != "write" {
+				t.Errorf("job tiep chỉ được quyền actions: write và không đọc khóa, đang là %v", j.Permissions)
+			}
+			continue
 		}
 		build := strings.HasPrefix(name, "dung")
 		if strings.Contains(body, "secrets.") == build {

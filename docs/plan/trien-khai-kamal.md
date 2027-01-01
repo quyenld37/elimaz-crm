@@ -226,7 +226,7 @@ lượt dừng. Gói không mất nhưng có cảnh báo giả và các tệp sa
   image: quyenld37/crm
   minimum_version: 2.13.0
   primary_role: worker
-  retain_containers: 3
+  retain_containers: 9 # 3 bản × 3 vai trò, Kamal đếm chung
   deploy_timeout: 60
   drain_timeout: 20
   hooks_path: docker/kamal/hooks
@@ -333,7 +333,7 @@ Lý do làm ngay thay vì để sau: migration chạy lúc bản cũ còn phục
 - [x] Viết `TestCI_OldCodeOnNewSchema`: có job `pr-migration-cu`, chạy khi phần đổi có `migrations/*.sql`, nằm trong `needs` của
   `pr-xong`.
 - [x] `pr-changes` thêm output `migration`. Job lấy mã của nhánh gốc, chép đè `migrations/` của pull request, chạy
-  `go test ./internal/modules/...` chia phần như `pr-test`, song song với nó.
+  `go test ./internal/{modules,platform,httpapi}/...` chia phần như `pr-test`, song song với nó.
 - [x] Migration có dòng `-- len-tay: <lý do>` ở đầu thì job bỏ qua, và `xet-len-ban.sh` không tự lên. Không có dòng này mà mã
   cũ hỏng thì job đỏ.
 - [ ] Chạy thử trên hai migration thật: `0854` (đã ghi là không chạy được cùng bản cũ) phải đỏ, `0919` phải xanh. Test nào đỏ

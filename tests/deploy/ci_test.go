@@ -627,6 +627,7 @@ func crossReaders() map[string][]string {
 		"tests/arch/skipdirs_test.go":      nil,
 		"tests/deploy/commit_gate_test.go": nil,
 		"tests/deploy/ci_test.go":          nil,
+		"tests/deploy/len_ban_test.go":     nil,
 	}
 }
 
@@ -869,6 +870,12 @@ func TestCI_OldCodeOnNewSchema(t *testing.T) {
 	}
 	if len(runs(j, regexp.MustCompile(`scripts/ci/ma-cu-migration-moi\.sh`))) != 1 {
 		t.Error("pr-migration-cu phải chạy scripts/ci/ma-cu-migration-moi.sh")
+	}
+	// Mã đọc bảng platform.* (việc chờ, webhook, phiên) không nằm trong internal/modules.
+	for _, pkg := range []string{"./internal/modules/...", "./internal/platform/...", "./internal/httpapi/..."} {
+		if len(runs(j, regexp.MustCompile(`go list .*`+regexp.QuoteMeta(pkg)))) != 1 {
+			t.Errorf("pr-migration-cu chưa thử %s", pkg)
+		}
 	}
 	re := changesRegexp(t, "migration_re")
 	if !re.MatchString("migrations/0920_x.sql") || re.MatchString("migrations/embed.go") || re.MatchString("internal/a.go") {

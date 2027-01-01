@@ -43,7 +43,7 @@ jobs:
   #   pr-console  màn hình: tsc, eslint, prettier, vitest, bản dựng.
   #   pr-cross    chỉ đổi màn hình: hai bước kiểm phía Go quét cả mã màn hình (trùng mã, cấm gọi Nhanh).
   #   pr-console-image  đổi cách dựng image màn hình hay cấu hình Kamal: dựng và kiểm image, cho Kamal đọc cấu hình.
-  #   pr-migration-cu   có migration mới: test module của mã cũ chạy trên schema mới, chia 4 phần.
+  #   pr-migration-cu   có migration mới: test của mã cũ chạy trên schema mới, chia 4 phần.
   #   pr-secrets  mọi lượt: quét lộ bí mật (gitleaks) trên các commit mới.
   #   pr-xong     một kết quả duy nhất cho cả pull request.
   # Trên main, có đổi backend: thêm e2e và image. Toàn bộ `make ci` (job ci) chỉ chạy khi bấm tay.
@@ -429,7 +429,7 @@ jobs:
         if: steps.cay.outputs.co == 'true'
         run: docker compose -p "$COMPOSE_PROJECT" -f docker/compose.dev.yml --profile valkey pull -q valkey-cache
       # Không -race: cùng bộ test đó đã chạy -race lúc mã cũ được gộp; ở đây chỉ hỏi SQL cũ còn chạy trên schema mới không.
-      - name: Test module của mã cũ, phần ${{ matrix.shard }}/4
+      - name: Test của mã cũ, phần ${{ matrix.shard }}/4
         if: steps.cay.outputs.co == 'true'
         env:
           SHARD: ${{ matrix.shard }}
@@ -437,9 +437,9 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/cu"
-          all=$(go list ./internal/modules/...)
-          # Hai gói nặng nhất xếp trước để rơi vào hai phần khác nhau.
-          pkgs=$(printf '%s\n' "$all" | awk '{ print ($0 ~ /\/modules\/(reporting|cash)$/ ? 0 : 1), $0 }' | sort -s -n -k1,1 | cut -d' ' -f2- |
+          all=$(go list ./internal/modules/... ./internal/platform/... ./internal/httpapi/...)
+          # Ba gói nặng nhất xếp trước để rơi vào ba phần khác nhau.
+          pkgs=$(printf '%s\n' "$all" | awk '{ print ($0 ~ /\/(modules\/(reporting|cash)|httpapi)$/ ? 0 : 1), $0 }' | sort -s -n -k1,1 | cut -d' ' -f2- |
             awk -v i="$SHARD" 'NR % 4 == i % 4' | tr '\n' ' ')
           if [ -z "${pkgs// /}" ]; then echo "phần $SHARD/4 không có gói nào: dừng, không báo xanh giả" >&2; exit 1; fi
           make --no-print-directory test-part PLAIN="$pkgs"

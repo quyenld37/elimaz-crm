@@ -13,14 +13,14 @@ on:
   workflow_dispatch:
     inputs:
       viec:
-        description: "len: lên bản. lui: lùi bản (database không lùi). ha-tang: dựng image PostgreSQL, imager."
+        description: "tu-dong: chọn bản như sau khi gộp. len: lên bản. lui: lùi bản (database không lùi). ha-tang: dựng image PostgreSQL, imager."
         type: choice
-        options: [len, lui, ha-tang]
+        options: [len, lui, ha-tang, tu-dong]
         default: len
       sha:
-        description: "Mã commit đủ 40 ký tự, đã nằm trên main"
+        description: "Mã commit đủ 40 ký tự, đã nằm trên main (tu-dong: để trống)"
         type: string
-        required: true
+        default: ""
       phan:
         description: "Phần cần lên hay lùi"
         type: choice
@@ -83,16 +83,20 @@ jobs:
           VIEC: ${{ inputs.viec || 'tu-dong' }}
           SHA: ${{ inputs.sha }}
           PHAN: ${{ inputs.phan }}
+          TU_DONG_LEN: ${{ vars.TU_DONG_LEN }}
         run: |
           set -euo pipefail
           ghi() { printf '%s\n' "$@" | tee -a "$GITHUB_OUTPUT"; }
-          if [ "$VIEC" != tu-dong ]; then
+          if [ "$VIEC" = tu-dong ]; then
+            if [ "$TU_DONG_LEN" != bat ]; then ghi sha= bao=false ly_do="TU_DONG_LEN đang tắt"; exit 0; fi
+          else
             [[ $SHA =~ ^[0-9a-f]{40}$ ]] || { echo "sha phải đủ 40 ký tự" >&2; exit 1; }
             git merge-base --is-ancestor "$SHA" HEAD || { echo "$SHA không nằm trên main" >&2; exit 1; }
           fi
           if [ "$VIEC" = ha-tang ]; then ghi viec=ha-tang "sha=$SHA" bao=true; exit 0; fi
-          may_chu_cu=$(scripts/ops/ban-dang-chay.sh may-chu)
-          man_hinh_cu=$(scripts/ops/ban-dang-chay.sh man-hinh)
+          # Bấm tay thì không cần biết bản đang chạy: các vai trò lệch bản (lùi hỏng, lượt bị hủy) là lúc cần nút lùi nhất.
+          may_chu_cu=$(scripts/ops/ban-dang-chay.sh may-chu) || [ "$VIEC" != tu-dong ]
+          man_hinh_cu=$(scripts/ops/ban-dang-chay.sh man-hinh) || [ "$VIEC" != tu-dong ]
           ghi "may_chu_cu=$may_chu_cu" "man_hinh_cu=$man_hinh_cu"
           if [ "$VIEC" = tu-dong ]; then
             ghi viec=len
@@ -257,6 +261,22 @@ jobs:
           echo "/health/deep vẫn trả $ma sau 3 phút" >&2
           echo "suc_khoe=do" >>"$GITHUB_OUTPUT"
 
+  # Nhiều migration cùng chờ thì lên từng bản: lên xong bản này, tự chọn tiếp bản sau. Chỉ gọi khi vừa lên được một bản mới
+  # nên không lặp vô hạn. Token của workflow chỉ gọi được workflow khác bằng workflow_dispatch.
+  tiep:
+    needs: [xet, len]
+    if: needs.len.outputs.ket_qua == 'dat' && needs.xet.outputs.viec == 'len' && contains(needs.xet.outputs.ly_do, 'chờ lên bản trước nó')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Chọn tiếp bản sau
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run len-ban.yml --ref main -f viec=tu-dong
+
   bao:
     needs: [xet, dung-may-chu, dung-man-hinh, dung-ha-tang, len]
     if: always() && needs.xet.result != 'skipped' && (needs.xet.result != 'success' || needs.xet.outputs.bao == 'true')
@@ -291,14 +311,14 @@ jobs:
           if [ "$XET" != success ]; then tin="⚠️ Máy thử: không xét được bản để lên (không nối được máy chủ hoặc các vai trò chạy khác bản)."
           elif [[ $DUNG == *failure* ]]; then tin="❌ Máy thử: dựng image $ban lỗi, chưa đụng máy chủ."
           elif [ "$VIEC" = ha-tang ]; then tin="✅ Đã dựng image PostgreSQL, imager bản $ban. Đổi trên máy chủ bằng tay."
-          elif [ -z "$SHA" ]; then tin="⏸ Máy thử chưa lên bản mới: $LY_DO."
+          elif [ -z "$SHA" ]; then tin="⏸ Máy thử chưa lên bản mới: $LY_DO. Muốn lên bằng tay: Actions, mục len-ban, viec=len."
           elif [ "$KET_QUA" = dat ]; then
             tin="✅ Máy thử đã $viec bản $ban ($phan)."
             [ "$SUC_KHOE" = dat ] || tin+=" ⚠️ Nhưng kiểm sức khỏe chưa đạt sau 3 phút."
             [ "$NHAC_HA_TANG" != true ] || tin+=" Bản này có đổi hạ tầng (compose, database, kho tệp): phần đó cần làm tay."
             [ -z "$LY_DO" ] || tin+=" Còn bản mới hơn chưa lên: $LY_DO."
             [ "$VIEC" != lui ] || tin+=" Kiểm TU_DONG_LEN đã tắt, không thì lần gộp sau lên lại bản lỗi."
-          elif [ "$KET_QUA" = hong ]; then tin="❌ Máy thử: $viec bản $ban hỏng, bản cũ vẫn đang phục vụ."
+          elif [ "$KET_QUA" = hong ]; then tin="❌ Máy thử: $viec bản $ban ($phan) hỏng, phần hỏng vẫn chạy bản cũ."
           else tin="🚨 Máy thử: $viec bản $ban hỏng và KHÔNG về được bản cũ. Cần xem ngay." gap=true
           fi
           kenh=$KENH; [ "$gap" = false ] || kenh=$KENH_GAP
