@@ -31,6 +31,7 @@ type network struct {
 
 type service struct {
 	Image           string             `json:"image"`
+	Entrypoint      []string           `json:"entrypoint"`
 	Command         []string           `json:"command"`
 	Build           json.RawMessage    `json:"build"`
 	Ports           []port             `json:"ports"`

@@ -34,6 +34,14 @@ x-crm-s3: &crm-s3
   S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?}
   FILES_PUBLIC_BASE_URL: ${FILES_PUBLIC_BASE_URL:?}
   PANCAKE_MEDIA_ENABLED: ${PANCAKE_MEDIA_ENABLED:-false}
+# Khóa mã hóa trường và khóa dịch vụ ngoài: cả ba vai trò chạy lâu đọc, migrate thì không (internal/platform/config).
+# SPX_*, INVOICE_FAKE để trống là tắt; INVOICE_FAKE=1 chỉ nhận ở staging.
+x-crm-tich-hop: &crm-tich-hop
+  FIELD_ENC_KEYS: ${FIELD_ENC_KEYS:?khóa mã hóa trường, mất là mất mọi khóa hãng đã lưu}
+  SPX_APP_ID: ${SPX_APP_ID:-}
+  SPX_APP_SECRET: ${SPX_APP_SECRET:-}
+  SPX_BASE_URL: ${SPX_BASE_URL:-}
+  INVOICE_FAKE: ${INVOICE_FAKE:-}
 # Log của Docker có giới hạn (review độc lập Task 23): driver local nén và xoay vòng; tối đa 5 × 20 MiB mỗi dịch vụ.
 # Thiếu dòng này thì log lớn dần tới đầy đĩa và PostgreSQL ngừng ghi. tests/deploy: TestProdCompose_LogLimits.
 x-logging: &crm-logging
@@ -76,7 +84,7 @@ services:
     logging: *crm-logging
     <<: [*crm-hardening, *crm-health]
     environment:
-      <<: *crm-env
+      <<: [*crm-env, *crm-tich-hop]
       CRM_ROLE: ingest
       PORT: "4191"
       SPOOL_DIR: /var/spool/crm
@@ -91,9 +99,15 @@ services:
     logging: *crm-logging
     <<: [*crm-hardening, *crm-health]
     environment:
-      <<: [*crm-env, *crm-s3]
+      <<: [*crm-env, *crm-s3, *crm-tich-hop]
       CRM_ROLE: api
       PORT: "4190"
+      # api ký đường dẫn để trình duyệt PUT ảnh thẳng vào kho: phải là địa chỉ công khai của kho (qua tunnel).
+      S3_ENDPOINT: ${S3_PUBLIC_ENDPOINT:?gốc công khai của kho tệp}
+      VALKEY_CACHE_URL: valkey://crm_cache:${VALKEY_CACHE_PASSWORD:?}@valkey-cache:6379/0
+      VALKEY_GATE_URL: valkey://crm_gate:${VALKEY_GATE_PASSWORD:?}@valkey-gate:6379/0
+      CACHE_KEY_SECRET: ${CACHE_KEY_SECRET:?≥ 32 ký tự}
+      WEBSITE_ORIGIN: ${WEBSITE_ORIGIN:-}
       # access (mặc định) đòi ACCESS_*, password đòi SESSION_KEYS: tiến trình tự kiểm, thiếu là không lên (ADR-53).
       STAFF_AUTH: ${STAFF_AUTH:-access}
       SESSION_KEYS: ${SESSION_KEYS:-}
@@ -115,7 +129,7 @@ services:
     logging: *crm-logging
     <<: [*crm-hardening, *crm-health]
     environment:
-      <<: [*crm-env, *crm-s3]
+      <<: [*crm-env, *crm-s3, *crm-tich-hop]
       CRM_ROLE: worker
       IMAGER_URL: http://imager:4193
       # Đường dẫn ký sẵn đưa imager trỏ vào s3-imaging (SigV4 ký cả host; imager không tới được seaweedfs).
@@ -194,6 +208,68 @@ services:
       - ${CRM_SEAWEEDFS_S3_CONFIG:?tệp danh tính kho, ngoài repo}:/etc/seaweedfs/s3.json:ro
     networks: [default]
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -o /dev/null http://127.0.0.1:8333/"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # Dựng bucket, quyền và hạn tự xóa của kho chính; chạy lại nhiều lần không lỗi. Chạy tay lúc dựng máy và mỗi khi đổi
+  # CONSOLE_ORIGINS (gốc được tải ảnh thẳng lên): docker compose --profile khoi-tao-kho run --rm s3-bootstrap
+  s3-bootstrap:
+    logging: *crm-logging
+    image: chrislusf/seaweedfs:4.48@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d
+    profiles: [khoi-tao-kho]
+    entrypoint: ["sh", "/opt/bootstrap.sh"]
+    command: ["main", "http://seaweedfs:8333", "/etc/seaweedfs/s3.json"]
+    environment:
+      CONSOLE_ORIGINS: ${CONSOLE_ORIGINS:?}
+      S3_BUCKET_PREFIX: ${S3_BUCKET_PREFIX:-crm-}
+      WEED_MASTER: seaweedfs:9333
+    volumes:
+      - ./seaweedfs/bootstrap.sh:/opt/bootstrap.sh:ro
+      - ${CRM_SEAWEEDFS_S3_CONFIG:?tệp danh tính kho, ngoài repo}:/etc/seaweedfs/s3.json:ro
+    networks: [default]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    depends_on:
+      seaweedfs:
+        condition: service_healthy
+
+  # Valkey hai tiến trình (ADR-39), như compose dev: valkey-cache là bộ đệm (mất không sao), valkey-gate là bộ đếm và cờ
+  # (ghi đĩa mỗi giây). Chết thì api chuyển sang đường dự phòng. Mật khẩu chỉ gồm A-Z a-z 0-9 _ - (start.sh kiểm).
+  valkey-cache: &valkey
+    logging: *crm-logging
+    # valkey/valkey:9.1 (9.1.4), digest của image index đa nền tảng, lấy ngày 21/11/2026
+    image: valkey/valkey:9.1@sha256:3ab0eca823ebbf0fe352476ebac330ac9e5f14b592b9a954eab296d341e81b0e
+    entrypoint: ["sh", "/etc/valkey-src/start.sh"]
+    command: ["cache.conf"]
+    environment:
+      VALKEY_CACHE_PASSWORD: ${VALKEY_CACHE_PASSWORD:?}
+      VALKEY_GATE_PASSWORD: ${VALKEY_GATE_PASSWORD:?}
+      VALKEY_ADMIN_PASSWORD: ${VALKEY_ADMIN_PASSWORD:?}
+    tmpfs:
+      - /etc/valkey
+    volumes:
+      - ./valkey:/etc/valkey-src:ro
+    networks: [default]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: 320m
+    healthcheck:
+      # $$: mật khẩu đọc từ biến của container lúc chạy, không nằm trong lệnh.
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$VALKEY_ADMIN_PASSWORD" valkey-cli --user crm_admin --no-auth-warning ping | grep -q PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  valkey-gate:
+    <<: *valkey
+    command: ["gate.conf"]
+    volumes:
+      - ./valkey:/etc/valkey-src:ro
+      - valkey-gate:/data
+    mem_limit: 192m
 
   # Bộ chuyển cổng cho imager (Task 410, C-01): chỉ nghe 8333 và chỉ chuyển tới seaweedfs:8333 (S3, mỗi yêu cầu phải có
   # chữ ký; imager chỉ cầm đường dẫn ký sẵn của worker). Chuyển nguyên byte nên header Host giữ nguyên s3-imaging:8333,
@@ -281,4 +357,5 @@ volumes:
   pgdata:
   seaweed:
   spool:
+  valkey-gate:
   filesync-state:
