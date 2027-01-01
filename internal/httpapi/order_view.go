@@ -116,6 +116,7 @@ func orderRoutes() map[string]orderRule {
 		"remindPendingDrafts":          body(refOrder, "orderIds"),
 		"renderReplyTemplate":          reads(body(refOrder, "orderId")),
 		"listRefundObligations":        query(refOrder, "orderId"),
+		"checkCoupon":                  query(refOrder, "orderId"),
 		"getPickingList":               query(refShipment, "shipmentIds"),
 		"createLabelBatch":             body(refShipment, "shipmentIds"),
 		"createCodAdjustment":          body(refShipment, "shipmentId"),
