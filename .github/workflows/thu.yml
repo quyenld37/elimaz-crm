@@ -14,8 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
-        moi: [440d13670d79, 5863a76be023]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - name: Lấy mã (cả lịch sử — cần commit cũ)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -24,7 +23,7 @@ jobs:
       - name: Mã cũ với migration mới
         id: cay
         env:
-          BASE: ${{ matrix.moi }}
+          BASE: 5863a76be023
         run: |
           scripts/ci/ma-cu-migration-moi.sh "$(git rev-parse "$BASE^1")" "$BASE" "$RUNNER_TEMP/cu"
           if [ -d "$RUNNER_TEMP/cu" ]; then echo "co=true" >> "$GITHUB_OUTPUT"; fi
@@ -51,7 +50,7 @@ jobs:
         if: steps.cay.outputs.co == 'true'
         run: docker compose -p "$COMPOSE_PROJECT" -f docker/compose.dev.yml --profile valkey pull -q valkey-cache
       # Không -race: cùng bộ test đó đã chạy -race lúc mã cũ được gộp; ở đây chỉ hỏi SQL cũ còn chạy trên schema mới không.
-      - name: Test của mã cũ, phần ${{ matrix.shard }}/4
+      - name: Test của mã cũ, phần ${{ matrix.shard }}/6
         if: steps.cay.outputs.co == 'true'
         env:
           SHARD: ${{ matrix.shard }}
@@ -60,9 +59,9 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP/cu"
           all=$(go list ./internal/modules/... ./internal/platform/... ./internal/httpapi/...)
-          # Ba gói nặng nhất xếp trước để rơi vào ba phần khác nhau.
-          pkgs=$(printf '%s\n' "$all" | awk '{ print ($0 ~ /\/(modules\/(reporting|cash)|httpapi)$/ ? 0 : 1), $0 }' | sort -s -n -k1,1 | cut -d' ' -f2- |
-            awk -v i="$SHARD" 'NR % 4 == i % 4' | tr '\n' ' ')
-          if [ -z "${pkgs// /}" ]; then echo "phần $SHARD/4 không có gói nào: dừng, không báo xanh giả" >&2; exit 1; fi
+          # Sáu gói nặng nhất (đo 01/01/2027: 300–640 giây) xếp trước để mỗi phần nhận một gói.
+          pkgs=$(printf '%s\n' "$all" | awk '{ print ($0 ~ /\/(modules\/(reporting|cash|order|fulfillment|inventory)|httpapi)$/ ? 0 : 1), $0 }' |
+            sort -s -n -k1,1 | cut -d' ' -f2- | awk -v i="$SHARD" 'NR % 6 == i % 6' | tr '\n' ' ')
+          if [ -z "${pkgs// /}" ]; then echo "phần $SHARD/6 không có gói nào: dừng, không báo xanh giả" >&2; exit 1; fi
           make --no-print-directory test-part PLAIN="$pkgs"
 
