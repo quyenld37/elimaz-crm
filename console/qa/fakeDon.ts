@@ -2022,11 +2022,7 @@ export function donGia(
             station,
             heading,
           });
-          all.push(
-            hop(1, "20-HNI Hoang Mai 2 Hub", false),
-            hop(2, "DN Mega SOC", true),
-            hop(3, "DN Mega SOC", false),
-          );
+          all.push(hop(1, "20-HNI Hoang Mai 2 Hub", false), hop(2, "DN Mega SOC", true), hop(3, "DN Mega SOC", false));
         }
         const at = Number(q.get("cursor") ?? "0");
         const end = at + Number(q.get("limit") ?? "50");

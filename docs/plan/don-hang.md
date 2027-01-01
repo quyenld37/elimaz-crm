@@ -391,8 +391,9 @@ Chủ shop yêu cầu 23/12/2026, làm sau. Làm bằng dữ liệu giả trư�
 
 **Khi lỗi:** hãng chưa báo chặng nào → vẫn có "Tạo đơn hàng", "Người bán đang chuẩn bị hàng" như Nhanh (01/01/2027). Đọc lỗi → một câu và nút Thử lại.
 
-**API và cách kiểm:** `getOrderTimeline`, `listShipmentEvents` (đã có, có phân trang). Hiện máy chủ chỉ lưu tên trạng thái và giờ của từng chặng; **không lưu câu của SPX** như "Đơn hàng đã đến kho …", vì câu đó có thể lẫn
-tên, SĐT. Muốn có tên kho như Nhanh thì việc 9 lọc bỏ tên, SĐT rồi mới lưu. Kiểm: đơn chưa gửi, đang chuyển nhiều chặng, đã hoàn, gửi lại hãng lần hai.
+**API và cách kiểm:** `getOrderTimeline`, `listShipmentEvents` (đã có, có phân trang). Từ 01/01/2027 (chủ shop chốt) mỗi chặng của SPX có thêm
+tên kho: "Đơn hàng đã đến kho HN2 SOC", "Đơn hàng đang được trung chuyển tới …". Máy chủ chỉ tách tên kho, **không lưu câu của SPX** vì câu có thể lẫn tên, SĐT; chặng SPX không nói kho, và chặng
+lưu trước ngày này, hiện câu chung. Kiểm: đơn chưa gửi, đang chuyển nhiều chặng, đã hoàn, gửi lại hãng lần hai.
 
 ## Đối chiếu menu Đơn hàng của Nhanh (23/12/2026)
 
@@ -586,7 +587,6 @@ Kiểm: chỉ cọc; chỉ chuyển khoản; cả hai; trả đủ 100% (thu h�
 - Bảng giá cho đơn chưa lưu; gửi kèm kích thước khi hỏi giá.
 - Lưu dịch vụ, khối lượng, kích thước, khai giá đã nhập ở đơn, để lần mở sau không phải nhập lại.
 - Mã chia, mã chia trả hàng, mã khu vực để in trên phiếu: mã chia mới thấy trong tin SPX gửi về, chưa thấy CRM lưu; mã khu vực chưa rõ lấy từ đâu. Thiếu mã thì để trống, không tự đặt.
-- Câu của từng chặng hành trình (việc 10).
 
 **In**
 - Khối lượng từng sản phẩm trong đơn cho tab In & đóng gói: màn đang dùng số giả.
