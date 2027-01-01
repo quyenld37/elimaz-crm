@@ -87,54 +87,57 @@ export interface LockedGroup {
 }
 
 /**
- * Mục phụ của Nhanh chưa làm: vẫn hiện dưới mục menu, có ổ khóa, không bấm được. Đúng chữ và thứ tự của plan. Dòng nào
- * đã có màn cùng tên (cùng mục menu) thì buildMenu thay bằng màn đó ngay tại chỗ, giữ thứ tự của Nhanh.
+ * Mục phụ của Nhanh chưa làm: vẫn hiện dưới mục menu, có ổ khóa, không bấm được. Chữ theo plan, thứ tự theo độ quan
+ * trọng (chủ shop 01/01/2027, thay thứ tự của Nhanh): việc làm hằng ngày trước, lịch sử cuối cùng. Dòng nào đã có màn
+ * cùng tên (cùng mục menu) thì buildMenu thay bằng màn đó ngay tại chỗ.
  */
 export const LOCKED: Readonly<Partial<Record<MenuKey, readonly LockedGroup[]>>> = {
   products: [
     {
-      items: ["Thương hiệu", "Nhà cung cấp", "Lô sản phẩm", "Thời gian lưu kho", "Tồn kho", "In mã vạch"],
+      items: ["Tồn kho", "In mã vạch", "Nhà cung cấp", "Thương hiệu", "Thời gian lưu kho", "Lô sản phẩm"],
     },
   ],
   stock: [
     {
       items: [
         "Chuyển kho",
-        "Phiếu nháp",
         "Hạn mức tồn kho",
-        "Vị trí sản phẩm",
         "Dự báo nhập hàng",
-        "Tồn tổng công ty",
         "Hàng lỗi",
-        "Lịch sử sửa xóa",
-        "Tồn đầu kỳ",
-        "Hàng hoàn của đơn cũ",
         "Hàng giữ quá lâu",
+        "Vị trí sản phẩm",
+        "Phiếu nháp",
+        "Tồn tổng công ty",
+        "Hàng hoàn của đơn cũ",
+        "Tồn đầu kỳ",
+        "Lịch sử sửa xóa",
       ],
     },
   ],
   orders: [
     {
-      items: ["Đơn trùng", "Đóng gói", "Biên bản bàn giao", "Chờ gửi vận chuyển", "Chờ duyệt gửi", "Khiếu nại"],
+      items: ["Chờ duyệt gửi", "Chờ gửi vận chuyển", "Đóng gói", "Biên bản bàn giao", "Đơn trùng", "Khiếu nại"],
     },
+    // Màn thật (screens/don), đứng dưới cả các dòng khóa. Nhóm riêng: thiếu quyền xem thì chỉ ẩn dòng này.
+    { items: ["Lịch sử sửa xóa"] },
   ],
   promo: [
     {
-      items: ["Chiết khấu", "Bảng giá", "Đổi điểm", "Quà tặng", "Hoa hồng bán hàng"],
+      items: ["Bảng giá", "Chiết khấu", "Quà tặng", "Đổi điểm", "Hoa hồng bán hàng"],
     },
   ],
   customers: [
     {
-      items: ["Thẻ khách hàng", "Nhóm khách hàng", "Hình thức chăm sóc", "Góp ý từ website"],
+      items: ["Nhóm khách hàng", "Thẻ khách hàng", "Hình thức chăm sóc", "Góp ý từ website"],
     },
   ],
   cod: [{ items: ["Đối soát", "Lệch đối soát", "Chưa chuyển tiền", "Tiền phải hoàn khách"] }],
   channels: [
     {
       title: "Cửa hàng",
-      // Thứ tự của Nhanh (docs/plan/kenh-ban.md, việc A1). "Tìm hóa đơn", "Bán lẻ", "Trả hàng" đã có màn (screens/quay).
+      // docs/plan/kenh-ban.md, việc A1. "Tìm hóa đơn", "Bán lẻ", "Trả hàng" đã có màn (screens/quay).
       // "Hóa đơn điện tử" đã có màn (screens/hoa-don-dien-tu); người không có quyền thấy dòng khóa.
-      items: ["Tìm hóa đơn", "Hóa đơn nháp", "Bán lẻ", "Bán sỉ", "Hóa đơn điện tử", "Trả hàng", "Nợ quà tặng"],
+      items: ["Bán lẻ", "Tìm hóa đơn", "Trả hàng", "Hóa đơn điện tử", "Hóa đơn nháp", "Bán sỉ", "Nợ quà tặng"],
     },
     { title: "Sàn TMĐT", items: ["Shopee", "Tiktok", "Lazada", "Tiki", "Facebook Shop"] },
   ],

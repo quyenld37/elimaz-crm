@@ -10,7 +10,7 @@ const grants = (...permissions: string[]) =>
 
 it("khai đúng path, nhãn, nhóm, quyền, trang ẩn, also, order", () => {
   expect(routeRows(screens)).toEqual([
-    ["/kenh-ban/tim-hoa-don", "Tìm hóa đơn", "Kênh bán", "pos.sell", false, [], 10],
+    ["/kenh-ban/tim-hoa-don", "Tìm hóa đơn", "Kênh bán", "pos.sell", false, [], 35],
     ["/kenh-ban/ban-le", "Bán lẻ", "Kênh bán", "pos.sell", false, ["/kenh-ban/ban-le/moi"], 30],
     ["/kenh-ban/ban-le/moi", "Lập hóa đơn bán lẻ", "Kênh bán", "pos.sell", true, [], 31],
     ["/kenh-ban/tra-hang", "Trả hàng", "Kênh bán", "pos.return", false, [], 60],
@@ -35,16 +35,16 @@ it("thiếu quyền Bán tại quầy thì không thấy màn nào của Cửa h
   expect(store.every((s) => canSee(grants("pos.sell", "pos.return"), s))).toBe(true);
 });
 
-it("menu Cửa hàng: Tìm hóa đơn, Bán lẻ, Trả hàng là màn thật đúng chỗ của Nhanh; Bán lẻ mở danh sách hóa đơn", () => {
+it("menu Cửa hàng: Bán lẻ, Tìm hóa đơn, Trả hàng là màn thật đứng đầu; Bán lẻ mở danh sách hóa đơn", () => {
   const menu = buildMenu(screens, grants("pos.sell", "pos.return"), true).flatMap((s) => s.items);
   const store = menu.find((i) => i.key === "channels")?.locked.find((g) => g.title === "Cửa hàng");
   expect(store?.items.map((x) => (typeof x === "string" ? x : `mở:${x.path}`))).toEqual([
-    "mở:/kenh-ban/tim-hoa-don",
-    "Hóa đơn nháp",
     "mở:/kenh-ban/ban-le",
-    "Bán sỉ",
-    "Hóa đơn điện tử",
+    "mở:/kenh-ban/tim-hoa-don",
     "mở:/kenh-ban/tra-hang",
+    "Hóa đơn điện tử",
+    "Hóa đơn nháp",
+    "Bán sỉ",
     "Nợ quà tặng",
   ]);
 });

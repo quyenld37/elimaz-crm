@@ -12,7 +12,7 @@ const STORE = { group: "Kênh bán", permission: PERM.posSell, khung: true } as 
 
 export const screens: readonly ScreenRoute[] = [
   // Tên mục trùng dòng khóa của nhóm Cửa hàng (src/app/menu.ts) nên đứng đúng chỗ của Nhanh trên menu.
-  { ...STORE, path: FIND_PATH, label: "Tìm hóa đơn", order: 10, element: <FindBill /> },
+  { ...STORE, path: FIND_PATH, label: "Tìm hóa đơn", order: 35, element: <FindBill /> },
   // Mục "Bán lẻ" mở danh sách hóa đơn; nút Thêm mới ở đó mở màn lập hóa đơn.
   { ...STORE, path: BILLS_PATH, label: "Bán lẻ", also: [NEW_BILL_PATH], order: 30, element: <BillList /> },
   { ...STORE, path: NEW_BILL_PATH, label: "Lập hóa đơn bán lẻ", hidden: true, order: 31, element: <PosScreen /> },
