@@ -134,6 +134,10 @@ dài, giảm giá, chưa có địa chỉ, 0 đơn, hơn 1 trang.
 
 **Lưu địa chỉ vào hồ sơ khách** (chủ shop 28/12): lên đơn có đủ tỉnh, xã mà hồ sơ khách (cả nhóm đã gộp) chưa có địa chỉ nào thì địa chỉ giao của đơn thành địa chỉ mặc định của khách, lần sau chọn khách là có sẵn. Hồ sơ đã có địa chỉ thì không đổi. Đơn website không lưu, vì khách tự khai SĐT. Sửa địa chỉ của đơn đã lên không đổi hồ sơ khách.
 
+**Địa chỉ điền sẵn khi lên đơn mới** (chủ shop 01/01/2027): chọn khách đã có đơn thì form điền địa chỉ, SĐT người nhận của đơn gần nhất (trong 6 đơn mới nhất, bỏ đơn hủy, đơn khách trả, đơn bán tại quầy); chưa có đơn nào như vậy thì điền địa chỉ mặc định. Hồ sơ khách không đổi. Áp dụng cho Hộp chat và màn Đơn hàng.
+
+**Tìm sản phẩm theo mã, màu, size** (chủ shop 01/01/2027): gõ "EA26.103 vang m" ra đúng biến thể; mã mẫu phải gõ đủ, màu không cần dấu.
+
 **Copy đơn hàng: làm, ở mọi trạng thái** (mở khóa tối 23/12). Shop dùng nhiều: trong 50 phiếu xuất kho mới nhất ngày 23/12 có hơn 10 phiếu ghi "Copy từ đơn hàng …", và tháng 12 có 72 đơn thuộc hai nguồn "lên_lại_đơn". Bấm thì mở form Thêm đơn điền sẵn khách, sản phẩm, giá, chiết khấu của đơn gốc; ghi chú CSKH tự có dòng "Copy từ đơn hàng <ID>" như Nhanh; lưu thành đơn mới, đơn gốc không đổi.
 
 Khóa ở mọi trạng thái: Tạo link thanh toán, Hóa đơn bán lẻ, bán sỉ, Hóa đơn điện tử nháp, Phát hành hóa đơn điện tử.

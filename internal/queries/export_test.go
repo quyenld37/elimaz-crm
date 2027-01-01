@@ -101,3 +101,8 @@ func movesSQL(f MoveFilter, variants []uuid.UUID, perVariant bool) BuiltSQL {
 
 // MoveDocsOfCodeSQL: câu tìm chứng từ theo mã của StockMoves.
 func MoveDocsOfCodeSQL() string { return docsOfCodeSQL() }
+
+// PickColorSize cho products_dynsql_test kiểm phần lọc màu, size mà không cần database.
+func PickColorSize(hits []VariantHit, code string, words []string, limit int) []VariantHit {
+	return pickColorSize(hits, code, words, limit)
+}

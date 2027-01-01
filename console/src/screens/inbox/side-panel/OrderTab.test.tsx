@@ -24,6 +24,8 @@ let extra: string[];
 /** SĐT ở thẻ khách; hồ sơ khách của A, undefined: không được xem. */
 let cardPhones: ((id: string) => string[]) | undefined;
 let profile: object | undefined;
+/** Đơn cũ của khách, mới trước. */
+let orders: object[];
 /** Trả lời lần tạo đơn thứ n; mặc định tạo được. */
 let answer: (p: Post, n: number) => Response | Promise<Response>;
 let context: (id: string) => Promise<void>;
@@ -34,6 +36,7 @@ beforeEach(() => {
   extra = [];
   cardPhones = undefined;
   profile = undefined;
+  orders = [];
   answer = created;
   context = () => Promise.resolve();
   orderDrafts.setOwner(crypto.randomUUID());
@@ -42,6 +45,7 @@ beforeEach(() => {
     vi.fn(async (req: Request) => {
       const path = new URL(req.url).pathname.replace("/api/v1", "");
       if (path === "/orders/shipping-fee") return reply({ fee: 30_000 });
+      if (req.method === "GET" && path === "/orders") return reply({ items: orders });
       if (req.method === "POST" && path === "/orders") {
         const p = { key: req.headers.get("Idempotency-Key"), body: await bodyOf(req) };
         posts.push(p);
@@ -380,4 +384,101 @@ it("khách mới lên đơn đầu xong: đơn kế tiếp tự điền SĐT, đ
   await save();
   expect(await screen.findByText(/8 Lê Lợi/)).toBeTruthy();
   expect(screen.getByText(/0900 000 789/)).toBeTruthy();
+});
+
+const pastOrder = (id: string, line: string, extraFields: object = {}) => ({
+  id,
+  code: id,
+  label: "confirmed",
+  status: "confirmed",
+  customerId: customerOf(A).id,
+  customerName: "Khách A",
+  grandTotal: 1,
+  codAmount: 1,
+  itemCount: 1,
+  createdAt: "2027-01-01T00:00:00Z",
+  duplicateSuspect: false,
+  shipAddress: { name: "Người Nhận", phone: "0900000555", line, provinceCode: "01", wardCode: "001" },
+  ...extraFields,
+});
+const oldProfile = () => {
+  extra = ["customer.detail"];
+  const id = customerOf(A).id;
+  const address = { name: "Khách A", phone: "0900000001", line: "12 Duy Tân", provinceCode: "01", wardCode: "001" };
+  profile = {
+    id,
+    fullName: "Khách A",
+    identities: [{ id: "i1", kind: "phone", value: "0900000001" }],
+    addresses: [{ id: "a1", customerId: id, isDefault: true, version: 1, address }],
+    stats: { deliveredCount: 0, returnedCount: 0 },
+  };
+};
+
+it("khách đã có đơn: điền địa chỉ của đơn gần nhất còn hiệu lực, không lấy địa chỉ mặc định cũ", async () => {
+  oldProfile();
+  orders = [
+    pastOrder("huy", "1 Đơn Hủy", { label: "cancelled" }),
+    pastOrder("tra", "2 Đơn Trả", { kind: "customer_return" }),
+    pastOrder("quay", "", { shipAddress: undefined }),
+    pastOrder("moi", "18 Trần Duy Hưng"),
+    pastOrder("cu", "3 Đơn Cũ"),
+  ];
+  open();
+  expect(await screen.findByText(/18 Trần Duy Hưng/)).toBeTruthy();
+  expect(screen.getByText(/0900 000 555/)).toBeTruthy();
+  expect(screen.queryByText(/12 Duy Tân/)).toBeNull();
+});
+
+it("lưu đơn giao nơi khác xong: đơn kế tiếp lấy địa chỉ vừa giao", async () => {
+  oldProfile();
+  orders = [pastOrder("cu", "3 Đơn Cũ")];
+  answer = () => {
+    orders = [pastOrder("moi", "18 Trần Duy Hưng"), ...orders];
+    return created();
+  };
+  open();
+  expect(await screen.findByText(/3 Đơn Cũ/)).toBeTruthy();
+  await pickNew();
+  await save();
+  expect(await screen.findByText(/18 Trần Duy Hưng/)).toBeTruthy();
+});
+
+/** Mở form của khách có đơn gần nhất che SĐT người nhận, thêm một món. */
+async function openMasked() {
+  oldProfile();
+  const address = { name: "Người Nhận", phone: "******2222", line: "5 Hàng Bông", provinceCode: "01", wardCode: "001" };
+  orders = [pastOrder("o-cu", "", { shipAddress: address })];
+  open();
+  expect(await screen.findByText(/5 Hàng Bông/)).toBeTruthy();
+  await pickNew();
+}
+
+it("SĐT người nhận của đơn gần nhất đang che: gửi mã đơn để máy chủ lấy đúng số", async () => {
+  await openMasked();
+  await save();
+  await waitFor(() => {
+    expect(posts).toHaveLength(1);
+  });
+  expect(posts[0]?.body).toMatchObject({ phoneFromOrderId: "o-cu", shipAddress: { line: "5 Hàng Bông" } });
+  expect(posts[0]?.body).not.toHaveProperty("shipAddress.phone");
+});
+
+it("SĐT che của đơn gần nhất, sang hội thoại khác rồi quay lại: vẫn gửi mã đơn đó", async () => {
+  await openMasked();
+  go("sang B");
+  await line();
+  go("sang A");
+  expect(await screen.findByText(/5 Hàng Bông/)).toBeTruthy();
+  await save();
+  await waitFor(() => {
+    expect(posts).toHaveLength(1);
+  });
+  expect(posts[0]?.body).toMatchObject({ phoneFromOrderId: "o-cu" });
+});
+
+it("chưa có đơn nào dùng được: vẫn điền địa chỉ mặc định", async () => {
+  oldProfile();
+  orders = [pastOrder("huy", "1 Đơn Hủy", { label: "cancelled" })];
+  open();
+  expect(await screen.findByText(/12 Duy Tân/)).toBeTruthy();
 });

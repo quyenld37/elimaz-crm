@@ -13,8 +13,8 @@ import type { RawParcel } from "./parcelDraft";
 export interface FormKept {
   customer: PickedCustomer;
   address: AddressInput;
-  /** SĐT, tên đang có của khách. */
-  base: { phone: string; name: string };
+  /** SĐT, tên đang có của khách; `orderId`: SĐT đó là số người nhận của đơn này. */
+  base: { phone: string; name: string; orderId?: string | undefined };
   filledFor: string;
   lines: readonly EditLine[];
   nextKey: number;

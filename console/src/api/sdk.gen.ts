@@ -3828,7 +3828,7 @@ export const applyCatalogImport = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Tìm biến thể của người bán theo barcode (đúng), SKU, mã mẫu (tiền tố), tên không dấu; barcode khớp trước
+ * Tìm biến thể của người bán theo barcode (đúng), SKU, mã mẫu (tiền tố), tên không dấu, hoặc mã mẫu đủ kèm màu, size ("EA26.103 vang m"); barcode khớp trước
  */
 export const searchVariants = <ThrowOnError extends boolean = false>(
   options: Options<SearchVariantsData, ThrowOnError>,

@@ -364,18 +364,24 @@ func testCursorRoundTrip(t *testing.T) {
 	}
 }
 
+// searchShop mở database riêng với một người bán mặc định, chưa có hàng.
+func searchShop(t *testing.T) (s *testkit.Staff, tenant, seller uuid.UUID) {
+	t.Helper()
+	s = testkit.OpenStaff(t)
+	tenant = s.Tenant(t, "A")
+	s.Exec(t, tenant, func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), `INSERT INTO catalog.sellers (tenant_id, code, name, kind)
+			VALUES ($1, 'ELIMAZ', 'ELIMAZ', 'own') RETURNING id`, tenant).Scan(&seller)
+	})
+	return s, tenant, seller
+}
+
 // KHO-1: activeOnly bỏ mẫu Ngừng bán, Hết hàng và biến thể Ngừng bán, trừ khi chữ tìm khớp đúng SKU hay mã vạch. Lọc
 // trước khi cắt giới hạn: 30 hàng Ngừng bán đứng trước (tên ngắn hơn, SKU và mã mẫu nhỏ hơn) không che hàng đang bán.
 func TestSearchVariants_ActiveOnly(t *testing.T) {
 	t.Parallel()
-	s := testkit.OpenStaff(t)
-	tenant := s.Tenant(t, "A")
-	var seller uuid.UUID
+	s, tenant, seller := searchShop(t)
 	s.Exec(t, tenant, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(t.Context(), `INSERT INTO catalog.sellers (tenant_id, code, name, kind)
-			VALUES ($1, 'ELIMAZ', 'ELIMAZ', 'own') RETURNING id`, tenant).Scan(&seller); err != nil {
-			return err //nolint:wrapcheck // test
-		}
 		add := func(code, name, status, variantStatus, barcode string) {
 			t.Helper()
 			if _, err := tx.Exec(t.Context(), `WITH p AS (
@@ -428,5 +434,75 @@ func TestSearchVariants_ActiveOnly(t *testing.T) {
 	}
 	if got := find("ao loc", false, 100); len(got) != 34 {
 		t.Errorf("không lọc: %d dòng, mong 34", len(got))
+	}
+}
+
+// Gõ mã mẫu, màu, size cách nhau bằng dấu cách, như khách nhắn: ra đúng biến thể.
+func TestSearchVariants_CodeColorSize(t *testing.T) {
+	t.Parallel()
+	s, tenant, seller := searchShop(t)
+	s.Exec(t, tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `WITH p AS (
+			INSERT INTO catalog.products (tenant_id, seller_id, code, name, name_search, status)
+			SELECT $1, $2, c, 'Áo ' || c, 'ao ' || lower(c), 'active' FROM unnest(ARRAY['EA26.103', 'EA26.1031']) AS c
+			RETURNING id, code)
+			INSERT INTO catalog.variants (tenant_id, seller_id, product_id, sku, barcode, color, size, price, status)
+			SELECT $1, $2, p.id, p.code || '-' || x.k || '-' || z, replace(p.code, '.', '') || x.k || z, x.color, z, 1000, 'active'
+			FROM p, (VALUES ('VANG', 'Vàng'), ('TRANGSUA', 'Trắng sữa')) AS x(k, color), unnest(ARRAY['S', 'M', 'XL']) AS z`,
+			tenant, seller)
+		return err //nolint:wrapcheck // test
+	})
+	for q, want := range map[string][]string{
+		"EA26.103 vang m":          {"EA26.103-VANG-M"},
+		"ea26.103 Vàng M":          {"EA26.103-VANG-M"},
+		"EA26.103 màu vàng size M": {"EA26.103-VANG-M"},
+		"EA26.103, vàng, size M":   {"EA26.103-VANG-M"},
+		"EA26.103 m vang":          {"EA26.103-VANG-M"},
+		"EA26.103 trang s":         {"EA26.103-TRANGSUA-S"},
+		"EA26.103 va":              {"EA26.103-VANG-M", "EA26.103-VANG-S", "EA26.103-VANG-XL"},
+		"EA26.103 den m":           nil,
+		"EA26.10 vang m":           nil, // mã phải đủ
+	} {
+		s.Exec(t, tenant, func(tx pgx.Tx) error {
+			hits, err := queries.SearchVariants(t.Context(), tx, seller, q, queries.SearchOpts{ActiveOnly: true, Limit: 20})
+			var got []string
+			for _, h := range hits {
+				got = append(got, h.SKU)
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("%q: %v, mong %v", q, got, want)
+			}
+			return err //nolint:wrapcheck // test
+		})
+	}
+}
+
+func TestPickColorSize(t *testing.T) {
+	t.Parallel()
+	hits := []queries.VariantHit{
+		{ProductCode: "A1", SKU: "A1-VANG-M", Color: "Vàng", Size: "M"},
+		{ProductCode: "A1", SKU: "A1-SUA-S", Color: "Trắng/Sữa", Size: "S"},
+		{ProductCode: "A1", SKU: "A1-SUA-M", Color: "Trắng/Sữa", Size: "M"},
+		{ProductCode: "A12", SKU: "A12-VANG-M", Color: "Vàng", Size: "M"},
+	}
+	for _, tc := range []struct {
+		words []string
+		limit int
+		want  []string
+	}{
+		{[]string{"vang", "m"}, 20, []string{"A1-VANG-M"}},
+		{[]string{"trang", "s"}, 20, []string{"A1-SUA-S"}}, // đúng cả từ đứng trước đoạn đầu ("s" của "sua")
+		{[]string{"tr"}, 20, []string{"A1-SUA-S", "A1-SUA-M"}},
+		{[]string{"tr"}, 1, []string{"A1-SUA-S"}},
+		{[]string{"mau", "vang", "size", "m"}, 20, []string{"A1-VANG-M"}},
+		{[]string{"den"}, 20, nil},
+	} {
+		var got []string
+		for _, h := range queries.PickColorSize(hits, "a1", tc.words, tc.limit) {
+			got = append(got, h.SKU)
+		}
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("%v: %v, mong %v", tc.words, got, tc.want)
+		}
 	}
 }

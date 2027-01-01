@@ -2942,7 +2942,7 @@ paths:
   /api/v1/catalog/variants/search:
     get:
       operationId: searchVariants
-      summary: Tìm biến thể của người bán theo barcode (đúng), SKU, mã mẫu (tiền tố), tên không dấu; barcode khớp trước
+      summary: Tìm biến thể của người bán theo barcode (đúng), SKU, mã mẫu (tiền tố), tên không dấu, hoặc mã mẫu đủ kèm màu, size ("EA26.103 vang m"); barcode khớp trước
       x-permission: catalog.read
       parameters:
         - name: q

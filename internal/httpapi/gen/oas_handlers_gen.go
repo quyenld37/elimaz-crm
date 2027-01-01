@@ -50141,7 +50141,7 @@ func (s *Server) handleScheduleFlashSaleRequest(args [1]string, argsEscaped bool
 // handleSearchVariantsRequest handles searchVariants operation.
 //
 // Tìm biến thể của người bán theo barcode (đúng), SKU, mã mẫu (tiền tố), tên
-// không dấu; barcode khớp trước.
+// không dấu, hoặc mã mẫu đủ kèm màu, size ("EA26.103 vang m"); barcode khớp trước.
 //
 // GET /api/v1/catalog/variants/search
 func (s *Server) handleSearchVariantsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -50174,7 +50174,7 @@ func (s *Server) handleSearchVariantsRequest(args [0]string, argsEscaped bool, w
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    SearchVariantsOperation,
-			OperationSummary: "Tìm biến thể của người bán theo barcode (đúng), SKU, mã mẫu (tiền tố), tên không dấu; barcode khớp trước",
+			OperationSummary: "Tìm biến thể của người bán theo barcode (đúng), SKU, mã mẫu (tiền tố), tên không dấu, hoặc mã mẫu đủ kèm màu, size (\"EA26.103 vang m\"); barcode khớp trước",
 			OperationID:      "searchVariants",
 			Body:             nil,
 			RawBody:          rawBody,

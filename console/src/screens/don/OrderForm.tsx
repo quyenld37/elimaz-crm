@@ -292,8 +292,7 @@ export function OrderForm({
   // `orderId`: số đó là số người nhận của một dòng đơn, không phải của hồ sơ khách.
   // `name`: tên đang có của khách, chỉ dùng ở cột Hộp chat.
   const [kept, setKept] = useState<{ phone: string; name?: string; orderId?: string | undefined }>(() => ({
-    ...(was?.base ?? { phone: address.phone, name: address.name }),
-    orderId: seed?.phoneFromOrderId,
+    ...(was?.base ?? { phone: address.phone, name: address.name, orderId: seed?.phoneFromOrderId }),
   }));
   // Đơn đang copy; đổi khách thì thôi, vì máy chủ sẽ lấy SĐT của đơn gốc nếu khách lại trùng.
   const [copiedFrom, setCopiedFrom] = useState(draft?.fromId);
@@ -375,28 +374,38 @@ export function OrderForm({
       fn(...a);
     };
 
-  // Khách có sẵn: số đơn thành công, hoàn; đơn mới thì tự điền tên, SĐT, địa chỉ mặc định.
+  // Khách có sẵn: số đơn thành công, hoàn; đơn mới thì tự điền tên, SĐT, địa chỉ.
   const pickedId = customer.kind === "existing" ? customer.id : "";
   const profile = useQuery({
     queryKey: queryKey("customer.changed", "detail", pickedId),
     enabled: pickedId !== "" && can(PERM.customerDetail),
     queryFn: () => unwrap(getCustomer({ path: { id: pickedId } })),
   });
-  // Đơn copy đã có sẵn địa chỉ của đơn gốc: không điền đè bằng địa chỉ mặc định của khách.
+  const recent = useQuery({
+    ...recentOrdersQuery(pickedId),
+    enabled: order === undefined && pickedId !== "",
+    staleTime: 0,
+  });
+  // Đơn copy đã có sẵn địa chỉ của đơn gốc: không điền đè bằng địa chỉ của khách.
   const filledFor = useRef(was?.filledFor ?? order?.customerId ?? draft?.customerId ?? "");
   useEffect(() => {
     const c = profile.data;
     // Cột Hộp chat dựng form mới ngay sau khi lưu: chờ hồ sơ tải lại, vì đơn đầu vừa ghi SĐT, địa chỉ vào đó.
-    if (c?.id !== pickedId || filledFor.current === c.id || (narrow && profile.isFetching)) return;
+    // Chờ cả danh sách đơn: đơn vừa lưu phải có trong đó. Không tải được thì dùng địa chỉ trong hồ sơ.
+    const waiting = recent.isFetching || (narrow && profile.isFetching);
+    if (c?.id !== pickedId || filledFor.current === c.id || waiting) return;
     filledFor.current = c.id;
+    // Khách hay nhận ở nơi vừa giao: lấy địa chỉ của đơn gần nhất, chưa có đơn thì lấy địa chỉ mặc định.
+    const last = lastShipped(recent.data?.items ?? []);
     // Không có mặc định: địa chỉ thêm gần nhất, như danh sách khách (máy chủ trả cũ trước).
     // Hồ sơ đã gộp có thể có hai mặc định: của hồ sơ gốc đứng trước, đúng thứ tự máy chủ lấy SĐT.
     const defaults = c.addresses.filter((a) => a.isDefault);
-    const saved = defaults.find((a) => a.customerId === c.id) ?? defaults[0] ?? c.addresses.at(-1);
+    const saved =
+      last?.shipAddress ?? (defaults.find((a) => a.customerId === c.id) ?? defaults[0] ?? c.addresses.at(-1))?.address;
     const phone = displayPhone(customerPhone(c.identities.filter((i) => i.kind === "phone").map((i) => i.value)));
     // Đồng bộ từ hồ sơ khách tải bất đồng bộ vào ô nhập, một lần mỗi khách.
-    const next = saved === undefined ? { ...EMPTY_ADDRESS, name: c.fullName, phone } : addressOf(saved.address);
-    setKept({ phone: next.phone, name: next.name });
+    const next = saved === undefined ? { ...EMPTY_ADDRESS, name: c.fullName, phone } : addressOf(saved);
+    setKept({ phone: next.phone, name: next.name, orderId: last?.id });
     setAddress((now) => {
       if (!narrow) return saved === undefined ? { ...now, name: c.fullName, phone } : next;
       // Hồ sơ về chậm: chữ nhân viên đã gõ, địa chỉ vừa lấy từ tin thì giữ, chỉ điền ô còn trống.
@@ -405,7 +414,7 @@ export function OrderForm({
       const area = now.line === "" && now.provinceCode === "" && now.oldArea === undefined ? next : now;
       return { ...area, name, phone: own ? now.phone : next.phone };
     });
-  }, [profile.data, profile.isFetching, pickedId, narrow, initial]);
+  }, [profile.data, profile.isFetching, recent.data, recent.isFetching, pickedId, narrow, initial]);
 
   const warehouse = useOrderWarehouse(order);
   // Tồn của các món đang có trong đơn: tìm theo mã; số bán được gồm cả phần đơn này đang giữ.
@@ -656,7 +665,7 @@ export function OrderForm({
     memory?.keep({
       customer,
       address,
-      base: { phone: kept.phone, name: kept.name ?? "" },
+      base: { phone: kept.phone, name: kept.name ?? "", orderId: kept.orderId },
       filledFor: filledFor.current,
       lines,
       nextKey: nextKey.current,
@@ -2100,12 +2109,24 @@ function Sums({
   );
 }
 
+const recentOrdersQuery = (customerId: string) => ({
+  queryKey: queryKey(ORDER_TOPIC, "recent", customerId),
+  queryFn: () => unwrap(listOrders({ query: { customerId, limit: 6 } })),
+});
+
+/** Đơn gần nhất có địa chỉ giao đủ; bỏ đơn hủy, đơn khách trả và đơn bán tại quầy (không có địa chỉ). */
+const lastShipped = (items: readonly OrderListItem[]) =>
+  items.find(
+    (o) =>
+      o.label !== "cancelled" &&
+      o.kind === undefined &&
+      (o.shipAddress?.line ?? "") !== "" &&
+      (o.shipAddress?.wardCode ?? "") !== "",
+  );
+
 function RecentOrders({ customerId, except }: { customerId: string; except: string | undefined }) {
   const today = vnMidnight(useNow(), 0);
-  const q = useQuery({
-    queryKey: queryKey(ORDER_TOPIC, "recent", customerId),
-    queryFn: () => unwrap(listOrders({ query: { customerId, limit: 6 } })),
-  });
+  const q = useQuery(recentOrdersQuery(customerId));
   const items: readonly OrderListItem[] = (q.data?.items ?? []).filter((o) => o.id !== except).slice(0, 5);
   return (
     <Section title="Đơn hàng gần đây" className="flex flex-col gap-3">
