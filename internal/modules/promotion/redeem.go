@@ -310,6 +310,21 @@ func ownsBoundPhone(ctx context.Context, tx pgx.Tx, c Coupon, in *EvalInput) err
 	return nil
 }
 
+// heldByOrder: đơn orderID đang giữ lượt của mã couponID; orderID Nil (đơn mới) là không.
+func heldByOrder(ctx context.Context, q *store.Queries, orderID, couponID uuid.UUID) (bool, error) {
+	if orderID == uuid.Nil {
+		return false, nil
+	}
+	held, err := q.ActiveRedemptionByOrder(ctx, orderID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("đọc lượt mã của đơn: %w", err)
+	}
+	return held.CouponID == couponID, nil
+}
+
 // CheckResult là kết quả kiểm mã cho form lên đơn (CouponCheck của hợp đồng API).
 type CheckResult struct {
 	OK            bool
@@ -340,15 +355,13 @@ func Check(ctx context.Context, tx pgx.Tx, code string, in EvalInput) (CheckResu
 	if err := ownsBoundPhone(ctx, tx, c, &in); err != nil {
 		return CheckResult{}, err
 	}
-	if in.OrderID != uuid.Nil {
-		held, err := q.ActiveRedemptionByOrder(ctx, in.OrderID)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return CheckResult{}, fmt.Errorf("đọc lượt mã của đơn: %w", err)
-		}
-		if err == nil && held.CouponID == c.ID {
-			discount, reason := amountOf(c, in.Base)
-			return CheckResult{OK: reason == "", CouponID: c.ID, Discount: discount, Reason: reason}, nil
-		}
+	held, err := heldByOrder(ctx, q, in.OrderID, c.ID)
+	if err != nil {
+		return CheckResult{}, err
+	}
+	if held {
+		discount, reason := amountOf(c, in.Base)
+		return CheckResult{OK: reason == "", CouponID: c.ID, Discount: discount, Reason: reason}, nil
 	}
 	res := CheckResult{CouponID: c.ID}
 	if c.MaxUses != nil {
