@@ -2,7 +2,7 @@
 // Nhanh: Thông tin, Lịch sử mua hàng; chăm sóc, bảo hành, lịch sử sửa đang khóa.
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 import { ChevronDown, Coins, Pencil, Phone, Plus, Trash2 } from "lucide-react";
 import { type Customer } from "../../api";
 import { Button } from "@/components/ui/button";
@@ -51,13 +51,16 @@ export function CustomerDetail({
   onEdit: (id: string) => void;
 }) {
   const [sp, setSp] = useSearchParams();
+  // Giữ dấu "mở từ danh sách" khi đổi tham số, để đóng vẫn lùi về đúng chỗ.
+  const from: unknown = useLocation().state;
   const q = useQuery(customerQuery(id));
   // Khách đã gộp: máy chủ trả hồ sơ gốc; đổi đường link sang gốc.
   const root = q.data?.id;
   const [deleting, setDeleting] = useState(false);
   useEffect(() => {
-    if (root !== undefined && root !== id) setSp((prev) => patchParams(prev, { khach: root }), { replace: true });
-  }, [root, id, setSp]);
+    if (root !== undefined && root !== id)
+      setSp((prev) => patchParams(prev, { khach: root }), { replace: true, state: from });
+  }, [root, id, setSp, from]);
 
   return (
     <FullDialog title="Chi tiết khách" text="Thông tin và lịch sử mua của một khách" onClose={onClose}>
@@ -67,7 +70,7 @@ export function CustomerDetail({
           c={q.data}
           tab={TAB_KEYS.find((t) => t === sp.get("the")) ?? "tin"}
           onTab={(tab) => {
-            setSp((prev) => patchParams(prev, { the: tab === "tin" ? "" : tab }), { replace: true });
+            setSp((prev) => patchParams(prev, { the: tab === "tin" ? "" : tab }), { replace: true, state: from });
           }}
           onClose={onClose}
           onEdit={onEdit}
