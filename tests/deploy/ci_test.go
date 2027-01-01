@@ -627,6 +627,7 @@ func crossReaders() map[string][]string {
 		"tests/arch/skipdirs_test.go":      nil,
 		"tests/deploy/commit_gate_test.go": nil,
 		"tests/deploy/ci_test.go":          nil,
+		"tests/deploy/len_ban_test.go":     nil,
 	}
 }
 
@@ -829,4 +830,122 @@ func TestCI_PRTestSkipsOnlyDuplicatedLint(t *testing.T) {
 	if out := makeDry(t, "test-part", "RACE=./x", "TEST_FLAGS=-run=X"); !strings.Contains(out, "-run=X") {
 		t.Errorf("make test-part phải chuyển TEST_FLAGS cho go test:\n%s", out)
 	}
+}
+
+// Image màn hình và cấu hình Kamal không dựng, không chạy được ở job nào khác: đổi gì làm chúng hỏng thì CI phải đỏ trước
+// khi gộp, không đợi tới lúc lên bản.
+func TestCI_ConsoleImageAndKamalChecked(t *testing.T) {
+	w := readWorkflow(t)
+	j := needJob(t, w, "pr-console-image")
+	if !needs(j, "pr-changes") || !strings.Contains(j.If, "needs.pr-changes.outputs.image_console == 'true'") {
+		t.Errorf("pr-console-image chạy theo nhóm image_console, if đang là %q", j.If)
+	}
+	for _, want := range []string{`image-check-console\.sh`, `cai-kamal\.sh`, `kamal config -c`} {
+		if len(runs(j, regexp.MustCompile(want))) == 0 {
+			t.Errorf("pr-console-image thiếu bước %s", want)
+		}
+	}
+	re := changesRegexp(t, "image_re")
+	for path, want := range map[string]bool{
+		"docker/console/Caddyfile": true, "docker/kamal/crm.yml": true, "docker/kamal/Gemfile.lock": true,
+		"scripts/ops/image-check-console.sh": true, "scripts/ops/cai-kamal.sh": true, ".github/actions/kamal/action.yml": true,
+		"console/package-lock.json": true, "console/vite.config.ts": true, "console/index.html": true, ".github/workflows/ci.yml": true,
+		"console/src/App.tsx": false, "internal/a.go": false, "docker/valkey/a.conf": false,
+	} {
+		if got := re.MatchString(path); got != want {
+			t.Errorf("%s: kích pr-console-image = %v, muốn %v", path, got, want)
+		}
+	}
+}
+
+// Migration chạy lúc bản cũ còn phục vụ (docs/plan/trien-khai-kamal.md): test của mã cũ phải qua trên schema mới.
+func TestCI_OldCodeOnNewSchema(t *testing.T) {
+	w := readWorkflow(t)
+	j := needJob(t, w, "pr-migration-cu")
+	if !needs(j, "pr-changes") || !strings.Contains(j.If, "needs.pr-changes.outputs.migration == 'true'") {
+		t.Errorf("pr-migration-cu chạy theo nhóm migration, if đang là %q", j.If)
+	}
+	if !needs(needJob(t, w, "pr-xong"), "pr-migration-cu") {
+		t.Error("pr-xong phải chờ pr-migration-cu")
+	}
+	if len(runs(j, regexp.MustCompile(`scripts/ci/ma-cu-migration-moi\.sh`))) != 1 {
+		t.Error("pr-migration-cu phải chạy scripts/ci/ma-cu-migration-moi.sh")
+	}
+	// Mã đọc bảng platform.* (việc chờ, webhook, phiên) không nằm trong internal/modules.
+	for _, pkg := range []string{"./internal/modules/...", "./internal/platform/...", "./internal/httpapi/..."} {
+		if len(runs(j, regexp.MustCompile(`go list .*`+regexp.QuoteMeta(pkg)))) != 1 {
+			t.Errorf("pr-migration-cu chưa thử %s", pkg)
+		}
+	}
+	re := changesRegexp(t, "migration_re")
+	if !re.MatchString("migrations/0920_x.sql") || re.MatchString("migrations/embed.go") || re.MatchString("internal/a.go") {
+		t.Errorf("migration_re = %s phải bắt đúng migrations/*.sql", re)
+	}
+}
+
+// changesRegexp đọc mẫu <name>='…' ở bước xếp nhóm của pr-changes.
+func changesRegexp(t *testing.T, name string) *regexp.Regexp {
+	t.Helper()
+	j := needJob(t, readWorkflow(t), "pr-changes")
+	m := regexp.MustCompile(name + `='([^']+)'`).FindStringSubmatch(j.Steps[len(j.Steps)-1].Run)
+	if m == nil {
+		t.Fatalf("pr-changes không có %s", name)
+	}
+	return regexp.MustCompile(m[1])
+}
+
+// Cây mã cũ phải là commit cũ, riêng migrations/*.sql lấy của commit mới (kể cả tệp cũ không còn).
+func TestOldCodeNewSchema_Tree(t *testing.T) {
+	dir := newRepo(t)
+	write := func(files map[string]string) string {
+		for path, body := range files {
+			full := filepath.Join(dir, path)
+			if err := os.MkdirAll(filepath.Dir(full), 0o750); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(full, []byte(body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		git(t, dir, "add", "-A")
+		git(t, dir, "commit", "-q", "-m", "x")
+		return git(t, dir, "rev-parse", "HEAD")
+	}
+	old := write(map[string]string{"internal/a.go": "cũ", "migrations/embed.go": "cũ", "migrations/0001_a.sql": "a"})
+	next := write(map[string]string{"internal/a.go": "mới", "migrations/embed.go": "mới", "migrations/0002_b.sql": "b"})
+	if err := os.Rename(filepath.Join(dir, "migrations/0001_a.sql"), filepath.Join(dir, "migrations/0009_a.sql")); err != nil {
+		t.Fatal(err)
+	}
+	renumbered := write(nil)
+	marked := write(map[string]string{"migrations/0003_c.sql": "-- len-tay: đổi tên cột\n"})
+	run := func(newer string) (string, string) {
+		tree := filepath.Join(t.TempDir(), "cu")
+		cmd := exec.CommandContext(t.Context(), "bash", filepath.Join(repoRoot(t), "scripts/ci/ma-cu-migration-moi.sh"), old, newer, tree)
+		cmd.Dir = dir
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		return tree, string(out)
+	}
+	if tree, _ := run(renumbered); !fileExists(filepath.Join(tree, "migrations/0009_a.sql")) || fileExists(filepath.Join(tree, "migrations/0001_a.sql")) {
+		t.Error("migration đổi số phải thay tệp cũ, không để cả hai")
+	}
+	tree, _ := run(next)
+	for path, want := range map[string]string{"internal/a.go": "cũ", "migrations/embed.go": "cũ", "migrations/0001_a.sql": "a", "migrations/0002_b.sql": "b"} {
+		b, err := os.ReadFile(filepath.Join(tree, path))
+		if err != nil || string(b) != want {
+			t.Errorf("%s = %q (%v), mong %q", path, b, err, want)
+		}
+	}
+	if tree, out := run(marked); !strings.Contains(out, "0003_c.sql") {
+		t.Errorf("migration ghi len-tay phải được báo bỏ qua:\n%s", out)
+	} else if _, err := os.Stat(tree); err == nil {
+		t.Error("đã dựng cây mã cũ dù migration ghi len-tay")
+	}
+}
+
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }

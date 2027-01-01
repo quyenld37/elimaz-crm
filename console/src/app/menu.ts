@@ -131,6 +131,7 @@ export const LOCKED: Readonly<Partial<Record<MenuKey, readonly LockedGroup[]>>> 
       items: ["Nhóm khách hàng", "Thẻ khách hàng", "Hình thức chăm sóc", "Góp ý từ website"],
     },
   ],
+  live: [{ items: ["Phiên live", "Đã chốt, thiếu địa chỉ"] }],
   cod: [{ items: ["Đối soát", "Lệch đối soát", "Chưa chuyển tiền", "Tiền phải hoàn khách"] }],
   channels: [
     {

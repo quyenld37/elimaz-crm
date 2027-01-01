@@ -155,7 +155,7 @@ func TestSetAccess_ExceedsActor(t *testing.T) {
 	e := newStaffEnv(t)
 	m, k := e.withUsersManager(), e.ids[emailK]
 
-	wantErr(t, "M xếp K vào nhóm có quyền M thiếu", e.setAccess(m, k, "controller"), identity.ErrGrantExceedsActor)
+	wantErr(t, "M xếp K vào nhóm có quyền M thiếu", e.setAccess(m, k, "accounting"), identity.ErrGrantExceedsActor)
 	if err := e.setAccess(m, k, "sales", kho(2), kho(1), kho(2)); err != nil {
 		t.Fatalf("M xếp K vào Nhân viên bán hàng ở hai kho: %v", err)
 	}
@@ -163,9 +163,9 @@ func TestSetAccess_ExceedsActor(t *testing.T) {
 		!slices.Equal(got.WarehouseIDs, []uuid.UUID{kho(1), kho(2)}) {
 		t.Fatalf("K sau khi xếp: %+v", got)
 	}
-	// Gỡ cũng phải trong quyền của người gỡ: Kiểm soát viên có quyền M thiếu.
-	c := e.user(e.tenant, "ksv@elimaz.test", "controller")
-	wantErr(t, "M hạ Kiểm soát viên", e.setAccess(m, c, "sales"), identity.ErrGrantExceedsActor)
+	// Gỡ cũng phải trong quyền của người gỡ: Kế toán có quyền M thiếu (đối soát COD).
+	c := e.user(e.tenant, "ke-toan@elimaz.test", "accounting")
+	wantErr(t, "M hạ Kế toán", e.setAccess(m, c, "sales"), identity.ErrGrantExceedsActor)
 	wantErr(t, "M khóa A", e.lock(m, e.ids[emailA], true), identity.ErrOwnerRoleLocked)
 	// K không có identity.users.manage: module cũng từ chối (không chỉ guard).
 	wantErr(t, "K xếp M", e.setAccess(e.actor(emailK), e.ids[emailM], "sales"), identity.ErrGrantExceedsActor)

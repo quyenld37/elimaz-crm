@@ -5,14 +5,14 @@ import { screens } from "./route";
 
 it("route.tsx khai đúng path, nhãn, nhóm, quyền, trang ẩn, also, order", () => {
   expect(routeRows(screens)).toEqual([
-    ["/live", "Live", "Hộp chat", "live.operate", false, ["/live/:sessionId"], 20],
+    ["/live", "Live", "Hộp chat", "live.operate", true, ["/live/:sessionId"], 20],
     ["/live/:sessionId", "Phiên live", "Hộp chat", "live.operate", true, [], 820],
     [
       "/live/thieu-dia-chi",
       "Đã chốt, thiếu địa chỉ",
       "Hộp chat",
       "live.operate",
-      false,
+      true,
       ["/live/:sessionId/thieu-dia-chi"],
       30,
     ],

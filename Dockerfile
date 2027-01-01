@@ -23,6 +23,8 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 RUN mkdir -p /out/spool && chmod 0700 /out/spool
 
 FROM ${RUN_IMAGE}
+# Kamal từ chối image không mang nhãn trùng tên service (docker/kamal/crm.yml).
+LABEL service=crm
 COPY --from=build /out/crm /crm
 COPY --from=build --chown=65532:65532 /out/spool /var/spool/crm
 USER 65532:65532

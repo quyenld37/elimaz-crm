@@ -18,8 +18,8 @@ const scr = (path: string, label: string, group: NavGroup, permission = "p", ext
 const SCREENS: Screen[] = [
   scr("/inbox", "Hộp chat", "Hộp chat"),
   scr("/settings/channels", "Kênh kết nối", "Hộp chat"),
-  scr("/live", "Live", "Hộp chat"),
-  scr("/live/thieu-dia-chi", "Đã chốt, thiếu địa chỉ", "Hộp chat"),
+  scr("/live", "Live", "Hộp chat", "p", { hidden: true }),
+  scr("/live/thieu-dia-chi", "Đã chốt, thiếu địa chỉ", "Hộp chat", "p", { hidden: true }),
   scr("/don", "Danh sách đơn", "Đơn hàng"),
   scr("/don/tra-hang", "Trả hàng", "Đơn hàng"),
   scr("/don/trung", "Đơn trùng", "Đơn hàng", "p", { hidden: true }),
@@ -223,7 +223,14 @@ describe("buildMenu", () => {
     expect(keys(flat(buildMenu(SCREENS, only, false)))).toEqual(["home"]);
     // Chủ, hoặc máy chủ chưa trả isOwner: giữ các mục khóa.
     for (const owner of [true, undefined]) {
-      expect(keys(flat(buildMenu(SCREENS, only, owner)))).toEqual(["home", "products", "stock", "channels", "cod"]);
+      expect(keys(flat(buildMenu(SCREENS, only, owner)))).toEqual([
+        "home",
+        "live",
+        "products",
+        "stock",
+        "channels",
+        "cod",
+      ]);
     }
   });
 

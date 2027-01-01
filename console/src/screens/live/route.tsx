@@ -1,7 +1,8 @@
 // Màn Live và Đã chốt, thiếu địa chỉ. Nhóm menu
 // "Hộp chat". Cần live.operate (người không có quyền Live không thấy mục
 // thái B) và conversation.read (mọi API đọc của màn); tạo/sửa đơn khi chốt máy chủ kiểm riêng, nút tự khóa.
-import { DangLamLai } from "../../shell/DangLamLai";
+// Chủ shop 01/01/2027: khóa Live. Trên menu là dòng có ổ khóa (LOCKED); gõ thẳng đường cũ thì về trang đầu.
+import { Navigate } from "react-router";
 import type { ScreenRoute } from "../../app/loadScreens";
 
 export const screens: readonly ScreenRoute[] = [
@@ -12,8 +13,9 @@ export const screens: readonly ScreenRoute[] = [
     permission: "live.operate",
     alsoRequires: ["conversation.read"],
     also: ["/live/:sessionId"],
+    hidden: true,
     order: 20,
-    element: <DangLamLai />,
+    element: <Navigate to="/" replace />,
   },
   {
     path: "/live/:sessionId",
@@ -23,7 +25,7 @@ export const screens: readonly ScreenRoute[] = [
     alsoRequires: ["conversation.read"],
     hidden: true,
     order: 820,
-    element: <DangLamLai />,
+    element: <Navigate to="/" replace />,
   },
   {
     path: "/live/thieu-dia-chi",
@@ -32,8 +34,9 @@ export const screens: readonly ScreenRoute[] = [
     permission: "live.operate",
     alsoRequires: ["conversation.read"],
     also: ["/live/:sessionId/thieu-dia-chi"],
+    hidden: true,
     order: 30,
-    element: <DangLamLai />,
+    element: <Navigate to="/" replace />,
   },
   {
     path: "/live/:sessionId/thieu-dia-chi",
@@ -43,6 +46,6 @@ export const screens: readonly ScreenRoute[] = [
     alsoRequires: ["conversation.read"],
     hidden: true,
     order: 830,
-    element: <DangLamLai />,
+    element: <Navigate to="/" replace />,
   },
 ];

@@ -136,6 +136,42 @@ func TestSpoolDrainDuplicateOfExistingRow(t *testing.T) {
 	}
 }
 
+// Lúc lên bản mới, hai ingest chạy chồng nhau trên cùng một thư mục: cả hai nạp không lỗi, không mất, không trùng.
+func TestSpoolDrain_TwoDrainersSameDir(t *testing.T) {
+	d := openDB(t)
+	dir := t.TempDir()
+	const files = 50
+	w := &webhooks.Spool{Dir: dir}
+	base := time.Now().Add(-time.Hour)
+	for i := range files {
+		if _, err := w.Write(entry(fmt.Sprintf(`{"hai":%d}`, i), base.Add(time.Duration(i)*time.Second))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	start := make(chan struct{})
+	errs := make([]error, 2)
+	var wg sync.WaitGroup
+	for i := range errs {
+		wg.Go(func() {
+			<-start
+			_, errs[i] = (&webhooks.Spool{Dir: dir}).Drain(t.Context(), d)
+		})
+	}
+	close(start)
+	wg.Wait()
+	for i, err := range errs {
+		if err != nil {
+			t.Errorf("ingest %d: %v", i, err)
+		}
+	}
+	if rows, jobs := counts(t, d); rows != files || jobs != files {
+		t.Errorf("%d dòng, %d việc; muốn %d", rows, jobs, files)
+	}
+	if left := dirEntries(t, dir); len(left) != 0 {
+		t.Errorf("thư mục còn %v", left)
+	}
+}
+
 func TestSpoolWriteUnwritableDir(t *testing.T) {
 	dir := readOnlyDir(t)
 	s := &webhooks.Spool{Dir: dir}

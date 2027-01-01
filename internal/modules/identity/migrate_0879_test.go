@@ -28,7 +28,7 @@ func TestMigration0879_Loyalty(t *testing.T) {
 		`UPDATE identity.roles SET customized = true WHERE key IN ('cs_lead', 'controller')`,
 		`DELETE FROM identity.role_permissions WHERE permission = 'promotion.loyalty.manage'`,
 		`DELETE FROM identity.role_permissions WHERE permission = 'promotion.manage'
-			AND role_id IN (SELECT id FROM identity.roles WHERE key = 'controller')`,
+			AND role_id IN (SELECT id FROM identity.roles WHERE key IN ('controller', 'store_manager', 'director'))`,
 		`INSERT INTO identity.staff_access (tenant_id, user_id, own_permissions) SELECT tenant_id, id, CASE email
 			WHEN 'co@elimaz.test' THEN '{promotion.manage}'::text[] ELSE '{promotion.read}' END
 			FROM identity.users WHERE tenant_id = current_setting('app.tenant_id')::uuid`)

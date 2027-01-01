@@ -7,7 +7,7 @@ import { moneyInput, parseMoney } from "../../shared/khung";
 export type ParcelDraft = Pick<ParcelForm, "weight" | "feeOnRefuse"> & {
   /** Giá trị khai giá; "": khai theo tiền hàng. */
   declared: string;
-  /** Giao hàng một phần. */
+  /** Giao hàng một phần: đang khóa, parcelFrom luôn trả false. */
   partial: boolean;
   /** Dịch vụ đã chọn ở bảng giá (khóa dòng của quoteRules); "": lấy dòng rẻ nhất. */
   pick: string;
@@ -75,7 +75,7 @@ export function parcelFrom(s: OrderShippingDraft | undefined): RawParcel {
     height: text(s.heightCm),
     declared: vnd(s.declaredValue),
     feeOnRefuse: s.feeOnRefuse === undefined ? null : s.feeOnRefuse === 0 ? "" : moneyInput(s.feeOnRefuse),
-    partial: s.partialDelivery,
+    partial: false, // đơn đã nhớ "giao một phần" từ trước cũng gửi như thường
   };
 }
 const same = (d: RawParcel) => JSON.stringify(draftOf(d));

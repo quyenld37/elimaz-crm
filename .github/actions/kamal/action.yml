@@ -1,0 +1,46 @@
+# Cài Kamal đã ghim (docker/kamal/Gemfile.lock) và đặt khóa vào chỗ các script scripts/ops/*.sh đọc. Chỉ dùng trong job có
+# environment: may-thu của len-ban.yml.
+name: Kamal và khóa của máy thử
+inputs:
+  kamal-secrets: { description: "Cả tệp khóa theo mẫu docker/kamal/khoa.example", required: true }
+  ssh-key: { description: "Khóa SSH riêng cho GitHub", required: true }
+  known-hosts: { description: "Dòng known_hosts của máy chủ", required: true }
+  host: { description: "Địa chỉ máy chủ", required: true }
+runs:
+  using: composite
+  steps:
+    - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+      with:
+        ruby-version: "3.4"
+        working-directory: docker/kamal # bản Bundler lấy theo Gemfile.lock ở đây
+    - name: Cài Kamal (kiểm mã băm từng gói)
+      shell: bash
+      run: |
+        scripts/ops/cai-kamal.sh "$RUNNER_TEMP/kamal"
+        echo "$RUNNER_TEMP/kamal/bin" >>"$GITHUB_PATH"
+    - name: Đặt khóa, che giá trị trong nhật ký
+      shell: bash
+      env:
+        KAMAL_SECRETS: ${{ inputs.kamal-secrets }}
+        SSH_KEY: ${{ inputs.ssh-key }}
+        KNOWN_HOSTS: ${{ inputs.known-hosts }}
+        CRM_HOST: ${{ inputs.host }}
+      run: |
+        set -euo pipefail
+        umask 077
+        for v in KAMAL_SECRETS SSH_KEY KNOWN_HOSTS CRM_HOST; do
+          [ -n "${!v}" ] || { echo "Environment may-thu thiếu $v" >&2; exit 1; }
+        done
+        # GitHub chỉ che nguyên secret; nhật ký của repo công khai phải che cả từng giá trị trong tệp.
+        while IFS= read -r dong; do
+          gia_tri=${dong#*=}
+          gia_tri=${gia_tri#\'} gia_tri=${gia_tri%\'}
+          if [[ $dong =~ ^[A-Z_0-9]+= ]] && [ "${#gia_tri}" -ge 8 ]; then echo "::add-mask::$gia_tri"; fi
+        done <<<"$KAMAL_SECRETS"
+        printf '%s\n' "$KAMAL_SECRETS" >"$RUNNER_TEMP/kamal.secrets"
+        echo "CRM_KAMAL_SECRETS=$RUNNER_TEMP/kamal.secrets" >>"$GITHUB_ENV"
+        mkdir -p ~/.ssh
+        printf '%s\n' "$SSH_KEY" >~/.ssh/id_ed25519
+        printf '%s\n' "$KNOWN_HOSTS" >~/.ssh/known_hosts
+        # Không có dòng cho đúng máy này thì ssh sẽ tin khóa lạ ở lần nối đầu.
+        ssh-keygen -F "$CRM_HOST" -f ~/.ssh/known_hosts >/dev/null || { echo "known_hosts không có máy chủ này" >&2; exit 1; }

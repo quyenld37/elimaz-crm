@@ -46,9 +46,9 @@ func TestFunctions_Shape(t *testing.T) {
 	}
 }
 
-// 438 dòng của Nhanh; tổng ô tích từng cột đã đối chiếu với trang Phân quyền nhóm (docs/luong-nhanh/phan-quyen.md mục 7),
-// trừ một ô của Kế toán (TestFunctions_AccountingReadsOrders) và hai ô Giám đốc CRM tích thêm cho bán tại quầy
-// (TestFunctions_Pos): "Thêm hóa đơn bán lẻ", "Trả hàng từ hóa đơn bán lẻ".
+// 438 dòng của Nhanh. Ô tích đã đối chiếu với trang Phân quyền nhóm (docs/luong-nhanh/phan-quyen.md mục 7), cộng các ô CRM
+// tích thêm: Kế toán xem đơn, bán tại quầy, và bộ quyền mở rộng 01/01/2027 (TestFunctions_WholeJob). Số đếm giữ để ô tích
+// không đổi mà không ai hay.
 func TestFunctions_CountsMatchNhanh(t *testing.T) {
 	t.Parallel()
 	rows, ticks := 0, map[string]int{}
@@ -61,8 +61,8 @@ func TestFunctions_CountsMatchNhanh(t *testing.T) {
 			ticks[role]++
 		}
 	}
-	if rows != 438 || ticks["director"] != 177 || ticks["stock_keeper"] != 103 {
-		t.Fatalf("%d dòng, Giám đốc %d ô, Thủ kho %d ô; mong 438, 177, 103", rows, ticks["director"], ticks["stock_keeper"])
+	if rows != 438 || ticks["director"] != 209 || ticks["stock_keeper"] != 118 {
+		t.Fatalf("%d dòng, Giám đốc %d ô, Thủ kho %d ô; mong 438, 209, 118", rows, ticks["director"], ticks["stock_keeper"])
 	}
 }
 
@@ -100,7 +100,7 @@ func TestFunctions_UnlockedScreens(t *testing.T) {
 		{"cs_lead", slices.Concat(requests, promo), nil},
 		{"accounting", requests[:1], requests[1:]},
 		{"stock_keeper", []identity.Permission{"catalog.launch.publish"}, promo},
-		{"sales", nil, slices.Concat(requests, promo, []identity.Permission{"catalog.launch.publish"})},
+		{"sales", requests, slices.Concat(promo, []identity.Permission{"catalog.launch.publish"})},
 	} {
 		got := perms(c.role)
 		for _, p := range c.has {
@@ -129,7 +129,7 @@ func TestFunctions_UnlockedScreens(t *testing.T) {
 }
 
 // Chủ shop 30/12/2026: quản lý (Cửa hàng trưởng, Giám đốc) xử lý sự cố giao hàng, không kèm quyền sửa đơn Thành công, giao một
-// phần, ghi tay trạng thái hay nhận hàng hoàn; nhóm khác không có.
+// phần hay ghi tay trạng thái; nhóm khác không có.
 func TestFunctions_ManagersWorkIncidents(t *testing.T) {
 	t.Parallel()
 	for _, r := range identity.DefaultRoles {
@@ -137,7 +137,7 @@ func TestFunctions_ManagersWorkIncidents(t *testing.T) {
 		if slices.Contains(r.Permissions, "fulfillment.incidents.work") != (manager || r.Key == identity.RoleKeyOwner) {
 			t.Errorf("%s: quyền xử lý sự cố sai", r.Key)
 		}
-		for _, p := range []identity.Permission{"fulfillment.correct", "fulfillment.manual_status", "order.return.receive"} {
+		for _, p := range []identity.Permission{"fulfillment.correct", "fulfillment.manual_status"} {
 			if manager && slices.Contains(r.Permissions, p) {
 				t.Errorf("%s không được có %s", r.Key, p)
 			}
@@ -155,6 +155,45 @@ func TestFunctions_Pos(t *testing.T) {
 			if slices.Contains(r.Permissions, p) != slices.Contains(counter, r.Key) {
 				t.Errorf("%s: khóa %s sai", r.Key, p)
 			}
+		}
+	}
+}
+
+// Chủ shop 01/01/2027 ("phân quyền đầy đủ, đừng khắt khe"): mỗi nhóm làm trọn việc của mình, không phải nhờ tài khoản chủ.
+// Xóa khách, xóa phiếu kho, nhân viên, phân quyền, tài khoản nhận tiền vẫn chỉ Chủ; Giám đốc không đổi tài khoản hãng vận
+// chuyển (nơi nhận COD).
+func TestFunctions_WholeJob(t *testing.T) {
+	t.Parallel()
+	pack := []identity.Permission{
+		"order.read", "fulfillment.pack", "fulfillment.print", "fulfillment.ship", "fulfillment.cancel", "order.return.read",
+		"order.return.receive", "inventory.receipt.create", "customer.phone.read",
+	}
+	sell := []identity.Permission{
+		"order.create", "order.update", "order.confirm", "order.cancel", "order.return", "order.return.read", "customer.create",
+		"customer.detail", "customer.phone.read", "inventory.balance.read",
+	}
+	for role, want := range map[string][]identity.Permission{
+		"stock_keeper": pack, "stock_staff": pack, "store_manager": slices.Concat(pack, sell), "director": slices.Concat(pack, sell),
+		"sales": sell, "cs": sell, "cs_lead": sell, "cashier": {"order.return.read", "customer.create", "customer.phone.read"},
+		"purchaser":  {"inventory.receipt.create", "inventory.documents.read"},
+		"accounting": {"order.return.read", "invoice.read", "invoice.issue", "invoice.settings.manage"},
+	} {
+		i := slices.IndexFunc(identity.DefaultRoles, func(r identity.RoleDef) bool { return r.Key == role })
+		for _, p := range want {
+			if !slices.Contains(identity.DefaultRoles[i].Permissions, p) {
+				t.Errorf("%s thiếu %s", role, p)
+			}
+		}
+	}
+	if slices.Contains(rolesWith("fulfillment.carrier_accounts.manage"), "director") {
+		t.Error("Giám đốc không được đổi tài khoản hãng vận chuyển")
+	}
+	for _, p := range []identity.Permission{
+		"identity.roles.manage", "identity.users.manage", "payment.settings.manage", "shop.settings.manage", "customer.delete",
+		"inventory.documents.delete", "inventory.move_lines.delete",
+	} {
+		if got := rolesWith(p); !slices.Equal(got, []string{identity.RoleKeyOwner}) {
+			t.Errorf("nhóm có %s = %v, mong chỉ Chủ", p, got)
 		}
 	}
 }

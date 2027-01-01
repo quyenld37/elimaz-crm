@@ -58,19 +58,19 @@ func tickedFor(key string) []string {
 	return ids
 }
 
-// TD-1: cài đặt tích điểm giữ mặc định của Nhanh; tặng, trừ điểm tay mặc định chỉ Chủ, cấp thêm ở màn Phân quyền.
+// TD-1: cài đặt tích điểm đi cùng nhóm với cài đặt coupon; tặng, trừ điểm tay mặc định chỉ Chủ, cấp thêm ở màn Phân quyền.
 func TestDefaultRoles_Loyalty(t *testing.T) {
 	t.Parallel()
 	for p, want := range map[identity.Permission][]string{
-		"promotion.loyalty.manage": {"controller", "cs_lead", "owner"},
+		"promotion.loyalty.manage": {"controller", "cs_lead", "director", "owner", "store_manager"},
 		"customer.points.adjust":   {"owner"},
-		// Hóa đơn điện tử (HD-1): mặc định chỉ Chủ, như bảng tích của Nhanh.
-		"invoice.settings.manage": {"owner"},
-		"invoice.product.manage":  {"owner"},
-		"invoice.read":            {"owner"},
-		"invoice.draft.create":    {"owner"},
-		"invoice.draft.delete":    {"owner"},
-		"invoice.issue":           {"owner"},
+		// Hóa đơn điện tử: Kế toán, Giám đốc làm trọn; Cửa hàng trưởng xem (chủ shop 01/01/2027).
+		"invoice.settings.manage": {"accounting", "director", "owner"},
+		"invoice.product.manage":  {"accounting", "director", "owner"},
+		"invoice.read":            {"accounting", "director", "owner", "store_manager"},
+		"invoice.draft.create":    {"accounting", "director", "owner"},
+		"invoice.draft.delete":    {"accounting", "director", "owner"},
+		"invoice.issue":           {"accounting", "director", "owner"},
 		// Thanh toán trực tuyến (TT-3): mặc định chỉ Chủ.
 		"payment.settings.manage": {"owner"},
 	} {
