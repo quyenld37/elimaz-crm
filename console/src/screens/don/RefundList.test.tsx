@@ -162,7 +162,7 @@ it("chưa có tài khoản, khách có cuộc chat: Nhắn xin tài khoản mở
     {
       loiNhanSan:
         "Dạ shop ELIMAZ hoàn 300.000đ cho đơn DH96129774 ạ. " +
-        "Bạn gửi giúp shop ngân hàng, số tài khoản và tên chủ tài khoản để shop chuyển khoản nhé.",
+        "Anh/chị gửi giúp shop ngân hàng, số tài khoản và tên chủ tài khoản để shop chuyển khoản nhé.",
     },
   ]);
   expect(fake.writes).toEqual([]);
@@ -193,6 +193,15 @@ it("đã có tài khoản: không mời nhắn xin, không hiện nhãn đã nh�
   await screen.findByText("Vietcombank ••••5678");
   expect(screen.queryByRole("link", { name: /Nhắn/ })).toBeNull();
   expect(screen.queryByText(/Đã nhắn xin|Chưa có cuộc chat/)).toBeNull();
+});
+
+it("khoản đã trả một phần: số đã hoàn nằm dưới số tiền còn phải hoàn, không còn cột riêng", async () => {
+  show([READ], [row(3, { paidAmount: 50_000 }), row(1)]);
+  const paid = await screen.findByText("Đã hoàn", { exact: false, selector: "td div" });
+  expect(paid.textContent).toContain("50.000");
+  expect(paid.closest("td")?.textContent).toContain("250.000");
+  expect(screen.queryByRole("columnheader", { name: "Đã hoàn" })).toBeNull();
+  expect(screen.getAllByText("Đã hoàn", { exact: false, selector: "td div" })).toHaveLength(1);
 });
 
 async function pickAllAndOpen() {

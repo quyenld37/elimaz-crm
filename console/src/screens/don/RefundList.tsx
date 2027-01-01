@@ -179,7 +179,7 @@ function DesktopTable({
   const head = "text-small font-semibold text-foreground-mid";
   const cell = "py-2.5 whitespace-normal";
   return (
-    <Table className="min-w-260 table-fixed">
+    <Table className="min-w-283 table-fixed">
       <TableHeader className="sticky top-0 z-10 bg-muted">
         <TableRow className="hover:bg-transparent">
           {pick !== undefined && (
@@ -191,11 +191,10 @@ function DesktopTable({
               />
             </TableHead>
           )}
-          <TableHead className={cn(head, "w-32 pl-4")}>ID đơn</TableHead>
-          <TableHead className={cn(head, "w-24")}>Ngày ghi</TableHead>
+          <TableHead className={cn(head, "w-30 pl-4")}>ID đơn</TableHead>
+          <TableHead className={cn(head, "w-20")}>Ngày ghi</TableHead>
           <TableHead className={head}>Lý do</TableHead>
-          <TableHead className={cn(head, "w-80")}>Tài khoản nhận hoàn</TableHead>
-          <TableHead className={cn(head, "w-28 text-right")}>Đã hoàn</TableHead>
+          <TableHead className={cn(head, "w-78")}>Tài khoản nhận hoàn</TableHead>
           <TableHead className={cn(head, "w-36 text-right")}>Số tiền</TableHead>
           <TableHead className={cn(head, "w-68 pl-6")}>Trạng thái</TableHead>
         </TableRow>
@@ -221,10 +220,12 @@ function DesktopTable({
               <AccountLine d={d} />
             </TableCell>
             <TableCell className={cn(cell, "text-right")}>
-              {d.paidAmount > 0 && <Money value={d.paidAmount} />}
-            </TableCell>
-            <TableCell className={cn(cell, "text-right font-semibold")}>
-              <Money value={shown(d)} />
+              <Money value={shown(d)} className="font-semibold" />
+              {d.paidAmount > 0 && d.status !== "paid" && (
+                <div className="text-xs text-foreground-mid">
+                  Đã hoàn <Money value={d.paidAmount} />
+                </div>
+              )}
             </TableCell>
             <TableCell className={cn(cell, "pl-6")}>
               {d.status === "open" ? (
