@@ -69,6 +69,8 @@ export { DialogBar, DialogPending } from "./DialogBar";
 export { useTabInView } from "./useTabInView";
 /** Back, menu, tải lại khi còn chữ chưa lưu: form gọi useLeaveBlock, vỏ app gọi useRouterLeaveBlock đúng một lần. */
 export { forgetLeave, holdUnload, letUnload, useLeaveBlock, useRouterLeaveBlock } from "./useLeaveBlock";
+/** Khung chi tiết, form nằm trên đường link của danh sách: Back và nút Đóng đều về danh sách. */
+export { OPENED_HERE, useDialogLink } from "./useDialogLink";
 /** Khung to có form: hàng tên và nút Đóng; form báo còn chữ chưa lưu, đang ghi bằng useReport. */
 export { FormDialog, useReport } from "./FormDialog";
 export type { FormReport } from "./FormDialog";

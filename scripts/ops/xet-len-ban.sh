@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Chọn bản tự lên sau khi gộp: commit mới nhất trên main mà mọi phần sắp lên đã được CI kiểm.
 #   scripts/ops/xet-len-ban.sh <đầu main> <bản máy chủ đang chạy> <bản màn hình đang chạy>
-# In ra stdout: sha, may_chu, man_hinh, nhac_ha_tang, bao, ly_do (khóa=giá trị). Không có gì để lên thì sha rỗng; bao=true
+# In ra stdout: sha, may_chu, man_hinh, nhac_ha_tang, bao, ly_do (khóa=giá trị). Không có gì để lên thì sha rỗng; có sha mà ly_do khác
+# rỗng là còn bản mới hơn phải chờ; bao=true
 # khi người vận hành cần biết vì sao dừng. Không xét được (không rõ bản đang chạy, GitHub không trả lời) thì thoát khác 0.
 #
 # Mỗi lượt CI trên main chỉ chạy nhóm mà lần gộp đó đổi, nên lượt xanh của một commit chỉ đổi màn hình không nói gì về phần
@@ -62,10 +63,10 @@ luot() {
 # bo-qua. Phải có job chính vì có job chạy ở mọi lượt (imager-vips): nó xanh không có nghĩa cả nhóm đã được kiểm.
 nhom() {
   tail -n +2 "$nho/$1" | awk -F '\t' -v chinh="$2" -v re="$3" '
-    $1 ~ re && $2 != "skipped" { if ($2 != "success") do_ = 1; if ($1 == chinh) chay = 1 }
+    $1 ~ re && $2 != "skipped" { if ($2 != "success") do_ = 1; if ($1 == chinh || index($1, chinh " (") == 1) chay = 1 }
     END { print do_ ? "do" : chay ? "xanh" : "bo-qua" }'
 }
-JOB_MAY_CHU='^(pr-static|pr-lint|pr-test|pr-migration-cu|e2e|image|imager-vips)'
+JOB_MAY_CHU='^(pr-static|pr-lint|pr-test|e2e|image|imager-vips)'
 JOB_MAN_HINH='^(pr-console|pr-cross)'
 
 # xet_ci <commit>: đặt ly_do, bao khi CI chưa cho lên; thoát 0 khi cho.
@@ -102,6 +103,26 @@ xet_ci() {
   done
 }
 
+# xet_migration <commit>: mỗi lần gộp có migration, job pr-migration-cu đã thử nó với mã ngay trước lần gộp đó. Chỉ tin được khi
+# job xanh và mã đó chính là bản máy chủ đang chạy; không thì lên từng bản một.
+xet_migration() {
+  local x
+  for x in $(g rev-list --first-parent "$may_chu_cu..$1"); do
+    g diff --no-renames --name-only "$x^1" "$x" -- 'migrations/*.sql' | grep . >/dev/null || continue
+    luot "$x"
+    if [ "$(head -1 "$nho/$x")" != completed ]; then
+      ly_do="CI của ${x:0:9} chưa xong" bao=false
+      return 1
+    elif [ "$(nhom "$x" pr-migration-cu '^pr-migration-cu')" != xanh ]; then
+      ly_do="migration của ${x:0:9} chưa qua phép thử với mã cũ" bao=true
+      return 1
+    elif doi "$may_chu_cu" "$x^1" "$MAY_CHU_RE"; then
+      ly_do="migration của ${x:0:9} chưa được thử với bản đang chạy, chờ lên bản trước nó" bao=true
+      return 1
+    fi
+  done
+}
+
 # migration_tay <commit>: in tên migration mới ghi "-- len-tay:" kể từ bản máy chủ đang chạy.
 migration_tay() {
   local m
@@ -121,11 +142,12 @@ for c in $(g rev-list --first-parent "$dau"); do
   ly_do="" bao=false
   if xet_ci "$c"; then
     tay=$(migration_tay "$c")
-    if [ -z "$tay" ]; then
+    if [ -n "$tay" ]; then
+      ly_do="migration $(tr '\n' ' ' <<<"$tay")phải lên bằng tay (RUNBOOK, mục Lên bản bằng Kamal)" bao=true
+    elif xet_migration "$c"; then
       if doi "$may_chu_cu" "$c" "$HA_TANG_RE"; then ha_tang=true; fi
-      ket_qua "$c" "$mc" "$mh" "$ha_tang" true ""
+      ket_qua "$c" "$mc" "$mh" "$ha_tang" true "$ly_do_dau"
     fi
-    ly_do="migration $(tr '\n' ' ' <<<"$tay")phải lên bằng tay (RUNBOOK, mục Lên bản bằng Kamal)" bao=true
   fi
   [ -n "$ly_do_dau" ] || ly_do_dau=$ly_do bao_dau=$bao
 done

@@ -33,6 +33,7 @@ import {
   TableLoading,
   ListPager,
   useTabInView,
+  useDialogLink,
 } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
 import { careKey, listCareGroups } from "./cham-soc/careApi";
@@ -43,7 +44,7 @@ import { DeletedCustomers, deletedCountText, useDeletedCustomers } from "./Delet
 import { levelsQuery, loyaltySettingsQuery, type CustomerLevel } from "../../shared/loyalty";
 import { CUSTOMER_COLUMNS, CUSTOMER_COLUMNS_KEY, LATER_COLUMNS, NARROW_HIDDEN } from "./customerColumns";
 import { DesktopTable, PhoneRow } from "./CustomerTable";
-import { openPatch } from "./detailParams";
+import { INSIDE, OPENERS, openPatch } from "./detailParams";
 import {
   TAB_FIELDS,
   TAB_PRESET,
@@ -81,7 +82,8 @@ const byRankDesc = (levels: readonly CustomerLevel[]) => [...levels].sort((a, b)
 let kept = { text: "", code: "" };
 
 export function CustomerList() {
-  const [sp, setSp] = useSearchParams();
+  const [sp, set] = useDialogLink(OPENERS, INSIDE);
+  const [, setSp] = useSearchParams();
   const url = readUrl(sp);
   const { ranges } = url;
   const { can } = usePerms();
@@ -133,13 +135,13 @@ export function CustomerList() {
   // Popup một khách nằm trên đường link; tab, ô số, ô tìm của danh sách giữ nguyên khi mở, đóng.
   const openId = seeDetail ? (sp.get("khach") ?? "") : "";
   const open = (id: string) => {
-    setSp((prev) => patchParams(prev, openPatch(id)), { replace: true });
+    set(openPatch(id));
   };
   // Form thêm, sửa nằm trên đường link; đang mở form thì popup khách (nếu có) chờ phía sau.
   const asked = sp.get("sua") ?? "";
   const editId = (asked === "moi" ? canCreate : canEdit) ? asked : "";
   const edit = (id: string) => {
-    setSp((prev) => patchParams(prev, { sua: id }), { replace: true });
+    set({ sua: id });
   };
   const firstPage = () => {
     setAt({ key: "", cursors: [] });
@@ -150,8 +152,8 @@ export function CustomerList() {
   useEffect(() => {
     if (opened.current) return;
     opened.current = true;
-    if (sp.has("trang")) setSp(patchParams(sp, { trang: "" }), { replace: true });
-  }, [sp, setSp]);
+    if (sp.has("trang")) set({ trang: "" });
+  }, [sp, set]);
 
   // Khách đang hỏi xóa từ menu dòng.
   const [deleting, setDeleting] = useState("");
@@ -337,7 +339,7 @@ export function CustomerList() {
                       can={can}
                       onOpen={open}
                       onPurchases={(id) => {
-                        setSp((prev) => patchParams(prev, { ...openPatch(id), the: "mua" }), { replace: true });
+                        set({ ...openPatch(id), the: "mua" });
                       }}
                       onEdit={edit}
                       onDelete={setDeleting}

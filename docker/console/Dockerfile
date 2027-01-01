@@ -14,7 +14,8 @@ COPY console/package.json console/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 COPY console ./
 # Chỉ dựng: tsc, eslint, vitest đã chạy ở job pr-console trên chính commit này.
-RUN npx vite build
+# configLoader native: vite không gộp cả qa/ (API giả, nhập tệp ở internal/ không có trong ngữ cảnh này) vào cấu hình.
+RUN npx vite build --configLoader native
 
 FROM ${CADDY_IMAGE}
 # Kamal từ chối image không mang nhãn trùng tên service.
