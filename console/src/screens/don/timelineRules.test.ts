@@ -196,3 +196,13 @@ it("đơn tạo ra đã xác nhận thì mục đầu nói rõ; tạo ở Mới 
     ["Tạo đơn hàng", "Mới"],
   ]);
 });
+
+it("đóng gói: ghi Đang đóng gói, Đã đóng gói chứ không lặp Đã xác nhận", () => {
+  const pack = (reason: string) => one("status", { from: "confirmed", to: "confirmed", reason });
+  expect(pack("packing_picking")).toMatchObject({
+    action: "Đổi trạng thái",
+    change: "Đã xác nhận → Đang đóng gói",
+    detail: null,
+  });
+  expect(pack("packing_packed")).toMatchObject({ change: "Đã đóng gói", detail: null });
+});

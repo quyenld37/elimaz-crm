@@ -39,6 +39,11 @@ function statusRow(s: Readonly<Record<string, string>>, reason: string | null): 
     const action = s.to === "confirmed" ? "Tạo và xác nhận đơn" : "Tạo đơn hàng";
     return { action, change: textOf(STATUS_TEXT, s.to), detail: wait };
   }
+  // Đóng gói không đổi trạng thái đơn (vẫn "Đã xác nhận"): máy chủ ghi ở lý do, màn gọi bằng tên như danh sách đơn.
+  if (s.reason === "packing_picking") {
+    return { action: "Đổi trạng thái", change: "Đã xác nhận → Đang đóng gói", detail: null };
+  }
+  if (s.reason === "packing_packed") return { action: "Đổi trạng thái", change: "Đã đóng gói", detail: null };
   // Đang chờ thì tên lý do chờ thay cho tên trạng thái: "Mới → Chờ chuyển khoản → Mới".
   const waited = textOf(PENDING_REASON_TEXT, s.fromPending);
   const from = waited === "" ? textOf(STATUS_TEXT, s.from) : waited;
