@@ -206,13 +206,13 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `order.return` | none | M2 | owner, controller, store_manager, cs_lead, cs, sales, director | Tạo phiếu trả hàng, đổi hàng (M3 dùng lại); đổi hàng cần thêm `order.create` ở kho của đơn gốc, giảm dòng ở đơn thay thế cần thêm `order.discount` |
 | `order.return.receive` | none | M2 | owner, controller, store_manager, stock_keeper, stock_staff, director | Nhận hàng trả về kho, ghi tình trạng từng dòng (M3 dùng lại) |
 | `order.duplicates.resolve` | none | M2 | owner | Xử lý cặp đơn có thể trùng; hủy đơn đã gửi hãng cần thêm `fulfillment.cancel` ở kho của đơn (PQ-1) |
-| `order.settings.manage` | toàn shop | M2 | owner, controller, director | Cài đặt đơn của shop (ngưỡng duyệt giảm giá…); ngưỡng nhóm khách (Task 573) |
+| `order.settings.manage` | toàn shop | M2 | owner, controller | Cài đặt đơn của shop (ngưỡng duyệt giảm giá…); ngưỡng nhóm khách (Task 573) |
 | `promotion.read` | none | M2 | owner, controller, store_manager, cs_lead, director | Xem mã giảm giá, đợt mã (M5 dùng lại) |
 | `promotion.manage` | toàn shop | M2 | owner, controller, store_manager, cs_lead, director | Tạo, sửa, ngừng mã giảm giá và đợt mã |
 | `promotion.loyalty.manage` | toàn shop | Tích điểm TD-1 | owner, controller, store_manager, cs_lead, director | Cài đặt tích điểm (bật, tắt, tỷ lệ tích và tiêu); đọc cài đặt chỉ cần đăng nhập. Từ TD-2: sửa hạng khách, tính lại hạng |
-| `fulfillment.carrier_accounts.read` | none | M3 | owner, controller, director | Xem kết nối hãng vận chuyển (tài khoản hãng, trạng thái kết nối; không bao giờ thấy khóa API) |
-| `fulfillment.carrier_accounts.manage` | toàn shop | M3 | owner, controller, director | Thêm, sửa, tắt tài khoản hãng, nhập khóa API, kiểm kết nối, địa chỉ lấy hàng của kho, đồng bộ địa giới |
-| `fulfillment.settings.manage` | toàn shop | M3 | owner, controller, director | Cài đặt vận chuyển của shop (ngưỡng đơn kẹt, chu kỳ tra, hạn gọi lại, mức khách hay hoàn…); xem, thêm, sửa, xóa dòng của bảng phí ship báo khách (CD-2; hỏi phí gợi ý lúc lên đơn dùng `order.create`) |
+| `fulfillment.carrier_accounts.read` | none | M3 | owner, controller | Xem kết nối hãng vận chuyển (tài khoản hãng, trạng thái kết nối; không bao giờ thấy khóa API) |
+| `fulfillment.carrier_accounts.manage` | toàn shop | M3 | owner, controller | Thêm, sửa, tắt tài khoản hãng, nhập khóa API, kiểm kết nối, địa chỉ lấy hàng của kho, đồng bộ địa giới |
+| `fulfillment.settings.manage` | toàn shop | M3 | owner, controller | Cài đặt vận chuyển của shop (ngưỡng đơn kẹt, chu kỳ tra, hạn gọi lại, mức khách hay hoàn…); xem, thêm, sửa, xóa dòng của bảng phí ship báo khách (CD-2; hỏi phí gợi ý lúc lên đơn dùng `order.create`) |
 | `fulfillment.auto_dispatch.manage` | toàn shop | M3 (Task 580) | owner | Cài đặt tự gửi hãng (bật/tắt toàn shop, theo hãng, theo kênh; giữ đơn, khung giờ, ngưỡng luật, thẻ chặn/ưu tiên) và xem nhật ký đổi cài đặt |
 | `fulfillment.auto_dispatch.go_live` | toàn shop | M3 (Task 580) | owner | Chuyển tự gửi từ chạy thử bóng sang gửi thật (chỉ Chủ; Quản lý vẫn tắt, bật chạy bóng, sửa ngưỡng) |
 | `fulfillment.quote` | theo đích: warehouse | M3 | owner, controller, store_manager, cs_lead, cs, sales, stock_keeper, stock_staff, director | So phí các hãng cho đơn giao từ kho được giao |

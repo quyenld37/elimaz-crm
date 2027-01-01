@@ -473,7 +473,7 @@ cai-dat/cai-dat-gui-sms/hanh-dong-gui-sms	cai-dat/cai-dat-gui-sms	3	Hành độn
 cai-dat/cai-dat-gui-sms/lich-su-gui-sms	cai-dat/cai-dat-gui-sms	3	Lịch sử gửi SMS	locked			cs_lead
 cai-dat/cai-dat-gui-sms/gui-tin-nhan-sms	cai-dat/cai-dat-gui-sms	3	Gửi tin nhắn SMS	locked			cs_lead
 cai-dat/cai-dat-don-hang-va-van-chuyen	cai-dat	2	Cài đặt đơn hàng và vận chuyển				
-cai-dat/cai-dat-don-hang-va-van-chuyen/cai-dat-don-hang-va-van-chuyen	cai-dat/cai-dat-don-hang-va-van-chuyen	3	Cài đặt đơn hàng và vận chuyển	ready	fulfillment.settings.manage	order.settings.manage fulfillment.carrier_accounts.read fulfillment.carrier_accounts.manage	controller director
+cai-dat/cai-dat-don-hang-va-van-chuyen/cai-dat-don-hang-va-van-chuyen	cai-dat/cai-dat-don-hang-va-van-chuyen	3	Cài đặt đơn hàng và vận chuyển	ready	fulfillment.settings.manage	order.settings.manage fulfillment.carrier_accounts.read fulfillment.carrier_accounts.manage	controller
 cai-dat/phan-quyen-xem-du-lieu	cai-dat	2	Phân quyền xem dữ liệu				
 cai-dat/phan-quyen-xem-du-lieu/phan-quyen-xem-du-lieu	cai-dat/phan-quyen-xem-du-lieu	3	Phân quyền xem dữ liệu	ready	identity.view_limits.manage		
 cai-dat/cai-dat-thanh-toan	cai-dat	2	Cài đặt thanh toán				

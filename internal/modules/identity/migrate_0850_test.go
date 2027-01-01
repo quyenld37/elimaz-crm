@@ -28,7 +28,13 @@ func TestMigration0850_KeepsPhones(t *testing.T) {
 		if err := identity.EnsureDefaultRoles(t.Context(), tx, tenant); err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		_, err := tx.Exec(t.Context(), `INSERT INTO identity.staff_access (tenant_id, user_id, own_permissions)
+		// Nhóm mẫu như lúc 0850 ra đời: chưa nhóm nào có sẵn khóa.
+		_, err := tx.Exec(t.Context(), `DELETE FROM identity.role_permissions WHERE permission = 'customer.phone.read'
+			AND role_id IN (SELECT id FROM identity.roles WHERE key <> 'owner')`)
+		if err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		_, err = tx.Exec(t.Context(), `INSERT INTO identity.staff_access (tenant_id, user_id, own_permissions)
 			VALUES ($1, $2, '{}'), ($1, $3, NULL)`, tenant, none, group)
 		if err == nil {
 			_, err = tx.Exec(t.Context(), `INSERT INTO identity.roles (tenant_id, key, name) VALUES ($1, 'custom_ab12cd34', 'Tự đặt')`, tenant)

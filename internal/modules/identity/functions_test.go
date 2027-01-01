@@ -61,8 +61,8 @@ func TestFunctions_CountsMatchNhanh(t *testing.T) {
 			ticks[role]++
 		}
 	}
-	if rows != 438 || ticks["director"] != 210 || ticks["stock_keeper"] != 118 {
-		t.Fatalf("%d dòng, Giám đốc %d ô, Thủ kho %d ô; mong 438, 210, 118", rows, ticks["director"], ticks["stock_keeper"])
+	if rows != 438 || ticks["director"] != 209 || ticks["stock_keeper"] != 118 {
+		t.Fatalf("%d dòng, Giám đốc %d ô, Thủ kho %d ô; mong 438, 209, 118", rows, ticks["director"], ticks["stock_keeper"])
 	}
 }
 
@@ -160,7 +160,8 @@ func TestFunctions_Pos(t *testing.T) {
 }
 
 // Chủ shop 01/01/2027 ("phân quyền đầy đủ, đừng khắt khe"): mỗi nhóm làm trọn việc của mình, không phải nhờ tài khoản chủ.
-// Việc không lùi được, nhân viên, phân quyền, tài khoản nhận tiền vẫn chỉ Chủ.
+// Xóa khách, xóa phiếu kho, nhân viên, phân quyền, tài khoản nhận tiền vẫn chỉ Chủ; Giám đốc không đổi tài khoản hãng vận
+// chuyển (nơi nhận COD).
 func TestFunctions_WholeJob(t *testing.T) {
 	t.Parallel()
 	pack := []identity.Permission{
@@ -183,6 +184,9 @@ func TestFunctions_WholeJob(t *testing.T) {
 				t.Errorf("%s thiếu %s", role, p)
 			}
 		}
+	}
+	if slices.Contains(rolesWith("fulfillment.carrier_accounts.manage"), "director") {
+		t.Error("Giám đốc không được đổi tài khoản hãng vận chuyển")
 	}
 	for _, p := range []identity.Permission{
 		"identity.roles.manage", "identity.users.manage", "payment.settings.manage", "shop.settings.manage", "customer.delete",
