@@ -85,8 +85,9 @@ len() {
   fi
   bat_dau=$(date +%s)
   if [ -n "$khac" ]; then
-    docker exec crm-thu-postgres-1 pg_dump -Fc -U postgres -d crm > "sao-luu/ngay-truoc-$ma-$viec.dump" || die "sao lưu lỗi, chưa đổi gì"
-    chmod 600 "sao-luu/ngay-truoc-$ma-$viec.dump"
+    local ban_luu=sao-luu/ngay-truoc-$ma-$viec.dump
+    rm -f "$ban_luu" # tệp có sẵn giữ quyền cũ, umask không đổi được
+    (umask 077 && docker exec crm-thu-postgres-1 pg_dump -Fc -U postgres -d crm > "$ban_luu") || { rm -f "$ban_luu"; die "sao lưu lỗi, chưa đổi gì"; }
     docker tag "$image" crm:thu
     # Không có migration mới; bước này chỉ đồng bộ quyền mẫu, chạy khi bản cũ vẫn phục vụ.
     if ! ./dc.sh run --rm --no-deps crm-migrate > "migrate-$ma.log" 2>&1; then

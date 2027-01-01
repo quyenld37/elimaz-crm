@@ -49,6 +49,7 @@ func chayMayCu(t *testing.T, dir, health, viec string) (code int, out, calls str
 		"docker": `case "$*" in
 *Health.Status*) echo ` + health + ` ;;
 "inspect "*) echo sha256:dangchay ;;
+*pg_dump*) ls -l "$MAY_CU_DIR"/sao-luu/*.dump | cut -c1-10 >"$MAY_CU_DIR/quyen-luc-ghi" ;;
 esac`,
 	})
 	code, out = runScript(t, bin, []string{"MAY_CU_DIR=" + dir, "MAY_CU_CHO=1"}, "scripts/ops/may-cu.sh", viec, "bbbbbbb")
@@ -98,6 +99,9 @@ func TestMayCu_BackendRestartsLast(t *testing.T) {
 	dump, migrate, up := strings.Index(calls, "pg_dump"), strings.Index(calls, "crm-migrate"), strings.Index(calls, "compose up")
 	if code != 0 || dump < 0 || migrate < dump || up < migrate {
 		t.Fatalf("mã %d, sai thứ tự\n%s\n%s", code, out, calls)
+	}
+	if got := docTep(t, dir, "quyen-luc-ghi"); got != "-rw-------\n" { // tệp có dữ liệu khách, phải kín ngay từ lúc đang ghi
+		t.Fatalf("quyền tệp sao lưu lúc đang ghi: %q", got)
 	}
 	if strings.Contains(calls, "compose stop") || strings.Contains(calls, "gateway") || docTep(t, dir, "src/internal/a.go") != "hai" {
 		t.Fatalf("không được dừng trước hay đụng gateway\n%s", calls)
