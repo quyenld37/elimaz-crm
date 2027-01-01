@@ -142,21 +142,8 @@ func readKamal(t *testing.T, name string) kamalConfig {
 // Mặc định của Kamal 2.13.0 mà CRM phải đổi (bảng ở docs/plan/trien-khai-kamal.md).
 func TestKamalConfig_ProxyRules(t *testing.T) {
 	crm, console := readKamal(t, "crm.yml"), readKamal(t, "console.yml")
-	for name, c := range map[string]kamalConfig{"crm.yml": crm, "console.yml": console} {
-		if run, _ := c.Proxy["run"].(map[string]any); run["publish"] != false {
-			t.Errorf("%s: proxy.run.publish = %v: kamal-proxy sẽ mở cổng 80, 443 ra máy", name, run["publish"])
-		}
-		// Nhật ký của kamal-proxy ghi cả query string; màn hình tìm khách theo SĐT bằng query (CLAUDE.md cấm SĐT vào log).
-		run, _ := c.Proxy["run"].(map[string]any)
-		if opts, _ := run["options"].(map[string]any); opts["log-driver"] != "none" || run["log_max_size"] != "" {
-			t.Errorf("%s: kamal-proxy phải tắt nhật ký (options.log-driver none, log_max_size rỗng), đang là %v", name, run)
-		}
-		for role, s := range c.Servers {
-			if s.StopTimeout != 30 {
-				t.Errorf("%s/%s: stop_timeout = %d, mong 30 (mặc định 10 giây cắt ngang việc đang chạy)", name, role, s.StopTimeout)
-			}
-		}
-	}
+	checkProxyRun(t, "crm.yml", crm)
+	checkProxyRun(t, "console.yml", console)
 	if crm.PrimaryRole != "worker" {
 		t.Errorf("primary_role = %q, mong worker (lên trước api)", crm.PrimaryRole)
 	}
@@ -178,6 +165,23 @@ func TestKamalConfig_ProxyRules(t *testing.T) {
 	// Màn hình không có dịch vụ migrate: dùng chung thư mục hook là mỗi lần lên màn hình lại sao lưu và migrate.
 	if console.HooksPath == crm.HooksPath || console.HooksPath == "" {
 		t.Errorf("hooks_path của màn hình = %q, phải khác của máy chủ %q", console.HooksPath, crm.HooksPath)
+	}
+}
+
+func checkProxyRun(t *testing.T, name string, c kamalConfig) {
+	t.Helper()
+	if run, _ := c.Proxy["run"].(map[string]any); run["publish"] != false {
+		t.Errorf("%s: proxy.run.publish = %v: kamal-proxy sẽ mở cổng 80, 443 ra máy", name, run["publish"])
+	}
+	// Nhật ký của kamal-proxy ghi cả query string; màn hình tìm khách theo SĐT bằng query (CLAUDE.md cấm SĐT vào log).
+	run, _ := c.Proxy["run"].(map[string]any)
+	if opts, _ := run["options"].(map[string]any); opts["log-driver"] != "none" || run["log_max_size"] != "" {
+		t.Errorf("%s: kamal-proxy phải tắt nhật ký (options.log-driver none, log_max_size rỗng), đang là %v", name, run)
+	}
+	for role, s := range c.Servers {
+		if s.StopTimeout != 30 {
+			t.Errorf("%s/%s: stop_timeout = %d, mong 30 (mặc định 10 giây cắt ngang việc đang chạy)", name, role, s.StopTimeout)
+		}
 	}
 }
 
@@ -228,25 +232,7 @@ func TestKamalConfig_EnvMatchesCompose(t *testing.T) {
 	}
 	for _, svc := range appServices {
 		role := strings.TrimPrefix(svc, "crm-")
-		got := map[string]bool{}
-		for _, env := range []kamalEnv{crm.Env, crm.Servers[role].Env} {
-			for k, v := range env.Clear {
-				got[k] = true
-				if c := p.Services[svc].Environment[k]; c == nil || *c != v {
-					t.Errorf("%s: %s=%q khác compose", role, k, v)
-				}
-			}
-			for _, s := range env.Secret {
-				name, source, ok := strings.Cut(s, ":")
-				if !ok {
-					source = name
-				}
-				got[name] = true
-				if !example[source] {
-					t.Errorf("%s: %s lấy từ %s, khoa.example không có tên này", role, name, source)
-				}
-			}
-		}
+		got := roleEnv(t, role, []kamalEnv{crm.Env, crm.Servers[role].Env}, p.Services[svc].Environment, example)
 		for k := range p.Services[svc].Environment {
 			if !got[k] {
 				t.Errorf("%s thiếu %s (compose có)", role, k)
@@ -265,14 +251,40 @@ func TestKamalConfig_EnvMatchesCompose(t *testing.T) {
 	}
 }
 
+// roleEnv gom tên biến một vai trò nhận từ Kamal; giá trị viết thẳng phải trùng compose, khóa phải có trong khoa.example.
+func roleEnv(t *testing.T, role string, envs []kamalEnv, compose map[string]*string, example map[string]bool) map[string]bool {
+	t.Helper()
+	got := map[string]bool{}
+	for _, env := range envs {
+		for k, v := range env.Clear {
+			got[k] = true
+			if c := compose[k]; c == nil || *c != v {
+				t.Errorf("%s: %s=%q khác compose", role, k, v)
+			}
+		}
+		for _, s := range env.Secret {
+			name, source, ok := strings.Cut(s, ":")
+			if !ok {
+				source = name
+			}
+			got[name] = true
+			if !example[source] {
+				t.Errorf("%s: %s lấy từ %s, khoa.example không có tên này", role, name, source)
+			}
+		}
+	}
+	return got
+}
+
 // Repo công khai: địa chỉ máy chủ không vào Git.
 func TestKamalConfig_NoHostInRepo(t *testing.T) {
 	ip := regexp.MustCompile(`\b\d{1,3}(\.\d{1,3}){3}\b`)
-	err := filepath.WalkDir("../../docker/kamal", func(path string, d fs.DirEntry, err error) error {
+	files := os.DirFS("../../docker/kamal")
+	err := fs.WalkDir(files, ".", func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || d.Name() == "Gemfile.lock" { // số phiên bản gói có dạng a.b.c.d
 			return err
 		}
-		b, err := os.ReadFile(path)
+		b, err := fs.ReadFile(files, path)
 		if err != nil {
 			return fmt.Errorf("đọc %s: %w", path, err)
 		}
@@ -298,7 +310,7 @@ func fakeCommands(t *testing.T, body map[string]string) (dir string, calls func(
 		}
 	}
 	return dir, func() string {
-		b, err := os.ReadFile(log) //nolint:gosec // tệp trong t.TempDir
+		b, err := os.ReadFile(log)
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			t.Fatal(err)
 		}
@@ -309,7 +321,7 @@ func fakeCommands(t *testing.T, body map[string]string) (dir string, calls func(
 // runScript chạy một script của repo với PATH có lệnh giả đứng trước; trả mã thoát và đầu ra gộp.
 func runScript(t *testing.T, bin string, env []string, script string, args ...string) (code int, out string) {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), script, args...) //nolint:gosec // script của repo
+	cmd := exec.CommandContext(t.Context(), script, args...)
 	cmd.Dir = "../.."
 	cmd.Env = append([]string{"PATH=" + bin + ":/usr/bin:/bin", "HOME=" + t.TempDir()}, env...)
 	b, err := cmd.CombinedOutput()
@@ -397,7 +409,7 @@ func TestLuiBan_UnavailableVersion(t *testing.T) {
 // Kamal dọn container theo nhãn service, gộp cả ba vai trò: giữ 3 bản thì phải giữ 9 container.
 func TestKamalConfig_KeepsThreeVersions(t *testing.T) {
 	for name, want := range map[string]string{"crm": "9", "console": "3"} {
-		b, err := os.ReadFile("../../docker/kamal/" + name + ".yml") //nolint:gosec // tệp của repo
+		b, err := os.ReadFile("../../docker/kamal/" + name + ".yml")
 		if err != nil {
 			t.Fatal(err)
 		}

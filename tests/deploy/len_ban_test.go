@@ -174,7 +174,7 @@ func TestXet_BackendStillRunning(t *testing.T) {
 	}
 	done := strings.NewReplacer("in_progress", "completed", "pr-static\t\n", "pr-static\tsuccess\n", "pr-test (1/8)\t\n", "pr-test (1/8)\tsuccess\n").
 		Replace(string(b))
-	if err := os.WriteFile(filepath.Join(r.ci, mid), []byte(done), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(r.ci, mid), []byte(done), 0o600); err != nil { //nolint:gosec // tệp trong t.TempDir
 		t.Fatal(err)
 	}
 	_, kv = r.xet(t, tip, base, base)
@@ -380,7 +380,7 @@ func TestLenBanTuDong_FailedPartGoesBack(t *testing.T) {
 				t.Errorf("thoát %d\n%s", code, out)
 			}
 			for f, want := range map[string]string{"crm.yml": c.server, "console.yml": c.console} {
-				b, err := os.ReadFile(filepath.Join(may, f)) //nolint:gosec // tệp trong t.TempDir
+				b, err := os.ReadFile(filepath.Join(may, f))
 				if err != nil || strings.TrimSpace(string(b)) != want {
 					t.Errorf("%s đang chạy %.7s (%v), mong %.7s\n%s", f, b, err, want, calls())
 				}
@@ -450,7 +450,6 @@ func TestLenBanWorkflow_Rules(t *testing.T) {
 
 func checkLenBanJobs(t *testing.T, w workflow, raw string) {
 	t.Helper()
-	pinned := regexp.MustCompile(`^(\./\.github/actions/kamal|[\w.-]+/[\w./-]+@[0-9a-f]{40})$`)
 	for name, j := range w.Jobs {
 		// Phần thân của job trong tệp, để tìm secrets. ở mọi chỗ (env, with, run).
 		_, body, ok := strings.Cut(raw, "\n  "+name+":\n")
@@ -476,14 +475,20 @@ func checkLenBanJobs(t *testing.T, w workflow, raw string) {
 		if (j.Permissions["packages"] == "write") != build {
 			t.Errorf("job %s: packages = %q, chỉ job dựng image được ghi", name, j.Permissions["packages"])
 		}
-		for _, s := range j.Steps {
-			if s.Uses != "" && !pinned.MatchString(s.Uses) {
-				t.Errorf("job %s: %q chưa ghim mã commit", name, s.Uses)
-			}
-			// ${{ }} trong run là chỗ chèn lệnh: giá trị người dùng gõ phải đi qua env.
-			if strings.Contains(s.Run, "${{") {
-				t.Errorf("job %s, bước %q: dùng ${{ }} trong run", name, s.Name)
-			}
+		checkLenBanSteps(t, name, j.Steps)
+	}
+}
+
+func checkLenBanSteps(t *testing.T, name string, steps []step) {
+	t.Helper()
+	pinned := regexp.MustCompile(`^(\./\.github/actions/kamal|[\w.-]+/[\w./-]+@[0-9a-f]{40})$`)
+	for _, s := range steps {
+		if s.Uses != "" && !pinned.MatchString(s.Uses) {
+			t.Errorf("job %s: %q chưa ghim mã commit", name, s.Uses)
+		}
+		// ${{ }} trong run là chỗ chèn lệnh: giá trị người dùng gõ phải đi qua env.
+		if strings.Contains(s.Run, "${{") {
+			t.Errorf("job %s, bước %q: dùng ${{ }} trong run", name, s.Name)
 		}
 	}
 }

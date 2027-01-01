@@ -336,9 +336,12 @@ Lý do làm ngay thay vì để sau: migration chạy lúc bản cũ còn phục
   `go test ./internal/{modules,platform,httpapi}/...` chia phần như `pr-test`, song song với nó.
 - [x] Migration có dòng `-- len-tay: <lý do>` ở đầu thì job bỏ qua, và `xet-len-ban.sh` không tự lên. Không có dòng này mà mã
   cũ hỏng thì job đỏ.
-- [ ] Chạy thử trên hai migration thật: `0854` (đã ghi là không chạy được cùng bản cũ) phải đỏ, `0919` phải xanh. Test nào đỏ
+- [x] Chạy thử trên hai migration thật: `0854` (đã ghi là không chạy được cùng bản cũ) phải đỏ, `0919` phải xanh. Test nào đỏ
   chỉ vì so danh sách migration thì loại khỏi job này, ghi tên ra.
-- [ ] Ghi thời gian thật của job. Lâu hơn `pr-test` thì báo chủ shop trước khi gộp, vì nó làm pull request có migration chờ lâu hơn.
+  Kết quả 01/01/2027, từ hai lần gộp thật (#228, #450): `0854` đỏ vì bản cũ mất khóa `ON CONFLICT` (SQLSTATE 42P10,
+  `TestWebIntake_*`, `TestSaveLooks_*`, `TestWebShippingQuote`…); `0919` xanh cả 4 phần, không test nào phải loại.
+- [x] Ghi thời gian thật của job. Lâu hơn `pr-test` thì báo chủ shop trước khi gộp, vì nó làm pull request có migration chờ lâu hơn.
+  Đo 01/01/2027: chia 4 phần mất 13 phút, chia 6 phần mất 8 phút 52 giây, ngắn hơn `pr-test` (11 phút).
 - [x] Cập nhật `.claude/rules/migrations.md`: cách chia đổi tên hay xóa cột thành hai lần lên bản, và khi nào ghi `-- len-tay:`.
 - [ ] CI xanh. Commit: `ci: thử mã cũ với migration mới`.
 

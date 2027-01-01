@@ -933,7 +933,7 @@ func TestOldCodeNewSchema_Tree(t *testing.T) {
 	}
 	tree, _ := run(next)
 	for path, want := range map[string]string{"internal/a.go": "cũ", "migrations/embed.go": "cũ", "migrations/0001_a.sql": "a", "migrations/0002_b.sql": "b"} {
-		b, err := os.ReadFile(filepath.Join(tree, path)) //nolint:gosec // tệp trong t.TempDir
+		b, err := os.ReadFile(filepath.Join(tree, path))
 		if err != nil || string(b) != want {
 			t.Errorf("%s = %q (%v), mong %q", path, b, err, want)
 		}
