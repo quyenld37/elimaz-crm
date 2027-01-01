@@ -113,7 +113,7 @@ Font **Be Vietnam Pro** 400–700 (`@fontsource/be-vietnam-pro`). Mọi chữ th
 - Danh sách dài thì phân trang. Bộ lọc và đơn đang mở nằm trong đường link; chữ tìm thì không (có thể là SĐT).
 - **Mỗi thao tác xong đều có toast**, cả khi lỗi, màu theo trạng thái: xanh lá thành công, đỏ thất bại (kèm lý do, 10 giây), vàng cảnh báo
   hoặc mới xong một phần, xanh trời đang chờ bên khác trả lời. Màu đặt một chỗ ở `Layout.tsx`; lỗi gọi `failToast`. Lỗi vẫn ghi cạnh ô.
-- Hộp hỏi lại chỉ dùng cho hủy đơn, gửi hãng, xóa.
+- Hộp hỏi lại chỉ dùng cho hủy đơn, gửi hãng, xóa, và "Đã in xong phiếu chưa?" sau khi in đơn (chủ shop 01/01/2027).
 - Form: nhãn trên ô, lỗi đỏ dưới ô nói cách sửa, nút Lưu bên phải. **Mọi ô nhập, ô chọn đều có placeholder** nói cần nhập
   gì (VD: 300). Ô chọn luôn có mũi tên xuống, kể cả ô gõ để tìm trong danh sách.
 - **Popup, toast, hộp xác nhận, menu không được sơ sài:** có biểu tượng, màu theo loại việc, phân cấp chữ rõ, nút chính nổi nhất.

@@ -15,7 +15,15 @@ import { ORDER_KINDS, printDoc, type PrintKind } from "../../shared/in/printTemp
 import { useItemStock, useOrderWarehouse, useTimeline } from "./orderData";
 import { useOrderCustomer } from "./useOrderCustomer";
 import { cutKindsText } from "./cutText";
-import { CutWarning, EditTemplateLink, NextStatus, PrintWarnings, useOrderFits, usePrint } from "./PrintDialog";
+import {
+  AskPrinted,
+  CutWarning,
+  EditTemplateLink,
+  NextStatus,
+  PrintWarnings,
+  useOrderFits,
+  usePrint,
+} from "./PrintDialog";
 
 export function PackTab({ o, hold }: { o: Order; /** Vì sao chưa in được. */ hold: string | undefined }) {
   const { can } = usePerms();
@@ -103,7 +111,7 @@ function Labels({ o }: { o: Order }) {
           sandbox="allow-same-origin allow-modals"
           srcDoc={sheet.html}
           // Ngoài màn hình chứ không ẩn hẳn: khung ẩn không có kích thước nên không đo được chiều dài giấy cuộn.
-          className="pointer-events-none fixed top-0 left-[-200vw] h-screen w-[900px]"
+          className="pointer-events-none fixed top-0 left-[-2000px] h-screen w-[900px]"
           onLoad={(e) => {
             fitFrame(e.currentTarget, sheet.kind);
             printFrame(e.currentTarget);
@@ -111,6 +119,7 @@ function Labels({ o }: { o: Order }) {
           }}
         />
       )}
+      <AskPrinted job={job} />
     </Section>
   );
 }
