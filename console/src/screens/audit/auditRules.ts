@@ -36,6 +36,9 @@ export const ACTION_TEXT: Readonly<Record<string, string>> = {
   "fulfillment.shipment.resolve_cancel": "Ghi kết quả hủy vận đơn",
   "fulfillment.shipment.partial_delivery": "Giao một phần",
   "fulfillment.shipment.resend": "Gửi lại vận đơn",
+  "fulfillment.shipment.return_messaged": "Ghi đã nhắn hãng hoàn hàng",
+  "fulfillment.shipment.return_request": "Yêu cầu hãng hoàn hàng",
+  "order.payment_to_cod": "Chuyển đơn sang thu COD",
   "fulfillment.shipment.resolve_create": "Xử lý vận đơn chưa rõ",
   "fulfillment.shipment.sync": "Đồng bộ vận đơn",
   "fulfillment.label_batch.create": "In nhãn hàng loạt",
@@ -722,13 +725,27 @@ const FIXED_TEXT: Readonly<Record<string, string>> = {
   "fulfillment.shipment.cancel": "trạng thái",
   "fulfillment.shipment.resolve_cancel": "trạng thái",
   "fulfillment.shipment.correction": "trạng thái",
-  "fulfillment.shipment.loss": "trạng thái",
+  "fulfillment.shipment.loss": "kết quả",
   "fulfillment.shipment.manual_status": "trạng thái",
+  "fulfillment.shipment.partial_delivery": "số lượng giao",
+  "fulfillment.shipment.resend": "trạng thái",
+  "fulfillment.shipment.resolve_create": "kết quả",
+  "fulfillment.shipment.return_request": "yêu cầu hoàn",
+  "fulfillment.shipment.return_messaged": "đã nhắn hãng",
+  "fulfillment.address_change.resolve": "trạng thái",
+  "order.payment_to_cod": "cách thanh toán",
 };
 
+/** Ô chỉ có mặt trong ảnh chụp khi thao tác đó có đổi: nêu thêm sau chữ cố định. */
+const FIXED_EXTRA: readonly string[] = ["shipToFilled", "codCollected"];
+
 /** Chữ cột Trường đổi của một dòng nhật ký. */
-export const changedText = (r: Pick<AuditLog, "action" | "changedFields">): string =>
-  FIXED_TEXT[r.action] ?? fieldsText(r.changedFields);
+export function changedText(r: Pick<AuditLog, "action" | "changedFields">): string {
+  const fixed = FIXED_TEXT[r.action];
+  if (fixed === undefined) return fieldsText(r.changedFields);
+  const extra = r.changedFields.filter((f) => FIXED_EXTRA.includes(f));
+  return extra.length === 0 ? fixed : `${fixed}, ${fieldsText(extra)}`;
+}
 
 /** Mã nội bộ dài, vô nghĩa với người xem. */
 export const isUuid = (id: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu.test(id);

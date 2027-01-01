@@ -68,6 +68,12 @@ describe("nhãn", () => {
   it("thao tác ghi ảnh chụp cả đơn: chỉ nêu thứ thao tác đó đổi", () => {
     expect(changedText({ action: "order.confirm", changedFields: ["code", "items", "status"] })).toBe("trạng thái");
     expect(changedText({ action: "order.update", changedFields: ["shippingFee"] })).toBe("phí giao");
+    expect(changedText({ action: "order.confirm", changedFields: ["code", "shipToFilled", "status"] })).toBe(
+      "trạng thái, tự điền địa chỉ giao",
+    );
+    expect(changedText({ action: "fulfillment.address_change.resolve", changedFields: ["ship_address"] })).toBe(
+      "trạng thái",
+    );
   });
 });
 
