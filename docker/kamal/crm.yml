@@ -7,7 +7,8 @@ image: quyenld37/crm
 minimum_version: 2.13.0
 # worker lên và khỏe trước, rồi mới tới api, ingest (RUNBOOK: migrate → worker → api).
 primary_role: worker
-retain_containers: 3
+# 3 bản cũ × 3 vai trò: Kamal đếm chung mọi container của service.
+retain_containers: 9
 deploy_timeout: 60
 drain_timeout: 20
 # pre-deploy: sao lưu database rồi migrate.

@@ -48,15 +48,18 @@ doi() { # <từ> <tới> <mẫu>
   g diff --no-renames --name-only "$1" "$2" | grep -vE "$BO_QUA_RE" | grep -E "$3" >/dev/null
 }
 
+# Gọi trong `if` thì set -e không có tác dụng, nên phải tự thoát.
+khong_goi_duoc() { echo "GitHub không trả lời kết quả CI" >&2; exit 2; }
+
 # luot <sha>: nạp kết quả lượt CI lúc push của commit vào $nho/<sha> (dòng đầu: trạng thái; sau đó "<job>\t<kết quả>").
 luot() {
   [ -f "$nho/$1" ] && return
   local dong id
   dong=$(gh run list --workflow ci.yml --commit "$1" --event push --limit 1 --json databaseId,status \
-    -q '.[] | "\(.databaseId) \(.status)"')
+    -q '.[] | "\(.databaseId) \(.status)"') || khong_goi_duoc
   if [ -z "$dong" ]; then echo khong-co >"$nho/$1"; return; fi
   id=${dong%% *}
-  { echo "${dong#* }"; gh run view "$id" --json jobs -q '.jobs[] | "\(.name)\t\(.conclusion)"'; } >"$nho/$1.dang"
+  { echo "${dong#* }"; gh run view "$id" --json jobs -q '.jobs[] | "\(.name)\t\(.conclusion)"'; } >"$nho/$1.dang" || khong_goi_duoc
   mv "$nho/$1.dang" "$nho/$1"
 }
 # nhom <sha> <job chính> <mọi job của nhóm>: do khi có job nào của nhóm không xanh; xanh khi job chính đã chạy; còn lại
@@ -73,6 +76,9 @@ JOB_MAN_HINH='^(pr-console|pr-cross)'
 xet_ci() {
   local c x xong_mc=0 xong_mh=0 tt kq
   c=$1
+  # Phần không đổi thì không cần CI nào cho phép.
+  [ "$mc" = true ] || xong_mc=1
+  [ "$mh" = true ] || xong_mh=1
   for x in $(g rev-list --first-parent "$c"); do
     [ "$x" != "$may_chu_cu" ] || xong_mc=1
     [ "$x" != "$man_hinh_cu" ] || xong_mh=1
