@@ -1147,6 +1147,21 @@ Diễn tập khác máy chủ ở chỗ: thẻ Access do `tools/devaccess` phát
 - Sau mỗi lần deploy hay lùi: `/health/deep` 200, không `error-spike` trong 10 phút, tóm tắt sức khỏe không có việc mới
   `dead`.
 
+### Máy thử cũ (`/opt/elimaz-crm-thu`): `may-cu.sh`
+
+Dùng cho mọi lần deploy không có migration mới và không đổi compose; có thì script từ chối, làm theo cách cũ (dừng ghi, sao
+lưu, migrate). Bản trên máy chép từ `scripts/ops/may-cu.sh`. Chép `crm-main-<mã>.tgz` (`git archive`) lên trước, rồi:
+
+```
+./may-cu.sh dung <mã>   # giải nén, dựng màn hình; có đổi máy chủ thì dựng cả image
+./may-cu.sh len <mã>    # chỉ đổi màn hình: thay tệp tại chỗ, không tắt gì; có đổi máy chủ: chỉ khởi động lại ba phần máy chủ
+./may-cu.sh lui <mã>    # về bản ngay trước <mã>; bản hỏng còn ở src.hong-<mã>
+```
+
+Đã chạy thật 01/01/2027 với bản chỉ đổi màn hình: `lui 167afefb4` rồi `len 167afefb4`, gọi `/`, `/api/v1/me`,
+`/health/ready` liên tục, mỗi đường 46 lượt, không lượt nào lỗi, không container nào khởi động lại. `dung` và nhánh có đổi
+máy chủ chưa chạy thật, mới có test `TestMayCu_*`.
+
 ## Thanh toán chuyển khoản, SePay (TT-5)
 
 **Chưa lệnh nào trong mục này chạy thật** (viết 31/12/2026, trước lần deploy đầu tiên của TT-5). Chạy lần đầu thì chép kết quả
