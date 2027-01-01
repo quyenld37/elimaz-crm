@@ -20,7 +20,7 @@ type searchBody struct {
 
 // searchOrder là một dòng orders của 1.3; chỉ đọc mã, trạng thái, các bước hành trình và phần giao một phần
 // (allow_partial_delivery, số lượng của item_list và delivered_item_list; Task 625) — sender_info, deliver_info,
-// message của bước có tên, SĐT, địa chỉ: không giải.
+// không giải; message của bước có thể có tên, SĐT: chỉ dùng để tách tên kho (stationOf).
 type searchOrder struct {
 	OrderID     string        `json:"order_id"`
 	TrackingNo  string        `json:"tracking_no"`
@@ -98,10 +98,12 @@ func sumQty(items []itemQty) (int64, bool) {
 	return n, true
 }
 
-// searchRoute là một bước hành trình: status là tên trạng thái của tài liệu, timestamp là Unix giây.
+// searchRoute là một bước hành trình: status là tên trạng thái của tài liệu, timestamp là Unix giây, message là câu viết cho
+// người nhận (chỉ qua stationOf, không chép đi đâu).
 type searchRoute struct {
 	Status     string      `json:"status"`
 	StatusCode string      `json:"status_code"`
+	Message    string      `json:"message"`
 	Timestamp  json.Number `json:"timestamp"`
 }
 

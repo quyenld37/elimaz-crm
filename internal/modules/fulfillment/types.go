@@ -109,12 +109,15 @@ type QuoteResult struct {
 	Express              bool
 }
 
-// CarrierEvent là một sự kiện hành trình đã chuẩn hóa; không có trường nào chứa tên, SĐT, địa chỉ.
+// CarrierEvent là một sự kiện hành trình đã chuẩn hóa; không có trường nào chứa tên, SĐT, địa chỉ. Station là
+// tên kho của hãng ở chặng này (rỗng: hãng không nói), Heading: đang chuyển tới kho đó, chưa đến.
 type CarrierEvent struct {
 	Key, RawStatus    string
 	Canonical         Canonical
 	SubStatus, Reason string
 	OccurredAt        time.Time
+	Station           string
+	Heading           bool
 }
 
 // Tracking là hành trình của vận đơn; CODCollected, FeeActual, ReturnFeeActual (phí chiều hoàn, Task 622) nil khi hãng

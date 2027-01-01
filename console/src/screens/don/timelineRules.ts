@@ -172,7 +172,8 @@ function journeyText(status: ShipmentEvent["status"] & string, before: string | 
 
 /**
  * Hành trình như trang của Nhanh, mới nhất trước: các tin hãng báo, lúc gửi sang hãng (hãng đã nhận đơn), lúc tạo đơn.
- * Bỏ tin có ignoredReason và tin không có status.
+ * Bỏ tin không có status và tin có ignoredReason, trừ chặng qua kho: hàng qua nhiều kho vẫn là "đang chuyển" nên máy chủ
+ * ghi trùng trạng thái (duplicate_state) hay tới muộn (older).
  */
 export function journeySteps(
   order: Pick<Order, "id" | "createdAt">,
@@ -187,10 +188,15 @@ export function journeySteps(
   }
   let before: string | undefined;
   for (const e of [...events].sort((x, y) => x.occurredAt.localeCompare(y.occurredAt))) {
-    if (e.status === undefined || e.ignoredReason !== undefined) continue;
-    const text = journeyText(e.status, before, own);
+    if (e.status === undefined) continue;
+    const ignored = e.ignoredReason !== undefined;
+    if (ignored && (e.station === undefined || !["duplicate_state", "older"].includes(e.ignoredReason ?? ""))) continue;
+    const text =
+      e.station !== undefined && (ignored || e.status === "shipping")
+        ? `${e.heading === true ? "Đơn hàng đang được trung chuyển tới" : "Đơn hàng đã đến kho"} ${e.station}`
+        : journeyText(e.status, before, own);
     steps.push({ key: e.id ?? `${e.occurredAt}-${e.status}`, at: e.occurredAt, text });
-    before = e.status;
+    if (!ignored) before = e.status;
   }
   return steps.reverse();
 }

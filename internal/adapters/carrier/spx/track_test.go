@@ -13,13 +13,15 @@ import (
 )
 
 // VC05 (1.3 + 2.2): Track theo tracking_no_list trả mọi bước của routes (mã thô, Canonical, thời điểm Unix giây → UTC,
-// khóa spx:<mã>:<status_code>:<RFC 3339>, SubStatus = tên trạng thái), bước 3001 giữ unknown; không chép message của
-// bước, tên, SĐT; phí thực tế từ 2.2 actual_shipping_fee (số lẻ làm tròn).
+// khóa spx:<mã>:<status_code>:<RFC 3339>, SubStatus = tên trạng thái), bước 3001 giữ unknown; message của bước chỉ
+// lấy tên kho, không chép câu, tên, SĐT; phí thực tế từ 2.2 actual_shipping_fee (số lẻ làm tròn).
 func TestTrack(t *testing.T) {
 	e := newEnv(t)
 	tr := mustShip(t, e, "E261130TRK001")
 	t1, t2 := time.Unix(1764464400, 0), time.Unix(1764468000, 0)
-	e.srv.Push(tr, event("2001", t1))
+	hub := event("2001", t1)
+	hub.Station, hub.Heading = "HN2 SOC", true
+	e.srv.Push(tr, hub)
 	e.srv.Push(tr, event("3001", t2))
 	e.srv.SetFee(tr, 32400.4)
 	got, err := e.ad.Track(ctx(t), e.acc, tr, "E261130TRK001")
@@ -28,7 +30,7 @@ func TestTrack(t *testing.T) {
 	}
 	want := []fulfillment.CarrierEvent{
 		{Key: "spx:" + tr + ":1001:2025-11-30T00:00:00Z", RawStatus: "1001", Canonical: fulfillment.CanonAwaitingPickup, SubStatus: "Status 1001", OccurredAt: time.Unix(1764460800, 0).UTC()},
-		{Key: "spx:" + tr + ":2001:2025-11-30T01:00:00Z", RawStatus: "2001", Canonical: fulfillment.CanonInTransit, SubStatus: "Status 2001", OccurredAt: t1.UTC()},
+		{Key: "spx:" + tr + ":2001:2025-11-30T01:00:00Z", RawStatus: "2001", Canonical: fulfillment.CanonInTransit, SubStatus: "Status 2001", OccurredAt: t1.UTC(), Station: "HN2 SOC", Heading: true},
 		{Key: "spx:" + tr + ":3001:2025-11-30T02:00:00Z", RawStatus: "3001", Canonical: fulfillment.CanonUnknown, SubStatus: "Status 3001", OccurredAt: t2.UTC()},
 	}
 	if want := (fulfillment.SortCodes{Sort: "104125", Return: "Test RR pickup"}); got.Sort != want {

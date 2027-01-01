@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -28,6 +29,7 @@ const (
 	actorSystem  = "system"
 	maxEventKey  = 200 // CHECK của shipment_events.event_key
 	maxRawStatus = 64  // CHECK của shipment_events.raw_status
+	maxStation   = 80  // CHECK của shipment_events.station
 	// resolutionKnownStatus: việc unmapped_status tự đóng khi hãng báo tiếp mã đã biết.
 	resolutionKnownStatus = "carrier_known_status"
 )
@@ -173,6 +175,7 @@ func (r *applyRun) event(ctx context.Context, e CarrierEvent) error {
 		return err
 	}
 	r.rep.Inserted++
+	r.changed = r.changed || cleanStation(e.Station) != "" // chặng cùng trạng thái vẫn là tin mới của hành trình
 	if err := r.eventAnomalies(ctx, e, d, eventID); err != nil {
 		return err
 	}
@@ -236,6 +239,7 @@ func (r *applyRun) insertEvent(ctx context.Context, e CarrierEvent, d shipstate.
 	if err != nil {
 		return uuid.Nil, false, fmt.Errorf("mã hóa sự kiện vận đơn: %w", err)
 	}
+	station := cleanStation(e.Station)
 	id, err := r.q.InsertTrackedEvent(ctx, store.InsertTrackedEventParams{
 		ShipmentID: r.sh.ID, EventKey: e.Key, RawStatus: rawStatus, Status: string(target),
 		OccurredAt: e.OccurredAt, Raw: raw, Canonical: pgtype.Text{String: string(e.Canonical), Valid: true},
@@ -243,6 +247,7 @@ func (r *applyRun) insertEvent(ctx context.Context, e CarrierEvent, d shipstate.
 		Applied:       pgtype.Bool{Bool: d.Apply, Valid: true},
 		IgnoredReason: pgtype.Text{String: d.Ignored, Valid: d.Ignored != ""},
 		ActorID:       pgtype.UUID{Bytes: r.actor.UserID, Valid: r.actor.UserID != uuid.Nil},
+		Station:       pgtype.Text{String: station, Valid: station != ""}, Heading: station != "" && e.Heading,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return uuid.Nil, false, nil
@@ -251,6 +256,15 @@ func (r *applyRun) insertEvent(ctx context.Context, e CarrierEvent, d shipstate.
 		return uuid.Nil, false, fmt.Errorf("ghi sự kiện vận đơn: %w", err)
 	}
 	return id, true, nil
+}
+
+// cleanStation trả tên kho s nếu lưu được: dài vừa cột và ScrubText không thấy SĐT, địa chỉ trong đó; không thì rỗng.
+func cleanStation(s string) string {
+	s = strings.TrimSpace(s)
+	if utf8.RuneCountInString(s) > maxStation || logging.ScrubText(s) != s {
+		return ""
+	}
+	return s
 }
 
 // applyStep cập nhật vận đơn sang d.Next (mốc theo tác động), chạy tác động theo thứ tự, phát status_changed khi

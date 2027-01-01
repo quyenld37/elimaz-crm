@@ -165,3 +165,25 @@ it("hành trình viết như Nhanh: tạo đơn, chuẩn bị hàng, lấy hàng
     "Tạo đơn hàng",
   ]);
 });
+
+it("hành trình ghi tên kho từng chặng, kể cả chặng trùng trạng thái; tin bị bỏ qua khác thì không hiện", () => {
+  const order = { id: "o1", createdAt: "2026-12-21T01:00:00Z" };
+  const ev = (day: string, more: Partial<ShipmentEvent>) =>
+    ({ occurredAt: `2026-12-${day}T01:00:00Z`, status: "shipping", ...more }) as ShipmentEvent;
+  const dup = { ignoredReason: "duplicate_state" };
+  const steps = journeySteps(order, [
+    ev("22", {}),
+    ev("23", { ...dup, station: "HN2 SOC", heading: false }),
+    ev("24", { ...dup, station: "DN Mega SOC", heading: true }),
+    ev("25", dup),
+    ev("26", { ignoredReason: "not_current", station: "HN2 SOC" }),
+    ev("27", { status: "delivered" }),
+  ]);
+  expect(steps.map((s) => s.text)).toEqual([
+    "Giao hàng thành công",
+    "Đơn hàng đang được trung chuyển tới DN Mega SOC",
+    "Đơn hàng đã đến kho HN2 SOC",
+    "Đơn vị vận chuyển lấy hàng thành công",
+    "Tạo đơn hàng",
+  ]);
+});

@@ -5,17 +5,17 @@
 -- event_key) → pgx.ErrNoRows (đã xét, bỏ qua).
 INSERT INTO fulfillment.shipment_events
     (tenant_id, shipment_id, event_key, raw_status, status, occurred_at, raw, canonical, source, sub_status, applied,
-     ignored_reason, actor_id)
+     ignored_reason, actor_id, station, heading)
 VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, @shipment_id, @event_key, @raw_status, @status,
         @occurred_at, @raw, @canonical, @source, @sub_status, @applied, sqlc.narg(ignored_reason)::text,
-        sqlc.narg(actor_id)::uuid)
+        sqlc.narg(actor_id)::uuid, sqlc.narg(station)::text, @heading)
 ON CONFLICT (tenant_id, shipment_id, event_key) DO NOTHING
 RETURNING id;
 
 -- name: ListShipmentEvents :many
 -- Lịch sử vận đơn, mới nhất trước (occurred_at, id giảm dần); after_id: dòng cuối trang trước (không có → từ đầu).
 SELECT e.id, e.occurred_at, e.recorded_at, COALESCE(e.source, 'carrier_api')::text AS source, e.raw_status,
-       e.status, e.applied, e.ignored_reason
+       e.status, e.applied, e.ignored_reason, e.station, e.heading
 FROM fulfillment.shipment_events e
 WHERE e.shipment_id = @shipment_id
   AND (sqlc.narg(after_id)::uuid IS NULL OR (e.occurred_at, e.id) < (

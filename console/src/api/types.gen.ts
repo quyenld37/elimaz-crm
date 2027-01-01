@@ -7144,6 +7144,14 @@ export type ShipmentEvent = {
      * older, duplicate_state, not_current, invalid_edge, unmapped, review
      */
     ignoredReason?: string;
+    /**
+     * Tên kho của hãng ở chặng này (SPX, ví dụ "HN2 SOC"); không có khi hãng không nói
+     */
+    station?: string;
+    /**
+     * Đi cùng station. true là đang chuyển tới kho đó, false là đã đến
+     */
+    heading?: boolean;
 };
 
 export type ShipmentEventPage = {

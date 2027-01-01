@@ -158387,18 +158387,32 @@ func (s *ShipmentEvent) encodeFields(e *jx.Encoder) {
 			s.IgnoredReason.Encode(e)
 		}
 	}
+	{
+		if s.Station.Set {
+			e.FieldStart("station")
+			s.Station.Encode(e)
+		}
+	}
+	{
+		if s.Heading.Set {
+			e.FieldStart("heading")
+			s.Heading.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfShipmentEvent = [9]string{
-	0: "id",
-	1: "occurredAt",
-	2: "recordedAt",
-	3: "source",
-	4: "rawStatus",
-	5: "label",
-	6: "status",
-	7: "applied",
-	8: "ignoredReason",
+var jsonFieldsNameOfShipmentEvent = [11]string{
+	0:  "id",
+	1:  "occurredAt",
+	2:  "recordedAt",
+	3:  "source",
+	4:  "rawStatus",
+	5:  "label",
+	6:  "status",
+	7:  "applied",
+	8:  "ignoredReason",
+	9:  "station",
+	10: "heading",
 }
 
 // Decode decodes ShipmentEvent from json.
@@ -158505,6 +158519,26 @@ func (s *ShipmentEvent) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"ignoredReason\"")
+			}
+		case "station":
+			if err := func() error {
+				s.Station.Reset()
+				if err := s.Station.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"station\"")
+			}
+		case "heading":
+			if err := func() error {
+				s.Heading.Reset()
+				if err := s.Heading.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"heading\"")
 			}
 		default:
 			return d.Skip()

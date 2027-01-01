@@ -95,6 +95,8 @@ type EventView struct {
 	Label                  string
 	Applied                *bool
 	IgnoredReason          string
+	Station                string // tên kho của hãng, rỗng khi hãng không nói
+	Heading                bool   // đang chuyển tới Station, chưa đến
 }
 
 const maxEventPage = 100
@@ -138,6 +140,7 @@ func ShipmentEvents(ctx context.Context, tx pgx.Tx, shipmentID uuid.UUID, p Even
 		v := EventView{
 			ID: r.ID, OccurredAt: r.OccurredAt, RecordedAt: r.RecordedAt, Source: r.Source, RawStatus: r.RawStatus,
 			Status: Status(r.Status), IgnoredReason: r.IgnoredReason.String,
+			Station: r.Station.String, Heading: r.Heading,
 		}
 		if r.Status != "" {
 			v.Label = shipstate.Display(shipstate.Status(r.Status), "", "")

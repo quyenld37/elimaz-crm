@@ -124,9 +124,11 @@ type Request struct {
 	Body                                                json.RawMessage
 }
 
+// route là một bước hành trình; message rỗng → câu mặc định có tên, SĐT shipper.
 type route struct {
-	code string
-	ts   int64
+	code    string
+	ts      int64
+	message string
 }
 
 // parcel là một đơn đã tạo: mã SPX, mã trạng thái, thông tin đơn như 1.3 trả (các nhóm base_info, sender_info,
@@ -267,8 +269,19 @@ func (s *Server) Push(tracking string, ev fulfillment.CarrierEvent) {
 	defer s.mu.Unlock()
 	s.mutate(tracking, func(p *parcel) {
 		p.status = ev.RawStatus
-		p.routes = append(p.routes, route{code: ev.RawStatus, ts: ts})
+		p.routes = append(p.routes, route{code: ev.RawStatus, ts: ts, message: stationMessage(ev)})
 	})
+}
+
+// stationMessage là câu SPX viết cho chặng có tên kho; không có kho → "" (server trả câu có tên, SĐT shipper).
+func stationMessage(ev fulfillment.CarrierEvent) string {
+	switch {
+	case ev.Station == "":
+		return ""
+	case ev.Heading:
+		return "Đơn hàng đang được trung chuyển tới " + ev.Station
+	}
+	return "Đơn hàng đã đến kho " + ev.Station
 }
 
 // SetFee đặt phí thực tế (actual_shipping_fee của 2.2) của vận đơn tracking; chưa đặt thì 2.2 trả 0.
@@ -754,7 +767,7 @@ func (s *Server) search(w http.ResponseWriter, body []byte) {
 func orderOut(id string, p parcel) map[string]any {
 	routes := make([]any, len(p.routes))
 	for i, r := range p.routes {
-		routes[i] = map[string]any{"status": "Status " + r.code, "status_code": r.code, "message": "Shipper Nguyễn Văn Thử 0912345678", "timestamp": r.ts}
+		routes[i] = map[string]any{"status": "Status " + r.code, "status_code": r.code, "message": cmp.Or(r.message, "Shipper Nguyễn Văn Thử 0912345678"), "timestamp": r.ts}
 	}
 	out := map[string]any{
 		"order_type": 1, "tracking_no": p.tracking, "order_id": id, "status": "Status " + p.status, "status_code": p.status,

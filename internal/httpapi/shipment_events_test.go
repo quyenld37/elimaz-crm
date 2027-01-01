@@ -56,6 +56,9 @@ func TestShipmentEventsAPI(t *testing.T) {
 	if first["applied"] != true || first["status"] != "delivered" || first["label"] != "Thành công" {
 		t.Fatalf("sự kiện giao xong = %v", first)
 	}
+	if _, ok := first["station"]; ok {
+		t.Fatalf("hãng không nói kho mà vẫn có station: %v", first)
+	}
 	if weird["applied"] != false || weird["ignoredReason"] != "unmapped" {
 		t.Fatalf("sự kiện lạ = %v", weird)
 	}
@@ -71,7 +74,7 @@ func TestShipmentEventsAPI(t *testing.T) {
 	page = decodeJSON(t, rec)
 	items, _ = page["items"].([]any)
 	last, _ := items[0].(map[string]any)
-	if len(items) != 1 || last["rawStatus"] != "PICKED" || page["nextCursor"] != nil {
+	if len(items) != 1 || last["rawStatus"] != "PICKED" || last["station"] != "HN2 SOC" || last["heading"] != true || page["nextCursor"] != nil {
 		t.Fatalf("trang 2 = %v", page)
 	}
 	if rec := serveAs(e.srv, e.keys, http.MethodGet, path+"?cursor=xyz", shipAll, "", ""); rec.Code != http.StatusBadRequest {
@@ -110,7 +113,7 @@ func seedShipmentEvents(t *testing.T, e *orderAPIEnv) uuid.UUID {
 			ShipmentID: s.ID, Source: fulfillment.SrcCarrierAPI, SyncedAt: at,
 			Actor: order.Actor{TenantID: tenant, Type: "carrier"},
 			Tracking: fulfillment.Tracking{Events: []fulfillment.CarrierEvent{
-				{Key: "a", RawStatus: "PICKED", Canonical: fulfillment.CanonPickedUp, OccurredAt: at},
+				{Key: "a", RawStatus: "PICKED", Canonical: fulfillment.CanonPickedUp, OccurredAt: at, Station: "HN2 SOC", Heading: true},
 				{Key: "b", RawStatus: "WEIRD", Canonical: fulfillment.CanonUnknown, OccurredAt: at.Add(time.Hour)},
 				{Key: "c", RawStatus: "DONE", Canonical: fulfillment.CanonDelivered, OccurredAt: at.Add(2 * time.Hour)},
 			}},

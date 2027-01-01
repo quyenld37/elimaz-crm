@@ -2010,6 +2010,24 @@ export function donGia(
             status: obj(t.summary).status,
             applied: true,
           }));
+        // Hàng đã lấy thì qua hai kho của SPX, vẫn "đang chuyển" như máy chủ thật ghi.
+        const picked = all.findLast((x) => x.status === "shipping" && x.source === "carrier_webhook");
+        if (picked !== undefined) {
+          const hop = (n: number, station: string, heading: boolean) => ({
+            ...picked,
+            id: `${str(picked.id).slice(0, -1)}${String.fromCodePoint(96 + n)}`,
+            occurredAt: new Date(Date.parse(str(picked.occurredAt)) + n * 60_000).toISOString(),
+            applied: false,
+            ignoredReason: "duplicate_state",
+            station,
+            heading,
+          });
+          all.push(
+            hop(1, "20-HNI Hoang Mai 2 Hub", false),
+            hop(2, "DN Mega SOC", true),
+            hop(3, "DN Mega SOC", false),
+          );
+        }
         const at = Number(q.get("cursor") ?? "0");
         const end = at + Number(q.get("limit") ?? "50");
         return ok({ items: all.slice(at, end), ...(end < all.length ? { nextCursor: String(end) } : {}) });
