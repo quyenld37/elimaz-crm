@@ -6,6 +6,7 @@ import type { Order } from "../../api";
 import { bodyOf, meReply, renderScreens, reply } from "../../app/screenTestkit";
 import { rememberSeed, seedOfCustomer, seedOfOrder } from "../../shared/newOrder";
 import { copyDraft } from "./formRules";
+import { usePerms } from "../../shared/khung";
 import { NewOrder } from "./OrderForm";
 
 afterEach(() => {
@@ -160,4 +161,27 @@ it.each([
   expect(phoneBox()).toHaveProperty("value", "");
   await addAndSave();
   await screen.findByText(text);
+});
+
+// Như ứng dụng thật: biết người đăng nhập rồi mới dựng màn (App.tsx).
+function SignedIn({ children }: { children: React.ReactNode }) {
+  return usePerms().loaded ? children : null;
+}
+
+it("không chọn nhân viên bán hàng: đơn ghi người đang tạo", async () => {
+  const posts = api();
+  rememberSeed(
+    seedOfOrder({ id: "o1", customerId: "c1", customerName: "Lan", shipPhone: "******2222", shipAddress: recipient }),
+  );
+  open(
+    <SignedIn>
+      <NewOrder customerId="c1" onClose={() => undefined} onSaved={() => undefined} />
+    </SignedIn>,
+  );
+  await screen.findByLabelText("Số điện thoại");
+  await addAndSave();
+  await waitFor(() => {
+    expect(posts).toHaveLength(1);
+  });
+  expect(posts[0]).toMatchObject({ careBy: "me" });
 });

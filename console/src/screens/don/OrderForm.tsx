@@ -101,6 +101,7 @@ import {
   NO_DISCOUNT,
   addressErrors,
   chatAddressErrors,
+  firstCareBy,
   formMoney,
   hitText,
   qtyOf,
@@ -342,7 +343,9 @@ export function OrderForm({
   const retired = order === undefined && sources.items.some((s) => s.id === sourceId && !s.active);
   const chosenSource = retired ? "" : sourceId;
   const [addingSource, setAddingSource] = useState(false);
-  const [careBy, setCareBy] = useState(was?.careBy ?? draft?.careBy ?? order?.careBy?.id ?? initial?.careBy ?? "");
+  const [careBy, setCareBy] = useState(
+    () => was?.careBy ?? firstCareBy(order, draft?.careBy ?? initial?.careBy, userId),
+  );
   const [printNote, setPrintNote] = useState(was?.printNote ?? draft?.carrierNote ?? order?.carrierNote ?? "");
   const [staffNote, setStaffNote] = useState(was?.staffNote ?? draft?.staffNote ?? "");
   const [rawParcel, setParcel] = useState<RawParcel>(

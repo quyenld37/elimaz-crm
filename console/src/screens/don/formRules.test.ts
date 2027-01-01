@@ -1,11 +1,13 @@
 // Tiền và ô bắt buộc của form đơn (plan việc 3).
 import { describe, expect, it } from "vitest";
+import type { Order } from "../../api";
 import { EMPTY_ADDRESS } from "../len-don/orderRules";
 import {
   NO_DISCOUNT,
   addressErrors,
   chatAddressErrors,
   discountOf,
+  firstCareBy,
   formMoney,
   hitText,
   prepaidCheck,
@@ -197,4 +199,13 @@ describe("prepaidShown: tiền đã trả trong khối Thu người nhận", () 
       extra: 70_000,
     });
   });
+});
+
+it("nhân viên bán hàng: đơn mới là người tạo, đơn copy giữ người cũ, đơn có sẵn không tự điền", () => {
+  const order = (careBy?: { id: string; name: string }) => ({ careBy }) as Order;
+  expect(firstCareBy(undefined, undefined, "toi")).toBe("toi");
+  expect(firstCareBy(undefined, "", "toi")).toBe("toi");
+  expect(firstCareBy(undefined, "lan", "toi")).toBe("lan");
+  expect(firstCareBy(order({ id: "lan", name: "Lan" }), undefined, "toi")).toBe("lan");
+  expect(firstCareBy(order(), undefined, "toi")).toBe("");
 });

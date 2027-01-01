@@ -356,3 +356,12 @@ export function copyDraft(
     notice: notice.filter((x) => x !== "").join(" "),
   };
 }
+
+/**
+ * Nhân viên bán hàng lúc mở form. Đơn mới: người của đơn được copy, không có thì người đang tạo đơn (chủ shop chốt
+ * 01/01/2027). Đơn có sẵn: giữ đúng người của đơn, chưa giao ai thì vẫn để trống.
+ */
+export function firstCareBy(order: Order | undefined, given: string | undefined, me: string): string {
+  if (order !== undefined) return order.careBy?.id ?? "";
+  return given === undefined || given === "" ? me : given;
+}
