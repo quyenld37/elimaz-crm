@@ -42,7 +42,7 @@ expect() {
 }
 
 expect /up 200
-expect / 200 'cache-control: no-cache' "default-src 'self'; connect-src 'self' $FILES; img-src 'self' data: blob: $FILES;" "frame-ancestors 'none'" 'x-content-type-options: nosniff'
+expect / 200 'cache-control: no-cache' "default-src 'self'; connect-src 'self' $FILES; img-src 'self' data: blob: $FILES; media-src 'self' blob: $FILES;" "frame-ancestors 'none'" 'x-content-type-options: nosniff'
 js=$(grep -oE '/assets/[^"]+\.js' "$tmp/b" | head -1)
 [ -n "$js" ] || die "index.html không nạp tệp js nào trong /assets/"
 expect /don-hang 200 'cache-control: no-cache'
