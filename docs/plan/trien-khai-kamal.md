@@ -1,6 +1,6 @@
 # Triển khai CRM bằng Kamal trên một máy mới (giai đoạn thử)
 
-Trạng thái: **chờ chủ shop duyệt** (viết 01/01/2027, trên main `7bf5d2797`). Chưa dựng, chưa chạy thử gì.
+Trạng thái: **chủ shop duyệt 01/01/2027, cho làm Task 1–7**. Task 8–10 (thuê máy, tạo tài khoản, vào máy chủ) chờ OK riêng.
 Đã chốt 01/01/2027: **gộp vào `main`, CI xanh thì tự lên máy thử mới** ("Chốt tự đẩy lên").
 
 > **Cho agent làm:** dùng superpowers:executing-plans, làm từng task, đánh dấu ô `- [ ]`. Đọc trước ADR-37, ADR-43
@@ -135,10 +135,10 @@ vào nhiều mạng), GHCR, Caddy 2 phục vụ tệp tĩnh.
 **Hiện tại:** `Drain` liệt kê tệp rồi đọc từng tệp. Tiến trình kia xóa trước thì `readEntry` lỗi, `os.Rename` lỗi theo, cả
 lượt dừng. Gói không mất nhưng có cảnh báo giả và các tệp sau phải chờ lượt tới.
 
-- [ ] Viết `TestSpoolDrain_TwoDrainersSameDir`: ghi 50 tệp, hai `Spool` cùng `Dir` gọi `Drain` song song; đòi cả hai trả
+- [x] Viết `TestSpoolDrain_TwoDrainersSameDir`: ghi 50 tệp, hai `Spool` cùng `Dir` gọi `Drain` song song; đòi cả hai trả
   `err == nil`, `webhook_deliveries` đủ 50 dòng, thư mục rỗng, không có tệp `.corrupt`.
 - [ ] Đẩy nhánh, xác nhận test đỏ trên CI.
-- [ ] Sửa `Drain`: `errors.Is(err, fs.ErrNotExist)` ở bước đọc thì `continue`; ở bước `os.Remove` thì coi như đã xóa.
+- [x] Sửa `Drain`: `errors.Is(err, fs.ErrNotExist)` ở bước đọc thì `continue`; ở bước `os.Remove` thì coi như đã xóa.
   `readEntry` phải giữ `%w`. Lỗi khác giữ nguyên hành vi.
 - [ ] CI xanh. Commit: `fix(webhook): hai ingest cùng nạp tệp tạm không báo lỗi`.
 
@@ -146,7 +146,7 @@ lượt dừng. Gói không mất nhưng có cảnh báo giả và các tệp sa
 
 **Tệp:** sửa `docker/compose.prod.yml`, `docker/compose.prod.env.example`; test `tests/deploy/compose_test.go`.
 
-- [ ] Viết test:
+- [x] Viết test:
   - `TestProdCompose_Valkey`: có `valkey-cache`, `valkey-gate`; image ghim digest; `valkey-gate` có volume ở `/data`; có
     `mem_limit`, healthcheck; `crm-api` có `VALKEY_CACHE_URL`, `VALKEY_GATE_URL`, `CACHE_KEY_SECRET`.
   - `TestProdCompose_BucketBootstrap`: `s3-bootstrap` chạy `bootstrap.sh main`, có `CONSOLE_ORIGINS`, `S3_BUCKET_PREFIX`,
@@ -154,12 +154,12 @@ lượt dừng. Gói không mất nhưng có cảnh báo giả và các tệp sa
   - `TestProdCompose_APIPublicS3Endpoint`: `S3_ENDPOINT` của `crm-api` lấy từ `S3_PUBLIC_ENDPOINT`; của `crm-worker` là
     `http://seaweedfs:8333`. Lý do: api ký đường dẫn cho trình duyệt PUT thẳng vào kho.
   - `TestProdCompose_FieldKeys`: cả ba vai trò có `FIELD_ENC_KEYS`.
-- [ ] Thêm hai dịch vụ Valkey và `s3-bootstrap` theo `docker/compose.dev.yml` (cùng digest, không mở cổng, mật khẩu từ
+- [x] Thêm hai dịch vụ Valkey và `s3-bootstrap` theo `docker/compose.dev.yml` (cùng digest, không mở cổng, mật khẩu từ
   biến, log có giới hạn). Healthcheck Valkey đọc mật khẩu từ biến của container, không viết thẳng.
-- [ ] Thêm biến còn thiếu. Bắt buộc có giá trị: `FIELD_ENC_KEYS`, `CACHE_KEY_SECRET`, `VALKEY_*`, `S3_PUBLIC_ENDPOINT`. Cho
+- [x] Thêm biến còn thiếu. Bắt buộc có giá trị: `FIELD_ENC_KEYS`, `CACHE_KEY_SECRET`, `VALKEY_*`, `S3_PUBLIC_ENDPOINT`. Cho
   phép trống (`${X:-}`): `WEBSITE_ORIGIN`, `SPX_APP_ID`, `SPX_APP_SECRET`, `SPX_BASE_URL`, `INVOICE_FAKE`. Mỗi biến chỉ
   đặt cho vai trò mà `internal/platform/config/config.go` cho đọc.
-- [ ] Thêm tên biến kèm giá trị giả vào `compose.prod.env.example`, và dòng tương ứng ở bảng khóa của `docs/REBUILD.md`.
+- [x] Thêm tên biến kèm giá trị giả vào `compose.prod.env.example`, và dòng tương ứng ở bảng khóa của `docs/REBUILD.md`.
 - [ ] CI xanh. Commit: `feat(deploy): compose chạy thật đủ Valkey, bucket và khóa`.
 
 ### Task 3: Lớp gộp nhường ứng dụng cho Kamal
@@ -168,10 +168,10 @@ lượt dừng. Gói không mất nhưng có cảnh báo giả và các tệp sa
 
 **Tạo ra cho task sau:** mạng `kamal` (external), `crm_default`, `crm_imaging`, volume `crm_spool`, dịch vụ `crm-migrate`.
 
-- [ ] Viết `TestKamalCompose_LeavesAppToKamal`: gộp hai tệp thì `crm-ingest`, `crm-api`, `crm-worker` biến mất; mọi dịch
+- [x] Viết `TestKamalCompose_LeavesAppToKamal`: gộp hai tệp thì `crm-ingest`, `crm-api`, `crm-worker` biến mất; mọi dịch
   vụ khác còn; bật `--profile migrate` thì có `crm-migrate`; `cloudflared` chỉ ở `kamal`, không chung mạng với
   kho dữ liệu (`TestKamalCompose_IngressApartFromData`); `imager` chỉ ở `imaging`; không dịch vụ nào có `ports`.
-- [ ] Viết tệp:
+- [x] Viết tệp:
 
   ```yaml
   services:
@@ -191,16 +191,16 @@ lượt dừng. Gói không mất nhưng có cảnh báo giả và các tệp sa
 **Tệp:** tạo `docker/console/Dockerfile`, `docker/console/Caddyfile`, sửa `Dockerfile`,
 `.dockerignore`, `docs/phu-thuoc.md` (dòng Caddy, Kamal); test `tests/deploy/kamal_test.go`.
 
-- [ ] Viết test:
+- [x] Viết test:
   - `TestKamalImage_ServiceLabel`: `Dockerfile` có `LABEL service=crm`, Dockerfile màn hình có `LABEL service=crm-console`.
     Kamal từ chối image thiếu nhãn này.
-- [ ] Image màn hình: stage Node (bản theo `NODE_VERSION` của `ci.yml`) chạy `npm ci`, `npm run build`; stage Caddy ghim
+- [x] Image màn hình: stage Node (bản theo `NODE_VERSION` của `ci.yml`) chạy `npm ci`, `npm run build`; stage Caddy ghim
   digest, nghe 8080, không root. `.dockerignore` đang loại `console`, `docker`: cho stage này ngữ cảnh riêng bằng
   `docker/console/Dockerfile.dockerignore`, vẫn loại `.env*`, `node_modules`.
-- [ ] `Caddyfile`: gốc `/srv`; không có tệp thì trả `index.html`; header theo RUNBOOK mục "Màn hình nhân viên", tên miền
+- [x] `Caddyfile`: gốc `/srv`; không có tệp thì trả `index.html`; header theo RUNBOOK mục "Màn hình nhân viên", tên miền
   ảnh của CSP lấy từ biến `FILES_ORIGIN`; `index.html` gửi `no-cache`, `assets/*` gửi `immutable`; `GET /up` trả 200.
   Thiếu tệp trong `assets/` phải trả 404, không trả `index.html`.
-- [ ] `scripts/ops/image-check-console.sh`: chạy image rồi đòi `/up` 200; `/don-hang` 200 kèm `no-cache`;
+- [x] `scripts/ops/image-check-console.sh`: chạy image rồi đòi `/up` 200; `/don-hang` 200 kèm `no-cache`;
   `/assets/khong-co.js` 404; `gitleaks dir` trên `dist` sạch.
 - [ ] CI xanh. Commit: `feat(deploy): image màn hình chạy riêng`.
 
@@ -209,7 +209,7 @@ lượt dừng. Gói không mất nhưng có cảnh báo giả và các tệp sa
 **Tệp:** tạo `docker/kamal/crm.yml`, `docker/kamal/console.yml`, `docker/kamal/hooks/pre-deploy`, `scripts/ops/len-ban.sh`,
 `scripts/ops/lui-ban.sh`; test `tests/deploy/kamal_test.go`.
 
-- [ ] Viết test (thay `<%= … %>` bằng giá trị giả rồi đọc YAML):
+- [x] Viết test (thay `<%= … %>` bằng giá trị giả rồi đọc YAML):
   - `TestKamalConfig_ProxyRules`: đủ sáu dòng của bảng "Mặc định của Kamal phải đổi"; `publish: false` có ở cả hai tệp.
   - `TestKamalConfig_Hardening`: mỗi vai trò có `read-only`, `tmpfs /tmp`, `cap-drop ALL`, `no-new-privileges`, trần bộ
     nhớ bằng compose, `GOMEMLIMIT` 90%.
@@ -219,7 +219,7 @@ lượt dừng. Gói không mất nhưng có cảnh báo giả và các tệp sa
   - `TestKamalHook_SkipsRollback`: `KAMAL_COMMAND=rollback` thì hook thoát 0 và không gọi `ssh` (đặt `ssh` giả trong `PATH`);
     `deploy` thì gọi đúng một lần; `ssh` lỗi thì hook lỗi.
   - `TestLenBan_MissingImage`: image chưa có thì thoát khác 0 và không gọi `kamal`.
-- [ ] `crm.yml`, phần quyết định (biến môi trường chép theo compose):
+- [x] `crm.yml`, phần quyết định (biến môi trường chép theo compose):
 
   ```yaml
   service: crm
@@ -267,17 +267,17 @@ lượt dừng. Gói không mất nhưng có cảnh báo giả và các tệp sa
   ```
 
   `network` trong `options` được Kamal nối thêm sau `--network kamal`. `/health/deep` vẫn cần `HEALTH_TOKEN`.
-- [ ] `console.yml`: `service: crm-console`, một vai trò `web`, cùng host với api, không `path_prefix`, `app_port: 8080`,
+- [x] `console.yml`: `service: crm-console`, một vai trò `web`, cùng host với api, không `path_prefix`, `app_port: 8080`,
   healthcheck `/up`, biến `FILES_ORIGIN`; cũng phải có `proxy.run.publish: false`
   (lệnh deploy màn hình có thể tự bật lại proxy); không dùng hook migrate (`hooks_path` trỏ thư mục rỗng `docker/kamal/hooks-console`).
-- [ ] `pre-deploy`: qua một kết nối `ssh` tới `$KAMAL_HOSTS`: `pg_dump -Fc` vào `/srv/crm/sao-luu/` (quyền 600, giữ 5 bản),
+- [x] `pre-deploy`: qua một kết nối `ssh` tới `$KAMAL_HOSTS`: `pg_dump -Fc` vào `/srv/crm/sao-luu/` (quyền 600, giữ 5 bản),
   rồi `CRM_IMAGE=ghcr.io/quyenld37/crm:$KAMAL_VERSION docker compose … run --rm crm-migrate`. Lỗi ở bước nào thì thoát
   khác 0; lúc này bản cũ vẫn đang phục vụ.
-- [ ] `len-ban.sh <sha> [het|may-chu|man-hinh]`, mặc định `het`: kiểm sha đủ 40 ký tự, kiểm image có trên GHCR
+- [x] `len-ban.sh <sha> [het|may-chu|man-hinh]`, mặc định `het`: kiểm sha đủ 40 ký tự, kiểm image có trên GHCR
   (`docker buildx imagetools inspect`), rồi `kamal deploy -P --version=<sha> -c …`, máy chủ trước, màn hình sau.
-- [ ] `lui-ban.sh <sha> [het|may-chu|man-hinh]`: `kamal rollback <sha> -c …`, màn hình trước, máy chủ sau. In rõ: database
+- [x] `lui-ban.sh <sha> [het|may-chu|man-hinh]`: `kamal rollback <sha> -c …`, màn hình trước, máy chủ sau. In rõ: database
   không lùi. Cả hai lệnh dùng được từ GitHub và từ Mac.
-- [ ] Trên máy Mac, không nối máy chủ: `kamal config -c docker/kamal/crm.yml --version=<sha>` đọc được với biến giả.
+- [x] Trên máy Mac, không nối máy chủ: `kamal config -c docker/kamal/crm.yml --version=<sha>` đọc được với biến giả.
 - [ ] CI xanh. Commit: `feat(deploy): cấu hình Kamal, lệnh lên bản và lùi bản`.
 
 ### Task 6: Tự lên bản sau khi gộp
@@ -288,7 +288,7 @@ lượt dừng. Gói không mất nhưng có cảnh báo giả và các tệp sa
 **Tạo ra:** `ghcr.io/quyenld37/crm:<sha>`, `crm-console:<sha>` (sha 40 ký tự); bấm tay với `viec=ha-tang` thì dựng
 `crm-postgres`, `crm-imager`.
 
-- [ ] Viết test cho `xet-len-ban.sh <sha> <bản máy chủ đang chạy> <bản màn hình đang chạy>`, dùng repo git tạm và `gh` giả trong
+- [x] Viết test cho `xet-len-ban.sh <sha> <bản máy chủ đang chạy> <bản màn hình đang chạy>`, dùng repo git tạm và `gh` giả trong
   `PATH`. Script in `may_chu=true|false`, `man_hinh=true|false`, `ly_do=…`:
 
   | Test | Dựng | Đòi |
@@ -302,14 +302,14 @@ lượt dừng. Gói không mất nhưng có cảnh báo giả và các tệp sa
   | `TestXet_InfraChanged` | đổi `docker/compose.prod.yml` kèm mã | `may_chu=true`, có `nhac_ha_tang=true` |
   | `TestXet_UnknownRunning` | không đọc được bản đang chạy | thoát khác 0 |
 
-- [ ] Viết `xet-len-ban.sh`. Luật CI: trong các commit theo nhánh chính từ bản đang chạy tới `sha`, lấy commit **gần nhất** mà
+- [x] Viết `xet-len-ban.sh`. Luật CI: trong các commit theo nhánh chính từ bản đang chạy tới `sha`, lấy commit **gần nhất** mà
   lượt CI có chạy nhóm máy chủ (`pr-test` không bị bỏ qua); lượt đó phải xanh. Làm tương tự với `pr-console`. Lượt của
   chính `sha` cũng phải xanh. Lượt bấm tay `toan-bo` xanh trên `sha` thay được cho nhóm máy chủ.
-- [ ] Viết `TestLenBanWorkflow_Rules`: chạy khi `workflow_run` của `ci` xong trên `main` và khi bấm tay (`viec`: `len`, `lui`,
+- [x] Viết `TestLenBanWorkflow_Rules`: chạy khi `workflow_run` của `ci` xong trên `main` và khi bấm tay (`viec`: `len`, `lui`,
   `ha-tang`; `sha`); chỉ nhận lượt `push` thành công; `secrets.` chỉ có ở job mang `environment: may-thu`; job dựng image
   không đọc secret; chỉ job dựng có `packages: write`; action ghim mã commit; nhóm `concurrency` chung một tên,
   `cancel-in-progress: false`; lượt tự động chỉ chạy khi biến repo `TU_DONG_LEN` bằng `bat`.
-- [ ] Viết workflow, các job nối tiếp: `xet` (đọc bản đang chạy bằng `kamal app version -q`, gọi `xet-len-ban.sh`) → `dung`
+- [x] Viết workflow, các job nối tiếp: `xet` (đọc bản đang chạy bằng `kamal app version -q`, gọi `xet-len-ban.sh`) → `dung`
   (`make image-check` với nhãn `ghcr.io/quyenld37/crm:<sha>`, image màn hình và `image-check-console.sh`, rồi đẩy; bỏ qua phần không đổi) →
   `len` (gọi `len-ban.sh`, rồi đòi `/health/deep` 200 trong 3 phút) → `bao` (Telegram, chạy cả khi job trước lỗi).
   - `xet` cũng cần SSH nên cũng mang `environment: may-thu`.
@@ -319,9 +319,9 @@ lượt dừng. Gói không mất nhưng có cảnh báo giả và các tệp sa
   - `/health/deep` hỏng: chỉ báo, không tự lùi, vì hàng đợi trễ cũng làm nó đỏ.
   - Tin Telegram: bản nào, phần nào, thành công hay lý do dừng, đường dẫn lượt chạy. Không có dữ liệu khách.
   - Lùi bằng nút thì tin báo nhắc tắt `TU_DONG_LEN`, nếu không lần gộp sau sẽ đưa lỗi lên lại.
-- [ ] `TestCI_TriggersAndLeastPermission`, `TestCI_NoSecrets` chỉ giữ luật cho `ci.yml`: không nới. Sửa câu chú thích "cần OK
+- [x] `TestCI_TriggersAndLeastPermission`, `TestCI_NoSecrets` chỉ giữ luật cho `ci.yml`: không nới. Sửa câu chú thích "cần OK
   riêng của chủ shop" ở đầu `ci.yml`, ghi ngày chốt.
-- [ ] Gộp khi `TU_DONG_LEN` chưa đặt: workflow nằm yên, không lên đâu cả.
+- [x] Gộp khi `TU_DONG_LEN` chưa đặt: workflow nằm yên, không lên đâu cả.
 - [ ] CI xanh. Commit: `feat(deploy): tự lên bản sau khi gộp`.
 
 ### Task 7: CI thử mã cũ với migration mới
@@ -330,16 +330,16 @@ Lý do làm ngay thay vì để sau: migration chạy lúc bản cũ còn phục
 
 **Tệp:** sửa `.github/workflows/ci.yml`; test `tests/deploy/ci_test.go`.
 
-- [ ] Viết `TestCI_OldCodeOnNewSchema`: có job `pr-migration-cu`, chạy khi phần đổi có `migrations/*.sql`, nằm trong `needs` của
+- [x] Viết `TestCI_OldCodeOnNewSchema`: có job `pr-migration-cu`, chạy khi phần đổi có `migrations/*.sql`, nằm trong `needs` của
   `pr-xong`.
-- [ ] `pr-changes` thêm output `migration`. Job lấy mã của nhánh gốc, chép đè `migrations/` của pull request, chạy
+- [x] `pr-changes` thêm output `migration`. Job lấy mã của nhánh gốc, chép đè `migrations/` của pull request, chạy
   `go test ./internal/modules/...` chia phần như `pr-test`, song song với nó.
-- [ ] Migration có dòng `-- len-tay: <lý do>` ở đầu thì job bỏ qua, và `xet-len-ban.sh` không tự lên. Không có dòng này mà mã
+- [x] Migration có dòng `-- len-tay: <lý do>` ở đầu thì job bỏ qua, và `xet-len-ban.sh` không tự lên. Không có dòng này mà mã
   cũ hỏng thì job đỏ.
 - [ ] Chạy thử trên hai migration thật: `0854` (đã ghi là không chạy được cùng bản cũ) phải đỏ, `0919` phải xanh. Test nào đỏ
   chỉ vì so danh sách migration thì loại khỏi job này, ghi tên ra.
 - [ ] Ghi thời gian thật của job. Lâu hơn `pr-test` thì báo chủ shop trước khi gộp, vì nó làm pull request có migration chờ lâu hơn.
-- [ ] Cập nhật `.claude/rules/migrations.md`: cách chia đổi tên hay xóa cột thành hai lần lên bản, và khi nào ghi `-- len-tay:`.
+- [x] Cập nhật `.claude/rules/migrations.md`: cách chia đổi tên hay xóa cột thành hai lần lên bản, và khi nào ghi `-- len-tay:`.
 - [ ] CI xanh. Commit: `ci: thử mã cũ với migration mới`.
 
 Task 1 tới 7 chạm vùng rủi ro và tệp deploy: chạy agent `reviewer` một lần trên cả nhánh trước khi mở pull request.
