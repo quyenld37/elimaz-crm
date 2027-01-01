@@ -2,7 +2,7 @@
 // đây. Mỗi hội thoại dựng lại tab này (key ở SidePanel); mọi lệnh ghi mang sẵn mã khách, mã hội thoại lúc bấm.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link } from "react-router";
 import { AlarmClock, BellRing, Check, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -28,6 +28,7 @@ import {
   failToast,
   formatCount,
   formatDate,
+  usePeekLink,
 } from "../../../shared/khung";
 import { canOnPage } from "../conversation/conversationRules";
 import { detailQuery, idem } from "../conversation/messageWrites";
@@ -43,7 +44,7 @@ export function InfoTab({ conversationId }: { conversationId: string }) {
   const detail = useQuery(detailQuery(conversationId));
   const me = useQuery({ queryKey: queryKey("identity.me"), queryFn: () => unwrap(getMe()) });
   const card = useQuery(cardQuery(conversationId));
-  const [sp, setSp] = useSearchParams();
+  const [, openPeek] = usePeekLink();
 
   const d = detail.data;
   const grants = me.data?.grants;
@@ -57,10 +58,7 @@ export function InfoTab({ conversationId }: { conversationId: string }) {
   const canOrder = can("order.read");
   const openOrder = canOrder
     ? (id: string) => {
-        const next = new URLSearchParams(sp);
-        next.set("don", id);
-        next.delete("tab");
-        setSp(next, { replace: true });
+        openPeek({ don: id, tab: "" });
       }
     : undefined;
   const c = card.data;

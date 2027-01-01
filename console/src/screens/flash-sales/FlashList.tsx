@@ -20,7 +20,7 @@ import {
   formatDateTime,
   sizeParam,
   useCursors,
-  useLinkParams,
+  useDialogLink,
   usePerms,
 } from "../../shared/khung";
 import { FlashEditor } from "./FlashEditor";
@@ -32,8 +32,11 @@ export const SaleBadge = ({ s }: { s: FlashSaleSummary }) => (
   <StatusBadge hue={FLASH_HUE[s.status]}>{STATUS_TEXT[s.status]}</StatusBadge>
 );
 
+/** Tham số mở một đợt, form thêm. */
+const OPENERS = ["dot", "sua"];
+
 export function FlashList() {
-  const [sp, change] = useLinkParams();
+  const [sp, change] = useDialogLink(OPENERS);
   const canManage = usePerms().can(MANAGE);
   const phone = useIsMobile();
   const tab = TABS.find((t) => t.key === sp.get("tab"))?.key ?? "all";

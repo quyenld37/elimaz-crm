@@ -24,11 +24,12 @@ export function OrderPeek({ ids }: { ids: readonly string[] }) {
   const [printing, setPrinting] = useState<readonly string[] | null>(null);
   // Đơn đang copy: nội dung đầu của form Thêm đơn.
   const [copying, setCopying] = useState<FormDraft | null>(null);
+  // Back khi form copy đang mở: đơn rời đường link thì form đi theo.
+  if (copying !== null && open === null) setCopying(null);
   const jobs = useOrderJobs(
     show,
     (draft) => {
       setCopying(draft);
-      show("");
     },
     (id) => {
       if (open === id) show("");
@@ -36,7 +37,8 @@ export function OrderPeek({ ids }: { ids: readonly string[] }) {
   );
   return (
     <>
-      {open !== null && (
+      {/* Form copy đứng thay chi tiết đơn; đóng form thì chi tiết hiện lại. */}
+      {open !== null && copying === null && (
         <OrderDetail
           id={open}
           tab={tab}
@@ -62,8 +64,10 @@ export function OrderPeek({ ids }: { ids: readonly string[] }) {
           }}
           onSaved={(o, print) => {
             setCopying(null);
-            if (print) setPrinting([o.id]);
-            else show(o.id);
+            if (print) {
+              setPrinting([o.id]);
+              show("");
+            } else show(o.id);
           }}
         />
       )}
