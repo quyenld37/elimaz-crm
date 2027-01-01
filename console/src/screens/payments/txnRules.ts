@@ -72,6 +72,9 @@ function resolvedText(t: BankTxn): string {
   if (t.resolution === "paid_later") return "Khách đã chuyển đủ sau đó";
   // Chuyển thiếu rồi đơn gửi hãng: phần còn lại đã là thu hộ của vận đơn. Nhân viên tự bấm chuyển sang COD thì có tên người bấm.
   if (t.resolution === "to_cod" && t.confirmedBy === undefined) return "Phần còn lại thu hộ";
+  // Chuyển thừa: phần thừa đã giải quyết xong, đơn vẫn giữ tiền của nó.
+  if (t.resolution === "excess_refunded") return "Đã hoàn phần thừa";
+  if (t.resolution === "excess_not_due") return "Không phải hoàn phần thừa";
   return "Đã xử lý";
 }
 
@@ -104,6 +107,10 @@ export const reasonText = (r: ReviewReason, orderCancelled = false): string =>
 /** Tiền về khác số đơn cần thu. */
 export const expectedText = (t: BankTxn): string | null =>
   t.expected === undefined || t.expected === t.amount ? null : `Đơn cần ${formatMoney(t.expected)}`;
+
+/** Chuyển thừa còn ở Cần xử lý: số còn phải trả khách. Trả đủ thì dòng tự đóng. */
+export const refundLeftText = (t: BankTxn): string | null =>
+  t.refundRemaining === undefined ? null : `Còn phải hoàn ${formatMoney(t.refundRemaining)}`;
 
 // ---- Tải giao dịch từ SePay.
 const PULL_DAYS = 31;

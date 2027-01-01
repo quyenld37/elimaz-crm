@@ -78,6 +78,44 @@ func (q *Queries) BankTxnVisibleToCaller(ctx context.Context, id uuid.UUID) (boo
 	return visible, err
 }
 
+const closeOverpaidOfOrder = `-- name: CloseOverpaidOfOrder :many
+UPDATE cash.bank_transactions
+SET state       = 'resolved',
+    resolution  = $1::text,
+    resolved_at = $2::timestamptz,
+    version     = version + 1
+WHERE order_id = $3::uuid AND state = 'review' AND review_reason = 'overpaid'
+RETURNING id
+`
+
+type CloseOverpaidOfOrderParams struct {
+	Resolution string
+	Now        time.Time
+	OrderID    uuid.UUID
+}
+
+// Mọi dòng chuyển thừa còn ở Cần xử lý của đơn order_id (bên gọi đang giữ khóa đơn, ADR-46 nhóm 7) tự đóng với resolution, không
+// có người đóng (hệ thống). version tăng để lệnh xử lý tay đang mở nhận 409. Index bank_transactions_order.
+func (q *Queries) CloseOverpaidOfOrder(ctx context.Context, arg CloseOverpaidOfOrderParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, closeOverpaidOfOrder, arg.Resolution, arg.Now, arg.OrderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const closeUnderpaidOfOrder = `-- name: CloseUnderpaidOfOrder :many
 UPDATE cash.bank_transactions
 SET state       = 'resolved',
@@ -131,13 +169,15 @@ func (q *Queries) CloseUnderpaidOfOrder(ctx context.Context, arg CloseUnderpaidO
 
 const countBankTxnRows = `-- name: CountBankTxnRows :one
 WITH rows AS (
-    SELECT b.id, b.occurred_at AS at, b.amount, b.state, COALESCE(b.resolution, '')::text AS resolution, b.order_id,
+    SELECT b.id, b.occurred_at AS at, b.amount, b.state, COALESCE(b.resolution, '')::text AS resolution,
+           COALESCE(b.review_reason, '')::text AS review_reason, b.order_id,
            b.provider_txn_id, b.content, b.payer_account, COALESCE(b.transfer_code, '')::text AS transfer_code,
            COALESCE(b.order_id, (SELECT x.order_id FROM cash.payment_attempts AS x
                                  WHERE x.transfer_code = b.transfer_code)) AS scope_order_id
     FROM cash.bank_transactions AS b
     UNION ALL
-    SELECT p.id, p.created_at AS at, p.amount, 'waiting'::text AS state, ''::text AS resolution, p.order_id,
+    SELECT p.id, p.created_at AS at, p.amount, 'waiting'::text AS state, ''::text AS resolution, ''::text AS review_reason,
+           p.order_id,
            ''::text AS provider_txn_id, ''::text AS content, ''::text AS payer_account, p.transfer_code,
            p.order_id AS scope_order_id
     FROM cash.payment_attempts AS p
@@ -146,8 +186,9 @@ WITH rows AS (
 SELECT count(*)                                    AS total,
        count(*) FILTER (WHERE r.state = 'waiting') AS waiting,
        count(*) FILTER (WHERE r.state = 'matched' OR (r.state = 'resolved'
-                              AND r.resolution IN ('attached', 'order_restored', 'to_cod', 'acknowledged',
-                                                   'paid_later'))) AS paid,
+                              AND (r.resolution IN ('attached', 'order_restored', 'to_cod', 'acknowledged', 'paid_later',
+                                                    'excess_refunded', 'excess_not_due')
+                                   OR (r.resolution = 'refund_opened' AND r.review_reason = 'overpaid')))) AS paid,
        count(*) FILTER (WHERE r.state = 'review')  AS review
 FROM rows AS r
 LEFT JOIN ord.orders_v AS o ON o.id = r.order_id
@@ -240,6 +281,19 @@ func (q *Queries) GetBankTransaction(ctx context.Context, id uuid.UUID) (CashBan
 		&i.TwinTxnID,
 	)
 	return i, err
+}
+
+const hasOpenOverpaid = `-- name: HasOpenOverpaid :one
+SELECT EXISTS (SELECT 1 FROM cash.bank_transactions
+               WHERE order_id = $1::uuid AND state = 'review' AND review_reason = 'overpaid')::boolean AS found
+`
+
+// Đơn order_id có dòng chuyển thừa còn ở Cần xử lý không. Index bank_transactions_order.
+func (q *Queries) HasOpenOverpaid(ctx context.Context, orderID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, hasOpenOverpaid, orderID)
+	var found bool
+	err := row.Scan(&found)
+	return found, err
 }
 
 const insertBankTransaction = `-- name: InsertBankTransaction :one
@@ -353,7 +407,9 @@ WITH rows AS (
     WHERE $12::text <> 'waiting'
       AND ($12::text <> 'review' OR b.state = 'review')
       AND ($12::text <> 'paid' OR b.state = 'matched'
-           OR (b.state = 'resolved' AND b.resolution IN ('attached', 'order_restored', 'to_cod', 'acknowledged', 'paid_later')))
+           OR (b.state = 'resolved' AND (b.resolution IN ('attached', 'order_restored', 'to_cod', 'acknowledged', 'paid_later',
+                                                                    'excess_refunded', 'excess_not_due')
+                                                OR (b.resolution = 'refund_opened' AND b.review_reason = 'overpaid'))))
     UNION ALL
     SELECT p.id, p.created_at AS at, p.amount, 'attempt'::text AS kind, 'waiting'::text AS state, ''::text AS review_reason,
            ''::text AS resolution, p.order_id, ''::text AS provider_txn_id, ''::text AS content, ''::text AS payer_account,
@@ -364,7 +420,12 @@ WITH rows AS (
 )
 SELECT r.id, r.at, r.amount, r.kind, r.state, r.review_reason, r.resolution, r.order_id, r.provider_txn_id, r.content,
        r.payer_account, r.payer_name, r.transfer_code, r.resolved_by, r.version, r.expected, r.expires_at,
-       COALESCE(o.code, '')::text AS order_code, COALESCE(o.status, '')::text AS order_status
+       COALESCE(o.code, '')::text AS order_code, COALESCE(o.status, '')::text AS order_status,
+       CASE WHEN r.state = 'review' AND r.review_reason = 'overpaid'
+            THEN (SELECT COALESCE(sum(ob.amount - ob.paid_amount), 0)
+                  FROM cash.refund_obligations AS ob
+                  WHERE ob.order_id = r.order_id AND ob.status = 'open' AND ob.source IN ('order_excess', 'order_cancel'))
+            ELSE 0 END::bigint AS refund_remaining
 FROM rows AS r
 LEFT JOIN ord.orders_v AS o ON o.id = r.order_id
 WHERE (r.scope_order_id IS NULL OR ord.order_visible(r.scope_order_id))
@@ -399,29 +460,31 @@ type ListBankTxnRowsParams struct {
 }
 
 type ListBankTxnRowsRow struct {
-	ID            uuid.UUID
-	At            time.Time
-	Amount        int64
-	Kind          string
-	State         string
-	ReviewReason  string
-	Resolution    string
-	OrderID       pgtype.UUID
-	ProviderTxnID string
-	Content       string
-	PayerAccount  string
-	PayerName     string
-	TransferCode  string
-	ResolvedBy    pgtype.UUID
-	Version       int64
-	Expected      int64
-	ExpiresAt     time.Time
-	OrderCode     string
-	OrderStatus   string
+	ID              uuid.UUID
+	At              time.Time
+	Amount          int64
+	Kind            string
+	State           string
+	ReviewReason    string
+	Resolution      string
+	OrderID         pgtype.UUID
+	ProviderTxnID   string
+	Content         string
+	PayerAccount    string
+	PayerName       string
+	TransferCode    string
+	ResolvedBy      pgtype.UUID
+	Version         int64
+	Expected        int64
+	ExpiresAt       time.Time
+	OrderCode       string
+	OrderStatus     string
+	RefundRemaining int64
 }
 
 // Dòng của màn Xác nhận thanh toán: giao dịch tiền vào và lượt đang chờ khách chuyển (kind attempt, state waiting). tab: all |
-// waiting | paid | review; paid là tiền đã nằm trong đơn. Mới nhất trước theo (at, id); trang sau: dòng đứng sau (before_at,
+// waiting | paid | review; paid là tiền đã nằm trong đơn (chuyển thừa mà chỉ hoàn phần thừa cũng vậy). refund_remaining: dòng chuyển
+// thừa còn ở Cần xử lý, số tiền của đơn còn phải hoàn khách. Mới nhất trước theo (at, id); trang sau: dòng đứng sau (before_at,
 // before_id). only_id: chỉ đọc một dòng (câu trả lời của lệnh ghi). Đơn ngoài phạm vi xem của người gọi thì không có dòng
 // (ord.order_visible, PQ-5); dòng chưa có đơn nhưng mã chuyển khoản tra ra lượt của một đơn (nghi trùng, đang giữ) thì xét
 // theo đơn đó (scope_order_id). Dòng thật sự không dẫn tới đơn nào thì ai có quyền cũng thấy. Tên người xác nhận do lớp HTTP tra.
@@ -467,6 +530,7 @@ func (q *Queries) ListBankTxnRows(ctx context.Context, arg ListBankTxnRowsParams
 			&i.ExpiresAt,
 			&i.OrderCode,
 			&i.OrderStatus,
+			&i.RefundRemaining,
 		); err != nil {
 			return nil, err
 		}

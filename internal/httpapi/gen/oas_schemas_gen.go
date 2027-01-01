@@ -7751,10 +7751,13 @@ type BankTransaction struct {
 	OrderCancelled OptBool `json:"orderCancelled"`
 	// Chỉ có (true) ở dòng order_cancelled còn ở Cần xử lý: tiền này đã hoàn hết cho
 	// khách trước khi đơn được mở lại, đơn không nhận tiền này.
-	RefundedBeforeReopen OptBool `json:"refundedBeforeReopen"`
+	RefundedBeforeReopen OptBool  `json:"refundedBeforeReopen"`
+	RefundRemaining      OptMoney `json:"refundRemaining"`
 	// Paid_later: dòng chuyển thiếu, hệ thống tự đóng khi đơn đã đủ tiền (không có
 	// confirmedBy). to_cod không có confirmedBy: dòng chuyển thiếu, hệ thống tự đóng khi
-	// đơn gửi hãng (phần còn lại là thu hộ của vận đơn).
+	// đơn gửi hãng (phần còn lại là thu hộ của vận đơn). excess_refunded: dòng
+	// chuyển thừa, phần thừa đã hoàn khách đủ. excess_not_due: dòng chuyển thừa,
+	// phần thừa được miễn hay không còn phải hoàn.
 	Resolution OptBankTransactionResolution `json:"resolution"`
 	// Tên nhân viên đã xử lý; hệ thống tự khớp hay tự đóng thì vắng.
 	ConfirmedBy OptString `json:"confirmedBy"`
@@ -7831,6 +7834,11 @@ func (s *BankTransaction) GetOrderCancelled() OptBool {
 // GetRefundedBeforeReopen returns the value of RefundedBeforeReopen.
 func (s *BankTransaction) GetRefundedBeforeReopen() OptBool {
 	return s.RefundedBeforeReopen
+}
+
+// GetRefundRemaining returns the value of RefundRemaining.
+func (s *BankTransaction) GetRefundRemaining() OptMoney {
+	return s.RefundRemaining
 }
 
 // GetResolution returns the value of Resolution.
@@ -7921,6 +7929,11 @@ func (s *BankTransaction) SetOrderCancelled(val OptBool) {
 // SetRefundedBeforeReopen sets the value of RefundedBeforeReopen.
 func (s *BankTransaction) SetRefundedBeforeReopen(val OptBool) {
 	s.RefundedBeforeReopen = val
+}
+
+// SetRefundRemaining sets the value of RefundRemaining.
+func (s *BankTransaction) SetRefundRemaining(val OptMoney) {
+	s.RefundRemaining = val
 }
 
 // SetResolution sets the value of Resolution.
@@ -8215,7 +8228,9 @@ func (*BankTransactionPage) listBankTransactionsRes() {}
 
 // Paid_later: dòng chuyển thiếu, hệ thống tự đóng khi đơn đã đủ tiền (không có
 // confirmedBy). to_cod không có confirmedBy: dòng chuyển thiếu, hệ thống tự đóng khi
-// đơn gửi hãng (phần còn lại là thu hộ của vận đơn).
+// đơn gửi hãng (phần còn lại là thu hộ của vận đơn). excess_refunded: dòng
+// chuyển thừa, phần thừa đã hoàn khách đủ. excess_not_due: dòng chuyển thừa,
+// phần thừa được miễn hay không còn phải hoàn.
 type BankTransactionResolution string
 
 const (
@@ -8230,6 +8245,8 @@ const (
 	BankTransactionResolutionDuplicate        BankTransactionResolution = "duplicate"
 	BankTransactionResolutionAcknowledged     BankTransactionResolution = "acknowledged"
 	BankTransactionResolutionPaidLater        BankTransactionResolution = "paid_later"
+	BankTransactionResolutionExcessRefunded   BankTransactionResolution = "excess_refunded"
+	BankTransactionResolutionExcessNotDue     BankTransactionResolution = "excess_not_due"
 )
 
 // AllValues returns all BankTransactionResolution values.
@@ -8246,6 +8263,8 @@ func (BankTransactionResolution) AllValues() []BankTransactionResolution {
 		BankTransactionResolutionDuplicate,
 		BankTransactionResolutionAcknowledged,
 		BankTransactionResolutionPaidLater,
+		BankTransactionResolutionExcessRefunded,
+		BankTransactionResolutionExcessNotDue,
 	}
 }
 
@@ -8273,6 +8292,10 @@ func (s BankTransactionResolution) MarshalText() ([]byte, error) {
 	case BankTransactionResolutionAcknowledged:
 		return []byte(s), nil
 	case BankTransactionResolutionPaidLater:
+		return []byte(s), nil
+	case BankTransactionResolutionExcessRefunded:
+		return []byte(s), nil
+	case BankTransactionResolutionExcessNotDue:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -8314,6 +8337,12 @@ func (s *BankTransactionResolution) UnmarshalText(data []byte) error {
 		return nil
 	case BankTransactionResolutionPaidLater:
 		*s = BankTransactionResolutionPaidLater
+		return nil
+	case BankTransactionResolutionExcessRefunded:
+		*s = BankTransactionResolutionExcessRefunded
+		return nil
+	case BankTransactionResolutionExcessNotDue:
+		*s = BankTransactionResolutionExcessNotDue
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

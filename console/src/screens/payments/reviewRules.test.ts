@@ -144,6 +144,7 @@ it("khoản đã ghi trả trước đó: báo đã đóng giao dịch, không p
   expect(refundDoneText(txn({ state: "resolved", resolution: "refunded" }))).toBe(
     "Khoản này đã hoàn trước đó, giao dịch đã được đóng.",
   );
+  expect(refundDoneText(txn({ state: "resolved", resolution: "excess_refunded" }))).not.toBeNull();
   expect(refundDoneText(txn({ state: "resolved", resolution: "refund_opened" }))).toBeNull();
 });
 

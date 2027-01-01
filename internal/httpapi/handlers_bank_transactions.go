@@ -68,6 +68,9 @@ func bankTxnOut(it cash.BankTxnItem, names map[uuid.UUID]string) gen.BankTransac
 		if it.RefundedBeforeReopen {
 			out.RefundedBeforeReopen = gen.NewOptBool(true)
 		}
+		if it.RefundRemaining > 0 {
+			out.RefundRemaining = gen.NewOptMoney(gen.Money(it.RefundRemaining))
+		}
 	}
 	if it.Waiting {
 		if it.ExpiresAt != nil {
@@ -245,7 +248,7 @@ func bankTxnCSV(items []cash.BankTxnItem, names map[uuid.UUID]string) (string, e
 	return buf.String(), nil
 }
 
-// RecordCashAudit ghi một dòng audit do cash dựng cho việc hệ thống tự làm (tự đóng dòng chuyển thiếu khi đơn đủ tiền hay gửi hãng; chạy cả
+// RecordCashAudit ghi một dòng audit do cash dựng cho việc hệ thống tự làm (tự đóng dòng chuyển thiếu, chuyển thừa; chạy cả
 // ở worker, webhook; cash không nhập identity). cmd/crm truyền hàm này vào cash.Deps.Audit.
 func RecordCashAudit(ctx context.Context, tx pgx.Tx, r cash.AuditRecord) error {
 	return recordAudit(ctx, tx, identity.AuditEntry{

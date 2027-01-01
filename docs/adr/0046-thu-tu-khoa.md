@@ -167,7 +167,8 @@ trước (sự kiện vận đơn đổi đơn và tồn) khóa dòng nhóm trư
   giao dịch (`Ingest`, các lệnh này) đã xếp hàng ở khóa tư vấn cùng (tài khoản, số tiền), và mọi đường chạm lượt, phiếu thu,
   khoản phải hoàn của một đơn đã xếp hàng ở khóa đơn. Tự đóng dòng chuyển thiếu khi đơn đủ tiền (migration 0912,
   `internal/modules/cash/bank_autoclose.go` `closeUnderpaid`, gọi từ `applyTotals`, `ReopenOrder`, `SyncAttempt` và consumer
-  `cash_refunds` qua `closeUnderpaidIfPaid`): đường làm đơn đủ tiền (báo có, gắn tay, ghi dòng nghi trùng, phiếu thu tay, sửa
+  `cash_refunds` qua `closeSettled`; dòng chuyển thừa của chính đơn cũng vậy: `closeOverpaid`, gọi từ `payRefund`, `WaiveRefund` và consumer đó, khóa
+  sau `cash.refund_obligations`): đường làm đơn đủ tiền (báo có, gắn tay, ghi dòng nghi trùng, phiếu thu tay, sửa
   tiền trả trước, chi hoàn, mở lại đơn, sửa đơn rẻ đi, consumer tính lại sau `order.updated`, `payment.received`) đang giữ khóa
   đơn (nhóm 7) thì `UPDATE` các dòng `review/underpaid` **của chính đơn đó** (`CloseUnderpaidOfOrder`). Gửi hãng cũng đi đường này
   (`CloseUnderpaidShipped` trong móc `fulfillment.Deps.OnShipped`: đơn đã khóa, vận đơn đã ghi, rồi mới tới dòng chuyển thiếu của

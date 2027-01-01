@@ -2090,7 +2090,8 @@ paths:
       summary: 'Đóng một dòng Cần xử lý, không ghi thêm tiền (TT-7)'
       description: |
         refund_opened: đơn phải có khoản phải hoàn đang mở, không thì 409 refund_not_open (bộ tính chạy sau vài giây, gửi lại
-        được); khoản hoàn đã được ghi trả từ trước thì giao dịch đóng với resolution refunded. refunded_manually,
+        được); khoản hoàn đã được ghi trả từ trước thì giao dịch đóng với resolution refunded (dòng overpaid của đơn chưa hủy:
+        excess_refunded). refunded_manually,
         not_order_money: chỉ dòng unmatched, bắt buộc note 5 đến 300 ký tự (thiếu → 422 invalid_input). waiting_more: chỉ dòng
         underpaid, đơn chưa hủy. duplicate: chỉ dòng possible_duplicate (là khoản trùng, không ghi tiền). acknowledged: chỉ
         dòng old_code (tiền đã nằm trong đơn) và dòng order_cancelled mà đơn đã được mở lại; dòng order_cancelled có
@@ -27120,11 +27121,14 @@ components:
         refundedBeforeReopen:
           type: boolean
           description: 'Chỉ có (true) ở dòng order_cancelled còn ở Cần xử lý: tiền này đã hoàn hết cho khách trước khi đơn được mở lại, đơn không nhận tiền này'
+        refundRemaining:
+          # Chỉ có ở dòng overpaid còn ở Cần xử lý: số tiền của đơn còn phải hoàn khách; hoàn đủ hay được miễn thì hệ thống tự đóng
+          $ref: "#/components/schemas/Money"
         resolution:
           type: string
-          description: 'paid_later: dòng chuyển thiếu, hệ thống tự đóng khi đơn đã đủ tiền (không có confirmedBy). to_cod không có confirmedBy: dòng chuyển thiếu, hệ thống tự đóng khi đơn gửi hãng (phần còn lại là thu hộ của vận đơn)'
+          description: 'paid_later: dòng chuyển thiếu, hệ thống tự đóng khi đơn đã đủ tiền (không có confirmedBy). to_cod không có confirmedBy: dòng chuyển thiếu, hệ thống tự đóng khi đơn gửi hãng (phần còn lại là thu hộ của vận đơn). excess_refunded: dòng chuyển thừa, phần thừa đã hoàn khách đủ. excess_not_due: dòng chuyển thừa, phần thừa được miễn hay không còn phải hoàn'
           enum: [attached, order_restored, refund_opened, refunded_manually, not_order_money, waiting_more, to_cod,
-            refunded, duplicate, acknowledged, paid_later]
+            refunded, duplicate, acknowledged, paid_later, excess_refunded, excess_not_due]
         confirmedBy: {type: string, description: 'Tên nhân viên đã xử lý; hệ thống tự khớp hay tự đóng thì vắng'}
         expiresAt: {type: string, format: date-time, description: 'Hạn của lượt đang chờ'}
         version: {type: integer, format: int64}

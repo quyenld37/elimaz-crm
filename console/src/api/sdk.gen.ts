@@ -3347,7 +3347,8 @@ export const restoreOrderFromTransaction = <ThrowOnError extends boolean = false
  * Đóng một dòng Cần xử lý, không ghi thêm tiền (TT-7)
  *
  * refund_opened: đơn phải có khoản phải hoàn đang mở, không thì 409 refund_not_open (bộ tính chạy sau vài giây, gửi lại
- * được); khoản hoàn đã được ghi trả từ trước thì giao dịch đóng với resolution refunded. refunded_manually,
+ * được); khoản hoàn đã được ghi trả từ trước thì giao dịch đóng với resolution refunded (dòng overpaid của đơn chưa hủy:
+ * excess_refunded). refunded_manually,
  * not_order_money: chỉ dòng unmatched, bắt buộc note 5 đến 300 ký tự (thiếu → 422 invalid_input). waiting_more: chỉ dòng
  * underpaid, đơn chưa hủy. duplicate: chỉ dòng possible_duplicate (là khoản trùng, không ghi tiền). acknowledged: chỉ
  * dòng old_code (tiền đã nằm trong đơn) và dòng order_cancelled mà đơn đã được mở lại; dòng order_cancelled có

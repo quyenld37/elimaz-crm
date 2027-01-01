@@ -219,10 +219,22 @@ func (s *Service) payRefund(ctx context.Context, tx pgx.Tx, tenantID, obligation
 	if err == nil && ob.Source == RefundExchange {
 		err = s.pushReplacement(ctx, tx, tenantID, ob, a, now)
 	}
+	if err == nil {
+		err = s.excessChanged(ctx, tx, tenantID, ob)
+	}
 	if err != nil {
 		return RefundObligation{}, err
 	}
 	return getObligation(ctx, q, obligationID)
+}
+
+// excessChanged đóng dòng chuyển thừa của đơn khi khoản ob vừa trả hay miễn là phần thừa, hoặc tiền đơn hủy, và không còn gì phải
+// hoàn nữa (closeOverpaid), cùng tx với lần trả hay miễn.
+func (s *Service) excessChanged(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, ob store.CashRefundObligation) error {
+	if ob.Source != RefundOrderExcess && ob.Source != RefundOrderCancel {
+		return nil
+	}
+	return s.closeOverpaid(ctx, tx, tenantID, ob.OrderID)
 }
 
 // PayReturnNow trả tiền amount (> 0) của phiếu khách trả returnID (đơn orderID) ngay trong tx tạo phiếu (trả hàng tại quầy): khóa đơn,
@@ -327,8 +339,9 @@ func (s *Service) settleClosed(ctx context.Context, tx pgx.Tx, tenantID, orderID
 // WaiveRefund đóng nghĩa vụ obligationID là "không hoàn" (waived) kèm lý do reason (bắt buộc, tối đa 1000 ký tự; bỏ
 // khoảng trắng đầu cuối) trong tx (WriteTx của tenantID); quyền cash.refunds.waive kiểm ở API, audit do bên gọi ghi.
 // Khóa đơn rồi nghĩa vụ; nghĩa vụ không open → ErrObligationClosed. Tiền của đơn giữ nguyên. Lý do rỗng →
-// ErrReasonRequired; dài quá → ErrInvalidInput; không có → ErrObligationNotFound.
-func (s *Service) WaiveRefund(ctx context.Context, tx pgx.Tx, _ uuid.UUID, obligationID uuid.UUID, reason string, _ Actor,
+// ErrReasonRequired; dài quá → ErrInvalidInput; không có → ErrObligationNotFound. Miễn phần khách trả thừa thì dòng chuyển thừa
+// của đơn tự đóng (excessChanged).
+func (s *Service) WaiveRefund(ctx context.Context, tx pgx.Tx, tenantID, obligationID uuid.UUID, reason string, _ Actor,
 ) (RefundObligation, error) {
 	reason = strings.TrimSpace(reason)
 	switch {
@@ -349,6 +362,9 @@ func (s *Service) WaiveRefund(ctx context.Context, tx pgx.Tx, _ uuid.UUID, oblig
 		Reason: reason, Now: s.d.Now().UTC(), ID: obligationID,
 	}); err != nil {
 		return RefundObligation{}, fmt.Errorf("ghi miễn hoàn: %w", err)
+	}
+	if err := s.excessChanged(ctx, tx, tenantID, ob); err != nil {
+		return RefundObligation{}, err
 	}
 	return getObligation(ctx, q, obligationID)
 }

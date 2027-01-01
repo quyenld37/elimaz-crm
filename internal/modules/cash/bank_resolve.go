@@ -25,7 +25,7 @@ import (
 // hai đường đi lần lượt, nhờ kiểm lại mà không ghi tiền hai lần. Ghi chú của nhân viên có thể chứa tên, số tài khoản khách:
 // chỉ nằm ở resolve_note, không vào log, audit.
 
-// Cách đóng một giao dịch (CHECK resolution, migration 0908, 0911, 0912).
+// Cách đóng một giao dịch (CHECK resolution, migration 0908, 0911, 0912, 0921).
 const (
 	ResolutionAttached        = "attached"
 	ResolutionOrderRestored   = "order_restored"
@@ -34,10 +34,12 @@ const (
 	ResolutionNotOrderMoney   = "not_order_money"
 	ResolutionWaitingMore     = "waiting_more"
 	ResolutionToCOD           = "to_cod"
-	ResolutionRefunded        = "refunded"     // khoản hoàn của đơn đã được ghi trả từ trước
-	ResolutionDuplicate       = "duplicate"    // dòng nghi trùng đúng là khoản trùng
-	ResolutionAcknowledged    = "acknowledged" // trả theo mã cũ, nhân viên đã xem
-	ResolutionPaidLater       = "paid_later"   // chuyển thiếu, sau đó đơn đủ tiền: hệ thống tự đóng (migration 0912)
+	ResolutionRefunded        = "refunded"        // khoản hoàn của đơn đã được ghi trả từ trước
+	ResolutionDuplicate       = "duplicate"       // dòng nghi trùng đúng là khoản trùng
+	ResolutionAcknowledged    = "acknowledged"    // trả theo mã cũ, nhân viên đã xem
+	ResolutionPaidLater       = "paid_later"      // chuyển thiếu, sau đó đơn đủ tiền: hệ thống tự đóng (migration 0912)
+	ResolutionExcessRefunded  = "excess_refunded" // chuyển thừa, phần thừa đã hoàn khách đủ; đơn vẫn giữ tiền của nó (migration 0921)
+	ResolutionExcessNotDue    = "excess_not_due"  // chuyển thừa, phần thừa được miễn hay không còn phải hoàn (migration 0921)
 	resolveNoteMin            = 5
 	resolveNoteMax            = 300
 	noteRefundedBefore        = "đã hoàn trước đó"
@@ -273,7 +275,8 @@ func resolveRules() map[string]resolveRule {
 
 // ResolveBankTxn đóng giao dịch ref đang ở Cần xử lý với cách đóng resolution, người làm a, không ghi thêm tiền:
 //   - refund_opened (đơn đã hủy, đã gửi hãng, chuyển thừa, chuyển thiếu): đơn phải có khoản phải hoàn đang mở; không có mà
-//     khoản hoàn đã được ghi trả sau lúc giao dịch tới thì chỉ đóng giao dịch với ResolutionRefunded (chủ shop 30/12/2026);
+//     khoản hoàn đã được ghi trả sau lúc giao dịch tới thì chỉ đóng giao dịch với ResolutionRefunded (chủ shop 30/12/2026;
+//     chuyển thừa của đơn chưa hủy: ResolutionExcessRefunded);
 //     không có gì → ErrRefundNotOpen.
 //   - refunded_manually, not_order_money (chỉ dòng không khớp): bắt buộc ghi chú 5 đến 300 ký tự → ErrReasonRequired.
 //   - waiting_more (chỉ chuyển thiếu, đơn chưa hủy); duplicate (chỉ dòng nghi trùng: không ghi tiền); acknowledged (dòng trả
@@ -335,19 +338,26 @@ func resolveCheck(ctx context.Context, q *store.Queries, cur store.CashBankTrans
 		if snap == nil {
 			return resolution, note, fmt.Errorf("%w: giao dịch chưa có đơn", ErrBankTxnState)
 		}
-		st, err := q.OrderRefundState(ctx, store.OrderRefundStateParams{Since: cur.CreatedAt, OrderID: snap.ID})
-		if err != nil {
-			return resolution, note, fmt.Errorf("đọc khoản phải hoàn của đơn: %w", err)
-		}
-		switch {
-		case st.HasOpen:
-		case st.PaidSince:
-			resolution, note = ResolutionRefunded, noteRefundedBefore
-		default:
-			return resolution, note, ErrRefundNotOpen
-		}
+		return refundOpenedCheck(ctx, q, cur, snap, note)
 	}
 	return resolution, note, nil
+}
+
+// refundOpenedCheck là resolveCheck của refund_opened trên đơn snap: khoản hoàn đang mở → giữ refund_opened; đã trả từ sau lúc
+// giao dịch tới → đã hoàn trước đó; không có gì → ErrRefundNotOpen.
+func refundOpenedCheck(ctx context.Context, q *store.Queries, cur store.CashBankTransaction, snap *order.Snapshot, note string) (string, string, error) {
+	st, err := q.OrderRefundState(ctx, store.OrderRefundStateParams{Since: cur.CreatedAt, OrderID: snap.ID})
+	switch {
+	case err != nil:
+		return ResolutionRefundOpened, note, fmt.Errorf("đọc khoản phải hoàn của đơn: %w", err)
+	case st.HasOpen:
+		return ResolutionRefundOpened, note, nil
+	case !st.PaidSince:
+		return ResolutionRefundOpened, note, ErrRefundNotOpen
+	case cur.ReviewReason.String == ReviewOverpaid && snap.Status != order.StatusCancelled:
+		return ResolutionExcessRefunded, noteRefundedBefore, nil // chỉ phần thừa được hoàn, đơn vẫn giữ tiền của nó
+	}
+	return ResolutionRefunded, noteRefundedBefore, nil
 }
 
 // ConvertBankTxnToCOD đóng giao dịch chuyển thiếu ref bằng cách thu phần còn lại khi giao: lượt đang chờ của đơn bị hủy (mã QR

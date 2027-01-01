@@ -94,13 +94,22 @@ func syncExcess(ctx context.Context, q *store.Queries, snap order.Snapshot, now 
 	if snap.Status == order.StatusCancelled {
 		return nil
 	}
+	due, err := excessDue(ctx, q, snap)
+	if err != nil {
+		return err
+	}
+	return syncRefund(ctx, q, refundKey{order: snap.ID, source: SourceOrderExcess}, due, now)
+}
+
+// excessDue tính số phải hoàn (tổng, gồm phần đã chi) của khoản order_excess của đơn snap (đã khóa, không hủy) theo phần đã chi.
+func excessDue(ctx context.Context, q *store.Queries, snap order.Snapshot) (func(paid int64) int64, error) {
 	sums, err := q.OrderTotals(ctx, snap.ID)
 	if err != nil {
-		return fmt.Errorf("đọc tiền đã trả của đơn: %w", err)
+		return nil, fmt.Errorf("đọc tiền đã trả của đơn: %w", err)
 	}
 	d, err := q.PartialDelivery(ctx, snap.ID)
 	if err != nil {
-		return fmt.Errorf("đọc phần giao một phần của đơn: %w", err)
+		return nil, fmt.Errorf("đọc phần giao một phần của đơn: %w", err)
 	}
 	cod := snap.CODAmount
 	if d.Undelivered > 0 {
@@ -110,16 +119,15 @@ func syncExcess(ctx context.Context, q *store.Queries, snap order.Snapshot, now 
 	if snap.Status == order.StatusReturned {
 		paid, err := q.PaidBeforeCancel(ctx, snap.ID)
 		if err != nil {
-			return fmt.Errorf("đọc tiền đã thu của đơn hoàn về: %w", err)
+			return nil, fmt.Errorf("đọc tiền đã thu của đơn hoàn về: %w", err)
 		}
 		returns, err := q.OpenOtherRefunds(ctx, store.OpenOtherRefundsParams{OrderID: snap.ID, SkipSource: SourceOrderExcess})
 		if err != nil {
-			return fmt.Errorf("đọc nghĩa vụ phiếu trả của đơn hoàn về: %w", err)
+			return nil, fmt.Errorf("đọc nghĩa vụ phiếu trả của đơn hoàn về: %w", err)
 		}
 		over = paid - returns
 	}
-	return syncRefund(ctx, q, refundKey{order: snap.ID, source: SourceOrderExcess},
-		func(paid int64) int64 { return paid + max(over, 0) }, now)
+	return func(paid int64) int64 { return paid + max(over, 0) }, nil
 }
 
 // excessOf là tiền khách trả thừa so với tổng đơn grand khi hãng còn thu hộ cod: cash là tiền khách trả thẳng, paid thêm tiền
