@@ -13,7 +13,7 @@ import { Money, Popup, PopupBody, PopupFooter, formatCount, isConflict } from ".
 import { ORDER_TOPIC } from "./orderData";
 import { PayMethodPick, type PayMethod } from "./refund";
 import { TEXT_DEBT_CHANGED, payBody, payable, totalRemaining } from "./refundAccountRules";
-import { debtKey } from "./refundKeys";
+import { debtKey, freshDebt } from "./refundKeys";
 import { remaining } from "./refundRules";
 
 interface Failed {
@@ -87,9 +87,10 @@ function BulkPayDialog({
   onClose: () => void;
 }) {
   const qc = useQueryClient();
-  // Đang ghi thì giữ nguyên các khoản của lượt: danh sách tự đọc lại giữa chừng không làm số khoản, tổng tiền nhảy.
-  const [running, setRunning] = useState<readonly RefundObligation[] | null>(null);
-  const rows = running ?? chosen;
+  // Các khoản của hộp được ghim lúc mở: danh sách tự đọc lại không làm số khoản, tổng tiền nhảy, và không lặng lẽ đổi tài
+  // khoản người ghi đã chuyển tiền vào. Sau một lượt, chỉ còn khoản lỗi; khoản bị từ chối vì vừa đổi (409) được đọc lại
+  // và ghim lại đúng một lần, kèm câu báo của khoản đó.
+  const [rows, setRows] = useState(chosen);
   const [method, setMethod] = useState<PayMethod>("Chuyển khoản");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(0);
@@ -117,24 +118,29 @@ function BulkPayDialog({
       key: keyOf(`${d.id}|${method}|${String(remaining(d))}|${d.bankAccount?.id ?? ""}`),
       body: payBody(d, remaining(d), method),
     }));
-    setRunning(rows);
     setBusy(true);
     setDone(0);
     setFailed([]);
     const errors: Failed[] = [];
+    const left: RefundObligation[] = [];
     let ok = 0;
     for (const { d, key, body } of batch) {
       nextKey.current = key;
       const r = await write.run({ id: d.id, body });
       if (r.ok) ok++;
-      else {
-        const why = isConflict(r.error) ? TEXT_DEBT_CHANGED : errorMessage(r.error);
-        errors.push({ id: d.id, code: d.orderCode ?? "", why });
+      else if (isConflict(r.error)) {
+        errors.push({ id: d.id, code: d.orderCode ?? "", why: TEXT_DEBT_CHANGED });
+        // Đọc lỗi thì giữ bản đang ghim: lần bấm sau máy chủ lại từ chối.
+        const fresh = await freshDebt(d).catch(() => d);
+        if (fresh !== undefined) left.push(fresh);
+      } else {
+        errors.push({ id: d.id, code: d.orderCode ?? "", why: errorMessage(r.error) });
+        left.push(d);
       }
       setDone(ok + errors.length);
     }
     setBusy(false);
-    setRunning(null);
+    setRows(payable(left));
     setFailed(errors);
     onPicked(new Set(errors.map((x) => x.id)));
     void qc.invalidateQueries({ queryKey: debtKey() });
