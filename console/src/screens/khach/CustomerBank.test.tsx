@@ -2,13 +2,8 @@
 // Khối Tài khoản ngân hàng trong hồ sơ khách: xem dạng che, thêm, sửa theo quyền, ẩn khi hồ sơ không lưu được tài khoản.
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { bodyOf, meReply, renderScreens, reply } from "../../app/screenTestkit";
+import { bodyOf, meReply, renderScreens, reply, saveBankForm } from "../../app/screenTestkit";
 import { screens } from "./route";
-
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
 
 const READ = ["customer.read", "customer.detail"];
 const PATH = "/api/v1/customers/c1/bank-account";
@@ -29,6 +24,11 @@ const customer = {
   identities: [],
   addresses: [],
 };
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 /** slot là câu trả lời của máy chủ; lưu xong thì lần đọc sau trả tài khoản vừa lưu. */
 function show(perms: string[], slot: { storable: boolean; bankAccount?: typeof ACCOUNT } | number) {
@@ -62,24 +62,13 @@ it("khách chưa có tài khoản, không có khoản hoàn nào: thêm được
   await screen.findByText("Chưa có tài khoản nhận tiền hoàn.");
   fireEvent.click(screen.getByRole("button", { name: "Thêm tài khoản" }));
   const box = await screen.findByRole("dialog", { name: "Thêm tài khoản nhận hoàn" });
-  const bank = within(box).getByLabelText("Ngân hàng *");
-  fireEvent.focus(bank);
-  fireEvent.change(bank, { target: { value: "vietcom" } });
-  fireEvent.click(await screen.findByText("Vietcombank"));
-  fireEvent.change(within(box).getByLabelText("Số tài khoản *"), { target: { value: "1903 1234 5678" } });
-  fireEvent.change(within(box).getByLabelText("Tên chủ tài khoản *"), { target: { value: "nguyen thi lan" } });
-  fireEvent.click(within(box).getByRole("button", { name: "Lưu tài khoản" }));
+  const sent = await saveBankForm(box);
   await screen.findByText("Vietcombank ••••5678");
   expect(writes).toHaveLength(1);
   expect(writes[0]).toMatchObject({
     method: "PUT",
     path: PATH,
-    body: {
-      bankBin: "970436",
-      bankName: "Vietcombank",
-      bankAccount: "190312345678",
-      accountHolder: "NGUYEN THI LAN",
-    },
+    body: sent,
   });
   expect(writes[0]?.key).toBeTruthy();
 });
