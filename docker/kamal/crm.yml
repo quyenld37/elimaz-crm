@@ -32,6 +32,11 @@ proxy:
   run:
     # Không mở cổng 80, 443 ra máy: lối vào duy nhất là Cloudflare Tunnel, qua mạng Docker kamal.
     publish: false
+    # Tắt nhật ký của proxy: mỗi dòng có cả query string, tức SĐT lúc tìm khách. Lỗi vẫn xem ở log của api, ingest.
+    # log_max_size rỗng để Kamal không thêm tham số mà driver none không nhận.
+    log_max_size: ""
+    options:
+      log-driver: none
 
 # TÊN:NGUỒN — biến TÊN trong container lấy giá trị NGUỒN của tệp khóa.
 env:

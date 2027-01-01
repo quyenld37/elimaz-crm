@@ -30,6 +30,11 @@ proxy:
   run:
     # Như crm.yml: lệnh nào chạy trước cũng có thể là lệnh bật kamal-proxy.
     publish: false
+    # Tắt nhật ký của proxy: mỗi dòng có cả query string, tức SĐT lúc tìm khách. Lỗi vẫn xem ở log của api, ingest.
+    # log_max_size rỗng để Kamal không thêm tham số mà driver none không nhận.
+    log_max_size: ""
+    options:
+      log-driver: none
   host: <%= ENV.fetch("CRM_DOMAIN") %>
   app_port: 8080
   healthcheck:

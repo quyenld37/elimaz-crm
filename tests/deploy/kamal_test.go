@@ -146,6 +146,11 @@ func TestKamalConfig_ProxyRules(t *testing.T) {
 		if run, _ := c.Proxy["run"].(map[string]any); run["publish"] != false {
 			t.Errorf("%s: proxy.run.publish = %v: kamal-proxy sẽ mở cổng 80, 443 ra máy", name, run["publish"])
 		}
+		// Nhật ký của kamal-proxy ghi cả query string; màn hình tìm khách theo SĐT bằng query (CLAUDE.md cấm SĐT vào log).
+		run, _ := c.Proxy["run"].(map[string]any)
+		if opts, _ := run["options"].(map[string]any); opts["log-driver"] != "none" || run["log_max_size"] != "" {
+			t.Errorf("%s: kamal-proxy phải tắt nhật ký (options.log-driver none, log_max_size rỗng), đang là %v", name, run)
+		}
 		for role, s := range c.Servers {
 			if s.StopTimeout != 30 {
 				t.Errorf("%s/%s: stop_timeout = %d, mong 30 (mặc định 10 giây cắt ngang việc đang chạy)", name, role, s.StopTimeout)
