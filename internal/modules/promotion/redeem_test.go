@@ -544,16 +544,7 @@ func TestCheck(t *testing.T) {
 	code := e.code(id)
 	cust := e.customer()
 	check := func(code string, cust uuid.UUID, base int64) promotion.CheckResult {
-		t.Helper()
-		var r promotion.CheckResult
-		if err := e.app(func(tx pgx.Tx) error {
-			var err error
-			r, err = promotion.Check(e.t.Context(), tx, code, e.input(cust, base))
-			return err //nolint:wrapcheck // test
-		}); err != nil {
-			t.Fatal(err)
-		}
-		return r
+		return e.check(code, e.input(cust, base))
 	}
 	r := check(code, cust, 400000)
 	if !r.OK || r.Discount != 40000 || r.Reason != "" || r.RemainingUses == nil || *r.RemainingUses != 2 ||
@@ -601,18 +592,9 @@ func TestCheck_EditingOrderKeepsCoupon(t *testing.T) {
 		t.Fatal(err)
 	}
 	check := func(code string, order uuid.UUID, base int64) promotion.CheckResult {
-		t.Helper()
 		in := e.input(cust, base)
 		in.OrderID = order
-		var r promotion.CheckResult
-		if err := e.app(func(tx pgx.Tx) error {
-			var err error
-			r, err = promotion.Check(e.t.Context(), tx, code, in)
-			return err //nolint:wrapcheck // test
-		}); err != nil {
-			t.Fatal(err)
-		}
-		return r
+		return e.check(code, in)
 	}
 	if r := check(code, o, 450000); !r.OK || r.Discount != 45000 || r.Reason != "" {
 		t.Fatalf("đơn đang giữ mã: %+v, mong giảm 45.000", r)
