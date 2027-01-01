@@ -71,7 +71,6 @@ export function RefundDialog({ t, openOrder, onClose, excess = false }: JobProps
       after={[
         "Khoản hoàn nằm ở Đơn hàng, mục Cần hoàn khách. CRM không tự chuyển tiền",
         "Chuyển khoản cho khách xong thì bấm Đã trả khách ở khoản đó",
-        ...(excess ? ["Chưa bấm nút dưới thì dòng này ở lại đây, trả khách đủ là tự đóng"] : []),
         ...(t.reviewReason === "order_shipped" ? ["Đơn vẫn giao, thu hộ không đổi"] : []),
         LEAVES,
       ]}
