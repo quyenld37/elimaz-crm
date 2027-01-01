@@ -18,13 +18,13 @@ import {
   formatCount,
   formatDate,
   formatDateTime,
-  useLinkParams,
+  useDialogLink,
   usePerms,
 } from "../../../shared/khung";
 import { isMasked } from "../../../shared/phone";
 import { careKey, getCareTask, touchCareTask } from "./careApi";
 import { ContactBadge, KindBadge, Phone, Reason } from "./careParts";
-import { KIND_TEXT, dueText, reachOf } from "./careRules";
+import { KIND_TEXT, TASK_OPENERS, dueText, reachOf } from "./careRules";
 import type { CareCustomer, CareResult, CareTaskDetail } from "../../../api";
 import { DeclineAsk, ResultFields, useResult, ResultForm } from "./ResultFields";
 import { ResultFacts } from "./ResultPopup";
@@ -311,7 +311,7 @@ function DoneAlready({ t, onNext, onClose }: { t: CareTaskDetail; onNext: () => 
 }
 
 function AskReturn({ orderId, onLater, onClose }: { orderId: string; onLater: () => void; onClose: () => void }) {
-  const [, change] = useLinkParams();
+  const [, change] = useDialogLink(TASK_OPENERS);
   const { can } = usePerms();
   const allowed = can("order.read") && can("order.return");
   return (

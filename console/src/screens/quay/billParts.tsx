@@ -46,6 +46,7 @@ export const RETURNS_PATH = "/kenh-ban/tra-hang";
 export const SHIFT_REPORT_PATH = "/bao-cao/ket-ca";
 /** Tham số trên đường link mở chi tiết hóa đơn tại chỗ (chỉ là mã, không có tên hay SĐT). */
 export const BILL_PARAM = "hd";
+export const BILL_OPENERS = [BILL_PARAM];
 
 /** SĐT đủ số, đã bỏ khoảng trắng, chấm, gạch (cleanPhone). */
 export const PHONE = /^\+?\d{8,15}$/u;

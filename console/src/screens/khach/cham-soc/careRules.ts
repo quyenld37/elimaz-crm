@@ -265,3 +265,6 @@ export function moved<T>(list: readonly T[], i: number, step: -1 | 1): T[] {
   next[i + step] = a;
   return next;
 }
+
+/** Tham số trên đường link mở một việc, một đơn. */
+export const TASK_OPENERS = ["viec", "don"];

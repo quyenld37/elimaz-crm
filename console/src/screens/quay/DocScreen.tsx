@@ -17,12 +17,12 @@ import {
   RangeOptions,
   SearchBox,
   rangeQuery,
-  useLinkParams,
+  useDialogLink,
   usePerms,
   vnMidnight,
 } from "../../shared/khung";
 import { BillDetailHost } from "./BillDetail";
-import { useDocFilter, useDocList, type DocPage, type DocQuery } from "./billParts";
+import { BILL_OPENERS, BILL_PARAM, useDocFilter, useDocList, type DocPage, type DocQuery } from "./billParts";
 
 /** Ô Cửa hàng: đợt đầu chỉ một kho, chọn sẵn, không đổi được. */
 function StoreSelect() {
@@ -67,7 +67,7 @@ export function DocScreen<T>({
   /** Vẽ các dòng; `today` là 0 giờ hôm nay, `open` mở chi tiết hóa đơn tại chỗ. */
   children: (rows: readonly T[], today: number, open: (billId: string) => void) => ReactNode;
 }) {
-  const [sp, change] = useLinkParams();
+  const [sp, change] = useDialogLink(BILL_OPENERS);
   const today = vnMidnight(useNow(), 0);
   const range = RANGES.find((r) => r === sp.get("ky")) ?? "30d";
   const [texts, setTexts] = useState({ code: "", customer: "", product: "" });
@@ -118,7 +118,7 @@ export function DocScreen<T>({
           empty={rows.length === 0 ? <EmptyBlock {...empty} /> : null}
         >
           {children(rows, today, (billId) => {
-            change({ hd: billId });
+            change({ [BILL_PARAM]: billId });
           })}
         </ListBody>
         <ListPager list={list} pages={pages} size={size} onSize={setSize} />

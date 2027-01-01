@@ -28,6 +28,7 @@ import {
   useDebounced,
   usePerms,
   vnToday,
+  usePeekLink,
 } from "../../shared/khung";
 import {
   countBankTransactions,
@@ -55,6 +56,7 @@ export function TxnList() {
   };
   const { can } = usePerms();
   const phone = useIsMobile();
+  const [, openPeek] = usePeekLink();
   const today = vnToday(new Date(useNow()));
   const [text, setText] = useState("");
   const [account, setAccount] = useState("");
@@ -97,7 +99,7 @@ export function TxnList() {
   const openOrder =
     can(PERM.orderRead) && Peek !== undefined
       ? (id: string) => {
-          change({ don: id, tab: "" });
+          openPeek({ don: id, tab: "" });
         }
       : undefined;
 

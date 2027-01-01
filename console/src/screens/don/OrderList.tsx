@@ -239,7 +239,7 @@ export function OrderList() {
     },
     (draft) => {
       setCopying(draft);
-      f.set({ don: "", tab: "", moi: "1" });
+      f.set({ moi: "1" });
     },
     (id) => {
       if (f.open !== id) return;
@@ -343,6 +343,7 @@ export function OrderList() {
     newFor: (o) => {
       setCopying(null);
       rememberSeed(seedOfOrder(o));
+      setCopying(null);
       f.set({ moi: o.customerId });
     },
   };
@@ -357,6 +358,7 @@ export function OrderList() {
             <CreateButton
               onNew={() => {
                 // Back khỏi form copy thì bản copy còn đó: đơn mới phải trống.
+                setCopying(null);
                 setCopying(null);
                 f.set({ moi: "1" });
               }}
@@ -481,7 +483,8 @@ export function OrderList() {
           }}
         />
       )}
-      {f.open !== null && (
+      {/* Form copy đứng thay chi tiết đơn; đóng form thì chi tiết hiện lại. */}
+      {f.open !== null && f.create === null && (
         <OrderDetail
           id={f.open}
           tab={f.detailTab}
@@ -531,6 +534,8 @@ export function OrderList() {
               nhom: "",
               con: "",
               moi: "",
+              don: "",
+              tab: "",
               ...(print || o.label !== "confirmed" ? {} : { don: o.id, tab: "gui" }),
             });
             setFresh(o.id);

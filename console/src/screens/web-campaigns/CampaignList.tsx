@@ -20,7 +20,7 @@ import {
   useColumns,
   useCursors,
   useDebounced,
-  useLinkParams,
+  useDialogLink,
   usePerms,
 } from "../../shared/khung";
 import { copyCode } from "../../shared/copyCode";
@@ -37,8 +37,11 @@ const NARROW = "(width < 1280px)";
 const onNarrow = subscribeMedia(NARROW);
 const isNarrow = () => window.matchMedia(NARROW).matches;
 
+/** Tham số mở chi tiết, form thêm và sửa. */
+const OPENERS = ["xem", "sua"];
+
 export function CampaignList() {
-  const [sp, set] = useLinkParams();
+  const [sp, set] = useDialogLink(OPENERS);
   const tab = TABS.find((t) => t.key === sp.get("tab"))?.key ?? "all";
   const size = SIZES.find((s) => s === sp.get("dong")) ?? "50";
   const viewing = sp.get("xem") ?? "";

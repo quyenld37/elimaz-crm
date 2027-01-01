@@ -35,6 +35,8 @@ import {
   formatCount,
   formatDateTime,
   pageNav,
+  allowBack,
+  hasStepBack,
   patchParams,
   sizeParam,
   usePerms,
@@ -74,9 +76,15 @@ export function StocktakeList() {
     void navigate(`${BASE}/${encodeURIComponent(to)}${search}`);
   };
   const close = () => {
+    // Về đúng chỗ vừa mở phiếu; mở thẳng đường link thì về danh sách.
+    if (hasStepBack()) {
+      allowBack();
+      void navigate(-1);
+      return;
+    }
     const next = new URLSearchParams(search);
     next.delete("loc");
-    void navigate({ pathname: BASE, search: next.toString() });
+    void navigate({ pathname: BASE, search: next.toString() }, { replace: true });
   };
 
   const warehouses = useQuery({

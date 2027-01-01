@@ -82,6 +82,7 @@ const start = async (state?: unknown, at = "/list?loc=a") => {
 beforeEach(() => {
   dirty = false;
   leave = undefined;
+  window.history.replaceState(null, "");
   window.matchMedia = () =>
     ({
       matches: false,
@@ -140,7 +141,50 @@ it("lưu đơn mới, bỏ lọc rồi đóng: đứng ở danh sách đã bỏ 
   expect(here()).toBe("/list");
 });
 
-it("mở từ màn khác: giữ dấu của màn đó khi đổi tab, đóng thì không tự lùi", async () => {
+/** Trình duyệt thật: react-router ghi số thứ tự từng bước vào history.state. Bộ nhớ của test thì không. */
+const stepInApp = (idx: number) => {
+  window.history.replaceState({ idx }, "");
+};
+
+it("mở từ màn khác, đổi tab rồi đóng: về đúng màn khác đó", async () => {
+  const { go, here } = await start(undefined, "/list?don=1");
+  stepInApp(1);
+  await go({ tab: "gui" });
+  await go({ don: "", tab: "" });
+  expect(here()).toBe("/truoc");
+});
+
+it("mở từ màn khác, mở chồng form: đóng form về chi tiết, đóng chi tiết về màn khác", async () => {
+  const { go, here } = await start(undefined, "/list?don=1&tab=gui");
+  stepInApp(1);
+  await go({ moi: "1" });
+  await go({ moi: "" });
+  expect(here()).toBe("/list?don=1&tab=gui");
+  await go({ don: "", tab: "" });
+  expect(here()).toBe("/truoc");
+});
+
+it("lưu form xong mở lại đúng chi tiết bên dưới: không thêm bước", async () => {
+  const { go, back, here } = await start();
+  await go({ don: "1" });
+  await go({ moi: "1", don: "1" });
+  await go({ moi: "", don: "1" });
+  expect(here()).toBe("/list?loc=a&don=1");
+  await back();
+  expect(here()).toBe("/list?loc=a");
+});
+
+it("mở chồng rồi đóng cả hai một lúc: về danh sách, không để lại bước thừa", async () => {
+  const { go, back, here } = await start();
+  await go({ don: "1" });
+  await go({ moi: "1" });
+  await go({ moi: "", don: "" });
+  expect(here()).toBe("/list?loc=a");
+  await back();
+  expect(here()).toBe("/truoc");
+});
+
+it("mở thẳng đường link: giữ dấu của trang khi đổi tab, đóng thì về danh sách", async () => {
   const { router, go, here } = await start({ dongVe: true }, "/list?don=1");
   await go({ tab: "gui" });
   expect(router.state.location.state).toEqual({ dongVe: true });
@@ -178,7 +222,7 @@ it("đã sang màn khác: việc chạy nền xong trễ không lùi trang", asy
   expect(here()).toBe("/truoc");
 });
 
-it("hai khung chồng nhau: đóng khung trên còn khung dưới, đóng khung dưới mới về danh sách", async () => {
+it("hai khung chồng nhau: đóng hay Back khung trên còn khung dưới, đóng khung dưới mới về danh sách", async () => {
   const { go, back, here } = await start(undefined, "/chong?loc=a");
   const top = (patch: Record<string, string>) =>
     act(async () => {
@@ -188,6 +232,9 @@ it("hai khung chồng nhau: đóng khung trên còn khung dưới, đóng khung 
   await go({ ctv: "1" });
   await top({ don: "2", tab: "" });
   expect(here()).toBe("/chong?loc=a&ctv=1&don=2");
+  await back();
+  expect(here()).toBe("/chong?loc=a&ctv=1");
+  await top({ don: "2", tab: "" });
   await top({ don: "", tab: "" });
   expect(here()).toBe("/chong?loc=a&ctv=1");
   await go({ ctv: "", the: "" });
