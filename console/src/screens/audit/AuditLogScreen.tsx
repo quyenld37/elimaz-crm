@@ -33,11 +33,11 @@ import {
   actionText,
   actorOptionText,
   actorText,
+  changedText,
   dayRange,
   entityLink,
   entityOptionText,
   entityText,
-  fieldsText,
   isUuid,
 } from "./auditRules";
 import { PickFilter } from "./PickFilter";
@@ -93,9 +93,7 @@ function Rows({ rows, phone }: { rows: readonly AuditLog[]; phone: boolean }) {
             <div>
               <Entity r={r} />
             </div>
-            {fieldsText(r.changedFields) !== "—" && (
-              <div className="text-small text-foreground-mid">Đổi: {fieldsText(r.changedFields)}</div>
-            )}
+            {changedText(r) !== "—" && <div className="text-small text-foreground-mid">Đổi: {changedText(r)}</div>}
           </li>
         ))}
       </ul>
@@ -125,9 +123,7 @@ function Rows({ rows, phone }: { rows: readonly AuditLog[]; phone: boolean }) {
             <TableCell className={cell}>
               <Entity r={r} />
             </TableCell>
-            <TableCell className={cn(cell, "pr-4 break-words text-foreground-mid")}>
-              {fieldsText(r.changedFields)}
-            </TableCell>
+            <TableCell className={cn(cell, "pr-4 break-words text-foreground-mid")}>{changedText(r)}</TableCell>
           </TableRow>
         ))}
       </TableBody>

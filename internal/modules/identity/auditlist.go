@@ -78,7 +78,8 @@ func CountAuditLogs(ctx context.Context, tx pgx.Tx, f AuditFilter) (int64, error
 
 // AuditLog là một dòng nhật ký thao tác cho màn Nhật ký: người làm (ActorType một trong staff, system, carrier,
 // customer, service; ActorID rỗng khi không có), ActorName (tên nhân viên hay tên khóa dịch vụ; rỗng với loại khác hay
-// khi không tìm thấy), hành động, thực thể, tên các trường đổi (không nil). Không mang giá trị before/after, IP.
+// khi không tìm thấy), hành động, thực thể, tên các trường đổi (không nil; bên ghi tự liệt
+// kê ở after thì theo danh sách đó). Không mang giá trị before/after, IP.
 // EntityName (Task 488) là tên khóa dịch vụ khi thực thể là khóa dịch vụ của identity (kể cả đã thu hồi); rỗng với loại
 // khác — tên thực thể của module khác do bên gọi đọc qua public API của module đó.
 type AuditLog struct {

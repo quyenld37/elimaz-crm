@@ -36,6 +36,9 @@ export const ACTION_TEXT: Readonly<Record<string, string>> = {
   "fulfillment.shipment.resolve_cancel": "Ghi kết quả hủy vận đơn",
   "fulfillment.shipment.partial_delivery": "Giao một phần",
   "fulfillment.shipment.resend": "Gửi lại vận đơn",
+  "fulfillment.shipment.return_messaged": "Ghi đã nhắn hãng hoàn hàng",
+  "fulfillment.shipment.return_request": "Yêu cầu hãng hoàn hàng",
+  "order.payment_to_cod": "Chuyển đơn sang thu COD",
   "fulfillment.shipment.resolve_create": "Xử lý vận đơn chưa rõ",
   "fulfillment.shipment.sync": "Đồng bộ vận đơn",
   "fulfillment.label_batch.create": "In nhãn hàng loạt",
@@ -670,11 +673,41 @@ const FIELD_TEXT: Readonly<Record<string, string>> = {
   report: "loại báo cáo",
   params: "bộ lọc báo cáo",
   custom: "mẫu tự sửa",
+  couponCode: "mã giảm giá",
+  shipAddress: "địa chỉ giao",
+  carrierNote: "ghi chú cho hãng",
+  careBy: "người chăm sóc",
+  trafficSourceId: "nguồn đơn",
+  registeredOn: "ngày đăng ký",
+  registeredAt: "nơi đăng ký",
+  apiKey: "khóa API",
+  webhookKey: "khóa webhook",
+  zaloUrl: "link Zalo",
+  tiktokUrl: "link TikTok",
+  facebookUrl: "link Facebook",
+  moitUrl: "link Bộ Công Thương",
+  businessName: "tên doanh nghiệp",
+  representative: "người đại diện",
+  household: "hộ kinh doanh",
+  hotline: "hotline",
+  supportHours: "giờ hỗ trợ",
+  accountName: "chủ tài khoản",
+  accountNumber: "số tài khoản",
+  bankName: "ngân hàng",
+  bankBin: "ngân hàng",
+  webCheckoutEnabled: "chuyển khoản QR trên web",
+  orderLinkEnabled: "link thanh toán trên đơn",
+  shipBack: "cách gửi hàng về",
+  message: "lời nhắn",
+  customer_note: "lời khách ghi",
 };
 
 /** Trường chỉ máy dùng (phiên bản, mã nội bộ): người xem không cần. */
 const isTechnical = (f: string) =>
-  f === "version" || f === "lineVersion" || f === "createState" || /(Id|_id)$/u.test(f);
+  f === "version" ||
+  f === "lineVersion" ||
+  f === "createState" ||
+  (/(Id|_id)$/u.test(f) && FIELD_TEXT[f] === undefined);
 
 /** Trường đổi: nhãn ngắn cho tên thường gặp, trùng nhãn chỉ ghi một lần, tên lạ gom thành "mục khác" ở cuối; không có gì → "—". */
 export function fieldsText(fields: readonly string[]): string {
@@ -682,6 +715,36 @@ export function fieldsText(fields: readonly string[]): string {
   const names = new Set(shown.flatMap((f) => FIELD_TEXT[f] ?? []));
   if (shown.some((f) => FIELD_TEXT[f] === undefined)) names.add("mục khác");
   return names.size === 0 ? "—" : [...names].join(", ");
+}
+
+/** Thao tác máy chủ ghi kèm ảnh chụp cả đơn, cả vận đơn mà không liệt kê trường đổi: ghi đúng thứ thao tác đó đổi. */
+const FIXED_TEXT: Readonly<Record<string, string>> = {
+  "order.confirm": "trạng thái",
+  "order.set_pending": "lý do chờ",
+  "order.approve_discount": "duyệt giảm giá",
+  "fulfillment.shipment.cancel": "trạng thái",
+  "fulfillment.shipment.resolve_cancel": "trạng thái",
+  "fulfillment.shipment.correction": "trạng thái",
+  "fulfillment.shipment.loss": "kết quả",
+  "fulfillment.shipment.manual_status": "trạng thái",
+  "fulfillment.shipment.partial_delivery": "số lượng giao",
+  "fulfillment.shipment.resend": "trạng thái",
+  "fulfillment.shipment.resolve_create": "kết quả",
+  "fulfillment.shipment.return_request": "yêu cầu hoàn",
+  "fulfillment.shipment.return_messaged": "đã nhắn hãng",
+  "fulfillment.address_change.resolve": "trạng thái",
+  "order.payment_to_cod": "cách thanh toán",
+};
+
+/** Ô chỉ có mặt trong ảnh chụp khi thao tác đó có đổi: nêu thêm sau chữ cố định. */
+const FIXED_EXTRA: readonly string[] = ["shipToFilled", "codCollected"];
+
+/** Chữ cột Trường đổi của một dòng nhật ký. */
+export function changedText(r: Pick<AuditLog, "action" | "changedFields">): string {
+  const fixed = FIXED_TEXT[r.action];
+  if (fixed === undefined) return fieldsText(r.changedFields);
+  const extra = r.changedFields.filter((f) => FIXED_EXTRA.includes(f));
+  return extra.length === 0 ? fixed : `${fixed}, ${fieldsText(extra)}`;
 }
 
 /** Mã nội bộ dài, vô nghĩa với người xem. */

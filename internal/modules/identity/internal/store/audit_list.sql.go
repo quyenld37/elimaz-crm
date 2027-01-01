@@ -138,7 +138,15 @@ func (q *Queries) CountAuditLogs(ctx context.Context, arg CountAuditLogsParams) 
 const listAuditLogs = `-- name: ListAuditLogs :many
 
 SELECT id, actor_type, COALESCE(actor_id, '')::text AS actor_id, action, entity_type,
-       COALESCE(entity_id, '')::text AS entity_id, changed_fields, created_at
+       COALESCE(entity_id, '')::text AS entity_id,
+       (CASE WHEN jsonb_typeof(after -> 'fields') = 'array'
+             THEN ARRAY(SELECT jsonb_array_elements_text(after -> 'fields'))
+             WHEN jsonb_typeof(after -> 'changed') = 'array'
+             THEN ARRAY(SELECT jsonb_array_elements_text(after -> 'changed'))
+             WHEN jsonb_typeof(after -> 'changed_fields') = 'array'
+             THEN ARRAY(SELECT jsonb_array_elements_text(after -> 'changed_fields'))
+             ELSE changed_fields END)::text[] AS changed_fields,
+       created_at
 FROM identity.audit_logs
 WHERE ($1::text IS NULL OR action = $1::text)
   AND ($2::text IS NULL OR actor_id = $2::text)
@@ -174,8 +182,11 @@ type ListAuditLogsRow struct {
 	CreatedAt     time.Time
 }
 
-// Danh sách nhật ký thao tác (kế hoạch M5, Task 457 / M5-45). Chạy trong tenancy.WithTenant (RLS). Không đọc before,
-// after, ip (có thể có dữ liệu cá nhân): chỉ người làm, hành động, thực thể, tên trường đổi.
+// Danh sách nhật ký thao tác (kế hoạch M5, Task 457 / M5-45). Chạy trong tenancy.WithTenant (RLS). Không trả giá trị
+// before, after, ip (có thể có dữ liệu cá nhân): chỉ người làm, hành động, thực thể, tên trường đổi.
+// changed_fields: bên ghi tự liệt kê tên trường đã đổi (mảng chuỗi ở after.fields, after.changed hay
+// after.changed_fields) thì lấy đúng danh sách đó, vì after của các dòng này là ảnh chụp cả thực thể không kèm before
+// nên cột changed_fields chứa mọi khóa của ảnh chụp; không có danh sách → cột changed_fields.
 // Mới nhất trước, trang theo (created_at, id) giảm dần; bộ lọc NULL là không lọc; [from_at, to_at). Index:
 // audit_logs_created, audit_logs_action, audit_logs_actor (0527), audit_logs_entity (0004). LIMIT là hằng 51
 // (identity.AuditPageSize + 1, đọc thừa một dòng để biết còn trang sau): LIMIT theo tham số làm kế hoạch chung (pgx
