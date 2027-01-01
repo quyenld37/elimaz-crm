@@ -18056,6 +18056,12 @@ func (s *BankTransaction) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.RefundRemaining.Set {
+			e.FieldStart("refundRemaining")
+			s.RefundRemaining.Encode(e)
+		}
+	}
+	{
 		if s.Resolution.Set {
 			e.FieldStart("resolution")
 			s.Resolution.Encode(e)
@@ -18079,7 +18085,7 @@ func (s *BankTransaction) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfBankTransaction = [18]string{
+var jsonFieldsNameOfBankTransaction = [19]string{
 	0:  "id",
 	1:  "orderId",
 	2:  "orderCode",
@@ -18094,10 +18100,11 @@ var jsonFieldsNameOfBankTransaction = [18]string{
 	11: "reviewReason",
 	12: "orderCancelled",
 	13: "refundedBeforeReopen",
-	14: "resolution",
-	15: "confirmedBy",
-	16: "expiresAt",
-	17: "version",
+	14: "refundRemaining",
+	15: "resolution",
+	16: "confirmedBy",
+	17: "expiresAt",
+	18: "version",
 }
 
 // Decode decodes BankTransaction from json.
@@ -18251,6 +18258,16 @@ func (s *BankTransaction) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"refundedBeforeReopen\"")
 			}
+		case "refundRemaining":
+			if err := func() error {
+				s.RefundRemaining.Reset()
+				if err := s.RefundRemaining.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"refundRemaining\"")
+			}
 		case "resolution":
 			if err := func() error {
 				s.Resolution.Reset()
@@ -18282,7 +18299,7 @@ func (s *BankTransaction) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"expiresAt\"")
 			}
 		case "version":
-			requiredBitSet[2] |= 1 << 1
+			requiredBitSet[2] |= 1 << 2
 			if err := func() error {
 				v, err := d.Int64()
 				s.Version = int64(v)
@@ -18305,7 +18322,7 @@ func (s *BankTransaction) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b00000001,
 		0b00000101,
-		0b00000010,
+		0b00000100,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -19016,6 +19033,10 @@ func (s *BankTransactionResolution) Decode(d *jx.Decoder) error {
 		*s = BankTransactionResolutionAcknowledged
 	case BankTransactionResolutionPaidLater:
 		*s = BankTransactionResolutionPaidLater
+	case BankTransactionResolutionExcessRefunded:
+		*s = BankTransactionResolutionExcessRefunded
+	case BankTransactionResolutionExcessNotDue:
+		*s = BankTransactionResolutionExcessNotDue
 	default:
 		*s = BankTransactionResolution(v)
 	}

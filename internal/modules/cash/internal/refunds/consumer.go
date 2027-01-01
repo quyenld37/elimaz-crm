@@ -63,7 +63,7 @@ const topicPaymentReceived = "payment.received"
 //
 // Orders đẩy tổng đã thanh toán về đơn thay thế (Events, Queue nối; Realtime nil được); Now nil → time.Now. Paid (nil: bỏ qua)
 // được gọi trong cùng tx sau mỗi lần consumer tính lại hay đẩy tiền vào một đơn, để cash đóng dòng chuyển thiếu của đơn đã đủ
-// tiền (đơn sửa rẻ đi, tiền về lúc ở hãng nay vào đơn, cấn trừ món trả).
+// tiền (đơn sửa rẻ đi, tiền về lúc ở hãng nay vào đơn, cấn trừ món trả) và dòng chuyển thừa của đơn không còn phần thừa phải hoàn.
 type Consumer struct {
 	Orders order.Writer
 	Now    func() time.Time

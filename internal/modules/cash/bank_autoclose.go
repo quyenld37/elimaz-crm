@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"elimaz.com.vn/crm/internal/modules/cash/internal/refunds"
 	"elimaz.com.vn/crm/internal/modules/cash/internal/store"
 	"elimaz.com.vn/crm/internal/modules/order"
 )
@@ -49,7 +50,7 @@ func orderPaid(snap *order.Snapshot) bool {
 }
 
 // closeUnderpaidIfPaid khóa đơn orderID (ADR-46 nhóm 7; đã khóa trong tx thì chỉ đọc lại) rồi, khi đơn chưa hủy đã đủ tiền,
-// đóng dòng chuyển thiếu còn mở của nó (closeUnderpaid). Consumer cash_refunds gọi hàm này (refunds.Consumer.Paid) sau mỗi
+// đóng dòng chuyển thiếu còn mở của nó (closeUnderpaid). Consumer cash_refunds gọi hàm này (qua closeSettled) sau mỗi
 // order.updated, payment.received, khi tiền về lúc đơn ở hãng nay vào đơn, và khi cấn trừ món trả. Lỗi: ErrOrderNotFound.
 func (s *Service) closeUnderpaidIfPaid(ctx context.Context, tx pgx.Tx, tenantID, orderID uuid.UUID) error {
 	snap, err := lockPaymentOrder(ctx, tx, orderID)
@@ -97,17 +98,68 @@ func (s *Service) closeUnderpaid(ctx context.Context, tx pgx.Tx, tenantID, order
 		return fmt.Errorf("tự đóng dòng chuyển thiếu của đơn: %w", err)
 	}
 	for _, r := range rows {
-		if err := s.signalTxn(ctx, tx, tenantID, r.ID); err != nil {
+		if err := s.autoClosed(ctx, tx, tenantID, orderID, r.ID, r.Resolution); err != nil {
 			return err
 		}
-		if s.d.Audit == nil {
-			continue
-		}
-		if err := s.d.Audit(ctx, tx, AuditRecord{
-			TenantID: tenantID, EntityID: r.ID, Action: AuditBankTxnAutoClose, EntityType: auditEntityBankTxn,
-			After: map[string]any{"state": TxnResolved, "resolution": r.Resolution, "orderId": orderID.String()},
-		}); err != nil {
-			return fmt.Errorf("ghi audit tự đóng dòng chuyển thiếu: %w", err)
+	}
+	return nil
+}
+
+// autoClosed báo màn hình và ghi audit cho dòng id của đơn orderID vừa được hệ thống đóng với resolution.
+func (s *Service) autoClosed(ctx context.Context, tx pgx.Tx, tenantID, orderID, id uuid.UUID, resolution string) error {
+	if err := s.signalTxn(ctx, tx, tenantID, id); err != nil || s.d.Audit == nil {
+		return err
+	}
+	if err := s.d.Audit(ctx, tx, AuditRecord{
+		TenantID: tenantID, EntityID: id, Action: AuditBankTxnAutoClose, EntityType: auditEntityBankTxn,
+		After: map[string]any{"state": TxnResolved, "resolution": resolution, "orderId": orderID.String()},
+	}); err != nil {
+		return fmt.Errorf("ghi audit tự đóng giao dịch: %w", err)
+	}
+	return nil
+}
+
+// closeSettled đóng các dòng của đơn orderID không còn gì để xử lý: chuyển thiếu khi đơn đã đủ tiền, chuyển thừa khi phần thừa đã
+// giải quyết xong. Consumer cash_refunds gọi (refunds.Consumer.Paid) sau mỗi lần tính lại khoản hoàn hay đẩy tiền vào đơn.
+func (s *Service) closeSettled(ctx context.Context, tx pgx.Tx, tenantID, orderID uuid.UUID) error {
+	if err := s.closeUnderpaidIfPaid(ctx, tx, tenantID, orderID); err != nil {
+		return err
+	}
+	return s.closeOverpaid(ctx, tx, tenantID, orderID)
+}
+
+// closeOverpaid đóng mọi dòng chuyển thừa còn ở Cần xử lý của đơn orderID khi phần thừa đã giải quyết xong (chủ shop 01/01/2027),
+// không có người đóng, trong tx của bên gọi; khóa đơn (đã khóa thì chỉ đọc lại). Gọi ngay trong lần trả hay miễn khoản hoàn
+// (payRefund, WaiveRefund) và sau mỗi lần consumer tính lại. Còn phải hoàn một phần, hay tiền thừa vừa về chưa được tính vào khoản
+// hoàn (refunds.ExcessOf) → dòng ở lại. Cách đóng: đã trả đủ → ResolutionExcessRefunded; được miễn, không còn phải hoàn →
+// ResolutionExcessNotDue; đơn hủy mà mọi đồng đã hoàn → ResolutionRefunded (đơn không giữ tiền của dòng).
+func (s *Service) closeOverpaid(ctx context.Context, tx pgx.Tx, tenantID, orderID uuid.UUID) error {
+	q := store.New(tx)
+	open, err := q.HasOpenOverpaid(ctx, orderID)
+	if err != nil {
+		return fmt.Errorf("đọc dòng chuyển thừa của đơn: %w", err)
+	}
+	if !open {
+		return nil
+	}
+	ex, err := refunds.ExcessOf(ctx, tx, orderID)
+	if err != nil || !ex.Settled {
+		return err //nolint:wrapcheck // refunds đã bọc
+	}
+	resolution := ResolutionExcessNotDue
+	switch {
+	case ex.Repaid && ex.Cancelled:
+		resolution = ResolutionRefunded
+	case ex.Repaid:
+		resolution = ResolutionExcessRefunded
+	}
+	ids, err := q.CloseOverpaidOfOrder(ctx, store.CloseOverpaidOfOrderParams{Resolution: resolution, Now: s.d.Now().UTC(), OrderID: orderID})
+	if err != nil {
+		return fmt.Errorf("tự đóng dòng chuyển thừa của đơn: %w", err)
+	}
+	for _, id := range ids {
+		if err := s.autoClosed(ctx, tx, tenantID, orderID, id, resolution); err != nil {
+			return err
 		}
 	}
 	return nil

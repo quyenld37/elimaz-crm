@@ -12,7 +12,7 @@ import {
 import type { BankTxn } from "./txnApi";
 import { ReviewActions } from "./ReviewActions";
 import type { ReviewAct } from "./reviewRules";
-import { confirmedByText, expectedText, reasonText, rowTone } from "./txnRules";
+import { confirmedByText, expectedText, reasonText, refundLeftText, rowTone } from "./txnRules";
 
 export type TxnColumnId = "order" | "payer" | "code" | "account" | "at" | "content" | "amount" | "confirmed" | "reason";
 
@@ -60,10 +60,16 @@ function OrderCode({ t, openOrder }: { t: BankTxn; openOrder: RowProps["openOrde
   );
 }
 
-const Reason = ({ t }: { t: BankTxn }) =>
-  t.reviewReason === undefined ? null : (
-    <StatusBadge hue={rowTone(t)?.hue ?? "gray"}>{reasonText(t.reviewReason, t.orderCancelled)}</StatusBadge>
+function Reason({ t }: { t: BankTxn }) {
+  if (t.reviewReason === undefined) return null;
+  const left = refundLeftText(t);
+  return (
+    <>
+      <StatusBadge hue={rowTone(t)?.hue ?? "gray"}>{reasonText(t.reviewReason, t.orderCancelled)}</StatusBadge>
+      {left !== null && <div className="text-xs text-foreground-mid tabular-nums">{left}</div>}
+    </>
   );
+}
 
 function Amount({ t }: { t: BankTxn }) {
   const expected = expectedText(t);

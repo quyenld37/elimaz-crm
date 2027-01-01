@@ -137,7 +137,9 @@ export function restoreErrorText(e: unknown, items: readonly Pick<OrderItem, "va
 
 /** Khoản hoàn đã ghi trả trước đó thì máy chủ chỉ đóng giao dịch. null: khoản hoàn đang mở như thường. */
 export const refundDoneText = (t: Pick<BankTxn, "resolution">): string | null =>
-  t.resolution === "refunded" ? "Khoản này đã hoàn trước đó, giao dịch đã được đóng." : null;
+  t.resolution === "refunded" || t.resolution === "excess_refunded"
+    ? "Khoản này đã hoàn trước đó, giao dịch đã được đóng."
+    : null;
 
 /** Máy ghi khoản phải hoàn sau lệnh hủy vài giây: gặp lỗi này thì chờ rồi thử lại được. */
 export const isRefundNotOpen = (e: unknown) => e instanceof ApiError && e.code === "refund_not_open";

@@ -8,6 +8,7 @@ import type { PaymentAttempt } from "../src/api/index.ts";
 import type { BankTxn } from "../src/screens/payments/txnApi.ts";
 import {
   applyPay,
+  excessDebt,
   fold,
   hasOpenDebt,
   openPayDebt,
@@ -146,6 +147,21 @@ function boot(): BankTxn[] {
 const VN = 7 * 3_600_000;
 const vnDay = (iso: string) => new Date(Date.parse(iso) + VN).toISOString().slice(0, 10);
 
+/** Dòng chuyển thừa còn mở: hiện số còn phải hoàn; trả đủ hay được miễn thì tự đóng, không có người xác nhận (Hệ thống). */
+function settleExcess(t: BankTxn) {
+  delete t.refundRemaining;
+  if (t.state !== "review" || t.reviewReason !== "overpaid") return;
+  const debt = excessDebt(t.orderId ?? "");
+  if (debt === undefined) return;
+  if (debt.left > 0) t.refundRemaining = debt.left;
+  else
+    Object.assign(t, {
+      state: "resolved",
+      resolution: debt.repaid ? "excess_refunded" : "excess_not_due",
+      version: t.version + 1,
+    });
+}
+
 /** Dòng kèm giờ để lọc và xếp: lượt đang chờ tính theo lúc tạo. */
 function all(waiting: readonly Waiting[]): { t: BankTxn; at: string }[] {
   rows ??= boot();
@@ -171,6 +187,7 @@ function all(waiting: readonly Waiting[]): { t: BankTxn; at: string }[] {
   for (const t of [...early, ...rows]) {
     if (t.reviewReason === "underpaid" && cancelled.has(t.orderId ?? "")) t.orderCancelled = true;
     else delete t.orderCancelled;
+    settleExcess(t);
   }
   return [...open, ...[...early, ...rows].map((t) => ({ t, at: t.occurredAt ?? "" }))].sort((a, b) =>
     b.at.localeCompare(a.at),
@@ -194,8 +211,14 @@ function filtered(waiting: readonly Waiting[], sp: URLSearchParams): BankTxn[] {
     .map(({ t }) => t);
 }
 const STATE_OF: Readonly<Record<string, BankTxn["state"]>> = { waiting: "waiting", paid: "matched", review: "review" };
+/** Đã đóng mà tiền vẫn nằm trong đơn. */
+const keptInOrder = (t: BankTxn) =>
+  t.resolution === "paid_later" ||
+  t.resolution === "excess_refunded" ||
+  t.resolution === "excess_not_due" ||
+  (t.resolution === "refund_opened" && t.reviewReason === "overpaid");
 const inTab = (list: BankTxn[], tab: string) =>
-  list.filter((t) => tab === "all" || t.state === STATE_OF[tab] || (tab === "paid" && t.resolution === "paid_later"));
+  list.filter((t) => tab === "all" || t.state === STATE_OF[tab] || (tab === "paid" && keptInOrder(t)));
 
 const csvCell = (v: string | number | undefined) => `"${String(v ?? "").replaceAll('"', '""')}"`;
 function csv(list: readonly BankTxn[]): Reply {

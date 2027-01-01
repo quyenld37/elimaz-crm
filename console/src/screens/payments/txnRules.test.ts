@@ -9,6 +9,7 @@ import {
   pullPeriod,
   queryOf,
   reasonText,
+  refundLeftText,
   rowTone,
   tabOf,
 } from "./txnRules";
@@ -87,6 +88,18 @@ describe("dòng giao dịch", () => {
     const closed = txn({ state: "resolved", reviewReason: "underpaid", resolution: "paid_later" });
     expect(confirmedByText(closed)).toBe("Hệ thống");
     expect(rowTone(closed)).toEqual({ hue: "gray", text: "Khách đã chuyển đủ sau đó" });
+  });
+  it("dòng chuyển thừa tự đóng: nhãn phân biệt đã hoàn phần thừa với không phải hoàn", () => {
+    const closed = (resolution: "excess_refunded" | "excess_not_due") =>
+      rowTone(txn({ state: "resolved", reviewReason: "overpaid", resolution }))?.text;
+    expect(closed("excess_refunded")).toBe("Đã hoàn phần thừa");
+    expect(closed("excess_not_due")).toBe("Không phải hoàn phần thừa");
+  });
+  it("dòng chuyển thừa còn mở: hiện số còn phải hoàn, máy chủ không gửi thì không hiện", () => {
+    expect(refundLeftText(txn({ state: "review", reviewReason: "overpaid", refundRemaining: 40_000 }))).toMatch(
+      /^Còn phải hoàn 40\.000/u,
+    );
+    expect(refundLeftText(txn({ state: "review", reviewReason: "overpaid" }))).toBeNull();
   });
   it("dòng chuyển thiếu tự đóng khi đơn gửi hãng: Hệ thống, Phần còn lại thu hộ; nhân viên tự chuyển sang COD thì giữ nhãn cũ", () => {
     const shipped = txn({ state: "resolved", reviewReason: "underpaid", resolution: "to_cod" });

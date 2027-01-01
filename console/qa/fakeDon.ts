@@ -719,6 +719,12 @@ export function openPayDebt(orderId: string, source: "order_cancel" | "order_exc
   if (r !== undefined) addDebt(r, source, amount);
 }
 export const hasOpenDebt = (orderId: string) => DEBTS.some((d) => d.orderId === orderId && d.status === "open");
+/** Phần khách trả thừa của đơn: số còn phải hoàn, và đã trả xong chưa. undefined: đơn chưa có khoản nào. */
+export function excessDebt(orderId: string): { left: number; repaid: boolean } | undefined {
+  const d = DEBTS.find((x) => x.orderId === orderId && x.source === "order_excess");
+  if (d === undefined) return undefined;
+  return { left: d.status === "open" ? num(d.amount) - num(d.paidAmount) : 0, repaid: d.status === "paid" };
+}
 
 /** Tiền ghi vào đơn đang mở: đủ phần còn thu thì phần thừa thành khoản phải hoàn. Trả số đơn còn thu trước đó. */
 export function applyPay(orderId: string, amount: number, at = nowISO()): number {
