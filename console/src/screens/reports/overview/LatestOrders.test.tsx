@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Đơn khách trả nằm chung danh sách với đơn bán: phải ghi rõ là khách trả và hiện số tiền trả lại, không như một đơn bán.
-import { cleanup, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { renderScreens, reply } from "../../../app/screenTestkit";
 import { LatestOrders } from "./LatestOrders";
@@ -32,4 +32,20 @@ it("đơn khách trả ghi Khách trả và số tiền trả lại, đơn bán 
   expect(row("Khách gửi trả")).not.toMatch(/580\.000/u);
   expect(row("Khách mua")).toMatch(/580\.000/u);
   expect(row("Khách mua")).not.toContain("Khách trả");
+});
+
+it("mở đơn là một bước lịch sử: Back về Tổng quan, không về màn đứng trước", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => Promise.resolve(reply({ items: [sale] }))),
+  );
+  const { router } = renderScreens([], "/truoc", [
+    { path: "/truoc", element: null },
+    { path: "/x", element: <LatestOrders /> },
+  ]);
+  await act(() => router.navigate("/x"));
+  fireEvent.click(await screen.findByText("Khách mua"));
+  expect(router.state.location.search).toBe("?don=o1");
+  await act(() => router.navigate(-1));
+  expect(router.state.location.pathname + router.state.location.search).toBe("/x");
 });
