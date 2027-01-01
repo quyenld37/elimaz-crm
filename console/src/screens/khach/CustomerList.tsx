@@ -2,7 +2,7 @@
 // ô ID thì không, vì ô tìm có thể là SĐT khách và đường link vào log, lịch sử trình duyệt.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { NavigationType, useLocation, useNavigate, useNavigationType, useSearchParams } from "react-router";
+import { NavigationType, useNavigationType, useSearchParams } from "react-router";
 import { Lock, Search, UserPlus, UserSearch } from "lucide-react";
 import { queryKey } from "../../app/queryClient";
 import { countCustomers, listCustomers, type CustomerCounts } from "../../api";
@@ -33,6 +33,7 @@ import {
   TableLoading,
   ListPager,
   useTabInView,
+  useDialogLink,
 } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
 import { careKey, listCareGroups } from "./cham-soc/careApi";
@@ -43,7 +44,7 @@ import { DeletedCustomers, deletedCountText, useDeletedCustomers } from "./Delet
 import { levelsQuery, loyaltySettingsQuery, type CustomerLevel } from "../../shared/loyalty";
 import { CUSTOMER_COLUMNS, CUSTOMER_COLUMNS_KEY, LATER_COLUMNS, NARROW_HIDDEN } from "./customerColumns";
 import { DesktopTable, PhoneRow } from "./CustomerTable";
-import { FROM_LIST, isFromList, openPatch } from "./detailParams";
+import { INSIDE, OPENERS, openPatch } from "./detailParams";
 import {
   TAB_FIELDS,
   TAB_PRESET,
@@ -81,9 +82,8 @@ const byRankDesc = (levels: readonly CustomerLevel[]) => [...levels].sort((a, b)
 let kept = { text: "", code: "" };
 
 export function CustomerList() {
-  const [sp, setSp] = useSearchParams();
-  const from: unknown = useLocation().state;
-  const navigate = useNavigate();
+  const [sp, set] = useDialogLink(OPENERS, INSIDE);
+  const [, setSp] = useSearchParams();
   const url = readUrl(sp);
   const { ranges } = url;
   const { can } = usePerms();
@@ -135,28 +135,13 @@ export function CustomerList() {
   // Popup một khách nằm trên đường link; tab, ô số, ô tìm của danh sách giữ nguyên khi mở, đóng.
   const openId = seeDetail ? (sp.get("khach") ?? "") : "";
   const open = (id: string) => {
-    setSp((prev) => patchParams(prev, openPatch(id)), { replace: true, state: from });
-  };
-  // Bấm một dòng thì thêm một bước lịch sử: Back của trình duyệt về danh sách, không nhảy sang màn đứng trước.
-  const openFromList = (id: string, the = "") => {
-    setSp((prev) => patchParams(prev, { ...openPatch(id), the }), { state: FROM_LIST });
-  };
-  // Đóng thì lùi đúng bước đó. Mỗi lần mở chỉ lùi một lần: bấm đúp X hay xóa xong sau khi đã Back không lùi quá.
-  const canGoBack = useRef(false);
-  useEffect(() => {
-    canGoBack.current = openId !== "" && isFromList(from);
-  }, [openId, from]);
-  const closeDetail = () => {
-    if (canGoBack.current) {
-      canGoBack.current = false;
-      void navigate(-1);
-    } else open("");
+    set(openPatch(id));
   };
   // Form thêm, sửa nằm trên đường link; đang mở form thì popup khách (nếu có) chờ phía sau.
   const asked = sp.get("sua") ?? "";
   const editId = (asked === "moi" ? canCreate : canEdit) ? asked : "";
   const edit = (id: string) => {
-    setSp((prev) => patchParams(prev, { sua: id }), { replace: true, state: from });
+    set({ sua: id });
   };
   const firstPage = () => {
     setAt({ key: "", cursors: [] });
@@ -167,8 +152,8 @@ export function CustomerList() {
   useEffect(() => {
     if (opened.current) return;
     opened.current = true;
-    if (sp.has("trang")) setSp(patchParams(sp, { trang: "" }), { replace: true, state: from });
-  }, [sp, setSp, from]);
+    if (sp.has("trang")) set({ trang: "" });
+  }, [sp, set]);
 
   // Khách đang hỏi xóa từ menu dòng.
   const [deleting, setDeleting] = useState("");
@@ -241,7 +226,7 @@ export function CustomerList() {
           }}
         />
         {deletedTab ? (
-          <DeletedCustomers onOpen={openFromList} />
+          <DeletedCustomers onOpen={open} />
         ) : (
           <>
             <div className="flex shrink-0 flex-wrap items-center gap-2 p-3">
@@ -343,14 +328,7 @@ export function CustomerList() {
                   {phone ? (
                     <ul className="divide-y divide-input">
                       {rows.map((c) => (
-                        <PhoneRow
-                          key={c.id}
-                          c={c}
-                          can={can}
-                          onOpen={openFromList}
-                          onEdit={edit}
-                          onDelete={setDeleting}
-                        />
+                        <PhoneRow key={c.id} c={c} can={can} onOpen={open} onEdit={edit} onDelete={setDeleting} />
                       ))}
                     </ul>
                   ) : (
@@ -359,9 +337,9 @@ export function CustomerList() {
                       columns={columns}
                       measure={columns.measure}
                       can={can}
-                      onOpen={openFromList}
+                      onOpen={open}
                       onPurchases={(id) => {
-                        openFromList(id, "mua");
+                        set({ ...openPatch(id), the: "mua" });
                       }}
                       onEdit={edit}
                       onDelete={setDeleting}
@@ -404,7 +382,14 @@ export function CustomerList() {
         />
       )}
       {editId === "" && openId !== "" && (
-        <CustomerDetail key={openId} id={openId} onEdit={edit} onClose={closeDetail} />
+        <CustomerDetail
+          key={openId}
+          id={openId}
+          onEdit={edit}
+          onClose={() => {
+            open("");
+          }}
+        />
       )}
     </div>
   );

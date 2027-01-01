@@ -2,7 +2,7 @@
 // cuộn. Bộ lọc và đơn đang mở nằm trong đường link; ô tìm thì không, vì có thể là SĐT khách và đường link vào log.
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { ChevronDown, Lock, Plus, Search, X } from "lucide-react";
 import {
   countOrders,
@@ -56,11 +56,11 @@ import {
   pageNav,
   rangeQuery,
   useColumns,
+  useDialogLink,
   PERM,
   usePerms,
   vnMidnight,
   forgetLeave,
-  patchParams,
   AllSelect,
 } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
@@ -105,16 +105,14 @@ const isNarrow = () => window.matchMedia(NARROW).matches;
 const VIEW_PERM = { callbacks: PERM.callbackWork, stuck: PERM.shipmentRead, incidents: PERM.shipmentRead } as const;
 const unlocked = (s: SubTab) => s.slice !== undefined || s.view !== undefined;
 
+/** Tham số mở popup đơn, form Thêm đơn; và tham số chỉ dùng bên trong chúng. */
+const OPENERS = ["don", "moi"];
+const INSIDE = ["tab"];
+
 /** Bộ lọc trong đường link; đổi bộ lọc không thêm một bước "quay lại". */
 function useFilters() {
   const { can } = usePerms();
-  const [sp, setSp] = useSearchParams();
-  const from: unknown = useLocation().state;
-  const set = (patch: Record<string, string>) => {
-    // Còn mở popup đơn thì giữ dấu "đi từ màn khác", để đổi tab rồi đóng vẫn về đúng chỗ.
-    const keep = (patch.don ?? sp.get("don") ?? "") !== "";
-    setSp((prev) => patchParams(prev, patch), { replace: true, ...(keep ? { state: from } : {}) });
-  };
+  const [sp, set] = useDialogLink(OPENERS, INSIDE);
   const tab = TABS.find((t) => t.key === sp.get("nhom") && t.slice !== undefined) ?? TABS[0];
   const status = STATUS_FILTERS.find((s) => s.key === sp.get("tt"));
   // Cần xử lý mở thẳng tab con đầu như Nhanh; In & đóng gói thì để tất cả.
@@ -343,6 +341,7 @@ export function OrderList() {
       f.set({ ...NO_FILTER, khach: id, ky: "all", nhom: "", con: "" });
     },
     newFor: (o) => {
+      setCopying(null);
       rememberSeed(seedOfOrder(o));
       f.set({ moi: o.customerId });
     },
@@ -357,6 +356,8 @@ export function OrderList() {
           can(PERM.orderCreate) && (
             <CreateButton
               onNew={() => {
+                // Back khỏi form copy thì bản copy còn đó: đơn mới phải trống.
+                setCopying(null);
                 f.set({ moi: "1" });
               }}
             />

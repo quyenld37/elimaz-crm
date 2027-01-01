@@ -60,7 +60,10 @@ async function openFromList() {
       if (pathname === "/api/v1/me")
         return Promise.resolve(
           meReply(
-            ["customer.read", "customer.detail"].map((permission) => ({ permission, scope: { type: "all", id: "" } })),
+            ["customer.read", "customer.detail", "customer.create"].map((permission) => ({
+              permission,
+              scope: { type: "all", id: "" },
+            })),
           ),
         );
       if (pathname === "/api/v1/customers/counts")
@@ -98,4 +101,14 @@ it("đổi tab rồi đóng chi tiết bằng X: về danh sách, Back tiếp th
   });
   await act(() => router.navigate(-1));
   expect(here()).toBe("/cham-soc");
+});
+
+it("mở form Thêm khách rồi bấm Back: về danh sách", async () => {
+  const { router, here } = await openFromList();
+  await act(() => router.navigate(-1));
+  fireEvent.keyDown(screen.getByRole("button", { name: /Thêm/u }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Thêm khách hàng" }));
+  expect(here()).toBe("/khach?tab=often&sua=moi");
+  await act(() => router.navigate(-1));
+  expect(here()).toBe("/khach?tab=often");
 });

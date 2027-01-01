@@ -4,7 +4,6 @@
 /** Mở (hay đóng, id rỗng) popup: về tab Thông tin, bỏ lọc lịch sử mua của khách trước. */
 export const openPatch = (id: string) => ({ khach: id, the: "", ky: "", loai: "", sua: "" });
 
-/** location.state của chi tiết khách mở từ một dòng của danh sách: đóng thì lùi một bước lịch sử. */
-export const FROM_LIST = { tuDanhSach: true };
-export const isFromList = (state: unknown): boolean =>
-  typeof state === "object" && state !== null && "tuDanhSach" in state;
+/** Tham số mở popup, form; và tham số chỉ dùng bên trong popup. */
+export const OPENERS = ["khach", "sua"];
+export const INSIDE = ["the", "ky", "loai"];
