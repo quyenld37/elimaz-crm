@@ -49,3 +49,15 @@ func newRepo(t *testing.T) string {
 	commit(t, dir, "a.txt")
 	return dir
 }
+
+// ghiTep ghi body vào dir/path, tạo thư mục cha khi chưa có.
+func ghiTep(t *testing.T, dir, path, body string) {
+	t.Helper()
+	full := filepath.Join(dir, path)
+	if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(full, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
