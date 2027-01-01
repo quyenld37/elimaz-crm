@@ -129,7 +129,14 @@ func (h *handler) ListRefundObligations(ctx context.Context, params gen.ListRefu
 		if next != nil {
 			page.NextCursor = gen.NewOptString(next.String())
 		}
-		return attachBankAccounts(ctx, tx, items, page.Items)
+		if err = attachBankAccounts(ctx, tx, items, page.Items); err != nil {
+			return err
+		}
+		u, ok := authUser(ctx)
+		if !ok {
+			return errNoAuthUser
+		}
+		return attachAccountAsks(ctx, tx, u, h.now(), items, page.Items)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("đọc nghĩa vụ hoàn: %w", err)

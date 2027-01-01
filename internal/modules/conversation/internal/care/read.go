@@ -295,6 +295,12 @@ func ordersOf(ctx context.Context, q *store.Queries, ids []uuid.UUID) (map[uuid.
 	return out, nil
 }
 
+// Chats trả hội thoại để nhắn của các khách gốc roots, theo mã khách gốc: hội thoại hộp thư khách nhắn gần nhất trên các
+// Page u được đọc. Khách không có hội thoại nào như vậy thì không có trong kết quả.
+func Chats(ctx context.Context, tx pgx.Tx, u identity.AuthUser, roots []uuid.UUID, now time.Time) (map[uuid.UUID]*Chat, error) {
+	return chatsOf(ctx, store.New(tx), u, roots, now)
+}
+
 func chatsOf(ctx context.Context, q *store.Queries, u identity.AuthUser, roots []uuid.UUID, now time.Time,
 ) (map[uuid.UUID]*Chat, error) {
 	all, pages := access.VisiblePages(u)

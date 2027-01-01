@@ -28933,6 +28933,14 @@ components:
           description: Hồ sơ gốc của khách của đơn, dùng để lưu tài khoản nhận tiền hoàn qua putCustomerBankAccount. Chỉ có ở danh sách, khi hồ sơ còn lưu được tài khoản (chưa xóa, không phải "Khách lẻ")
         bankAccount:
           $ref: "#/components/schemas/CustomerBankAccount"
+        # Cuộc chat để nhắn xin tài khoản: hội thoại hộp thư khách nhắn gần nhất trên các Page người gọi được đọc. Chỉ có ở
+        # danh sách, khi khoản đang mở, có customerId và chưa có bankAccount.
+        chat:
+          $ref: "#/components/schemas/CareChat"
+        accountAskedAt:
+          type: string
+          format: date-time
+          description: Lần gần nhất shop đã nhắn xin tài khoản nhận hoàn, đọc từ tin đã gửi tới khách sau khi khoản được ghi, có mã đơn và chữ "tài khoản". Cùng điều kiện có mặt với chat, không phụ thuộc Page người gọi được đọc
     CustomerBankAccount:
       description: Tài khoản nhận tiền hoàn của khách, dạng che (không có số đầy đủ)
       type: object

@@ -7701,6 +7701,11 @@ export type RefundObligation = {
      */
     customerId?: string;
     bankAccount?: CustomerBankAccount;
+    chat?: CareChat;
+    /**
+     * Lần gần nhất shop đã nhắn xin tài khoản nhận hoàn, đọc từ tin đã gửi tới khách sau khi khoản được ghi, có mã đơn và chữ "tài khoản". Cùng điều kiện có mặt với chat, không phụ thuộc Page người gọi được đọc
+     */
+    accountAskedAt?: string;
 };
 
 /**

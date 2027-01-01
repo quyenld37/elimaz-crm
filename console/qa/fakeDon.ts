@@ -1153,7 +1153,14 @@ function withAccount(d: Obj): Obj {
   const customerId = ROWS.find((r) => r.order.id === d.orderId)?.order.customerId;
   if (typeof customerId !== "string") return d;
   const a = BANK_ACCOUNTS.get(customerId);
-  return { ...d, customerId, ...(a === undefined ? {} : { bankAccount: maskedAccount(a) }) };
+  if (a !== undefined || d.status !== "open") {
+    return { ...d, customerId, ...(a === undefined ? {} : { bankAccount: maskedAccount(a) }) };
+  }
+  // Chưa có tài khoản, xoay ba ca theo khách: có cuộc chat chưa nhắn xin, đã nhắn xin, khách chưa có cuộc chat.
+  // Cuộc chat là hội thoại hộp thư đầu tiên của Hộp chat giả (fakeHopChat), để bấm thử mở được.
+  const nth = PEOPLE_ROWS.findIndex((p) => p.id === customerId) % 3;
+  const chat = nth === 2 ? {} : { chat: { id: "0195f3b2-0084-7000-8000-000000000001" } };
+  return { ...d, customerId, ...chat, ...(nth === 1 ? { accountAskedAt: d.createdAt } : {}) };
 }
 function saveAccount(customerId: string, body: Obj): Reply {
   if (!PEOPLE_ROWS.some((p) => p.id === customerId)) return err(404, "not_found");

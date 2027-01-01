@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Danh sách "Cần hoàn khách": tài khoản nhận hoàn theo quyền, thêm và xem số tài khoản, ghi đã trả nhiều khoản.
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { useLocation } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import type { RefundObligation } from "../../api";
 import { emptyWrites, meReply, renderScreens, reply, stubApi, type WriteQueue } from "../../app/screenTestkit";
@@ -51,13 +52,24 @@ function show(perms: readonly string[], rows: readonly RefundObligation[], queue
           ? reply(ACCOUNT)
           : reply(row(1, { status: "paid", paidAmount: 100_000 })),
   );
-  renderScreens([], "/x", [{ path: "/x", element: <RefundList /> }]);
+  renderScreens([], "/x", [
+    { path: "/x", element: <RefundList /> },
+    { path: "/inbox/:id", element: <Inbox /> },
+  ]);
   return fake;
+}
+/** Hộp chat giả: hiện đường đang mở và lời nhắn soạn sẵn nhận được. */
+function Inbox() {
+  const at = useLocation();
+  const state: unknown = at.state;
+  return <p>{JSON.stringify([at.pathname, state])}</p>;
 }
 const READ = "cash.cod.read";
 const RECORD = "cash.refunds.record";
 const WRITE = "customer.write";
 const button = (name: RegExp | string) => screen.findByRole<HTMLButtonElement>("button", { name });
+const CHAT = "0195f3b2-0003-7000-8000-0000000000c1";
+const CHAT_READ = "conversation.read";
 
 it("khoản có tài khoản: hiện ngân hàng, 4 số cuối, chủ tài khoản, ngày lưu; không hiện số đầy đủ", async () => {
   show([READ], [row(1, { bankAccount: ACCOUNT })]);
@@ -133,6 +145,54 @@ it("khoản của khách lẻ (máy chủ không trả customerId): không có c
   await screen.findByText("DH1");
   expect(screen.queryByText("Chưa có tài khoản nhận hoàn")).toBeNull();
   expect(screen.queryByRole("button", { name: "Thêm tài khoản" })).toBeNull();
+});
+
+it("chưa có tài khoản, khách có cuộc chat: Nhắn xin tài khoản mở đúng cuộc chat kèm tin soạn sẵn, không tự gửi", async () => {
+  const fake = show(
+    [READ, CHAT_READ],
+    [row(3, { orderCode: "DH96129774", amount: 329_000, paidAmount: 29_000, chat: { id: CHAT } })],
+  );
+  const link = await screen.findByRole("link", { name: "Nhắn xin tài khoản" });
+  expect(link.getAttribute("href")).toBe(`/inbox/${CHAT}`);
+  expect(screen.queryByText(/Đã nhắn xin/)).toBeNull();
+  fireEvent.click(link);
+  const opened = await screen.findByText(/^\["\/inbox\//);
+  expect(JSON.parse(opened.textContent)).toEqual([
+    `/inbox/${CHAT}`,
+    {
+      loiNhanSan:
+        "Dạ shop ELIMAZ hoàn 300.000đ cho đơn DH96129774 ạ. " +
+        "Bạn gửi giúp shop ngân hàng, số tài khoản và tên chủ tài khoản để shop chuyển khoản nhé.",
+    },
+  ]);
+  expect(fake.writes).toEqual([]);
+});
+
+it("chưa có tài khoản, khách chưa có cuộc chat: không có đường nhắn, hiện lý do", async () => {
+  show([READ, CHAT_READ], [row(1)]);
+  await screen.findByText("Chưa có cuộc chat");
+  screen.getByText("Chưa có tài khoản nhận hoàn");
+  expect(screen.queryByRole("link", { name: /Nhắn/ })).toBeNull();
+});
+
+it("đã nhắn xin: hiện mốc giờ cho mọi người xem, nút thành Nhắn lại; người không đọc Hộp chat không có nút nhắn", async () => {
+  const asked = row(1, { chat: { id: CHAT }, accountAskedAt: "2026-12-31T07:05:00Z" });
+  show([READ, CHAT_READ], [asked]);
+  await screen.findByText("Đã nhắn xin · 14:05 31/12");
+  expect(screen.getByRole("link", { name: "Nhắn lại" }).getAttribute("href")).toBe(`/inbox/${CHAT}`);
+  expect(screen.queryByText("Chưa có tài khoản nhận hoàn")).toBeNull();
+  cleanup();
+  show([READ], [asked, row(2)]);
+  await screen.findByText("Đã nhắn xin · 14:05 31/12");
+  expect(screen.queryByRole("link", { name: /Nhắn/ })).toBeNull();
+  expect(screen.queryByText("Chưa có cuộc chat")).toBeNull();
+});
+
+it("đã có tài khoản: không mời nhắn xin, không hiện nhãn đã nhắn", async () => {
+  show([READ, CHAT_READ, WRITE], [row(1, { bankAccount: ACCOUNT })]);
+  await screen.findByText("Vietcombank ••••5678");
+  expect(screen.queryByRole("link", { name: /Nhắn/ })).toBeNull();
+  expect(screen.queryByText(/Đã nhắn xin|Chưa có cuộc chat/)).toBeNull();
 });
 
 async function pickAllAndOpen() {

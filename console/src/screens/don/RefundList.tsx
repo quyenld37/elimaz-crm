@@ -192,12 +192,12 @@ function DesktopTable({
             </TableHead>
           )}
           <TableHead className={cn(head, "w-32 pl-4")}>ID đơn</TableHead>
-          <TableHead className={cn(head, "w-32")}>Ngày ghi</TableHead>
+          <TableHead className={cn(head, "w-24")}>Ngày ghi</TableHead>
           <TableHead className={head}>Lý do</TableHead>
-          <TableHead className={cn(head, "w-64")}>Tài khoản nhận hoàn</TableHead>
-          <TableHead className={cn(head, "w-32 text-right")}>Đã hoàn</TableHead>
+          <TableHead className={cn(head, "w-80")}>Tài khoản nhận hoàn</TableHead>
+          <TableHead className={cn(head, "w-28 text-right")}>Đã hoàn</TableHead>
           <TableHead className={cn(head, "w-36 text-right")}>Số tiền</TableHead>
-          <TableHead className={cn(head, "w-72 pl-6")}>Trạng thái</TableHead>
+          <TableHead className={cn(head, "w-68 pl-6")}>Trạng thái</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
