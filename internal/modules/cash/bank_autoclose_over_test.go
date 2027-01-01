@@ -1,7 +1,6 @@
 package cash_test
 
 import (
-	"slices"
 	"strconv"
 	"testing"
 
@@ -126,46 +125,40 @@ func TestAutoClose_OverpaidThenCancelled(t *testing.T) {
 	}
 }
 
+// settle khép khoản hoàn nguồn source của đơn id: miễn nếu source là waive, không thì trả đủ.
+func (e *attemptEnv) settle(id uuid.UUID, source, waive string) {
+	e.t.Helper()
+	for _, ob := range e.obligations(id) {
+		switch {
+		case ob.Source != source:
+		case source != waive:
+			e.mustPay(ob.ID, ob.Amount)
+		default:
+			if _, err := e.waive(ob.ID, "khách cho shop"); err != nil {
+				e.t.Fatalf("miễn khoản %s: %v", source, err)
+			}
+		}
+	}
+}
+
 // Đơn hủy, trả khách tiền đơn mà miễn phần thừa (hay ngược lại), theo thứ tự nào thì dòng cũng chỉ đóng khi cả hai khoản đã xong.
 func TestAutoClose_OverpaidCancelled_PartWaived(t *testing.T) {
 	t.Parallel()
 	e := newAttemptEnv(t)
 	for i, c := range []struct {
-		name, waive, resolution string
-		waiveFirst              bool
+		name, first, second, waive, resolution string
 	}{
-		{"trả tiền đơn rồi miễn phần thừa", cash.RefundOrderExcess, cash.ResolutionRefunded, false},
-		{"miễn phần thừa rồi trả tiền đơn", cash.RefundOrderExcess, cash.ResolutionRefunded, true},
-		{"trả phần thừa rồi miễn tiền đơn", cash.RefundOrderCancel, cash.ResolutionExcessRefunded, false},
+		{"trả tiền đơn rồi miễn phần thừa", cash.RefundOrderCancel, cash.RefundOrderExcess, cash.RefundOrderExcess, cash.ResolutionRefunded},
+		{"miễn phần thừa rồi trả tiền đơn", cash.RefundOrderExcess, cash.RefundOrderCancel, cash.RefundOrderExcess, cash.ResolutionRefunded},
+		{"trả phần thừa rồi miễn tiền đơn", cash.RefundOrderExcess, cash.RefundOrderCancel, cash.RefundOrderCancel, cash.ResolutionExcessRefunded},
 	} {
 		o, _, v := e.over(strconv.Itoa(i+1), 70000)
 		e.cancel(o.ID)
 		e.mustDeliver(e.orderEvent(o.ID, "order.cancelled"))
-		steps := []func(){
-			func() {
-				for _, ob := range e.obligations(o.ID) {
-					if ob.Source != c.waive {
-						e.mustPay(ob.ID, ob.Amount)
-					}
-				}
-			},
-			func() {
-				for _, ob := range e.obligations(o.ID) {
-					if ob.Source != c.waive {
-						continue
-					}
-					if _, err := e.waive(ob.ID, "khách cho shop"); err != nil {
-						t.Fatalf("%s: %v", c.name, err)
-					}
-				}
-			},
-		}
-		if c.waiveFirst {
-			slices.Reverse(steps)
-		}
-		steps[0]()
+		t.Log(c.name)
+		e.settle(o.ID, c.first, c.waive)
 		e.wantStillOpen(v.ID, cash.ReviewOverpaid)
-		steps[1]()
+		e.settle(o.ID, c.second, c.waive)
 		e.wantAutoClosedAs(v, o, c.resolution)
 	}
 }

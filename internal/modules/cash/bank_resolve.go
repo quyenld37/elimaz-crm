@@ -338,22 +338,26 @@ func resolveCheck(ctx context.Context, q *store.Queries, cur store.CashBankTrans
 		if snap == nil {
 			return resolution, note, fmt.Errorf("%w: giao dịch chưa có đơn", ErrBankTxnState)
 		}
-		st, err := q.OrderRefundState(ctx, store.OrderRefundStateParams{Since: cur.CreatedAt, OrderID: snap.ID})
-		if err != nil {
-			return resolution, note, fmt.Errorf("đọc khoản phải hoàn của đơn: %w", err)
-		}
-		switch {
-		case st.HasOpen:
-		case st.PaidSince:
-			resolution, note = ResolutionRefunded, noteRefundedBefore
-			if cur.ReviewReason.String == ReviewOverpaid && snap.Status != order.StatusCancelled {
-				resolution = ResolutionExcessRefunded // chỉ phần thừa được hoàn, đơn vẫn giữ tiền của nó
-			}
-		default:
-			return resolution, note, ErrRefundNotOpen
-		}
+		return refundOpenedCheck(ctx, q, cur, snap, note)
 	}
 	return resolution, note, nil
+}
+
+// refundOpenedCheck là resolveCheck của refund_opened trên đơn snap: khoản hoàn đang mở → giữ refund_opened; đã trả từ sau lúc
+// giao dịch tới → đã hoàn trước đó; không có gì → ErrRefundNotOpen.
+func refundOpenedCheck(ctx context.Context, q *store.Queries, cur store.CashBankTransaction, snap *order.Snapshot, note string) (string, string, error) {
+	st, err := q.OrderRefundState(ctx, store.OrderRefundStateParams{Since: cur.CreatedAt, OrderID: snap.ID})
+	switch {
+	case err != nil:
+		return ResolutionRefundOpened, note, fmt.Errorf("đọc khoản phải hoàn của đơn: %w", err)
+	case st.HasOpen:
+		return ResolutionRefundOpened, note, nil
+	case !st.PaidSince:
+		return ResolutionRefundOpened, note, ErrRefundNotOpen
+	case cur.ReviewReason.String == ReviewOverpaid && snap.Status != order.StatusCancelled:
+		return ResolutionExcessRefunded, noteRefundedBefore, nil // chỉ phần thừa được hoàn, đơn vẫn giữ tiền của nó
+	}
+	return ResolutionRefunded, noteRefundedBefore, nil
 }
 
 // ConvertBankTxnToCOD đóng giao dịch chuyển thiếu ref bằng cách thu phần còn lại khi giao: lượt đang chờ của đơn bị hủy (mã QR
