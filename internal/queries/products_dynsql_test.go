@@ -371,7 +371,7 @@ func searchShop(t *testing.T) (s *testkit.Staff, tenant, seller uuid.UUID) {
 	tenant = s.Tenant(t, "A")
 	s.Exec(t, tenant, func(tx pgx.Tx) error {
 		return tx.QueryRow(t.Context(), `INSERT INTO catalog.sellers (tenant_id, code, name, kind)
-			VALUES ($1, 'ELIMAZ', 'ELIMAZ', 'own') RETURNING id`, tenant).Scan(&seller) //nolint:wrapcheck // test
+			VALUES ($1, 'ELIMAZ', 'ELIMAZ', 'own') RETURNING id`, tenant).Scan(&seller)
 	})
 	return s, tenant, seller
 }
