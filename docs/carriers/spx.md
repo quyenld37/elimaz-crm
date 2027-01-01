@@ -252,8 +252,10 @@ liệu API**; nếu tài liệu API hay môi trường thật nói khác thì gh
 
 - `Track`: mỗi bước `routes[]` của 1.3 là một sự kiện: `RawStatus = status_code` (chuỗi), Canonical theo bảng dưới
   (mã mơ hồ giữ `unknown`), `OccurredAt = timestamp` (Unix **giây**) → UTC, `SubStatus = status` (tên trạng thái của
-  tài liệu), khóa `spx:<mã SPX>:<status_code>:<thời điểm UTC RFC 3339>`. `message` của bước, `sender_info`,
-  `deliver_info` (tên, SĐT, địa chỉ) không đọc. Bước thiếu mã hay thời điểm bị bỏ; khóa trùng giữ một.
+  tài liệu), khóa `spx:<mã SPX>:<status_code>:<thời điểm UTC RFC 3339>`. `message` của bước là câu viết
+  cho người nhận: chỉ tách tên kho (`stationOf`, chủ shop chốt 01/01/2027) từ "Đơn hàng đã đến kho <tên>", "Đơn hàng đang
+  được trung chuyển tới <tên>", tên kết thúc bằng Hub hay SOC; câu dạng khác bỏ, không lưu câu (có thể có tên, SĐT). Mẫu
+  câu đọc ở hành trình SPX bên Nhanh, chưa đối chiếu 1.3 thật. `sender_info`, `deliver_info` (tên, SĐT, địa chỉ) không đọc. Bước thiếu mã hay thời điểm bị bỏ; khóa trùng giữ một.
 - `GetStatus`: `status_code` hiện tại của đơn, thời điểm = bước mới nhất có cùng mã, khóa trùng khóa sự kiện của Track.
 - Phí thực tế (`Tracking.FeeActual`, lõi ghi `fee_actual` của vận đơn): `fee_info.actual_shipping_fee` của 2.2, làm
   tròn về đồng; chỉ hỏi khi trạng thái khác 1001 và 7001 (4.1: chưa có phí ở 1001, 7001). 2.2 lỗi, phí 0 hay không đọc

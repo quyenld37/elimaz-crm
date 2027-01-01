@@ -662,6 +662,27 @@ func TestApply_RawHasNoPhone(t *testing.T) {
 	}
 }
 
+// Tên kho của chặng lưu cả khi chặng trùng trạng thái (hàng qua nhiều kho, vẫn "đang chuyển"); tên có SĐT hay quá dài → không lưu.
+func TestApply_Station(t *testing.T) {
+	t.Parallel()
+	e, _, _, _, s := newD1Shipment(t)
+	at := func(key string, hour int, station string, heading bool) fulfillment.CarrierEvent {
+		x := ev(key, fulfillment.CanonInTransit, hour, 0)
+		x.Station, x.Heading = station, heading
+		return x
+	}
+	e.apply(s.ID, ev("p", fulfillment.CanonPickedUp, 8, 0), at("a", 9, "HN2 SOC", true), at("b", 10, "HN2 SOC", false),
+		at("c", 11, "0901234567 Hub", false), at("d", 12, strings.Repeat("A", 81), false))
+	if n := e.count(`SELECT count(*) FROM fulfillment.shipment_events WHERE shipment_id = $1
+		AND station = 'HN2 SOC' AND ignored_reason = 'duplicate_state' AND heading = (event_key = 'a')`, s.ID); n != 2 {
+		t.Fatalf("chặng có tên kho = %d, muốn 2", n)
+	}
+	if n := e.count(`SELECT count(*) FROM fulfillment.shipment_events WHERE shipment_id = $1
+		AND station IS NULL AND NOT heading`, s.ID); n != 3 {
+		t.Fatalf("chặng không lưu tên kho = %d, muốn 3", n)
+	}
+}
+
 // Khóa sự kiện rỗng → ErrInvalidTracking, không ghi gì.
 func TestApply_InvalidEventKey(t *testing.T) {
 	t.Parallel()

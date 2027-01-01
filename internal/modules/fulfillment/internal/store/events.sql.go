@@ -17,10 +17,10 @@ const insertTrackedEvent = `-- name: InsertTrackedEvent :one
 
 INSERT INTO fulfillment.shipment_events
     (tenant_id, shipment_id, event_key, raw_status, status, occurred_at, raw, canonical, source, sub_status, applied,
-     ignored_reason, actor_id)
+     ignored_reason, actor_id, station, heading)
 VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4,
         $5, $6, $7, $8, $9, $10, $11::text,
-        $12::uuid)
+        $12::uuid, $13::text, $14)
 ON CONFLICT (tenant_id, shipment_id, event_key) DO NOTHING
 RETURNING id
 `
@@ -38,6 +38,8 @@ type InsertTrackedEventParams struct {
 	Applied       pgtype.Bool
 	IgnoredReason pgtype.Text
 	ActorID       pgtype.UUID
+	Station       pgtype.Text
+	Heading       bool
 }
 
 // Sự kiện vận đơn chỉ ghi thêm (kế hoạch M1, Task M1-31). Chạy trong tenancy.WithTenant.
@@ -57,6 +59,8 @@ func (q *Queries) InsertTrackedEvent(ctx context.Context, arg InsertTrackedEvent
 		arg.Applied,
 		arg.IgnoredReason,
 		arg.ActorID,
+		arg.Station,
+		arg.Heading,
 	)
 	var id uuid.UUID
 	err := row.Scan(&id)
@@ -65,7 +69,7 @@ func (q *Queries) InsertTrackedEvent(ctx context.Context, arg InsertTrackedEvent
 
 const listShipmentEvents = `-- name: ListShipmentEvents :many
 SELECT e.id, e.occurred_at, e.recorded_at, COALESCE(e.source, 'carrier_api')::text AS source, e.raw_status,
-       e.status, e.applied, e.ignored_reason
+       e.status, e.applied, e.ignored_reason, e.station, e.heading
 FROM fulfillment.shipment_events e
 WHERE e.shipment_id = $1
   AND ($2::uuid IS NULL OR (e.occurred_at, e.id) < (
@@ -90,6 +94,8 @@ type ListShipmentEventsRow struct {
 	Status        string
 	Applied       pgtype.Bool
 	IgnoredReason pgtype.Text
+	Station       pgtype.Text
+	Heading       bool
 }
 
 // Lịch sử vận đơn, mới nhất trước (occurred_at, id giảm dần); after_id: dòng cuối trang trước (không có → từ đầu).
@@ -111,6 +117,8 @@ func (q *Queries) ListShipmentEvents(ctx context.Context, arg ListShipmentEvents
 			&i.Status,
 			&i.Applied,
 			&i.IgnoredReason,
+			&i.Station,
+			&i.Heading,
 		); err != nil {
 			return nil, err
 		}

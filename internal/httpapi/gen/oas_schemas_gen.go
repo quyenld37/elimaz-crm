@@ -82319,6 +82319,10 @@ type ShipmentEvent struct {
 	Applied    OptBool             `json:"applied"`
 	// Older, duplicate_state, not_current, invalid_edge, unmapped, review.
 	IgnoredReason OptString `json:"ignoredReason"`
+	// Tên kho của hãng ở chặng này (SPX, ví dụ "HN2 SOC"); không có khi hãng không nói.
+	Station OptString `json:"station"`
+	// Đi cùng station. true là đang chuyển tới kho đó, false là đã đến.
+	Heading OptBool `json:"heading"`
 }
 
 // GetID returns the value of ID.
@@ -82366,6 +82370,16 @@ func (s *ShipmentEvent) GetIgnoredReason() OptString {
 	return s.IgnoredReason
 }
 
+// GetStation returns the value of Station.
+func (s *ShipmentEvent) GetStation() OptString {
+	return s.Station
+}
+
+// GetHeading returns the value of Heading.
+func (s *ShipmentEvent) GetHeading() OptBool {
+	return s.Heading
+}
+
 // SetID sets the value of ID.
 func (s *ShipmentEvent) SetID(val OptUUID) {
 	s.ID = val
@@ -82409,6 +82423,16 @@ func (s *ShipmentEvent) SetApplied(val OptBool) {
 // SetIgnoredReason sets the value of IgnoredReason.
 func (s *ShipmentEvent) SetIgnoredReason(val OptString) {
 	s.IgnoredReason = val
+}
+
+// SetStation sets the value of Station.
+func (s *ShipmentEvent) SetStation(val OptString) {
+	s.Station = val
+}
+
+// SetHeading sets the value of Heading.
+func (s *ShipmentEvent) SetHeading(val OptBool) {
+	s.Heading = val
 }
 
 // Ref: #/components/schemas/ShipmentEventPage

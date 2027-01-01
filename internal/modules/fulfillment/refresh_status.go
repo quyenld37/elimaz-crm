@@ -88,6 +88,8 @@ type trackedEvent struct {
 	SubStatus  string    `json:"subStatus,omitempty"`
 	Reason     string    `json:"reason,omitempty"`
 	OccurredAt time.Time `json:"occurredAt"`
+	Station    string    `json:"station,omitempty"`
+	Heading    bool      `json:"heading,omitempty"`
 }
 
 func newTrackResult(tr Tracking, at time.Time) trackResult {
@@ -99,6 +101,7 @@ func newTrackResult(tr Tracking, at time.Time) trackResult {
 		out.Events = append(out.Events, trackedEvent{
 			Key: e.Key, RawStatus: logging.ScrubText(e.RawStatus), Canonical: e.Canonical,
 			SubStatus: logging.ScrubText(e.SubStatus), Reason: logging.ScrubText(e.Reason), OccurredAt: e.OccurredAt.UTC(),
+			Station: cleanStation(e.Station), Heading: e.Heading,
 		})
 	}
 	return out

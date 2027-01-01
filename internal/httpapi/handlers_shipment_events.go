@@ -69,5 +69,8 @@ func shipmentEventOut(e fulfillment.EventView) gen.ShipmentEvent {
 	if e.IgnoredReason != "" {
 		out.IgnoredReason = gen.NewOptString(e.IgnoredReason)
 	}
+	if e.Station != "" {
+		out.Station, out.Heading = gen.NewOptString(e.Station), gen.NewOptBool(e.Heading)
+	}
 	return out
 }

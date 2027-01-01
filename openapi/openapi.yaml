@@ -27882,6 +27882,12 @@ components:
         ignoredReason:
           type: string
           description: older, duplicate_state, not_current, invalid_edge, unmapped, review
+        station:
+          type: string
+          description: Tên kho của hãng ở chặng này (SPX, ví dụ "HN2 SOC"); không có khi hãng không nói
+        heading:
+          type: boolean
+          description: Đi cùng station. true là đang chuyển tới kho đó, false là đã đến
     ShipmentEventPage:
       type: object
       required: [items]
