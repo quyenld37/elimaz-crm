@@ -1,11 +1,12 @@
 # Triển khai CRM bằng Kamal trên một máy mới (giai đoạn thử)
 
 Trạng thái: **chờ chủ shop duyệt** (viết 01/01/2027, trên main `7bf5d2797`). Chưa dựng, chưa chạy thử gì.
+Đã chốt 01/01/2027: **gộp vào `main`, CI xanh thì tự lên máy thử mới** ("Chốt tự đẩy lên").
 
 > **Cho agent làm:** dùng superpowers:executing-plans, làm từng task, đánh dấu ô `- [ ]`. Đọc trước ADR-37, ADR-43
 > (`../../docs/crm/specs/2026-11-10-crm-rieng/07-adr.md`) và RUNBOOK mục "Image và compose máy chủ", "Deploy, lùi bản".
 
-**Mục tiêu:** deploy và lùi bản bằng một lệnh, người dùng không thấy gián đoạn, trên một máy chủ mới.
+**Mục tiêu:** gộp vào `main` là bản mới tự lên máy chủ mới, người dùng không thấy gián đoạn; lùi bản bằng một nút hay một lệnh.
 
 ## Phần chủ shop đọc
 
@@ -15,12 +16,26 @@ Trạng thái: **chờ chủ shop duyệt** (viết 01/01/2027, trên main `7bf5
   sang, rồi mới tắt bản cũ.
 - Database, kho tệp, Valkey, xử lý ảnh, đường hầm Cloudflare vẫn chạy bằng `docker/compose.prod.yml` sẵn có. Các phần
   này hiếm khi đổi và đã có test.
-- GitHub dựng image sẵn sau mỗi lần gộp vào `main`, chạy riêng, **không làm CI chờ thêm**.
+- Gộp vào `main` → CI trên `main` xanh → GitHub dựng image → Kamal lên bản → Telegram báo kết quả. CI không phải chờ thêm.
+- Chỉ đổi màn hình thì chỉ màn hình lên bản. Chỉ đổi tài liệu thì không lên bản.
+- Có công tắc tạm dừng tự lên bản, và nút lên hay lùi một bản bất kỳ trên GitHub (bấm được từ điện thoại).
+- Máy Mac chỉ là đường dự phòng khi GitHub hỏng.
 - Máy thử cũ giữ nguyên, hỏng thì quay về dùng máy cũ.
 
 ### Chưa làm ở giai đoạn này
 
-Máy dự phòng, tự chuyển máy, luật CI bắt migration chạy cùng bản cũ, chuyển web bán hàng sang Kamal. Làm trước khi bán thật.
+Máy dự phòng, tự chuyển máy, nút duyệt trước khi lên bản, chuyển web bán hàng sang Kamal. Làm trước khi bán thật.
+
+### Khi nào không tự lên, chỉ báo Telegram
+
+| Tình huống | Vì sao |
+|---|---|
+| Lượt CI gần nhất của phần máy chủ hay màn hình còn đỏ | Lượt sau chỉ đổi màn hình vẫn xanh dù phần máy chủ đang hỏng; 31/12 đã có lượt đỏ `0a78e89cd` ngay trước lượt xanh `7c69250a6` |
+| Bản sắp lên cũ hơn bản đang chạy | CI của bản cũ xong sau bản mới |
+| Migration ghi rõ không chạy được cùng bản cũ | Phải chọn giờ rồi bấm tay |
+| Công tắc đang tắt | Vừa lùi bản, chờ sửa |
+
+Đổi database, Valkey, kho tệp (`docker/compose*.yml`) thì mã vẫn lên, kèm tin nhắc phần hạ tầng cần làm tay.
 
 ### Chủ shop cần chốt và chuẩn bị
 
@@ -32,11 +47,13 @@ Máy dự phòng, tự chuyển máy, luật CI bắt migration chạy cùng b�
 | 4 | Image để công khai trên GHCR | Có | Repo vốn đã công khai, image không chứa khóa |
 | 5 | Dữ liệu trên máy mới | Dữ liệu giả từ `crm seed-staging` | Không chép dữ liệu khách |
 | 6 | Cho CI quyền ghi image lên GHCR | Có | Test hiện cấm, ghi rõ "cần chủ shop OK" |
+| 7 | Cất khóa SSH và khóa của CRM trong GitHub | Có, trong environment `may-thu`, chỉ nhánh `main` đọc được | Cần để GitHub tự lên bản |
 
-Khóa và mật khẩu chủ shop tự nhập vào tệp trên máy mình, không dán vào chat.
+Khóa và mật khẩu chủ shop tự nhập trên trang GitHub, không dán vào chat.
 
-- **Được:** deploy không ngừng; hai phiên không đè nhau vì Kamal có khóa deploy; lùi bằng một lệnh.
-- **Mất:** thêm một công cụ phải biết; giai đoạn chuyển tiếp có hai máy chạy song song.
+- **Được:** gộp là lên, không ngừng; các phiên không phải xếp lượt deploy; lùi bằng một nút.
+- **Mất:** không còn bước duyệt cuối, bản chạy được nhưng tính sai vẫn lên. Ai đưa được mã vào `main` thì mã đó đọc được khóa
+  của máy thử; vì vậy máy thử chỉ dùng khóa thử và dữ liệu giả.
 - **Tốn:** tiền một máy và một bucket.
 - **Cách khác:** ở lại máy cũ, mỗi lần deploy ngừng 20–53 giây.
 
@@ -48,6 +65,7 @@ Khóa và mật khẩu chủ shop tự nhập vào tệp trên máy mình, khôn
 4. Lùi bản không ngừng, không đụng database.
 5. Khởi động lại cả máy: CRM tự lên.
 6. Khôi phục được database từ kho ngoài, có bấm giờ.
+7. Gộp một pull request nhỏ: bản mới tự lên, Telegram báo, không ai ra lệnh.
 
 ---
 
@@ -57,7 +75,7 @@ Khóa và mật khẩu chủ shop tự nhập vào tệp trên máy mình, khôn
 `/health`), `ingest` (host `hooks2`). Compose và Kamal chung mạng Docker tên `kamal`. `worker` thêm mạng `crm_imaging`
 để tới `imager`. Migration chạy bằng dịch vụ `crm-migrate` của compose, gọi từ hook `pre-deploy`.
 
-**Công cụ:** Kamal 2.13.0 (gem, cần Ruby 3; máy Mac đang có 2.6 nên `brew install ruby`), Docker Engine ≥ 25 (một container
+**Công cụ:** Kamal 2.13.0 (gem, cần Ruby 3: trên GitHub cài bằng action ghim mã, trên Mac `brew install ruby`), Docker Engine ≥ 25 (một container
 vào nhiều mạng), GHCR, Caddy 2 phục vụ tệp tĩnh.
 
 ### Ràng buộc chung
@@ -69,7 +87,8 @@ vào nhiều mạng), GHCR, Caddy 2 phục vụ tệp tĩnh.
 - Image bên thứ ba ghim digest; action GitHub ghim mã commit 40 ký tự.
 - Tắt êm 30 giây; container ứng dụng chỉ đọc, `cap_drop ALL`, `no-new-privileges`, không root.
 - Docker, test database và e2e chạy trên GitHub, không chạy trên máy Mac.
-- Vào máy chủ, thuê máy, tạo tài khoản, deploy: mỗi việc một OK riêng của chủ shop.
+- Thuê máy, tạo tài khoản, vào máy chủ bằng tay: mỗi việc một OK riêng của chủ shop. Tự lên bản chỉ áp dụng cho máy thử mới;
+  máy thử cũ vẫn phải hỏi.
 
 ### Mặc định của Kamal phải đổi (đọc từ mã nguồn 2.13.0)
 
@@ -85,10 +104,11 @@ vào nhiều mạng), GHCR, Caddy 2 phục vụ tệp tĩnh.
 ### Ca dễ hỏng, test hay bước kiểm giữ
 
 1. Hai `ingest` cùng nạp một tệp tạm → không báo lỗi, không mất gói (Task 1).
-2. Mở CRM suốt lúc deploy → luồng báo mới tự nối lại, không phải đăng nhập lại (Task 7).
-3. Tải ảnh sản phẩm từ trình duyệt → `S3_ENDPOINT` của api phải là địa chỉ công khai (Task 2, 7).
+2. Mở CRM suốt lúc deploy → luồng báo mới tự nối lại, không phải đăng nhập lại (Task 9).
+3. Tải ảnh sản phẩm từ trình duyệt → `S3_ENDPOINT` của api phải là địa chỉ công khai (Task 2, 9).
 4. Biến có ở compose mà quên ở Kamal → test đỏ (Task 5).
 5. Gõ mã commit chưa có image → dừng trước khi đụng máy chủ (Task 5).
+6. Phần máy chủ đang đỏ mà lượt màn hình sau đó xanh → không lên bản (Task 6).
 
 ### Tệp
 
@@ -98,7 +118,9 @@ vào nhiều mạng), GHCR, Caddy 2 phục vụ tệp tĩnh.
 | `docker/compose.prod.yml`, `compose.prod.env.example` | Thêm phần đang thiếu |
 | `docker/compose.kamal.yml` (mới) | Lớp gộp: nhường ba vai trò cho Kamal, dùng mạng `kamal` |
 | `docker/console/Dockerfile`, `docker/console/Caddyfile` (mới) | Image màn hình |
-| `.github/workflows/image.yml` (mới) | Dựng và đẩy image |
+| `.github/workflows/len-ban.yml` (mới) | Kiểm điều kiện, dựng image, lên bản, báo Telegram |
+| `scripts/ops/xet-len-ban.sh` (mới) | Quyết định có lên hay không, lên phần nào |
+| `.github/workflows/ci.yml` | Thêm job thử mã cũ với migration mới |
 | `docker/kamal/crm.yml`, `docker/kamal/console.yml`, `docker/kamal/hooks/pre-deploy` (mới) | Cấu hình Kamal |
 | `scripts/ops/len-ban.sh`, `scripts/ops/lui-ban.sh` (mới) | Lệnh deploy, lùi |
 | `tests/deploy/kamal_test.go` (mới) | Giữ các luật trên |
@@ -162,30 +184,23 @@ lượt dừng. Gói không mất nhưng có cảnh báo giả và các tệp sa
 
 - [ ] CI xanh. Commit: `feat(deploy): compose nhường ba vai trò cho Kamal`.
 
-### Task 4: Image màn hình và workflow đẩy image
+### Task 4: Image màn hình và nhãn image
 
-**Tệp:** tạo `docker/console/Dockerfile`, `docker/console/Caddyfile`, `.github/workflows/image.yml`; sửa `Dockerfile`,
+**Tệp:** tạo `docker/console/Dockerfile`, `docker/console/Caddyfile`, sửa `Dockerfile`,
 `.dockerignore`, `docs/phu-thuoc.md` (dòng Caddy, Kamal); test `tests/deploy/kamal_test.go`.
-
-**Tạo ra:** `ghcr.io/quyenld37/crm:<sha>`, `ghcr.io/quyenld37/crm-console:<sha>` (sha đủ 40 ký tự); khi bấm tay với
-`ha_tang=true` thêm `crm-postgres`, `crm-imager`, `crm-filesync`.
 
 - [ ] Viết test:
   - `TestKamalImage_ServiceLabel`: `Dockerfile` có `LABEL service=crm`, Dockerfile màn hình có `LABEL service=crm-console`.
     Kamal từ chối image thiếu nhãn này.
-  - `TestImageWorkflow_Rules`: chạy khi `push` vào `main` và `workflow_dispatch`; quyền mặc định `contents: read`, chỉ job
-    đẩy có `packages: write`; không có `secrets.` (dùng `github.token`); action ghim mã commit; `cancel-in-progress: false`.
 - [ ] Image màn hình: stage Node (bản theo `NODE_VERSION` của `ci.yml`) chạy `npm ci`, `npm run build`; stage Caddy ghim
   digest, nghe 8080, không root. `.dockerignore` đang loại `console`, `docker`: cho stage này ngữ cảnh riêng bằng
   `docker/console/Dockerfile.dockerignore`, vẫn loại `.env*`, `node_modules`.
 - [ ] `Caddyfile`: gốc `/srv`; không có tệp thì trả `index.html`; header theo RUNBOOK mục "Màn hình nhân viên", tên miền
   ảnh của CSP lấy từ biến `FILES_ORIGIN`; `index.html` gửi `no-cache`, `assets/*` gửi `immutable`; `GET /up` trả 200.
   Thiếu tệp trong `assets/` phải trả 404, không trả `index.html`.
-- [ ] Workflow chạy thử image màn hình trước khi đẩy: `/up` 200; `/don-hang` 200 kèm `no-cache`; `/assets/khong-co.js` 404.
-  Chạy `gitleaks dir` trên `dist`.
-- [ ] Bỏ qua lượt chỉ đổi `docs/**`, `**/*.md` bằng `paths-ignore`.
-- [ ] Gộp xong, mở trang Packages kiểm hai image có nhãn đúng commit, ghi lại thời gian dựng thật vào plan này.
-- [ ] Commit: `feat(deploy): dựng và đẩy image lên GHCR`.
+- [ ] `scripts/ops/image-check-console.sh`: chạy image rồi đòi `/up` 200; `/don-hang` 200 kèm `no-cache`;
+  `/assets/khong-co.js` 404; `gitleaks dir` trên `dist` sạch.
+- [ ] CI xanh. Commit: `feat(deploy): image màn hình chạy riêng`.
 
 ### Task 5: Cấu hình Kamal và hai lệnh
 
@@ -259,28 +274,92 @@ lượt dừng. Gói không mất nhưng có cảnh báo giả và các tệp sa
 - [ ] `len-ban.sh <sha> [het|may-chu|man-hinh]`, mặc định `het`: kiểm sha đủ 40 ký tự, kiểm image có trên GHCR
   (`docker buildx imagetools inspect`), rồi `kamal deploy -P --version=<sha> -c …`, máy chủ trước, màn hình sau.
 - [ ] `lui-ban.sh <sha> [het|may-chu|man-hinh]`: `kamal rollback <sha> -c …`, màn hình trước, máy chủ sau. In rõ: database
-  không lùi.
+  không lùi. Cả hai lệnh dùng được từ GitHub và từ Mac.
 - [ ] Trên máy Mac, không nối máy chủ: `kamal config -c docker/kamal/crm.yml --version=<sha>` đọc được với biến giả.
 - [ ] CI xanh. Commit: `feat(deploy): cấu hình Kamal, lệnh lên bản và lùi bản`.
 
-Task 1 tới 5 chạm vùng rủi ro và tệp deploy: chạy agent `reviewer` một lần trên cả nhánh trước khi mở pull request.
+### Task 6: Tự lên bản sau khi gộp
 
-### Task 6: Dựng máy (mỗi bước cần OK riêng của chủ shop)
+**Tệp:** tạo `.github/workflows/len-ban.yml`, `scripts/ops/xet-len-ban.sh`; test `tests/deploy/len_ban_test.go`.
 
-- [ ] Chủ shop thuê máy, thêm khóa SSH, tạo bucket kho ngoài, tạo Cloudflare Tunnel, tạo token GHCR chỉ đọc.
-- [ ] Máy: cập nhật tự động bản vá, NTP, Docker ≥ 25, tường lửa chặn mọi cổng vào trừ SSH; SSH chỉ nhận khóa.
+**Dùng:** `len-ban.sh`, `lui-ban.sh` (Task 5), `image-check-console.sh` (Task 4).
+**Tạo ra:** `ghcr.io/quyenld37/crm:<sha>`, `crm-console:<sha>` (sha 40 ký tự); bấm tay với `viec=ha-tang` thì dựng
+`crm-postgres`, `crm-imager`.
+
+- [ ] Viết test cho `xet-len-ban.sh <sha> <bản máy chủ đang chạy> <bản màn hình đang chạy>`, dùng repo git tạm và `gh` giả trong
+  `PATH`. Script in `may_chu=true|false`, `man_hinh=true|false`, `ly_do=…`:
+
+  | Test | Dựng | Đòi |
+  |---|---|---|
+  | `TestXet_DocsOnly` | chỉ đổi `docs/`, `.md` | cả hai `false` |
+  | `TestXet_ConsoleOnly` | chỉ đổi `console/` | chỉ `man_hinh=true` |
+  | `TestXet_BackendRedThenConsoleGreen` | commit máy chủ có CI đỏ, commit màn hình sau xanh | cả hai `false`, `ly_do` nêu commit đỏ |
+  | `TestXet_BackendRedThenFixed` | commit đỏ, rồi commit máy chủ xanh | `may_chu=true` |
+  | `TestXet_OlderThanRunning` | sha là tổ tiên của bản đang chạy | cả hai `false` |
+  | `TestXet_MigrationNeedsHand` | migration mới có dòng `-- len-tay:` | cả hai `false` |
+  | `TestXet_InfraChanged` | đổi `docker/compose.prod.yml` kèm mã | `may_chu=true`, có `nhac_ha_tang=true` |
+  | `TestXet_UnknownRunning` | không đọc được bản đang chạy | thoát khác 0 |
+
+- [ ] Viết `xet-len-ban.sh`. Luật CI: trong các commit theo nhánh chính từ bản đang chạy tới `sha`, lấy commit **gần nhất** mà
+  lượt CI có chạy nhóm máy chủ (`pr-test` không bị bỏ qua); lượt đó phải xanh. Làm tương tự với `pr-console`. Lượt của
+  chính `sha` cũng phải xanh. Lượt bấm tay `toan-bo` xanh trên `sha` thay được cho nhóm máy chủ.
+- [ ] Viết `TestLenBanWorkflow_Rules`: chạy khi `workflow_run` của `ci` xong trên `main` và khi bấm tay (`viec`: `len`, `lui`,
+  `ha-tang`; `sha`); chỉ nhận lượt `push` thành công; `secrets.` chỉ có ở job mang `environment: may-thu`; job dựng image
+  không đọc secret; chỉ job dựng có `packages: write`; action ghim mã commit; nhóm `concurrency` chung một tên,
+  `cancel-in-progress: false`; lượt tự động chỉ chạy khi biến repo `TU_DONG_LEN` bằng `bat`.
+- [ ] Viết workflow, các job nối tiếp: `xet` (đọc bản đang chạy bằng `kamal app version -q`, gọi `xet-len-ban.sh`) → `dung`
+  (`make image-check` với nhãn `ghcr.io/quyenld37/crm:<sha>`, image màn hình và `image-check-console.sh`, rồi đẩy; bỏ qua phần không đổi) →
+  `len` (gọi `len-ban.sh`, rồi đòi `/health/deep` 200 trong 3 phút) → `bao` (Telegram, chạy cả khi job trước lỗi).
+  - `xet` cũng cần SSH nên cũng mang `environment: may-thu`.
+  - Đăng nhập GHCR bằng `github.token`, không cần tạo token riêng.
+  - `len-ban.sh` lỗi giữa chừng: tự chạy `lui-ban.sh` về bản máy chủ cũ, vì `worker` lên trước nên có thể đã là bản mới. Lùi
+    cũng lỗi thì báo Telegram kênh gấp.
+  - `/health/deep` hỏng: chỉ báo, không tự lùi, vì hàng đợi trễ cũng làm nó đỏ.
+  - Tin Telegram: bản nào, phần nào, thành công hay lý do dừng, đường dẫn lượt chạy. Không có dữ liệu khách.
+  - Lùi bằng nút thì tin báo nhắc tắt `TU_DONG_LEN`, nếu không lần gộp sau sẽ đưa lỗi lên lại.
+- [ ] `TestCI_TriggersAndLeastPermission`, `TestCI_NoSecrets` chỉ giữ luật cho `ci.yml`: không nới. Sửa câu chú thích "cần OK
+  riêng của chủ shop" ở đầu `ci.yml`, ghi ngày chốt.
+- [ ] Gộp khi `TU_DONG_LEN` chưa đặt: workflow nằm yên, không lên đâu cả.
+- [ ] CI xanh. Commit: `feat(deploy): tự lên bản sau khi gộp`.
+
+### Task 7: CI thử mã cũ với migration mới
+
+Lý do làm ngay thay vì để sau: migration chạy lúc bản cũ còn phục vụ, mà không ai xem trước khi lên.
+
+**Tệp:** sửa `.github/workflows/ci.yml`; test `tests/deploy/ci_test.go`.
+
+- [ ] Viết `TestCI_OldCodeOnNewSchema`: có job `pr-migration-cu`, chạy khi phần đổi có `migrations/*.sql`, nằm trong `needs` của
+  `pr-xong`.
+- [ ] `pr-changes` thêm output `migration`. Job lấy mã của nhánh gốc, chép đè `migrations/` của pull request, chạy
+  `go test ./internal/modules/...` chia phần như `pr-test`, song song với nó.
+- [ ] Migration có dòng `-- len-tay: <lý do>` ở đầu thì job bỏ qua, và `xet-len-ban.sh` không tự lên. Không có dòng này mà mã
+  cũ hỏng thì job đỏ.
+- [ ] Chạy thử trên hai migration thật: `0854` (đã ghi là không chạy được cùng bản cũ) phải đỏ, `0919` phải xanh. Test nào đỏ
+  chỉ vì so danh sách migration thì loại khỏi job này, ghi tên ra.
+- [ ] Ghi thời gian thật của job. Lâu hơn `pr-test` thì báo chủ shop trước khi gộp, vì nó làm pull request có migration chờ lâu hơn.
+- [ ] Cập nhật `.claude/rules/migrations.md`: cách chia đổi tên hay xóa cột thành hai lần lên bản, và khi nào ghi `-- len-tay:`.
+- [ ] CI xanh. Commit: `ci: thử mã cũ với migration mới`.
+
+Task 1 tới 7 chạm vùng rủi ro và tệp deploy: chạy agent `reviewer` một lần trên cả nhánh trước khi mở pull request.
+
+### Task 8: Dựng máy (mỗi bước cần OK riêng của chủ shop)
+
+- [ ] Chủ shop thuê máy, thêm khóa SSH, tạo bucket kho ngoài, tạo Cloudflare Tunnel.
+- [ ] Máy: cập nhật tự động bản vá, NTP, Docker ≥ 25, tường lửa chặn mọi cổng vào trừ SSH; SSH chỉ nhận khóa
+  (GitHub đổi IP liên tục nên không giới hạn SSH theo IP được). Khóa SSH của GitHub là khóa riêng, thu hồi được độc lập.
 - [ ] Tạo `/srv/crm`: hai tệp compose, thư mục `docker/valkey` và `docker/seaweedfs/bootstrap.sh`, `crm.env` quyền 600 do
   chủ shop nhập khóa. `CRM_ENV=staging`, `STAFF_AUTH=password`,
   `COMPOSE_FILE=compose.prod.yml:compose.prod.no-filesync.yml:compose.kamal.yml`.
-  Tệp bí mật cho Kamal nằm ở `~/.config/elimaz-crm/` trên máy Mac, quyền 600.
+- [ ] GitHub, environment `may-thu`, chỉ nhánh `main`: chủ shop nhập `KAMAL_SECRETS` (cả tệp), `DEPLOY_SSH_KEY`,
+  `DEPLOY_KNOWN_HOSTS`, `CRM_HOST`, `HEALTH_TOKEN`, khóa Telegram. Bản dự phòng ở `~/.config/elimaz-crm/` trên Mac, quyền 600.
 - [ ] `docker network create kamal`, bật `postgres`, tạo role theo RUNBOOK "Dựng PostgreSQL lần đầu", rồi bật phần còn lại.
 - [ ] Tunnel: `crm2` và `hooks2` → `http://kamal-proxy:80`; `files2` → `http://seaweedfs:8333`. Tệp danh tính SeaweedFS có
   khối `anonymous` chỉ `Read:crm-public`.
-- [ ] `kamal server bootstrap`, `len-ban.sh <sha>`. Nạp dữ liệu giả bằng `crm seed-staging` qua `crm-migrate`, đặt mật khẩu
+- [ ] `kamal server bootstrap`, bấm tay `viec=ha-tang` rồi `viec=len`. Nạp dữ liệu giả bằng `crm seed-staging` qua `crm-migrate`, đặt mật khẩu
   bằng `crm identity set-password`.
 - [ ] Cài cron sao lưu theo RUNBOOK. Cài Beszel và bộ kiểm từ ngoài gọi `/health/deep` mỗi phút, báo Telegram.
 
-### Task 7: Diễn tập và nghiệm thu
+### Task 9: Diễn tập và nghiệm thu
 
 Ghi số đo thật vào bảng ở cuối mục này.
 
@@ -289,9 +368,14 @@ Ghi số đo thật vào bảng ở cuối mục này.
 - [ ] **Người dùng thật:** mở CRM trong Chrome suốt lần deploy: không bị đăng xuất, luồng báo mới tự nối lại, tải được ảnh
   sản phẩm và ảnh hiện ra.
 - [ ] **Bản hỏng:** tạo image thử trên nhánh riêng có `/health/ready` luôn 503. Đạt: lệnh lỗi sau tối đa 60 giây, bản cũ
-  vẫn phục vụ. Biết trước: `worker` lên trước nên bản mới của `worker` có thể đã chạy; lùi lại bằng `lui-ban.sh`.
+  vẫn phục vụ. Biết trước: `worker` lên trước nên bản mới của `worker` có thể đã chạy; workflow phải tự đưa `worker` về bản cũ.
 - [ ] **Lùi bản:** qua một bản có migration mới. Đạt: 0 lỗi, database giữ nguyên.
-- [ ] **Hai phiên cùng deploy:** lệnh thứ hai bị khóa của Kamal chặn.
+- [ ] **Hai lần gộp sát nhau:** hai lượt chạy lần lượt, bản cuối cùng là bản mới hơn.
+- [ ] **Đứt giữa chừng:** hủy lượt GitHub lúc đang lên bản. Đạt: bản cũ hoặc bản mới vẫn phục vụ; gỡ khóa bằng
+  `kamal lock release` rồi chạy lại được.
+- [ ] **Bật tự lên bản:** các bài trên đạt thì đặt `TU_DONG_LEN=bat`, gộp một pull request nhỏ. Đạt: tự lên, Telegram báo; ghi
+  thời gian từ lúc gộp tới lúc lên xong.
+- [ ] **Đường dự phòng:** tắt tự lên, chạy `len-ban.sh` một lần từ Mac.
 - [ ] **Khởi động lại máy:** đo tới khi `/health/deep` 200.
 - [ ] **Khôi phục:** chạy `base-backup.sh` rồi `weekly-verify.sh` trong container `postgres`: tải bản sao lưu từ kho ngoài thật
   vào cụm tạm, so số dòng; bấm giờ. Không dùng `restore-drill.sh`: script đó dùng kho giả trên máy dev.
@@ -302,25 +386,29 @@ Ghi số đo thật vào bảng ở cuối mục này.
 |---|---|---|---|
 | (chưa chạy) | | | |
 
-### Task 8: Tài liệu
+### Task 10: Tài liệu
 
 - [ ] `docs/adr/0057-kamal.md`: chọn Kamal, vì sao không Coolify (không cuốn chiếu cho Compose), không Kubernetes, khi nào
   xem lại.
 - [ ] RUNBOOK "Deploy, lùi bản": hai lệnh thật kèm kết quả đã chạy, cách gỡ khóa deploy treo (`kamal lock release`), việc
   phải làm khi migration không chạy được cùng bản cũ (chọn giờ vắng, báo trước).
 - [ ] `docs/REBUILD.md`: thay bước 5 bằng `len-ban.sh`.
+- [ ] `CLAUDE.md` của CRM, làm cùng lúc bật `TU_DONG_LEN`: máy thử mới tự lên bản sau khi gộp, không hỏi; máy cũ và máy bán thật
+  vẫn hỏi; đang lỗi thì tắt `TU_DONG_LEN` trước rồi mới lùi.
 
 ### Đường lui
 
-- Trước Task 6: chỉ là mã trong repo, máy thử cũ không đổi.
-- Sau Task 6: tắt máy mới, xóa ba tên miền thử. Máy cũ vẫn chạy bằng cách cũ.
+- Dừng tự lên bản: đổi `TU_DONG_LEN` sang giá trị khác `bat`.
+- Trước Task 8: chỉ là mã trong repo, máy thử cũ không đổi.
+- Sau Task 8: tắt máy mới, xóa ba tên miền thử. Máy cũ vẫn chạy bằng cách cũ.
 
 ### Chưa kiểm được lúc viết
 
 - Cấu hình Kamal mới đối chiếu với mã nguồn 2.13.0, chưa chạy. Chỗ đáng ngờ nhất: `worker` vào hai mạng và hai `service`
-  chung một host qua proxy. Hỏng thì dừng ở Task 6, báo chủ shop.
+  chung một host qua proxy. Hỏng thì dừng ở Task 8, báo chủ shop.
 - Thời gian CI dựng image, thời gian một lần deploy, giá máy.
 
 ### Trước khi bán thật
 
-Thêm máy dự phòng, bật filesync, test migration chạy cùng bản cũ, chuyển web bán hàng sang cùng cách. Viết plan riêng.
+Thêm máy dự phòng, bật filesync, chuyển web bán hàng sang cùng cách. Lên bản phải chờ chủ shop bấm duyệt trên GitHub và tránh giờ
+đông khách (11:30–13:30, 19:30–21:30). Viết plan riêng.
