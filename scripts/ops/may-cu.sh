@@ -57,12 +57,16 @@ dung() {
   test -s "crm-main-$ma.tgz" || die "thiếu crm-main-$ma.tgz"
   mkdir "$moi"
   tar xzf "crm-main-$ma.tgz" -C "$moi"
-  docker run --rm --memory 3g --cpus 2 -v "$PWD/$moi:/w" -w /w/console node:24-alpine \
-    sh -c 'npm ci --no-audit --no-fund && npm run build' > "console-$ma.log" 2>&1 || die "dựng màn hình lỗi, xem console-$ma.log"
-  local khac
+  local khac pid_image=
   khac=$(khac_may_chu "$moi")
   if [ -n "$khac" ]; then
-    docker build -q -t "crm:thu-$ma" "$moi" > "build-$ma.log" 2>&1 || die "dựng image lỗi, xem build-$ma.log"
+    docker build -q -t "crm:thu-$ma" "$moi" > "build-$ma.log" 2>&1 &
+    pid_image=$!
+  fi
+  docker run --rm --memory 3g --cpus 2 -v "$PWD/$moi:/w" -w /w/console node:24-alpine \
+    sh -c 'npm ci --no-audit --no-fund && npm run build' > "console-$ma.log" 2>&1 || die "dựng màn hình lỗi, xem console-$ma.log"
+  if [ -n "$khac" ]; then
+    wait "$pid_image" || die "dựng image lỗi, xem build-$ma.log"
     echo "DUNG-XONG có đổi máy chủ"
   else
     echo "DUNG-XONG chỉ đổi màn hình"

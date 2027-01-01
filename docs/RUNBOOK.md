@@ -1159,8 +1159,9 @@ lưu, migrate). Bản trên máy chép từ `scripts/ops/may-cu.sh`. Chép `crm-
 ```
 
 Đã chạy thật 01/01/2027 với bản chỉ đổi màn hình: `lui 167afefb4` rồi `len 167afefb4`, gọi `/`, `/api/v1/me`,
-`/health/ready` liên tục, mỗi đường 46 lượt, không lượt nào lỗi, không container nào khởi động lại. `dung` và nhánh có đổi
-máy chủ chưa chạy thật, mới có test `TestMayCu_*`.
+`/health/ready` liên tục, mỗi đường 46 lượt, không lượt nào lỗi, không container nào khởi động lại. Cùng ngày, bản có đổi
+máy chủ: `dung 33f7f7308` rồi `len 33f7f7308`, từ lúc tạo lại ba phần máy chủ tới lúc cả ba khỏe là 11 giây (số của script;
+chưa đo từ bên ngoài). `lui` của bản có đổi máy chủ chưa chạy thật.
 
 ## Thanh toán chuyển khoản, SePay (TT-5)
 

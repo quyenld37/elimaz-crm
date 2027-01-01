@@ -2,6 +2,7 @@ package deploy_test
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -41,10 +42,11 @@ func chayMayCu(t *testing.T, dir, health, viec string) (code int, out, calls str
 		"docker": `case "$*" in
 *Health.Status*) echo ` + health + ` ;;
 "inspect "*) echo sha256:dangchay ;;
+"build "*) exit "${IMAGE_HONG:-0}" ;;
 *pg_dump*) ls -l "$MAY_CU_DIR"/sao-luu/*.dump | cut -c1-10 >"$MAY_CU_DIR/quyen-luc-ghi" ;;
 esac`,
 	})
-	code, out = runScript(t, bin, []string{"MAY_CU_DIR=" + dir, "MAY_CU_CHO=1"}, "scripts/ops/may-cu.sh", viec, "bbbbbbb")
+	code, out = runScript(t, bin, []string{"MAY_CU_DIR=" + dir, "MAY_CU_CHO=1", "IMAGE_HONG=" + os.Getenv("IMAGE_HONG")}, "scripts/ops/may-cu.sh", viec, "bbbbbbb")
 	return code, out, log()
 }
 
@@ -117,6 +119,24 @@ func TestMayCu_RefusesMigrationAndCompose(t *testing.T) {
 		code, out, calls := chayMayCu(t, dir, "healthy", "len")
 		if code == 0 || strings.Contains(calls, "compose") || !strings.Contains(out, path) {
 			t.Errorf("%s: mã %d, phải từ chối trước khi đổi gì\n%s\n%s", path, code, out, calls)
+		}
+	}
+}
+
+// Dựng image chạy nền cùng lúc với dựng màn hình: image hỏng thì vẫn phải báo lỗi, không được báo xong.
+func TestMayCu_BuildReportsImageFailure(t *testing.T) {
+	for hong, want := range map[string]string{"0": "DUNG-XONG có đổi máy chủ", "1": "dựng image lỗi"} {
+		t.Setenv("IMAGE_HONG", hong)
+		dir := mayCu(t, map[string]string{"internal/a.go": "hai"})
+		moi := filepath.Join(dir, "src.new-bbbbbbb")
+		if out, err := exec.CommandContext(t.Context(), "tar", "czf", filepath.Join(dir, "crm-main-bbbbbbb.tgz"), "-C", moi, ".").CombinedOutput(); err != nil { //nolint:gosec // đường dẫn tạm của test
+			t.Fatalf("tar: %v\n%s", err, out)
+		}
+		if err := os.RemoveAll(moi); err != nil {
+			t.Fatal(err)
+		}
+		if code, out, _ := chayMayCu(t, dir, "healthy", "dung"); (code == 0) != (hong == "0") || !strings.Contains(out, want) {
+			t.Errorf("image hỏng=%s: mã %d\n%s", hong, code, out)
 		}
 	}
 }
