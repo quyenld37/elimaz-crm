@@ -34,7 +34,11 @@ type Said = Omit<HistoryRow, "item" | "who">;
 function statusRow(s: Readonly<Record<string, string>>, reason: string | null): Said {
   const pending = textOf(PENDING_REASON_TEXT, s.toPending);
   const wait = pending === "" ? null : pending;
-  if (s.from === undefined) return { action: "Tạo đơn hàng", change: textOf(STATUS_TEXT, s.to), detail: wait };
+  if (s.from === undefined) {
+    // Nhân viên lưu đơn thẳng ở Đã xác nhận (mặc định của form): không có mục xác nhận riêng, nên nói luôn ở đây.
+    const action = s.to === "confirmed" ? "Tạo và xác nhận đơn" : "Tạo đơn hàng";
+    return { action, change: textOf(STATUS_TEXT, s.to), detail: wait };
+  }
   // Đang chờ thì tên lý do chờ thay cho tên trạng thái: "Mới → Chờ chuyển khoản → Mới".
   const waited = textOf(PENDING_REASON_TEXT, s.fromPending);
   const from = waited === "" ? textOf(STATUS_TEXT, s.from) : waited;

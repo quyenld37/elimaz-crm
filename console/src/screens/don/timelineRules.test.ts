@@ -187,3 +187,12 @@ it("hành trình ghi tên kho từng chặng, kể cả chặng trùng trạng t
     "Tạo đơn hàng",
   ]);
 });
+
+it("đơn tạo ra đã xác nhận thì mục đầu nói rõ; tạo ở Mới rồi xác nhận sau thì hai mục", () => {
+  expect(one("status", { to: "confirmed" })).toMatchObject({ action: "Tạo và xác nhận đơn", change: "Đã xác nhận" });
+  const rows = historyRows([e("status", { from: "new", to: "confirmed" }), e("status", { to: "new" })]);
+  expect(rows.map((r) => [r.action, r.change])).toEqual([
+    ["Đổi trạng thái", "Mới → Đã xác nhận"],
+    ["Tạo đơn hàng", "Mới"],
+  ]);
+});
