@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -258,10 +259,20 @@ func (r *applyRun) insertEvent(ctx context.Context, e CarrierEvent, d shipstate.
 	return id, true, nil
 }
 
-// cleanStation trả tên kho s nếu lưu được: dài vừa cột và ScrubText không thấy SĐT, địa chỉ trong đó; không thì rỗng.
+// phoneDigits: từ chừng này chữ số trở lên thì coi như có SĐT (cùng ngưỡng với logging.ScrubText).
+const phoneDigits = 8
+
+// cleanStation trả tên kho s nếu lưu được: vừa cột, không có SĐT. Không qua logging.ScrubText: bộ che địa chỉ coi tên như
+// "50-HCM Quan 12 Tan Chanh Hub" là địa chỉ; adapter đã chỉ tách tên đúng dạng kho (spx.stationOf).
 func cleanStation(s string) string {
 	s = strings.TrimSpace(s)
-	if utf8.RuneCountInString(s) > maxStation || logging.ScrubText(s) != s {
+	digits := 0
+	for _, c := range s {
+		if unicode.IsDigit(c) {
+			digits++
+		}
+	}
+	if digits >= phoneDigits || utf8.RuneCountInString(s) > maxStation {
 		return ""
 	}
 	return s
