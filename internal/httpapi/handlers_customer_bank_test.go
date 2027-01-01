@@ -220,6 +220,69 @@ func (e *m3Env) checkRefundSnapshots(id, byRefund string) {
 	}
 }
 
+// askMsg là một tin shop gửi (direction out) chèn thẳng vào hội thoại conv để thử nhắn xin tài khoản.
+type askMsg struct {
+	conv, kind, origin string
+	status             any
+	at, body           string
+}
+
+// say chèn các tin msgs trên Page page.
+func (e *m3Env) say(page uuid.UUID, msgs ...askMsg) {
+	e.t.Helper()
+	e.staff.Exec(e.t, e.tenant, func(tx pgx.Tx) error {
+		for _, m := range msgs {
+			if _, err := tx.Exec(e.t.Context(), `INSERT INTO conversation.messages
+				(tenant_id, conversation_id, channel_account_id, direction, kind, origin, body, send_status, sent_at)
+				VALUES (current_setting('app.tenant_id')::uuid, $1, $2, 'out', $3, $4, $5, $6, $7::timestamptz)`,
+				m.conv, page, m.kind, m.origin, m.body, m.status, m.at); err != nil {
+				return err //nolint:wrapcheck // test
+			}
+		}
+		return nil
+	})
+}
+
+// askChats tạo cho khách customerID một hội thoại hộp thư và một hội thoại comment trên Page page, trả mã của hai hội thoại.
+func (e *m3Env) askChats(page, customerID uuid.UUID) (inbox, comment string) {
+	e.t.Helper()
+	ctx := e.t.Context()
+	e.staff.Exec(e.t, e.tenant, func(tx pgx.Tx) error {
+		var post *string
+		for _, c := range []struct {
+			id        *string
+			kind, ref string
+		}{{&inbox, "inbox", "psid-hoan"}, {&comment, "comment", "post-hoan:psid-hoan"}} {
+			if c.kind == "comment" {
+				if err := tx.QueryRow(ctx, `INSERT INTO conversation.posts (tenant_id, channel_account_id, external_id, kind, snippet)
+					VALUES (current_setting('app.tenant_id')::uuid, $1, 'post-hoan', 'post', 'Váy') RETURNING id::text`, page).Scan(&post); err != nil {
+					return err //nolint:wrapcheck // test
+				}
+			}
+			if err := tx.QueryRow(ctx, `INSERT INTO conversation.conversations
+				(tenant_id, channel_account_id, customer_id, kind, external_thread_ref, post_id, last_message_at)
+				VALUES (current_setting('app.tenant_id')::uuid, $1, $2, $3, $4, $5::uuid, now()) RETURNING id`,
+				page, customerID, c.kind, c.ref, post).Scan(c.id); err != nil {
+				return err //nolint:wrapcheck // test
+			}
+		}
+		return nil
+	})
+	return inbox, comment
+}
+
+// debtOf trả nghĩa vụ duy nhất của đơn orderID như người email thấy ở danh sách.
+func (e *m3Env) debtOf(email string, orderID uuid.UUID) map[string]any {
+	e.t.Helper()
+	code, list := e.send(http.MethodGet, "/api/v1/refund-obligations?orderId="+orderID.String(), email, "")
+	items, _ := list["items"].([]any)
+	if code != http.StatusOK || len(items) != 1 {
+		e.t.Fatalf("danh sách của %s: %d %v", email, code, list)
+	}
+	ob, _ := items[0].(map[string]any)
+	return ob
+}
+
 // Nhắn xin tài khoản trên danh sách "Cần hoàn khách": khoản đang mở chưa có tài khoản kèm cuộc chat hộp thư của khách
 // (chỉ người đọc được Hộp chat) và mốc shop đã nhắn xin, đọc từ tin đã tới khách từ lúc khoản được ghi, có mã đơn và chữ
 // "tài khoản". Ghi chú, tin đang chờ, tin cũ, tin thiếu mã đơn hay thiếu chữ "tài khoản", tin ở hội thoại comment không
@@ -232,85 +295,37 @@ func TestRefundObligations_AccountAsk(t *testing.T) {
 		t.Fatalf("khách chưa có hội thoại: %v", ob)
 	}
 	page := e.staff.ChannelAccount(t, e.tenant, "facebook", "page-hoan", "Page hoàn")
-	ctx := t.Context()
-	var inbox, comment string
-	say := func(tx pgx.Tx, conv, kind, origin string, status any, at, body string) error {
-		_, err := tx.Exec(ctx, `INSERT INTO conversation.messages
-			(tenant_id, conversation_id, channel_account_id, direction, kind, origin, body, send_status, sent_at)
-			VALUES (current_setting('app.tenant_id')::uuid, $1, $2, 'out', $3, $4, $5, $6, $7::timestamptz)`,
-			conv, page, kind, origin, body, status, at)
-		return err //nolint:wrapcheck // test
-	}
+	inbox, comment := e.askChats(page, o.CustomerID)
 	ask := "Dạ shop hoàn tiền đơn " + strings.ToLower(o.Code) + " ạ. Chị gửi giúp shop số Tài Khoản nhé."
-	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
-		var post string
-		if err := tx.QueryRow(ctx, `INSERT INTO conversation.posts (tenant_id, channel_account_id, external_id, kind, snippet)
-			VALUES (current_setting('app.tenant_id')::uuid, $1, 'post-hoan', 'post', 'Váy') RETURNING id`, page).Scan(&post); err != nil {
-			return err //nolint:wrapcheck // test
-		}
-		if err := tx.QueryRow(ctx, `INSERT INTO conversation.conversations
-			(tenant_id, channel_account_id, customer_id, kind, external_thread_ref, last_message_at)
-			VALUES (current_setting('app.tenant_id')::uuid, $1, $2, 'inbox', 'psid-hoan', now()) RETURNING id`,
-			page, o.CustomerID).Scan(&inbox); err != nil {
-			return err //nolint:wrapcheck // test
-		}
-		if err := tx.QueryRow(ctx, `INSERT INTO conversation.conversations
-			(tenant_id, channel_account_id, customer_id, kind, external_thread_ref, post_id, last_message_at)
-			VALUES (current_setting('app.tenant_id')::uuid, $1, $2, 'comment', 'post-hoan:psid-hoan', $3, now()) RETURNING id`,
-			page, o.CustomerID, post).Scan(&comment); err != nil {
-			return err //nolint:wrapcheck // test
-		}
-		for _, m := range []struct {
-			conv, kind, origin string
-			status             any
-			at, body           string
-		}{
-			{inbox, "note", "staff", nil, "2098-01-01T00:00:00Z", ask},
-			{inbox, "message", "staff", "queued", "2098-01-02T00:00:00Z", ask},
-			{inbox, "message", "staff", "failed", "2098-01-03T00:00:00Z", ask},
-			{inbox, "message", "staff", "sent", "2020-01-01T00:00:00Z", ask},
-			{inbox, "message", "staff", "sent", "2098-01-04T00:00:00Z", "Đơn " + o.Code + " shop đã hủy ạ"},
-			{inbox, "message", "staff", "sent", "2098-01-05T00:00:00Z", "Chị gửi shop số tài khoản nhé"},
-			{comment, "comment", "staff", "sent", "2098-01-06T00:00:00Z", ask},
-		} {
-			if err := say(tx, m.conv, m.kind, m.origin, m.status, m.at, m.body); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-	debtOf := func(email string) map[string]any {
-		t.Helper()
-		code, list := e.send(http.MethodGet, "/api/v1/refund-obligations?orderId="+o.ID.String(), email, "")
-		items, _ := list["items"].([]any)
-		if code != http.StatusOK || len(items) != 1 {
-			t.Fatalf("danh sách của %s: %d %v", email, code, list)
-		}
-		ob, _ := items[0].(map[string]any)
-		return ob
-	}
-	ob := debtOf(m3Owner)
+	e.say(page,
+		askMsg{inbox, "note", "staff", nil, "2098-01-01T00:00:00Z", ask},
+		askMsg{inbox, "message", "staff", "queued", "2098-01-02T00:00:00Z", ask},
+		askMsg{inbox, "message", "staff", "failed", "2098-01-03T00:00:00Z", ask},
+		askMsg{inbox, "message", "staff", "sent", "2020-01-01T00:00:00Z", ask},
+		askMsg{inbox, "message", "staff", "sent", "2098-01-04T00:00:00Z", "Đơn " + o.Code + " shop đã hủy ạ"},
+		askMsg{inbox, "message", "staff", "sent", "2098-01-05T00:00:00Z", "Chị gửi shop số tài khoản nhé"},
+		askMsg{comment, "comment", "staff", "sent", "2098-01-06T00:00:00Z", ask},
+	)
+	ob := e.debtOf(m3Owner, o.ID)
 	if chat, _ := ob["chat"].(map[string]any); chat["id"] != inbox || ob["accountAskedAt"] != nil {
 		t.Fatalf("có hội thoại, chưa nhắn xin: %v", ob)
 	}
-	if ob := debtOf(m3Accounter); ob["chat"] != nil || ob["accountAskedAt"] != nil {
+	if ob := e.debtOf(m3Accounter, o.ID); ob["chat"] != nil || ob["accountAskedAt"] != nil {
 		t.Errorf("người không đọc Hộp chat thấy cuộc chat: %v", ob)
 	}
-	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
-		if err := say(tx, inbox, "message", "staff", "sent", "2099-01-01T00:00:00Z", ask); err != nil {
-			return err
-		}
-		return say(tx, inbox, "message", "page_external", nil, "2099-01-02T00:00:00Z", ask)
-	})
+	e.say(page,
+		askMsg{inbox, "message", "staff", "sent", "2099-01-01T00:00:00Z", ask},
+		askMsg{inbox, "message", "page_external", nil, "2099-01-02T00:00:00Z", ask},
+	)
 	for _, email := range []string{m3Owner, m3Accounter} {
-		if ob := debtOf(email); ob["accountAskedAt"] != "2099-01-02T00:00:00Z" {
+		if ob := e.debtOf(email, o.ID); ob["accountAskedAt"] != "2099-01-02T00:00:00Z" {
 			t.Errorf("%s: mốc đã nhắn xin %v, mong tin gần nhất 2099-01-02", email, ob["accountAskedAt"])
 		}
 	}
 	if code, b := e.send(http.MethodPut, "/api/v1/customers/"+o.CustomerID.String()+"/bank-account", bankCS, bankBodyA); code != http.StatusOK {
 		t.Fatalf("lưu tài khoản: %d %v", code, b)
 	}
-	if ob := debtOf(m3Owner); ob["chat"] != nil || ob["accountAskedAt"] != nil || ob["bankAccount"] == nil {
+	if ob := e.debtOf(m3Owner, o.ID); ob["chat"] != nil || ob["accountAskedAt"] != nil || ob["bankAccount"] == nil {
 		t.Errorf("đã có tài khoản mà còn mời nhắn xin: %v", ob)
 	}
 }
