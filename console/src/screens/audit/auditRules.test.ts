@@ -6,6 +6,7 @@ import {
   actionText,
   actorOptionText,
   actorText,
+  changedText,
   ENTITY_OPTIONS,
   dayRange,
   entityLink,
@@ -61,6 +62,12 @@ describe("nhãn", () => {
     expect(fieldsText(["version", "orderId", "tag_id", "price", "priceChanges"])).toBe("giá bán");
     expect(fieldsText(["version"])).toBe("—");
     expect(fieldsText([])).toBe("—");
+    expect(fieldsText(["shippingFee", "trafficSourceId"])).toBe("phí giao, nguồn đơn");
+  });
+
+  it("thao tác ghi ảnh chụp cả đơn: chỉ nêu thứ thao tác đó đổi", () => {
+    expect(changedText({ action: "order.confirm", changedFields: ["code", "items", "status"] })).toBe("trạng thái");
+    expect(changedText({ action: "order.update", changedFields: ["shippingFee"] })).toBe("phí giao");
   });
 });
 

@@ -670,11 +670,41 @@ const FIELD_TEXT: Readonly<Record<string, string>> = {
   report: "loại báo cáo",
   params: "bộ lọc báo cáo",
   custom: "mẫu tự sửa",
+  couponCode: "mã giảm giá",
+  shipAddress: "địa chỉ giao",
+  carrierNote: "ghi chú cho hãng",
+  careBy: "người chăm sóc",
+  trafficSourceId: "nguồn đơn",
+  registeredOn: "ngày đăng ký",
+  registeredAt: "nơi đăng ký",
+  apiKey: "khóa API",
+  webhookKey: "khóa webhook",
+  zaloUrl: "link Zalo",
+  tiktokUrl: "link TikTok",
+  facebookUrl: "link Facebook",
+  moitUrl: "link Bộ Công Thương",
+  businessName: "tên doanh nghiệp",
+  representative: "người đại diện",
+  household: "hộ kinh doanh",
+  hotline: "hotline",
+  supportHours: "giờ hỗ trợ",
+  accountName: "chủ tài khoản",
+  accountNumber: "số tài khoản",
+  bankName: "ngân hàng",
+  bankBin: "ngân hàng",
+  webCheckoutEnabled: "chuyển khoản QR trên web",
+  orderLinkEnabled: "link thanh toán trên đơn",
+  shipBack: "cách gửi hàng về",
+  message: "lời nhắn",
+  customer_note: "lời khách ghi",
 };
 
 /** Trường chỉ máy dùng (phiên bản, mã nội bộ): người xem không cần. */
 const isTechnical = (f: string) =>
-  f === "version" || f === "lineVersion" || f === "createState" || /(Id|_id)$/u.test(f);
+  f === "version" ||
+  f === "lineVersion" ||
+  f === "createState" ||
+  (/(Id|_id)$/u.test(f) && FIELD_TEXT[f] === undefined);
 
 /** Trường đổi: nhãn ngắn cho tên thường gặp, trùng nhãn chỉ ghi một lần, tên lạ gom thành "mục khác" ở cuối; không có gì → "—". */
 export function fieldsText(fields: readonly string[]): string {
@@ -683,6 +713,22 @@ export function fieldsText(fields: readonly string[]): string {
   if (shown.some((f) => FIELD_TEXT[f] === undefined)) names.add("mục khác");
   return names.size === 0 ? "—" : [...names].join(", ");
 }
+
+/** Thao tác máy chủ ghi kèm ảnh chụp cả đơn, cả vận đơn mà không liệt kê trường đổi: ghi đúng thứ thao tác đó đổi. */
+const FIXED_TEXT: Readonly<Record<string, string>> = {
+  "order.confirm": "trạng thái",
+  "order.set_pending": "lý do chờ",
+  "order.approve_discount": "duyệt giảm giá",
+  "fulfillment.shipment.cancel": "trạng thái",
+  "fulfillment.shipment.resolve_cancel": "trạng thái",
+  "fulfillment.shipment.correction": "trạng thái",
+  "fulfillment.shipment.loss": "trạng thái",
+  "fulfillment.shipment.manual_status": "trạng thái",
+};
+
+/** Chữ cột Trường đổi của một dòng nhật ký. */
+export const changedText = (r: Pick<AuditLog, "action" | "changedFields">): string =>
+  FIXED_TEXT[r.action] ?? fieldsText(r.changedFields);
 
 /** Mã nội bộ dài, vô nghĩa với người xem. */
 export const isUuid = (id: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu.test(id);

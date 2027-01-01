@@ -256,3 +256,44 @@ func TestListAuditLogs_ActorNamesNoValues(t *testing.T) {
 	}
 	assertNoAuditValues(t, got, "0911222333", "0988777666", "Hàng Bạc", "Lý Thái Tổ", "203.0.113.9", "confirmed")
 }
+
+// Bên ghi tự liệt kê trường đã đổi (after.fields, after.changed, after.changed_fields là mảng) → ChangedFields đúng danh
+// sách đó, không phải mọi khóa của ảnh chụp; khóa trùng tên mà không phải mảng, hay không có after → cột changed_fields.
+func TestListAuditLogs_ListedFields(t *testing.T) {
+	t.Parallel()
+	s := testkit.OpenStaff(t)
+	a := s.Tenant(t, "A")
+	listed := []string{"shippingFee"}
+	cases := []struct {
+		name          string
+		before, after map[string]any
+		want          []string
+	}{
+		{"fields", nil, map[string]any{"code": "DH1", "status": "draft", "fields": listed}, listed},
+		{"fields kèm before", map[string]any{"code": "DH1"}, map[string]any{"code": "DH2", "fields": listed}, listed},
+		{"changed", nil, map[string]any{"version": 2, "changed": listed}, listed},
+		{"changed_fields", nil, map[string]any{"status": "new", "changed_fields": listed}, listed},
+		{"fields rỗng", nil, map[string]any{"code": "DH1", "fields": []string{}}, []string{}},
+		{"không phải mảng", nil, map[string]any{"changed": 3, "code": "DH1"}, []string{"changed", "code"}},
+		{"không liệt kê", map[string]any{"name": "a", "sort": 1}, map[string]any{"name": "b", "sort": 1}, []string{"name"}},
+		{"không after", map[string]any{"name": "a"}, nil, []string{"name"}},
+	}
+	for _, c := range cases {
+		if err := record(t, s, identity.AuditEntry{
+			TenantID: a, ActorType: "system", Action: "x.edit", EntityType: "x", EntityID: c.name, At: auditBase(),
+			Before: c.before, After: c.after,
+		}); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+	}
+	rows, _ := mustListAudit(t, s, a, identity.AuditFilter{})
+	got := map[string][]string{}
+	for _, r := range rows {
+		got[r.EntityID] = r.ChangedFields
+	}
+	for _, c := range cases {
+		if g, ok := got[c.name]; !ok || g == nil || !slices.Equal(g, c.want) {
+			t.Errorf("%s: %v, muốn %v", c.name, g, c.want)
+		}
+	}
+}
