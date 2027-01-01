@@ -71685,6 +71685,11 @@ type RefundObligation struct {
 	// (chưa xóa, không phải "Khách lẻ").
 	CustomerId  OptUUID                `json:"customerId"`
 	BankAccount OptCustomerBankAccount `json:"bankAccount"`
+	Chat        OptCareChat            `json:"chat"`
+	// Lần gần nhất shop đã nhắn xin tài khoản nhận hoàn, đọc từ tin đã gửi tới
+	// khách sau khi khoản được ghi, có mã đơn và chữ "tài khoản". Cùng điều kiện
+	// có mặt với chat, không phụ thuộc Page người gọi được đọc.
+	AccountAskedAt OptDateTime `json:"accountAskedAt"`
 }
 
 // GetID returns the value of ID.
@@ -71752,6 +71757,16 @@ func (s *RefundObligation) GetBankAccount() OptCustomerBankAccount {
 	return s.BankAccount
 }
 
+// GetChat returns the value of Chat.
+func (s *RefundObligation) GetChat() OptCareChat {
+	return s.Chat
+}
+
+// GetAccountAskedAt returns the value of AccountAskedAt.
+func (s *RefundObligation) GetAccountAskedAt() OptDateTime {
+	return s.AccountAskedAt
+}
+
 // SetID sets the value of ID.
 func (s *RefundObligation) SetID(val uuid.UUID) {
 	s.ID = val
@@ -71815,6 +71830,16 @@ func (s *RefundObligation) SetCustomerId(val OptUUID) {
 // SetBankAccount sets the value of BankAccount.
 func (s *RefundObligation) SetBankAccount(val OptCustomerBankAccount) {
 	s.BankAccount = val
+}
+
+// SetChat sets the value of Chat.
+func (s *RefundObligation) SetChat(val OptCareChat) {
+	s.Chat = val
+}
+
+// SetAccountAskedAt sets the value of AccountAskedAt.
+func (s *RefundObligation) SetAccountAskedAt(val OptDateTime) {
+	s.AccountAskedAt = val
 }
 
 func (*RefundObligation) payRefundObligationRes()   {}

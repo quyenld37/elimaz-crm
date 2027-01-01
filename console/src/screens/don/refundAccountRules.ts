@@ -6,6 +6,7 @@ import type {
   RefundObligation,
 } from "../../api";
 import type { PayMethod } from "./refund";
+import { formatMoney } from "../../shared/khung";
 import { bankOf } from "../../shared/nganHang";
 import { remaining } from "./refundRules";
 
@@ -69,3 +70,11 @@ export const TEXT_DEBT_CHANGED = "Khoản hoàn hoặc tài khoản nhận hoàn
 export const payable = (rows: readonly RefundObligation[]) => rows.filter((d) => remaining(d) > 0);
 
 export const totalRemaining = (rows: readonly RefundObligation[]) => rows.reduce((n, d) => n + remaining(d), 0);
+
+/**
+ * Tin xin tài khoản nhận hoàn, nhân viên đọc lại rồi tự gửi. Máy chủ nhận ra "đã nhắn xin" nhờ mã đơn và chữ "tài khoản"
+ * trong tin đã gửi: sửa câu thì giữ hai thứ đó. Xưng "bạn" như lời nhắn của Quà sinh nhật (không đoán anh, chị từ tên).
+ */
+export const askMessage = (d: RefundObligation): string =>
+  `Dạ shop ELIMAZ hoàn ${formatMoney(remaining(d))} cho đơn ${d.orderCode ?? ""} ạ. ` +
+  "Bạn gửi giúp shop ngân hàng, số tài khoản và tên chủ tài khoản để shop chuyển khoản nhé.";

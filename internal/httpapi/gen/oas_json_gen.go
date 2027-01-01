@@ -134609,9 +134609,21 @@ func (s *RefundObligation) encodeFields(e *jx.Encoder) {
 			s.BankAccount.Encode(e)
 		}
 	}
+	{
+		if s.Chat.Set {
+			e.FieldStart("chat")
+			s.Chat.Encode(e)
+		}
+	}
+	{
+		if s.AccountAskedAt.Set {
+			e.FieldStart("accountAskedAt")
+			s.AccountAskedAt.Encode(e, json.EncodeDateTime)
+		}
+	}
 }
 
-var jsonFieldsNameOfRefundObligation = [13]string{
+var jsonFieldsNameOfRefundObligation = [15]string{
 	0:  "id",
 	1:  "orderId",
 	2:  "orderCode",
@@ -134625,6 +134637,8 @@ var jsonFieldsNameOfRefundObligation = [13]string{
 	10: "version",
 	11: "customerId",
 	12: "bankAccount",
+	13: "chat",
+	14: "accountAskedAt",
 }
 
 // Decode decodes RefundObligation from json.
@@ -134773,6 +134787,26 @@ func (s *RefundObligation) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"bankAccount\"")
+			}
+		case "chat":
+			if err := func() error {
+				s.Chat.Reset()
+				if err := s.Chat.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"chat\"")
+			}
+		case "accountAskedAt":
+			if err := func() error {
+				s.AccountAskedAt.Reset()
+				if err := s.AccountAskedAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"accountAskedAt\"")
 			}
 		default:
 			return d.Skip()

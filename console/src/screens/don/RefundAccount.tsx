@@ -2,7 +2,8 @@
 // Số đầy đủ chỉ nằm trong state của hộp: đóng hộp hay hết 60 giây là mất, không vào bộ nhớ đệm của danh sách.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Eye, Landmark, Pencil, Plus } from "lucide-react";
+import { Link } from "react-router";
+import { Eye, Landmark, MessageCircle, MessageCircleOff, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import {
   putCustomerBankAccount,
@@ -28,10 +29,18 @@ import {
   useLeaveGuard,
   usePerms,
 } from "../../shared/khung";
+import { shortTime } from "../../shared";
 import { bankOf } from "../../shared/nganHang";
 import { failToast } from "./orderActions";
 import { debtKey } from "./refundKeys";
-import { accountInput, accountLabel, accountProblems, digits, type AccountDraft } from "./refundAccountRules";
+import {
+  accountInput,
+  accountLabel,
+  accountProblems,
+  askMessage,
+  digits,
+  type AccountDraft,
+} from "./refundAccountRules";
 
 /** Tài khoản của khách trên một khoản đang mở, kèm nút theo quyền; khoản không gắn được tài khoản thì không hiện gì. */
 export function AccountLine({ d }: { d: RefundObligation }) {
@@ -43,24 +52,28 @@ export function AccountLine({ d }: { d: RefundObligation }) {
   // Lưu: người sửa hồ sơ khách hoặc người ghi hoàn tiền. Xem số đầy đủ: chỉ người ghi hoàn tiền (người chuyển khoản).
   const save = can(PERM.customerUpdate) || can(PERM.refundRecord);
   const reveal = can(PERM.refundRecord);
+  // Nhắn xin tài khoản: chỉ khi chưa có tài khoản, chỉ người đọc được Hộp chat. Mốc đã nhắn thì ai cũng thấy.
+  const ask = a === undefined && can("conversation.read");
   const link = "h-auto gap-1 p-0 text-primary-strong max-md:min-h-9";
   const close = () => {
     setJob(null);
   };
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
-      {a === undefined ? (
-        <span className="text-foreground-mid">Chưa có tài khoản nhận hoàn</span>
-      ) : (
+      {a !== undefined ? (
         <>
           <span className="truncate tabular-nums">{accountLabel(a)}</span>
           <span className="truncate text-xs text-foreground-mid">
             {a.accountHolder} · lưu ngày {formatDate(a.savedAt)}
           </span>
         </>
+      ) : d.accountAskedAt === undefined ? (
+        <span className="text-foreground-mid">Chưa có tài khoản nhận hoàn</span>
+      ) : (
+        <span className="text-foreground-mid tabular-nums">Đã nhắn xin · {shortTime(d.accountAskedAt)}</span>
       )}
-      {(save || (reveal && a !== undefined)) && (
-        <span className="flex flex-wrap gap-x-4 gap-y-1">
+      {(save || ask || (reveal && a !== undefined)) && (
+        <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
           {reveal && a !== undefined && (
             <Button
               variant="link"
@@ -91,6 +104,18 @@ export function AccountLine({ d }: { d: RefundObligation }) {
               )}
             </Button>
           )}
+          {ask &&
+            (d.chat === undefined ? (
+              <span className="flex items-center gap-1 text-foreground-mid max-md:min-h-9 [&_svg]:size-4">
+                <MessageCircleOff /> Chưa có cuộc chat
+              </span>
+            ) : (
+              <Button asChild variant="link" className={link}>
+                <Link to={`/inbox/${encodeURIComponent(d.chat.id)}`} state={{ loiNhanSan: askMessage(d) }}>
+                  <MessageCircle /> {d.accountAskedAt === undefined ? "Nhắn xin tài khoản" : "Nhắn lại"}
+                </Link>
+              </Button>
+            ))}
         </span>
       )}
       {job === "edit" && <AccountForm d={d} customerId={customerId} onClose={close} />}

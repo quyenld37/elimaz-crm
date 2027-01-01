@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
 	"elimaz.com.vn/crm/internal/modules/cash"
+	"elimaz.com.vn/crm/internal/modules/conversation"
 	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/platform/queue"
@@ -154,6 +156,37 @@ func attachBankAccounts(ctx context.Context, tx pgx.Tx, items []cash.RefundOblig
 		if slot.Account != nil {
 			page[i].BankAccount = gen.NewOptCustomerBankAccount(bankAccountOut(*slot.Account))
 		}
+	}
+	return nil
+}
+
+// attachAccountAsks gắn cuộc chat để nhắn xin tài khoản và mốc đã nhắn xin vào các nghĩa vụ đang mở mà khách còn lưu
+// được tài khoản nhưng chưa có (page đã qua attachBankAccounts), một lượt đọc cho cả trang. cash không nhập conversation:
+// ghép ở đây. Cuộc chat theo Page u được đọc; mốc đã nhắn thì ai xem danh sách cũng thấy.
+func attachAccountAsks(ctx context.Context, tx pgx.Tx, u identity.AuthUser, now time.Time, items []cash.RefundObligation,
+	page []gen.RefundObligation,
+) error {
+	asks := make([]conversation.AccountAsk, 0, len(items))
+	for i, r := range items {
+		root, ok := page[i].CustomerId.Get()
+		if !ok || r.Status != cash.RefundOpen || page[i].BankAccount.Set {
+			continue
+		}
+		asks = append(asks, conversation.AccountAsk{Key: r.ID, Root: root, OrderCode: r.OrderCode, Since: r.CreatedAt})
+	}
+	states, err := conversation.AccountAsks(ctx, tx, u, asks, now)
+	if err != nil {
+		return err //nolint:wrapcheck // conversation đã bọc
+	}
+	for i, r := range items {
+		s, ok := states[r.ID]
+		if !ok {
+			continue
+		}
+		if s.Chat != nil {
+			page[i].Chat = gen.NewOptCareChat(gen.CareChat{ID: s.Chat.ID, OpenUntil: optTime(s.Chat.OpenUntil)})
+		}
+		page[i].AccountAskedAt = optTime(s.AskedAt)
 	}
 	return nil
 }
