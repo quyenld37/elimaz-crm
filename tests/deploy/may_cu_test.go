@@ -11,15 +11,7 @@ import (
 func mayCu(t *testing.T, change map[string]string) (dir string) {
 	t.Helper()
 	dir = t.TempDir()
-	write := func(path, body string) {
-		full := filepath.Join(dir, path)
-		if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(full, []byte(body), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
+	write := func(path, body string) { t.Helper(); ghiTep(t, dir, path, body) }
 	for _, src := range []string{"src", "src.new-bbbbbbb"} {
 		write(src+"/internal/a.go", "một")
 		write(src+"/migrations/0001.sql", "một")

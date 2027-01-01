@@ -628,6 +628,7 @@ func crossReaders() map[string][]string {
 		"tests/deploy/commit_gate_test.go": nil,
 		"tests/deploy/ci_test.go":          nil,
 		"tests/deploy/len_ban_test.go":     nil,
+		"tests/deploy/may_cu_test.go":      nil,
 	}
 }
 

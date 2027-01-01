@@ -27,13 +27,7 @@ func (r xetRepo) commit(t *testing.T, ciState string, files map[string]string) s
 	t.Helper()
 	backend, console, migration := false, false, false
 	for path, body := range files {
-		full := filepath.Join(r.dir, path)
-		if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(full, []byte(body), 0o600); err != nil {
-			t.Fatal(err)
-		}
+		ghiTep(t, r.dir, path, body)
 		migration = migration || strings.HasPrefix(path, "migrations/")
 		switch {
 		case strings.HasPrefix(path, "console/"):
