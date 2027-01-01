@@ -8,6 +8,7 @@ import {
   actorText,
   ENTITY_OPTIONS,
   dayRange,
+  entityLink,
   entityOptionText,
   entityText,
   fieldsText,
@@ -55,10 +56,20 @@ describe("nhãn", () => {
     expect(actorText({ actorType: "service" })).toEqual({ name: "Không rõ", kind: "Khóa dịch vụ" });
   });
 
-  it("trường đổi: nhãn ngắn hoặc nguyên tên; rỗng → —", () => {
-    expect(fieldsText(["paused", "reason", "ship_address"])).toBe("tạm dừng, lý do, ship_address");
+  it("trường đổi: nhãn ngắn hoặc nguyên tên, bỏ trường kỹ thuật và nhãn trùng; rỗng → —", () => {
+    expect(fieldsText(["paused", "reason", "truong_la"])).toBe("tạm dừng, lý do, truong_la");
+    expect(fieldsText(["version", "orderId", "tag_id", "price", "priceChanges"])).toBe("giá bán");
+    expect(fieldsText(["version"])).toBe("—");
     expect(fieldsText([])).toBe("—");
   });
+});
+
+it("chỉ đơn, khách, sản phẩm có chỗ mở; mã không phải mã nội bộ thì không", () => {
+  const id = "0190a000-0000-7000-8000-000000000001";
+  expect(entityLink({ entityType: "order", entityId: id })).toEqual({ to: `/don?don=${id}`, permission: "order.read" });
+  expect(entityLink({ entityType: "customer", entityId: id })?.to).toBe(`/khach/${id}`);
+  expect(entityLink({ entityType: "shipment", entityId: id })).toBeNull();
+  expect(entityLink({ entityType: "order", entityId: "x" })).toBeNull();
 });
 
 describe("dayRange", () => {

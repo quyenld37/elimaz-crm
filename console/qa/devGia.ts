@@ -23,6 +23,7 @@ import { quayGia } from "./fakeQuay.ts";
 import { suCoGia } from "./fakeSuCo.ts";
 import { thanhToanGia } from "./fakeThanhToan.ts";
 import { nhanVienGia, viewerOf } from "./fakeNhanVien.ts";
+import { nhatKyGia } from "./fakeNhatKy.ts";
 import { fileBytes, putFile, sanPhamFormGia } from "./fakeSanPhamForm.ts";
 import { sanPhamGia, sanPhamGrants } from "./fakeSanPhamList.ts";
 import { sinhNhatGia } from "./fakeSinhNhat.ts";
@@ -178,7 +179,9 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
     if (profile === "thuong" && hopChatGia(req, res, url)) return;
     if (
       profile === "thuong" &&
-      /^\/api\/v1\/identity\/(staff|roles|users|permission-matrix|view-limits)(\/|$)/u.test(pathname)
+      /^\/api\/v1\/identity\/(staff|roles|users|permission-matrix|view-limits|audit-logs|audit-actors)(\/|$)/u.test(
+        pathname,
+      )
     ) {
       void readJSON(req).then((body) => {
         const method = req.method ?? "GET";
@@ -189,6 +192,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
           phanQuyenGia(method, url, body, key, account) ??
             nhanVienGia(method, url, body, key, account) ??
             xemDuLieuGia(method, url, body, key, account) ??
+            nhatKyGia(method, url) ??
             donGia(method, url, body) ??
             fakeResponse(spec, method, pathname, profile),
         );
