@@ -56,8 +56,8 @@ describe("nhãn", () => {
     expect(actorText({ actorType: "service" })).toEqual({ name: "Không rõ", kind: "Khóa dịch vụ" });
   });
 
-  it("trường đổi: nhãn ngắn hoặc nguyên tên, bỏ trường kỹ thuật và nhãn trùng; rỗng → —", () => {
-    expect(fieldsText(["paused", "reason", "truong_la"])).toBe("tạm dừng, lý do, truong_la");
+  it("trường đổi: nhãn ngắn, tên lạ gom thành mục khác, bỏ trường kỹ thuật và nhãn trùng; rỗng → —", () => {
+    expect(fieldsText(["la_1", "paused", "reason", "la_2"])).toBe("tạm dừng, lý do, mục khác");
     expect(fieldsText(["version", "orderId", "tag_id", "price", "priceChanges"])).toBe("giá bán");
     expect(fieldsText(["version"])).toBe("—");
     expect(fieldsText([])).toBe("—");
