@@ -1,7 +1,7 @@
 // Tab Lịch sử mua hàng như Nhanh: từng món đã mua (đơn Thành công) và đã trả, mới nhất trước. Bấm mã mở đơn.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 import { ShoppingBag } from "lucide-react";
 import { listCustomerPurchases, type Customer, type CustomerPurchase } from "../../api";
 import { unwrap } from "../../app/errors";
@@ -42,6 +42,7 @@ const RANGE_OPTIONS = RANGES.map((id) => ({ id, name: RANGE_TEXT[id] }));
 
 export function DetailPurchases({ c }: { c: Customer }) {
   const [sp, setSp] = useSearchParams();
+  const opened: unknown = useLocation().state;
   const phone = useIsMobile();
   const range = RANGES.find((r) => r === sp.get("ky")) ?? "all";
   const type = TYPES.find((t) => t.id === sp.get("loai"))?.id ?? "all";
@@ -73,7 +74,7 @@ export function DetailPurchases({ c }: { c: Customer }) {
   const rows = list.data?.items ?? [];
   const filtered = range !== "all" || type !== "all";
   const set = (patch: Record<string, string>) => {
-    setSp((prev) => patchParams(prev, patch), { replace: true });
+    setSp((prev) => patchParams(prev, patch), { replace: true, state: opened });
   };
   return (
     <Card ref={top} className="gap-0 py-0">

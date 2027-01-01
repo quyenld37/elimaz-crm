@@ -2,7 +2,7 @@
 // dòng cuộn. Bộ lọc và sắp xếp nằm trong đường link; ô ID và ô tên thì không.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { useNavigate } from "react-router";
 import { Lock, X } from "lucide-react";
 import { listWarehouses } from "../../api";
 import { unwrap } from "../../app/errors";
@@ -32,10 +32,10 @@ import {
   SearchBox,
   TEXT_LATER,
   pageNav,
-  patchParams,
   sizeParam,
   useColumns,
   useDebounced,
+  useDialogLink,
   usePerms,
   usePickedCursors,
   useTableFit,
@@ -78,12 +78,13 @@ const STATUS_OPTIONS: readonly Choice[] = [
   ...STATUSES.map((s) => ({ id: s, label: STATUS_CHIP[s].label })),
 ];
 
+/** Tham số mở form, popup chi tiết; và tham số chỉ dùng bên trong chúng. */
+const OPENERS = ["moi", "sua", "xem"];
+const INSIDE = ["khoi", "tab", "con"];
+
 /** Bộ lọc trong đường link; đổi bộ lọc không thêm một bước "quay lại". */
 function useFilters() {
-  const [sp, setSp] = useSearchParams();
-  const set = (patch: Record<string, string>) => {
-    setSp((prev) => patchParams(prev, patch), { replace: true });
-  };
+  const [sp, set] = useDialogLink(OPENERS, INSIDE);
   const sort = Object.values(SORT_OF).find((s) => s === sp.get("xep"));
   const sorted: SortState | undefined =
     sort === undefined ? undefined : { sort, dir: sp.get("chieu") === "desc" ? "desc" : "asc" };

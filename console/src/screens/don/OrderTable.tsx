@@ -30,6 +30,7 @@ import {
   ColumnTable,
   PERM,
   PickAll,
+  OPENED_HERE,
 } from "../../shared/khung";
 import { isMasked } from "../../shared/phone";
 import { areaText, receivedText } from "./listRules";
@@ -78,7 +79,12 @@ function FromOrder({ o, p }: { o: OrderListItem; p: RowProps }) {
     <div className="text-xs text-foreground-mid">
       <div>Khách trả lại hàng</div>
       {link.sourceId !== undefined && (
-        <Link to={p.linkTo(link.sourceId)} className="text-primary-strong hover:underline" onClick={stop}>
+        <Link
+          to={p.linkTo(link.sourceId)}
+          state={OPENED_HERE}
+          className="text-primary-strong hover:underline"
+          onClick={stop}
+        >
           Từ đơn hàng <span className="tabular-nums">{link.sourceCode}</span>
         </Link>
       )}
@@ -337,6 +343,7 @@ function OrderCell({
         <>
           <Link
             to={p.linkTo(o.id)}
+            state={OPENED_HERE}
             className="font-semibold text-primary-strong tabular-nums hover:underline"
             onClick={stop}
           >
@@ -519,7 +526,7 @@ export function PhoneRow({ o, ...p }: RowProps & { o: OrderListItem }) {
           }}
         />
         <span className="shrink-0">
-          <Link to={p.linkTo(o.id)} className="font-semibold text-primary-strong tabular-nums">
+          <Link to={p.linkTo(o.id)} state={OPENED_HERE} className="font-semibold text-primary-strong tabular-nums">
             {o.code}
           </Link>
         </span>
