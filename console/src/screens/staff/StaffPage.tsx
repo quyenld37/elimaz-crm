@@ -13,14 +13,14 @@ import {
   NoAccess,
   PageHeader,
   PERM,
-  patchParams,
+  useDialogLink,
   useLeaveBlock,
   useLeaveGuard,
   usePerms,
 } from "../../shared/khung";
 import { RoleMatrix } from "./RoleMatrix";
 import { StaffPermissionsTab } from "./StaffPermissionsTab";
-import { TEXT_NEEDS_PASSWORD_LOGIN } from "./staffFormRules";
+import { STAFF_OPENERS, TEXT_NEEDS_PASSWORD_LOGIN } from "./staffFormRules";
 import { StaffTable } from "./StaffTable";
 import { useMatrixWrites } from "./useMatrixWrites";
 import { ViewLimitsTab } from "./ViewLimitsTab";
@@ -45,6 +45,7 @@ const CONTENT: Readonly<Record<Exclude<TabKey, "phan-quyen-nhom">, ReactNode>> =
 
 export function StaffPage() {
   const [sp, setSp] = useSearchParams();
+  const [, openForm] = useDialogLink(STAFF_OPENERS);
   const { can, loaded, passwordAccounts } = usePerms();
   const shown = TABS.filter((t) => can(t.need));
   const open = shown.filter((t) => !("locked" in t));
@@ -84,7 +85,7 @@ export function StaffPage() {
                 <DropdownMenuItem
                   className="py-1.5"
                   onSelect={() => {
-                    setSp((prev) => patchParams(prev, { sua: "moi" }), { replace: true });
+                    openForm({ sua: "moi" });
                   }}
                 >
                   <UserPlus /> Thêm nhân viên

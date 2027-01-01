@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { Outlet, RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { useLeaveGuard } from "./FullDialog";
-import { useDialogLink } from "./useDialogLink";
+import { useDialogLink, usePeekLink } from "./useDialogLink";
 import { useLeaveBlock, useRouterLeaveBlock } from "./useLeaveBlock";
 
 const OPENERS = ["don", "moi"];
@@ -32,6 +32,22 @@ function List() {
   });
   return sp.has("moi") ? <Form /> : null;
 }
+/** Hai component cùng đọc một đường link, như hồ sơ CTV và chi tiết đơn mở chồng. */
+let peek: SetLink;
+function Peek() {
+  const [, change] = usePeekLink();
+  useEffect(() => {
+    peek = change;
+  });
+  return null;
+}
+function Stacked() {
+  const [, change] = usePeekLink();
+  useEffect(() => {
+    set = change;
+  });
+  return <Peek />;
+}
 function Shell() {
   useRouterLeaveBlock();
   return <Outlet />;
@@ -45,6 +61,7 @@ const start = async (state?: unknown, at = "/list?loc=a") => {
         children: [
           { path: "/truoc", element: null },
           { path: "/list", element: <List /> },
+          { path: "/chong", element: <Stacked /> },
         ],
       },
     ],
@@ -158,5 +175,23 @@ it("đã sang màn khác: việc chạy nền xong trễ không lùi trang", asy
     late({ don: "" });
     await Promise.resolve();
   });
+  expect(here()).toBe("/truoc");
+});
+
+it("hai khung chồng nhau: đóng khung trên còn khung dưới, đóng khung dưới mới về danh sách", async () => {
+  const { go, back, here } = await start(undefined, "/chong?loc=a");
+  const top = (patch: Record<string, string>) =>
+    act(async () => {
+      peek(patch);
+      await Promise.resolve();
+    });
+  await go({ ctv: "1" });
+  await top({ don: "2", tab: "" });
+  expect(here()).toBe("/chong?loc=a&ctv=1&don=2");
+  await top({ don: "", tab: "" });
+  expect(here()).toBe("/chong?loc=a&ctv=1");
+  await go({ ctv: "", the: "" });
+  expect(here()).toBe("/chong?loc=a");
+  await back();
   expect(here()).toBe("/truoc");
 });

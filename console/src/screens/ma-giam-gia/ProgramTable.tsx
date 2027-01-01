@@ -21,6 +21,7 @@ import {
   TEXT_LATER,
   formatCount,
   formatDate,
+  OPENED_HERE,
 } from "../../shared/khung";
 import type { Program } from "./programApi";
 import type { ProgramColumnId } from "./programColumns";
@@ -116,6 +117,7 @@ function cell(id: ProgramColumnId, p: Program, row: RowProps): ReactNode {
         <>
           <Link
             to={row.linkTo(p)}
+            state={OPENED_HERE}
             className="line-clamp-2 font-semibold text-primary-strong hover:underline"
             onClick={stop}
           >
@@ -171,7 +173,12 @@ function PhoneRow({ p, ...row }: RowProps & { p: Program }) {
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <Link to={row.linkTo(p)} className="line-clamp-2 font-semibold text-primary-strong" onClick={stop}>
+          <Link
+            to={row.linkTo(p)}
+            state={OPENED_HERE}
+            className="line-clamp-2 font-semibold text-primary-strong"
+            onClick={stop}
+          >
             {p.name}
           </Link>
           <div className="text-xs break-all text-foreground-mid tabular-nums">{codeText(p)}</div>

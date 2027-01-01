@@ -2,7 +2,6 @@
 // popup trên danh sách bằng đường link (?sua=, ?xem=); chữ đang tìm không nằm trên đường link.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
-import { useSearchParams } from "react-router";
 import { ChevronDown, Ellipsis, Lock, Settings2 } from "lucide-react";
 import { queryKey } from "../../app/queryClient";
 import { Button } from "@/components/ui/button";
@@ -34,7 +33,7 @@ import {
   useDebounced,
   usePerms,
   useCursors,
-  patchParams,
+  useDialogLink,
   CreateMenu,
   SearchBox,
 } from "../../shared/khung";
@@ -58,12 +57,11 @@ function parseRef(s: string | null): ProgramRef | null {
   return (kind === "coupon" || kind === "batch") && id !== undefined && id !== "" ? { kind, id } : null;
 }
 
+/** Tham số mở popup xem, form thêm và sửa. */
+const OPENERS = ["xem", "sua"];
+
 export function ProgramList() {
-  const [sp, setSp] = useSearchParams();
-  /** Chuỗi rỗng: bỏ khỏi đường link. */
-  const set = (patch: Record<string, string>) => {
-    setSp((old) => patchParams(old, patch), { replace: true });
-  };
+  const [sp, set] = useDialogLink(OPENERS);
   const tab = TABS.find((t) => t.key === sp.get("tab"))?.key ?? "all";
   const rawDay = sp.get("ngay") ?? "";
   const day = /^\d{4}-\d{2}-\d{2}$/u.test(rawDay) ? rawDay : "";

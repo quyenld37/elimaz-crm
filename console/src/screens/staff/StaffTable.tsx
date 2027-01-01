@@ -2,7 +2,6 @@
 // trang ngay ở đây. Bộ lọc nằm trên đường link, chữ tìm thì không.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useSearchParams } from "react-router";
 import { ChevronDown, Ellipsis, KeyRound, Lock, LockOpen, Pencil, Search, UserSearch, Users } from "lucide-react";
 import { toast } from "sonner";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -40,7 +39,7 @@ import {
   TEXT_LATER,
   failToast,
   formatCount,
-  patchParams,
+  useDialogLink,
   useColumns,
   usePerms,
   type ColumnSpec,
@@ -50,7 +49,7 @@ import {
 } from "../../shared/khung";
 import { ResetPassword, StaffForm } from "./StaffForm";
 import { STAFF_KEY, roleOptions, useStaffData, type StaffData } from "./staffData";
-import { NO_ROLE, canManage, filterStaff, loginName, TEXT_NEEDS_PASSWORD_LOGIN } from "./staffFormRules";
+import { NO_ROLE, STAFF_OPENERS, canManage, filterStaff, loginName, TEXT_NEEDS_PASSWORD_LOGIN } from "./staffFormRules";
 
 type ColumnId = "pick" | "name" | "username" | "role" | "warehouse" | "status" | "menu";
 
@@ -83,7 +82,7 @@ interface Actions {
 }
 
 export function StaffTable() {
-  const [sp, setSp] = useSearchParams();
+  const [sp, param] = useDialogLink(STAFF_OPENERS);
   const { userId, passwordAccounts } = usePerms();
   const qc = useQueryClient();
   const phone = useIsMobile();
@@ -120,9 +119,6 @@ export function StaffTable() {
   const toLock = selected.filter((r) => r.status === "active");
   const toUnlock = selected.filter((r) => r.status === "locked");
 
-  const param = (patch: Readonly<Record<string, string>>) => {
-    setSp((prev) => patchParams(prev, patch), { replace: true });
-  };
   const filtered = filter.warehouse !== "" || filter.role !== "" || filter.status !== "" || text !== "";
   const clear = () => {
     setText("");

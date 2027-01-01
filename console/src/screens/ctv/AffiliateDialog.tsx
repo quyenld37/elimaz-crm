@@ -2,7 +2,6 @@
 // hoa hồng là bảng của Sổ hoa hồng (CommissionTable).
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { useSearchParams } from "react-router";
 import { Copy } from "lucide-react";
 import { getAffiliate, type AffiliateDetail } from "../../api";
 import { unwrap } from "../../app/errors";
@@ -15,11 +14,10 @@ import {
   FullDialog,
   Money,
   StatusBadge,
-  patchParams,
   usePerms,
   DialogBar,
   DialogPending,
-  useLinkParams,
+  usePeekLink,
   useTabInView,
 } from "../../shared/khung";
 import { ActionButtons, ActionPopup } from "./AffiliateActions";
@@ -70,7 +68,7 @@ function AffiliateDialog({ id, onClose }: { id: string; onClose: () => void }) {
 
 /** Hồ sơ đang mở theo đường link (?ctv=…); đóng thì bỏ luôn tham số của các tab trong hồ sơ. */
 export function AffiliateFromLink() {
-  const [sp, change] = useLinkParams();
+  const [sp, change] = usePeekLink();
   const id = sp.get("ctv");
   if (id === null) return null;
   return (
@@ -85,7 +83,7 @@ export function AffiliateFromLink() {
 }
 
 function View({ detail, onClose }: { detail: AffiliateDetail; onClose: () => void }) {
-  const [sp, setSp] = useSearchParams();
+  const [sp, change] = usePeekLink();
   const tab = TABS.find((t) => t.key === sp.get("the"))?.key ?? "tin";
   const { can } = usePerms();
   const [doing, setDoing] = useState<ActionId | null>(null);
@@ -98,7 +96,7 @@ function View({ detail, onClose }: { detail: AffiliateDetail; onClose: () => voi
   const why = main !== undefined && a.status !== "pending" ? main.locked : undefined;
   const tabs = useTabInView(tab);
   const go = (next: string) => {
-    setSp((prev) => patchParams(prev, { the: next === "tin" ? "" : next }), { replace: true });
+    change({ the: next === "tin" ? "" : next });
   };
   const buttons = !erased && (actions.length > 0 || can("affiliate.manage"));
   const bar = <ActionButtons actions={actions} manage={!erased && can("affiliate.manage")} onDo={setDoing} />;
@@ -203,7 +201,7 @@ function View({ detail, onClose }: { detail: AffiliateDetail; onClose: () => voi
           }}
           onOpen={(id) => {
             setDoing(null);
-            setSp((prev) => patchParams(prev, { ctv: id, the: "" }), { replace: true });
+            change({ ctv: id, the: "" });
           }}
         />
       )}

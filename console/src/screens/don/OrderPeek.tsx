@@ -1,8 +1,8 @@
 // Chi tiết đơn mở tại chỗ trên màn khác (Tổng quan), đủ thao tác như ở danh sách đơn. Đơn và tab nằm trên địa chỉ
 // (?don=…&tab=…). Đăng ký vào khung ở route.tsx.
 import { useState } from "react";
-import { useSearchParams } from "react-router";
 import type { OrderListItem } from "../../api";
+import { usePeekLink } from "../../shared/khung";
 import type { FormDraft } from "./formRules";
 import { OrderStatusBadge } from "./orderBits";
 import { OrderDetail } from "./OrderDetail";
@@ -15,21 +15,11 @@ export function OrderListBadge({ o }: { o: OrderListItem }) {
 }
 
 export function OrderPeek({ ids }: { ids: readonly string[] }) {
-  const [sp, setSp] = useSearchParams();
+  const [sp, set] = usePeekLink();
   const open = sp.get("don");
   const tab = DETAIL_TABS.find((t) => t === sp.get("tab")) ?? "tin";
   const show = (don: string, next: DetailTab = "tin") => {
-    setSp(
-      (prev) => {
-        const p = new URLSearchParams(prev);
-        if (don === "") p.delete("don");
-        else p.set("don", don);
-        if (next === "tin") p.delete("tab");
-        else p.set("tab", next);
-        return p;
-      },
-      { replace: true },
-    );
+    set({ don, tab: next === "tin" ? "" : next });
   };
   const [printing, setPrinting] = useState<readonly string[] | null>(null);
   // Đơn đang copy: nội dung đầu của form Thêm đơn.
