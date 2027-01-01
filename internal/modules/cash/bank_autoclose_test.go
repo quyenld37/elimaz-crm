@@ -66,8 +66,8 @@ func (e *attemptEnv) wantAutoClosed(v cash.BankTxnView, o order.Order) {
 func (e *attemptEnv) wantAutoClosedAs(v cash.BankTxnView, o order.Order, resolution string) {
 	e.t.Helper()
 	if n := e.count(`SELECT count(*) FROM cash.bank_transactions WHERE id = $1 AND state = 'resolved' AND resolution = $3
-		AND review_reason = 'underpaid' AND resolved_by IS NULL AND resolved_at IS NOT NULL AND version = $2`, v.ID, v.Version+1, resolution); n != 1 {
-		e.t.Errorf("dòng chuyển thiếu chưa tự đóng với %s", resolution)
+		AND review_reason = $4 AND resolved_by IS NULL AND resolved_at IS NOT NULL AND version = $2`, v.ID, v.Version+1, resolution, v.ReviewReason); n != 1 {
+		e.t.Errorf("dòng %s chưa tự đóng với %s", v.ReviewReason, resolution)
 	}
 	rows := e.audits.of(v.ID)
 	if len(rows) != 1 || rows[0].Action != cash.AuditBankTxnAutoClose || rows[0].TenantID != e.tenant ||
@@ -387,6 +387,23 @@ func TestUnderpaidCommands_RefusedWhenOrderPaid(t *testing.T) {
 	}
 }
 
+// runBackfill chạy lại khối điền dữ liệu của migration tên name trên dữ liệu của test.
+func (e *attemptEnv) runBackfill(name string) {
+	e.t.Helper()
+	sql, err := fs.ReadFile(migrations.FS, name)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	_, block, ok := strings.Cut(string(sql), "-- +goose StatementBegin")
+	block, _, ok2 := strings.Cut(block, "-- +goose StatementEnd")
+	if !ok || !ok2 {
+		e.t.Fatalf("migration %s không có khối điền dữ liệu", name)
+	}
+	if _, err := e.staff.Owner.Pool.Exec(e.t.Context(), block); err != nil {
+		e.t.Fatalf("chạy khối điền dữ liệu: %v", err)
+	}
+}
+
 // Câu điền dữ liệu của migration 0912 trên dòng treo của bản cũ: đơn đã đủ tiền thì dòng thiếu đóng với paid_later; đơn chưa
 // đủ, đơn đã hủy thì giữ nguyên.
 func TestMigration0912_BackfillClosesPaidOrders(t *testing.T) {
@@ -400,18 +417,7 @@ func TestMigration0912_BackfillClosesPaidOrders(t *testing.T) {
 	e.cancel(gone.ID)
 	e.staff.ExecSQL(t, e.tenant, `UPDATE ord.orders SET prepaid_total = grand_total, cod_amount = 0, payment_status = 'paid' WHERE id = $1`, gone.ID)
 
-	sql, err := fs.ReadFile(migrations.FS, "0912_cash_bank_txn_paid_later.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, block, ok := strings.Cut(string(sql), "-- +goose StatementBegin")
-	block, _, ok2 := strings.Cut(block, "-- +goose StatementEnd")
-	if !ok || !ok2 {
-		t.Fatal("migration 0912 không có khối điền dữ liệu")
-	}
-	if _, err := e.staff.Owner.Pool.Exec(t.Context(), block); err != nil {
-		t.Fatalf("chạy khối điền dữ liệu: %v", err)
-	}
+	e.runBackfill("0912_cash_bank_txn_paid_later.sql")
 	if n := e.count(`SELECT count(*) FROM cash.bank_transactions WHERE id = $1 AND state = 'resolved' AND resolution = 'paid_later'
 		AND resolved_by IS NULL AND resolved_at IS NOT NULL AND version = $2`, paid.ID, paid.Version+1); n != 1 {
 		t.Error("dòng treo của đơn đã đủ tiền chưa được đóng")
