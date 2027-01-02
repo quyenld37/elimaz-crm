@@ -1,6 +1,5 @@
 // Tab Sản phẩm xuất nhập kho (plan docs/plan/kho-hang.md việc 9): mỗi dòng một lần nhập hay xuất của một sản phẩm. Chỉ xem.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
@@ -20,6 +19,7 @@ import {
   useColumns,
   useTableFit,
   usePerms,
+  useKeptScroll,
 } from "../../shared/khung";
 import { MOVE_SOURCE_TEXT, variantLabel, type MoveLine } from "../../shared/moveLine";
 import { Direction, LinePrice, LineQuantity, MoveLineCard, OrderLink, lineIdClass } from "../../shared/moveLineParts";
@@ -100,10 +100,7 @@ export function MoveLines({
     f.set({ product: "", variant: "" });
   };
 
-  const scroller = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    scroller.current?.scrollTo({ top: 0 });
-  }, [pages.filterKey, pages.cursor]);
+  const scroller = useKeptScroll(pages.filterKey + (pages.cursor ?? ""), list.data !== undefined);
 
   const clear = () => {
     onCode("");

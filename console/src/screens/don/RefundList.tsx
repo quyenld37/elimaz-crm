@@ -1,6 +1,5 @@
 // Danh sách "Cần hoàn khách": mọi khoản shop còn nợ tiền khách, gom từ mọi đơn.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { countRefundObligations, listRefundObligations, type RefundObligation } from "../../api";
 import { unwrap } from "../../app/errors";
@@ -23,6 +22,7 @@ import {
   usePickedCursors,
   vnMidnight,
   type Hue,
+  keptState,
 } from "../../shared/khung";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { ListBody } from "./ListBody";
@@ -35,12 +35,14 @@ import { DEBT_REASON, DEBT_STATUS, remaining, waiveText, type DebtStatus } from 
 const STATUSES: readonly DebtStatus[] = ["open", "paid", "waived"];
 const HUE: Record<DebtStatus, Hue> = { open: "orange", paid: "green", waived: "gray" };
 
+const useKeptSize = keptState("50");
+
 export function RefundList() {
   const [sp, setSp] = useSearchParams();
   const phone = useIsMobile();
   const today = vnMidnight(useNow(), 0);
   const status = STATUSES.find((s) => s === sp.get("tt")) ?? "open";
-  const [size, setSize] = useState<string>("50");
+  const [size, setSize] = useKeptSize();
   const { can } = usePerms();
   const pages = usePickedCursors({ status, size });
   const query = { status, limit: Number(size), ...(pages.cursor === undefined ? {} : { cursor: pages.cursor }) };

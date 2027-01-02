@@ -2,7 +2,7 @@
 // ô ID thì không, vì ô tìm có thể là SĐT khách và đường link vào log, lịch sử trình duyệt.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { NavigationType, useNavigationType, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { Lock, Search, UserPlus, UserSearch } from "lucide-react";
 import { queryKey } from "../../app/queryClient";
 import { countCustomers, listCustomers, type CustomerCounts } from "../../api";
@@ -34,6 +34,9 @@ import {
   ListPager,
   useTabInView,
   useDialogLink,
+  keptState,
+  useCursors,
+  useKeptScroll,
 } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
 import { careKey, listCareGroups } from "./cham-soc/careApi";
@@ -77,9 +80,9 @@ const BULK = [
 
 const byRankDesc = (levels: readonly CustomerLevel[]) => [...levels].sort((a, b) => b.position - a.position);
 
-// Chữ đang tìm lúc rời màn (sang Tạo đơn chẳng hạn): quay lại bằng đóng form hay Back thì còn. Chỉ nằm trong bộ nhớ,
-// không vào đường link hay lịch sử trình duyệt.
-let kept = { text: "", code: "" };
+const useKeptText = keptState("");
+const useKeptCode = keptState("");
+const useKeptSize = keptState("50");
 
 export function CustomerList() {
   const [sp, set] = useDialogLink(OPENERS, INSIDE);
@@ -97,17 +100,13 @@ export function CustomerList() {
   const phone = useIsMobile();
   const narrow = useSyncExternalStore(onNarrow, isNarrow);
   const columns = useColumns(CUSTOMER_COLUMNS_KEY, CUSTOMER_COLUMNS, narrow ? NARROW_HIDDEN : []);
-  const back = useNavigationType() === NavigationType.Pop;
-  const [text, setText] = useState(back ? kept.text : "");
-  const [code, setCode] = useState(back ? kept.code : "");
-  useEffect(() => {
-    kept = { text, code };
-  }, [text, code]);
+  const [text, setText] = useKeptText();
+  const [code, setCode] = useKeptCode();
   const typed = useDebounced(text.trim());
   // Chữ quá ngắn máy chủ từ chối (422 query_too_short): chưa gửi.
   const q = searchable(typed) ? typed : "";
   const idText = useDebounced(code.trim());
-  const [size, setSize] = useState<string>("50");
+  const [size, setSize] = useKeptSize();
 
   const group = sp.get("nhom") ?? "";
   const groups = useQuery({ queryKey: careKey("groups"), enabled: can("customer.care.read"), queryFn: listCareGroups });
@@ -122,14 +121,13 @@ export function CustomerList() {
     ...(idText === "" ? {} : { code: idText }),
   };
   // Con trỏ trang thuộc về một bộ lọc: đổi bộ lọc là về trang đầu.
-  const filterKey = JSON.stringify([tab, filter, size]);
-  const [at, setAt] = useState<{ key: string; cursors: string[] }>({ key: "", cursors: [] });
-  const cursors = at.key === filterKey ? at.cursors : [];
+  const pages = useCursors([tab, filter, size]);
+  const { key: filterKey, cursors } = pages;
   const show = (next: { tab: TabKey; ranges: Ranges; page: number; group?: string; level?: string }) => {
     setSp(patchParams(urlOf(next), { nhom: next.group ?? group, capDo: next.level ?? level }), { replace: true });
   };
   const goTo = (next: string[]) => {
-    setAt({ key: filterKey, cursors: next });
+    pages.goTo(next);
     show({ tab, ranges, page: next.length + 1 });
   };
   // Popup một khách nằm trên đường link; tab, ô số, ô tìm của danh sách giữ nguyên khi mở, đóng.
@@ -144,16 +142,16 @@ export function CustomerList() {
     set({ sua: id });
   };
   const firstPage = () => {
-    setAt({ key: "", cursors: [] });
+    pages.goTo([]);
     show({ tab, ranges, page: 1 });
   };
-  // Con trỏ không nằm trong đường link nên mở lại đường link có số trang thì về trang đầu, bỏ số trang cho khớp.
+  // Con trỏ không nằm trong đường link nên mở thẳng đường link có số trang thì về trang đầu, bỏ số trang cho khớp.
   const opened = useRef(false);
   useEffect(() => {
     if (opened.current) return;
     opened.current = true;
-    if (sp.has("trang")) set({ trang: "" });
-  }, [sp, set]);
+    if (sp.has("trang") && cursors.length === 0) set({ trang: "" });
+  }, [sp, set, cursors.length]);
 
   // Khách đang hỏi xóa từ menu dòng.
   const [deleting, setDeleting] = useState("");
@@ -176,12 +174,9 @@ export function CustomerList() {
 
   // Xóa dòng cuối của trang cuối: lùi một trang thay vì đứng ở trang trống.
   const emptied = !deletedTab && !list.isPlaceholderData && list.data?.items.length === 0 && cursors.length > 0;
-  if (emptied) setAt({ key: filterKey, cursors: cursors.slice(0, -1) });
+  if (emptied) pages.goTo(cursors.slice(0, -1));
 
-  const scroller = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (scroller.current !== null) scroller.current.scrollTop = 0;
-  }, [filterKey, cursor]);
+  const scroller = useKeptScroll(filterKey + (cursor ?? ""), list.data !== undefined);
 
   const changed =
     q !== "" ||
@@ -221,7 +216,7 @@ export function CustomerList() {
           seeDeleted={seeDeleted}
           deleted={deleted.data?.length}
           onTab={(next) => {
-            setAt({ key: "", cursors: [] });
+            pages.goTo([]);
             show({ tab: next, ranges: TAB_PRESET[next], page: 1 });
           }}
         />
@@ -266,7 +261,7 @@ export function CustomerList() {
                     .filter((g) => g.enabled)
                     .map((g) => ({ id: g.id, label: g.name }))}
                   onChange={(v) => {
-                    setAt({ key: "", cursors: [] });
+                    pages.goTo([]);
                     show({ tab, ranges, page: 1, group: v });
                   }}
                 />
@@ -276,7 +271,7 @@ export function CustomerList() {
                 value={level}
                 options={byRankDesc(levels.data?.items ?? []).map((l) => ({ id: l.id, label: l.name }))}
                 onChange={(v) => {
-                  setAt({ key: "", cursors: [] });
+                  pages.goTo([]);
                   show({ tab, ranges, page: 1, level: v });
                 }}
               />
@@ -295,7 +290,7 @@ export function CustomerList() {
                 tab={tab}
                 ranges={ranges}
                 onApply={(next) => {
-                  setAt({ key: "", cursors: [] });
+                  pages.goTo([]);
                   show({ tab, ranges: next, page: 1 });
                 }}
               />

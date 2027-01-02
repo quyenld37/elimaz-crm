@@ -92,6 +92,8 @@ export {
 } from "./Locked";
 /** Chân danh sách: Trước / Sau, 20-50-100 dòng. pageNav nối với phân trang theo con trỏ của máy chủ; ListPager ghép sẵn cho useQuery và useCursors. */
 export { ListPager, Pager, SIZES, pageNav, pageRange, sizeParam } from "./Pager";
+/** Danh sách nhớ ô tìm, chỗ đang cuộn khi sang màn khác rồi quay lại. Trang đang xem: useCursors, usePickedCursors tự nhớ. */
+export { keptState, useKeptScroll } from "./kept";
 /** Tham số trên đường link của danh sách; con trỏ trang theo bộ lọc. */
 export { patchParams, useCursors, useLinkParams, usePickedCursors } from "./listState";
 /** Ô gõ có gợi ý (tìm khách, tìm sản phẩm); useDebounced chờ ngừng gõ 250ms. */

@@ -5,7 +5,16 @@ import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { InventoryStockRow, InventoryStockTotals } from "../../../api";
-import { formatCount, LockedItems, pageNav, pageRange, Pager, useDebounced } from "../../../shared/khung";
+import {
+  formatCount,
+  LockedItems,
+  pageNav,
+  pageRange,
+  Pager,
+  useDebounced,
+  keptState,
+  useCursors,
+} from "../../../shared/khung";
 import { useReportFilter } from "../useReportFilter";
 import { useReportAccess } from "../reportAccess";
 import { useStockReport, type StockReportData } from "../reportsApi";
@@ -93,6 +102,9 @@ function cell(id: string, row: Line, linked: boolean, byWarehouse: boolean) {
   }
 }
 
+const useKeptText = keptState("");
+const useKeptSize = keptState("100");
+
 export function StockReport() {
   const f = useReportFilter();
   const access = useReportAccess();
@@ -100,13 +112,11 @@ export function StockReport() {
   const catalog = access.can("catalog.read");
 
   // Chữ tìm không nằm trên địa chỉ (DESIGN.md).
-  const [text, setText] = useState("");
+  const [text, setText] = useKeptText();
   const q = useDebounced(text.trim());
-  const [size, setSize] = useState("100");
+  const [size, setSize] = useKeptSize();
   // Con trỏ mở từng trang đã qua, trừ trang đầu; đổi bộ lọc hay số dòng thì về trang đầu.
-  const view = [f.warehouseId, stock, q, size].join("|");
-  const [at, setAt] = useState<{ view: string; cursors: string[] }>({ view, cursors: [] });
-  const cursors = at.view === view ? at.cursors : [];
+  const { cursors, goTo } = useCursors([f.warehouseId, stock, q, size]);
   const [allPages, setAllPages] = useState(false);
 
   const report = useStockReport(
@@ -168,7 +178,7 @@ export function StockReport() {
             size={size}
             onSize={setSize}
             {...pageNav(cursors, nextCursor, (next) => {
-              setAt({ view, cursors: next });
+              goTo(next);
             })}
           />
         }

@@ -29,6 +29,7 @@ import {
   usePerms,
   vnToday,
   usePeekLink,
+  keptState,
 } from "../../shared/khung";
 import {
   countBankTransactions,
@@ -46,6 +47,9 @@ import { REVIEW_COLUMNS, TXN_COLUMNS, TXN_LATER, TxnRows } from "./TxnTable";
 
 const NO_FILTER = { ky: "", tu: "", den: "", tien_tu: "", tien_den: "", ma: "" };
 
+const useKeptText = keptState("");
+const useKeptAccount = keptState("");
+
 export function TxnList() {
   const [sp, setSearch] = useSearchParams();
   const setSp = (next: URLSearchParams) => {
@@ -58,8 +62,8 @@ export function TxnList() {
   const phone = useIsMobile();
   const [, openPeek] = usePeekLink();
   const today = vnToday(new Date(useNow()));
-  const [text, setText] = useState("");
-  const [account, setAccount] = useState("");
+  const [text, setText] = useKeptText();
+  const [account, setAccount] = useKeptAccount();
   const [pulling, setPulling] = useState(false);
   const [job, setJob] = useState<{ t: BankTxn; act: ReviewAct } | null>(null);
 

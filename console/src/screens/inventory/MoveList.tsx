@@ -1,7 +1,7 @@
 // Danh sách phiếu xuất nhập kho /kho/phieu (plan docs/plan/kho-hang.md việc 1). Tab và bộ lọc nằm trong đường link; ô ID
 // thì không.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -21,6 +21,8 @@ import {
   useColumns,
   useTableFit,
   usePerms,
+  keptState,
+  useKeptScroll,
 } from "../../shared/khung";
 import { DeleteMove } from "./DeleteMove";
 import { DocForm, type DocHead } from "./DocForm";
@@ -51,6 +53,8 @@ const showTab = (el: HTMLElement | null) => {
   el?.scrollIntoView({ block: "nearest", inline: "center" });
 };
 
+const useCode = keptState("");
+
 export function MoveList() {
   const f = useFilters();
   const { can, loaded } = usePerms();
@@ -64,7 +68,7 @@ export function MoveList() {
   const cards = useCards();
   const { narrow, tight } = useTableFit();
   const columns = useColumns(MOVE_COLUMNS_KEY, MOVE_COLUMNS, tight ? TIGHT_HIDDEN : narrow ? NARROW_HIDDEN : []);
-  const [code, setCode] = useState("");
+  const [code, setCode] = useCode();
   const [deleting, setDeleting] = useState("");
   const warehouses = useQuery({
     queryKey: queryKey("inventory.warehouses"),
@@ -83,10 +87,7 @@ export function MoveList() {
   });
   const rows = list.data?.items ?? [];
 
-  const scroller = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    scroller.current?.scrollTo({ top: 0 });
-  }, [pages.filterKey, pages.cursor]);
+  const scroller = useKeptScroll(pages.filterKey + (pages.cursor ?? ""), list.data !== undefined);
 
   const row: RowProps = {
     canOrder: can("order.read"),

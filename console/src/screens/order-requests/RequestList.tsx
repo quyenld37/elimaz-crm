@@ -1,7 +1,6 @@
 // Danh sách Yêu cầu về đơn hàng (plan việc 15). Tab, bộ lọc, yêu cầu đang mở (?yc=) và đơn đang mở (?don=) nằm trong
 // đường link; chữ tìm thì không, vì có thể là SĐT khách.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { countOrderRequests, listOrderRequests, type OrderRequestSummary } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
@@ -35,6 +34,8 @@ import {
   usePerms,
   vnMidnight,
   SIZES,
+  keptState,
+  useKeptScroll,
 } from "../../shared/khung";
 import { REQUEST_TOPIC, RequestDetail } from "./RequestDetail";
 import { CLOSED_STATUSES, KINDS, KIND_TEXT, OPEN_STATUSES, STATUS_HUE, STATUS_TEXT, reasonText } from "./requestRules";
@@ -57,6 +58,8 @@ const TABS = [
 const OPENERS = ["yc", "don"];
 const INSIDE = ["tab"];
 
+const useKeptText = keptState("");
+
 export function RequestList() {
   const [sp, change] = useDialogLink(OPENERS, INSIDE);
   const { can } = usePerms();
@@ -67,7 +70,7 @@ export function RequestList() {
   const kind = KINDS.find((k) => k === sp.get("loai"));
   const size = SIZES.find((s) => s === sp.get("dong")) ?? "50";
   const open = sp.get("yc");
-  const [text, setText] = useState("");
+  const [text, setText] = useKeptText();
   const q = useDebounced(text.trim());
   // Tab Tất cả không lọc trạng thái; status và statuses không gửi cùng nhau.
   const filter = {
@@ -88,6 +91,7 @@ export function RequestList() {
     xong: counts === undefined ? undefined : counts.total - counts.open,
     tat: counts?.total,
   };
+  const scroller = useKeptScroll(pages.key + (pages.cursor ?? ""), list.data !== undefined);
   const rows = list.data?.items ?? [];
   const Peek = orderSlots()?.Peek;
   const openOrder = can(PERM.orderRead)
@@ -150,7 +154,7 @@ export function RequestList() {
             />
           </div>
         </div>
-        <div className="min-h-0 flex-1 overflow-auto">
+        <div ref={scroller} className="min-h-0 flex-1 overflow-auto">
           {list.data === undefined ? (
             <ListPending list={list} what="danh sách yêu cầu" />
           ) : rows.length === 0 ? (

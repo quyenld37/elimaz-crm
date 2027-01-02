@@ -40,6 +40,8 @@ import {
   patchParams,
   sizeParam,
   usePerms,
+  useCursors,
+  useKeptScroll,
 } from "../../shared/khung";
 import { StocktakeCount } from "./StocktakeCount";
 import { useCards } from "./useCards";
@@ -94,10 +96,8 @@ export function StocktakeList() {
   const stores = warehouses.data ?? [];
   const storeName = (wid: string) => stores.find((w) => w.id === wid)?.name ?? "—";
 
-  const filterKey = JSON.stringify([warehouse, size]);
-  const [at, setAt] = useState<{ key: string; cursors: string[] }>({ key: "", cursors: [] });
-  const cursors = at.key === filterKey ? at.cursors : [];
-  const cursor = cursors.at(-1);
+  const pages = useCursors([warehouse, size]);
+  const { cursors, cursor } = pages;
   const query = {
     limit: Number(size),
     ...(warehouse === "" ? {} : { warehouseId: warehouse }),
@@ -108,6 +108,7 @@ export function StocktakeList() {
     placeholderData: keepPreviousData,
     queryFn: () => unwrap(listStocktakes({ query })),
   });
+  const scroller = useKeptScroll(pages.key + (cursor ?? ""), list.data !== undefined);
   const rows = list.data?.items ?? [];
   const add = can("inventory.stocktake") && (
     <Button
@@ -159,7 +160,10 @@ export function StocktakeList() {
             <LockedMenu items={LATER} />
           </div>
         </div>
-        <div className="min-h-0 flex-1 md:overflow-y-auto [&_[data-slot=table-container]]:overflow-visible">
+        <div
+          ref={scroller}
+          className="min-h-0 flex-1 md:overflow-y-auto [&_[data-slot=table-container]]:overflow-visible"
+        >
           {list.data === undefined ? (
             <ListPending list={list} what="danh sách phiếu kiểm" />
           ) : rows.length === 0 ? (
@@ -192,9 +196,7 @@ export function StocktakeList() {
             onSize={(v) => {
               setSp((prev) => patchParams(prev, sizeParam(v)), { replace: true });
             }}
-            {...pageNav(cursors, list.isPlaceholderData ? undefined : list.data?.nextCursor, (next) => {
-              setAt({ key: filterKey, cursors: next });
-            })}
+            {...pageNav(cursors, list.isPlaceholderData ? undefined : list.data?.nextCursor, pages.goTo)}
           />
         )}
       </Card>

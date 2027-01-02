@@ -46,6 +46,8 @@ import {
   type Columns,
   AllSelect,
   TableLoading,
+  keptState,
+  useKeptScroll,
 } from "../../shared/khung";
 import { ResetPassword, StaffForm } from "./StaffForm";
 import { STAFF_KEY, roleOptions, useStaffData, type StaffData } from "./staffData";
@@ -81,6 +83,10 @@ interface Actions {
   onUnlock: (r: StaffMember) => void;
 }
 
+const useKeptText = keptState("");
+const useKeptSize = keptState("50");
+const useKeptPage = keptState({ key: "", page: 0 });
+
 export function StaffTable() {
   const [sp, param] = useDialogLink(STAFF_OPENERS);
   const { userId, passwordAccounts } = usePerms();
@@ -88,9 +94,9 @@ export function StaffTable() {
   const phone = useIsMobile();
   const columns = useColumns("crm.nhan-vien.cot", COLUMNS);
   const source = useStaffData();
-  const [text, setText] = useState("");
-  const [size, setSize] = useState<string>("50");
-  const [at, setAt] = useState({ key: "", page: 0 });
+  const [text, setText] = useKeptText();
+  const [size, setSize] = useKeptSize();
+  const [at, setAt] = useKeptPage();
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [password, setPassword] = useState<StaffMember>();
   const [locking, setLocking] = useState<readonly StaffMember[]>([]);
@@ -111,6 +117,7 @@ export function StaffTable() {
   const filterKey = JSON.stringify([filter, size]);
   const pages = Math.max(Math.ceil(rows.length / Number(size)), 1);
   const page = at.key === filterKey ? Math.min(at.page, pages - 1) : 0;
+  const scroller = useKeptScroll(`${filterKey} ${String(page)}`, data !== undefined);
   const from = page * Number(size);
   const shown = rows.slice(from, from + Number(size));
   // Chỉ người đang thấy trên trang và sửa được mới tích được, mới bị Khóa, Mở khóa hàng loạt.
@@ -277,7 +284,10 @@ export function StaffTable() {
           {!phone && <ColumnMenu c={columns} later={LATER_COLUMNS} />}
         </div>
       </div>
-      <div className="min-h-0 flex-1 border-t md:overflow-y-auto [&_[data-slot=table-container]]:overflow-visible">
+      <div
+        ref={scroller}
+        className="min-h-0 flex-1 border-t md:overflow-y-auto [&_[data-slot=table-container]]:overflow-visible"
+      >
         {actions === undefined ? (
           source.error !== undefined ? (
             <ErrorBlock error={source.error} what="danh sách nhân viên" onRetry={source.retry} />

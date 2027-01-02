@@ -1,6 +1,6 @@
 // Danh sách CTV /ctv (plan docs/plan/ctv.md việc 1). Tab, nhóm, ô Đã xóa và hồ sơ đang mở (?ctv=<mã nội bộ>) nằm trên
 // đường link; chữ tìm thì không. Popup hồ sơ (AffiliateDialog) đọc ?ctv=.
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Plus, Search, UserSearch, Users } from "lucide-react";
 import { listAffiliates, type AffiliateListItem } from "../../api";
 import { unwrap } from "../../app/errors";
@@ -33,6 +33,8 @@ import {
   TableLoading,
   usePeekLink,
   useTabInView,
+  keptState,
+  useKeptScroll,
 } from "../../shared/khung";
 import { AffiliateFromLink } from "./AffiliateDialog";
 import { AffiliateForm } from "./AffiliateForm";
@@ -61,15 +63,18 @@ const ALIGN: Partial<Record<ColumnId, string>> = {
 
 const ALL_TIERS = "all";
 
+const useKeptText = keptState("");
+const useKeptSize = keptState("50");
+
 export function AffiliateList() {
   const [sp, change] = usePeekLink();
   const { tab, tier, erased } = readUrl(sp);
   const { can } = usePerms();
   const phone = useIsMobile();
   const columns = useColumns("crm.ctv.cot", COLUMNS);
-  const [text, setText] = useState("");
+  const [text, setText] = useKeptText();
   const q = useDebounced(text.trim());
-  const [size, setSize] = useState<string>("50");
+  const [size, setSize] = useKeptSize();
   const [adding, setAdding] = useState(false);
   const canAdd = can("affiliate.manage");
 
@@ -95,10 +100,7 @@ export function AffiliateList() {
         ? Object.values(counts).reduce((n, x) => n + x, 0)
         : (counts[key] ?? 0);
 
-  const scroller = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (scroller.current !== null) scroller.current.scrollTop = 0;
-  }, [pages.key, pages.cursor]);
+  const scroller = useKeptScroll(pages.key + (pages.cursor ?? ""), list.data !== undefined);
 
   const filtered = q !== "" || tier !== undefined;
   const clear = () => {

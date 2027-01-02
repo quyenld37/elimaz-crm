@@ -1,6 +1,6 @@
 // Khung của một danh sách chứng từ quầy (Bán lẻ, Trả hàng): đầu màn, bộ lọc như Nhanh (ID hóa đơn, Cửa hàng, Thời gian,
 // Khách hàng, Sản phẩm), thân danh sách, chân trang. Bấm một dòng mở chi tiết hóa đơn tại chỗ.
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -20,6 +20,7 @@ import {
   useDialogLink,
   usePerms,
   vnMidnight,
+  keptState,
 } from "../../shared/khung";
 import { BillDetailHost } from "./BillDetail";
 import { BILL_OPENERS, BILL_PARAM, useDocFilter, useDocList, type DocPage, type DocQuery } from "./billParts";
@@ -44,6 +45,9 @@ function StoreSelect() {
     </Select>
   );
 }
+
+const useKeptTexts = keptState({ code: "", customer: "", product: "" });
+const useKeptSize = keptState("50");
 
 export function DocScreen<T>({
   title,
@@ -70,8 +74,8 @@ export function DocScreen<T>({
   const [sp, change] = useDialogLink(BILL_OPENERS);
   const today = vnMidnight(useNow(), 0);
   const range = RANGES.find((r) => r === sp.get("ky")) ?? "30d";
-  const [texts, setTexts] = useState({ code: "", customer: "", product: "" });
-  const [size, setSize] = useState("50");
+  const [texts, setTexts] = useKeptTexts();
+  const [size, setSize] = useKeptSize();
   const filter = { ...rangeQuery(range, today), ...useDocFilter(texts), limit: Number(size) };
   const { pages, list } = useDocList(topic, filter, fetch);
   const rows = list.data?.items ?? [];
