@@ -56498,6 +56498,8 @@ func (s WebPaymentLinkClosedReason) Validate() error {
 	switch s {
 	case "shipped":
 		return nil
+	case "paid":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}

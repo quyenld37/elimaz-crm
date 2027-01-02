@@ -363,3 +363,28 @@ func TestWebPaymentLink_ClosedByShipment(t *testing.T) {
 		}
 	}
 }
+
+// Đơn đã nhận đủ tiền mặt: link bị hủy nhưng trang vẫn mở được, nói rõ đơn đã đủ tiền, không còn chỗ chuyển tiền.
+func TestWebPaymentLink_ClosedByPayment(t *testing.T) {
+	t.Parallel()
+	e := newQREnv(t)
+	w := e.order(phone(11), "", quoteLine(e.variant, 1, 350000))
+	rec := e.place(w.ref, w)
+	c := created(t, rec.Code, rec.Body.Bytes())
+	token := e.link(w.ref)
+	e.app(func(tx pgx.Tx) error {
+		_, err := e.svc.RecordPayment(t.Context(), tx, e.tenant, cash.PaymentInput{
+			OrderID: c.OrderID, Method: cash.MethodCash, Amount: c.GrandTotal,
+		}, cash.Actor{Type: cash.ActorSystem})
+		return err //nolint:wrapcheck // test
+	})
+	got := e.get(e.readKey, linksPath+token)
+	var b struct {
+		ClosedReason string      `json:"closedReason"`
+		Payment      paymentBody `json:"payment"`
+	}
+	if got.Code != http.StatusOK || json.Unmarshal(got.Body.Bytes(), &b) != nil || b.ClosedReason != cash.ClosePaid ||
+		b.Payment.Status != cash.AttemptCancelled || b.Payment.QRPayload != "" || b.Payment.AccountNumber != "" {
+		t.Errorf("link của đơn đã đủ tiền: %d %s", got.Code, got.Body.String())
+	}
+}

@@ -198564,6 +198564,8 @@ func (s *WebPaymentLinkClosedReason) Decode(d *jx.Decoder) error {
 	switch WebPaymentLinkClosedReason(v) {
 	case WebPaymentLinkClosedReasonShipped:
 		*s = WebPaymentLinkClosedReasonShipped
+	case WebPaymentLinkClosedReasonPaid:
+		*s = WebPaymentLinkClosedReasonPaid
 	default:
 		*s = WebPaymentLinkClosedReason(v)
 	}

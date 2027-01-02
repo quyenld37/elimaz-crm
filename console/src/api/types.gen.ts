@@ -2902,9 +2902,9 @@ export type OrderPaymentLink = {
 export type WebPaymentLink = {
     orderCode: string;
     /**
-     * Vì sao link đóng; shipped là đơn đã gửi hãng, khách thanh toán khi nhận hàng (payment.status là cancelled)
+     * Vì sao link đóng; shipped là đơn đã gửi hãng, khách thanh toán khi nhận hàng (payment.status là cancelled); paid là đơn đã nhận đủ tiền theo đường khác (payment.status là cancelled hay expired)
      */
-    closedReason?: 'shipped';
+    closedReason?: 'shipped' | 'paid';
     payment: WebOrderPayment;
 };
 
