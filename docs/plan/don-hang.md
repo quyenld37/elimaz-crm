@@ -458,6 +458,7 @@ Chủ shop 02/01/2027: muốn biết đơn trùng với đơn nào và xử lý 
 **Hiện gì:**
 - Khách, SĐT. Đơn đang xem đứng đầu, rồi các đơn nghi trùng với nó, mới nhất trước.
 - Mỗi đơn: mã, trạng thái, tiền hàng, giờ tạo, sản phẩm. Đơn chỉ chung một phần thì sản phẩm trùng có chữ "trùng".
+- Đơn khách đã trả tiền có chữ xanh "đã trả …đ" cạnh tiền hàng, để không hủy nhầm đơn phải hoàn tiền (chủ shop 02/01/2027).
 - Mức giống: **Giống hệt** (cùng sản phẩm, cùng số lượng) hoặc **Chung N sản phẩm**.
 - Đơn ngoài phần nhân viên được xem chỉ báo số lượng, không hiện mã.
 

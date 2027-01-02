@@ -16,6 +16,10 @@ export function receivedText(o: Pick<OrderListItem, "customerDeliveredCount" | "
   return ended > 0 ? `Nhận ${String(done)}/${String(ended)}` : "";
 }
 
+/** Khách đã trả; đơn trả hàng không thu tiền nên là 0. */
+export const paidOf = (o: Pick<OrderListItem, "kind" | "grandTotal" | "codAmount">) =>
+  o.kind === "customer_return" ? 0 : o.grandTotal - o.codAmount;
+
 /** Đơn đang chờ khách chuyển khoản: máy chủ từ chối xác nhận, gửi hãng; in thì màn không cho. */
 export const awaitsPayment = (o: Pick<OrderListItem, "label">) => o.label === "awaiting_payment";
 

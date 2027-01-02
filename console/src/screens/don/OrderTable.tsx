@@ -33,7 +33,7 @@ import {
 } from "../../shared/khung";
 import { isMasked } from "../../shared/phone";
 import { DuplicateBadge } from "./DuplicatesPopup";
-import { areaText, receivedText } from "./listRules";
+import { areaText, paidOf, receivedText } from "./listRules";
 import { OrderStatusBadge } from "./orderBits";
 import type { OrderColumnId } from "./orderColumns";
 import { menuOrder, type ActKey } from "./orderMenu";
@@ -241,9 +241,6 @@ function Note({ text, className }: { text: string | undefined; className?: strin
     </p>
   );
 }
-
-/** Khách đã trả; đơn trả hàng không thu tiền nên là 0. */
-const paidOf = (o: OrderListItem) => (o.kind === "customer_return" ? 0 : o.grandTotal - o.codAmount);
 
 function Collect({
   o,

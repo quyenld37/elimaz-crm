@@ -29,6 +29,7 @@ import {
 import { shortTime } from "../../app/time";
 import { CancelOrder } from "./CancelOrder";
 import { likeText, sameGoods, sharedSkus } from "./duplicateRules";
+import { paidOf } from "./listRules";
 import { failToast } from "./orderActions";
 import { OrderStatusBadge } from "./orderBits";
 import { ORDER_TOPIC } from "./orderData";
@@ -205,6 +206,7 @@ function Twin({
   const same = sameGoods(me, o);
   const shared = mine ? new Set<string>() : sharedSkus(me, o);
   const act = orderMenu(menuOrder(o), can).find((m) => m.act === "cancel" || m.act === "carrierCancel")?.act;
+  const paid = paidOf(o);
   const lines = o.lines ?? [];
   const more = (o.lineCount ?? lines.length) - lines.length;
   return (
@@ -253,6 +255,11 @@ function Twin({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t px-3 py-2">
         <OrderStatusBadge o={{ ...o, backAtShop: o.shipment?.status === "returned" }} />
         <Money value={o.grandTotal} className="font-semibold" />
+        {paid > 0 && (
+          <span className="text-small text-st-green-fg">
+            đã trả <Money value={paid} className="[&>span]:text-st-green-fg" />
+          </span>
+        )}
         <div className="ml-auto">
           {act !== undefined ? (
             <Button
