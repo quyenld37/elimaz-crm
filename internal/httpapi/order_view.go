@@ -146,8 +146,7 @@ func orderRoutes() map[string]orderRule {
 		refRequest: {"getOrderRequest", "replyOrderRequest", "setOrderRequestStatus"},
 		refRefund:  {"payRefundObligation", "waiveRefundObligation", "putRefundBankAccount", "revealRefundBankAccount"},
 		refAffiliate: {
-			"reviewAffiliateAttribution", "getAffiliateCommission",
-			"decideAffiliateChangeRequest", "cancelAffiliateChangeRequest",
+			"reviewAffiliateAttribution", "getAffiliateCommission", "decideAffiliateChangeRequest", "cancelAffiliateChangeRequest",
 		},
 	}
 	for kind, ops := range byPath {

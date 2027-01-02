@@ -34,7 +34,6 @@ func m3Operations() [][3]string {
 		{"createLabelBatch", "POST /api/v1/label-batches", "fulfillment.print"},
 		{"getLabelBatch", "GET /api/v1/label-batches/{id}", "fulfillment.print"},
 		{"getPickingList", "GET /api/v1/picking-list", "fulfillment.print"},
-		{"logOrderPrint", "POST /api/v1/orders/print-log", "fulfillment.print"},
 		{"setPackingStatus", "POST /api/v1/orders/packing", "fulfillment.pack"},
 		{"listCallbackTasks", "GET /api/v1/callback-tasks", "fulfillment.callbacks.work"},
 		{"recordCallbackOutcome", "POST /api/v1/callback-tasks/{id}/outcomes", "fulfillment.callbacks.work"},
