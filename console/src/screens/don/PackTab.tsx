@@ -15,14 +15,7 @@ import { ORDER_KINDS, printDoc, type PrintKind } from "../../shared/in/printTemp
 import { useItemStock, useOrderWarehouse, useTimeline } from "./orderData";
 import { useOrderCustomer } from "./useOrderCustomer";
 import { cutKindsText } from "./cutText";
-import {
-  CutWarning,
-  EditTemplateLink,
-  NextStatus,
-  PrintWarnings,
-  useOrderFits,
-  usePrint,
-} from "./PrintDialog";
+import { CutWarning, EditTemplateLink, NextStatus, PrintWarnings, useOrderFits, usePrint } from "./PrintDialog";
 
 export function PackTab({ o, hold }: { o: Order; /** Vì sao chưa in được. */ hold: string | undefined }) {
   const { can } = usePerms();
