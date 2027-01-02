@@ -119,48 +119,82 @@ func (s *Service) autoClosed(ctx context.Context, tx pgx.Tx, tenantID, orderID, 
 	return nil
 }
 
-// closeSettled đóng các dòng của đơn orderID không còn gì để xử lý: chuyển thiếu khi đơn đã đủ tiền, chuyển thừa khi phần thừa đã
-// giải quyết xong. Consumer cash_refunds gọi (refunds.Consumer.Paid) sau mỗi lần tính lại khoản hoàn hay đẩy tiền vào đơn.
+// closeSettled đóng các dòng của đơn orderID không còn gì để xử lý: chuyển thiếu khi đơn đã đủ tiền, và mọi dòng chỉ còn chờ hoàn
+// khách khi đã hoàn xong (closeRefunded). Consumer cash_refunds gọi (refunds.Consumer.Paid) sau mỗi lần tính lại khoản hoàn hay
+// đẩy tiền vào đơn.
 func (s *Service) closeSettled(ctx context.Context, tx pgx.Tx, tenantID, orderID uuid.UUID) error {
 	if err := s.closeUnderpaidIfPaid(ctx, tx, tenantID, orderID); err != nil {
 		return err
 	}
-	return s.closeOverpaid(ctx, tx, tenantID, orderID)
+	return s.closeRefunded(ctx, tx, tenantID, orderID)
 }
 
-// closeOverpaid đóng mọi dòng chuyển thừa còn ở Cần xử lý của đơn orderID khi phần thừa đã giải quyết xong (chủ shop 01/01/2027),
-// không có người đóng, trong tx của bên gọi; khóa đơn (đã khóa thì chỉ đọc lại). Gọi ngay trong lần trả hay miễn khoản hoàn
-// (payRefund, WaiveRefund) và sau mỗi lần consumer tính lại. Còn phải hoàn một phần, hay tiền thừa vừa về chưa được tính vào khoản
-// hoàn (refunds.ExcessOf) → dòng ở lại. Cách đóng: đã trả đủ → ResolutionExcessRefunded; được miễn, không còn phải hoàn →
-// ResolutionExcessNotDue; đơn hủy mà tiền đơn đã hoàn đủ → ResolutionRefunded (đơn không giữ tiền của dòng).
-func (s *Service) closeOverpaid(ctx context.Context, tx pgx.Tx, tenantID, orderID uuid.UUID) error {
+// closeRefunded đóng các dòng còn ở Cần xử lý của đơn orderID mà việc còn lại chỉ là hoàn khách, khi shop không còn phải hoàn đồng
+// nào (chủ shop 01/01/2027 cho chuyển thừa, 02/01/2027 cho đơn đã gửi hãng, đơn đã hủy và chuyển thiếu của đơn đã hủy). Không có
+// người đóng, trong tx của bên gọi đang giữ khóa đơn. Gọi ngay trong lần trả hay miễn khoản hoàn (payRefund, WaiveRefund) và sau
+// mỗi lần consumer tính lại đơn chưa hủy. Còn phải hoàn một phần, hay tiền vừa về chưa được tính vào khoản hoàn (refunds.ExcessOf) → ở lại.
+// Cách đóng: refundedAs.
+func (s *Service) closeRefunded(ctx context.Context, tx pgx.Tx, tenantID, orderID uuid.UUID) error {
 	q := store.New(tx)
-	open, err := q.HasOpenOverpaid(ctx, orderID)
+	rows, err := q.OpenRefundTxnsOfOrder(ctx, orderID)
 	if err != nil {
-		return fmt.Errorf("đọc dòng chuyển thừa của đơn: %w", err)
+		return fmt.Errorf("đọc dòng chờ hoàn của đơn: %w", err)
 	}
-	if !open {
+	if len(rows) == 0 {
 		return nil
 	}
 	ex, err := refunds.ExcessOf(ctx, tx, orderID)
 	if err != nil || !ex.Settled {
 		return err //nolint:wrapcheck // refunds đã bọc
 	}
-	resolution := ResolutionExcessNotDue
-	switch {
-	case ex.OrderRepaid:
-		resolution = ResolutionRefunded
-	case ex.Repaid:
-		resolution = ResolutionExcessRefunded
-	}
-	ids, err := q.CloseOverpaidOfOrder(ctx, store.CloseOverpaidOfOrderParams{Resolution: resolution, Now: s.d.Now().UTC(), OrderID: orderID})
+	shipped, err := q.ShippedMoneyOfOrder(ctx, orderID)
 	if err != nil {
-		return fmt.Errorf("tự đóng dòng chuyển thừa của đơn: %w", err)
+		return fmt.Errorf("đọc tiền về lúc đơn ở hãng: %w", err)
 	}
-	for _, id := range ids {
-		if err := s.autoClosed(ctx, tx, tenantID, orderID, id, resolution); err != nil {
+	now := s.d.Now().UTC()
+	for _, r := range rows {
+		resolution := refundedAs(ex, r.ReviewReason, shipped)
+		if resolution == "" {
+			continue
+		}
+		if err := q.AutoCloseBankTransaction(ctx, store.AutoCloseBankTransactionParams{Resolution: resolution, Now: now, ID: r.ID}); err != nil {
+			return fmt.Errorf("tự đóng dòng đã hoàn khách: %w", err)
+		}
+		if err := s.autoClosed(ctx, tx, tenantID, orderID, r.ID, resolution); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// refundedAs là cách đóng dòng lý do reason của đơn không còn phải hoàn ex; shipped là tổng tiền về lúc đơn ở hãng. Rỗng: dòng ở
+// lại (chuyển thiếu, "đơn đã hủy" của đơn không còn hủy: tiền nằm trong đơn, việc còn lại không phải là hoàn; đơn đã gửi hãng còn
+// khoản hoàn khác đang mở: hãng giao một phần thì phần phải hoàn nằm ở khoản partial_delivery).
+//   - ResolutionRefunded: đơn hủy đã trả khách hết tiền đơn, hay tiền về lúc đơn ở hãng đã trả đủ: đơn không giữ tiền của dòng.
+//   - ResolutionExcessRefunded: phần thừa đã trả đủ, đơn giữ phần còn lại.
+//   - ResolutionExcessNotDue: được miễn, hay không còn phải hoàn (tiền đã vào đơn).
+func refundedAs(ex refunds.Excess, reason string, shipped int64) string {
+	repaid := ex.Repaid
+	switch reason {
+	case ReviewUnderpaid, ReviewOrderCancelled:
+		if !ex.Cancelled {
+			return ""
+		}
+		repaid = false
+	case ReviewOrderShipped:
+		if ex.OtherOpen {
+			return ""
+		}
+		repaid = ex.Repaid || ex.PartialPaid > 0
+		if repaid && ex.Paid+ex.PartialPaid >= shipped {
+			return ResolutionRefunded
+		}
+	}
+	switch {
+	case ex.OrderRepaid:
+		return ResolutionRefunded
+	case repaid:
+		return ResolutionExcessRefunded
+	}
+	return ResolutionExcessNotDue
 }

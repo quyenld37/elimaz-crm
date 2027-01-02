@@ -34,12 +34,12 @@ const (
 	ResolutionNotOrderMoney   = "not_order_money"
 	ResolutionWaitingMore     = "waiting_more"
 	ResolutionToCOD           = "to_cod"
-	ResolutionRefunded        = "refunded"        // khoản hoàn của đơn đã được ghi trả từ trước
+	ResolutionRefunded        = "refunded"        // tiền đã trả lại khách: ghi trả từ trước, hay hệ thống tự đóng lúc trả đủ
 	ResolutionDuplicate       = "duplicate"       // dòng nghi trùng đúng là khoản trùng
 	ResolutionAcknowledged    = "acknowledged"    // trả theo mã cũ, nhân viên đã xem
 	ResolutionPaidLater       = "paid_later"      // chuyển thiếu, sau đó đơn đủ tiền: hệ thống tự đóng (migration 0912)
-	ResolutionExcessRefunded  = "excess_refunded" // chuyển thừa, phần thừa đã hoàn khách đủ; đơn vẫn giữ tiền của nó (migration 0921)
-	ResolutionExcessNotDue    = "excess_not_due"  // chuyển thừa, phần thừa được miễn hay không còn phải hoàn (migration 0921)
+	ResolutionExcessRefunded  = "excess_refunded" // phần thừa đã hoàn khách đủ; đơn vẫn giữ tiền của nó (migration 0921)
+	ResolutionExcessNotDue    = "excess_not_due"  // được miễn hay không còn phải hoàn (migration 0921)
 	resolveNoteMin            = 5
 	resolveNoteMax            = 300
 	noteRefundedBefore        = "đã hoàn trước đó"

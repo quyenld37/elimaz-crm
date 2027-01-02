@@ -13,6 +13,28 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const autoCloseBankTransaction = `-- name: AutoCloseBankTransaction :exec
+UPDATE cash.bank_transactions
+SET state       = 'resolved',
+    resolution  = $1::text,
+    resolved_at = $2::timestamptz,
+    version     = version + 1
+WHERE id = $3 AND state = 'review'
+`
+
+type AutoCloseBankTransactionParams struct {
+	Resolution string
+	Now        time.Time
+	ID         uuid.UUID
+}
+
+// Dòng id còn ở Cần xử lý (bên gọi đang giữ khóa đơn của nó) tự đóng với resolution, không có người đóng (hệ thống). version
+// tăng để lệnh xử lý tay đang mở nhận 409.
+func (q *Queries) AutoCloseBankTransaction(ctx context.Context, arg AutoCloseBankTransactionParams) error {
+	_, err := q.db.Exec(ctx, autoCloseBankTransaction, arg.Resolution, arg.Now, arg.ID)
+	return err
+}
+
 const bankTransactionByProviderID = `-- name: BankTransactionByProviderID :one
 SELECT id, tenant_id, account_id, provider, provider_txn_id, amount, occurred_at, content, payer_account, payer_name, bank_ref, provider_code, transfer_code, attempt_id, order_id, payment_id, state, review_reason, resolution, resolved_by, resolved_at, resolve_note, source, created_at, version, twin_txn_id
 FROM cash.bank_transactions
@@ -76,44 +98,6 @@ func (q *Queries) BankTxnVisibleToCaller(ctx context.Context, id uuid.UUID) (boo
 	var visible bool
 	err := row.Scan(&visible)
 	return visible, err
-}
-
-const closeOverpaidOfOrder = `-- name: CloseOverpaidOfOrder :many
-UPDATE cash.bank_transactions
-SET state       = 'resolved',
-    resolution  = $1::text,
-    resolved_at = $2::timestamptz,
-    version     = version + 1
-WHERE order_id = $3::uuid AND state = 'review' AND review_reason = 'overpaid'
-RETURNING id
-`
-
-type CloseOverpaidOfOrderParams struct {
-	Resolution string
-	Now        time.Time
-	OrderID    uuid.UUID
-}
-
-// Mọi dòng chuyển thừa còn ở Cần xử lý của đơn order_id (bên gọi đang giữ khóa đơn, ADR-46 nhóm 7) tự đóng với resolution, không
-// có người đóng (hệ thống). version tăng để lệnh xử lý tay đang mở nhận 409. Index bank_transactions_order.
-func (q *Queries) CloseOverpaidOfOrder(ctx context.Context, arg CloseOverpaidOfOrderParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, closeOverpaidOfOrder, arg.Resolution, arg.Now, arg.OrderID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []uuid.UUID{}
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const closeUnderpaidOfOrder = `-- name: CloseUnderpaidOfOrder :many
@@ -283,19 +267,6 @@ func (q *Queries) GetBankTransaction(ctx context.Context, id uuid.UUID) (CashBan
 	return i, err
 }
 
-const hasOpenOverpaid = `-- name: HasOpenOverpaid :one
-SELECT EXISTS (SELECT 1 FROM cash.bank_transactions
-               WHERE order_id = $1::uuid AND state = 'review' AND review_reason = 'overpaid')::boolean AS found
-`
-
-// Đơn order_id có dòng chuyển thừa còn ở Cần xử lý không. Index bank_transactions_order.
-func (q *Queries) HasOpenOverpaid(ctx context.Context, orderID uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, hasOpenOverpaid, orderID)
-	var found bool
-	err := row.Scan(&found)
-	return found, err
-}
-
 const insertBankTransaction = `-- name: InsertBankTransaction :one
 
 INSERT INTO cash.bank_transactions (tenant_id, account_id, provider, provider_txn_id, amount, occurred_at, content,
@@ -421,10 +392,12 @@ WITH rows AS (
 SELECT r.id, r.at, r.amount, r.kind, r.state, r.review_reason, r.resolution, r.order_id, r.provider_txn_id, r.content,
        r.payer_account, r.payer_name, r.transfer_code, r.resolved_by, r.version, r.expected, r.expires_at,
        COALESCE(o.code, '')::text AS order_code, COALESCE(o.status, '')::text AS order_status,
-       CASE WHEN r.state = 'review' AND r.review_reason = 'overpaid'
+       CASE WHEN r.state = 'review' AND r.review_reason IN ('overpaid', 'underpaid', 'order_cancelled', 'order_shipped')
             THEN (SELECT COALESCE(sum(ob.amount - ob.paid_amount), 0)
                   FROM cash.refund_obligations AS ob
-                  WHERE ob.order_id = r.order_id AND ob.status = 'open' AND ob.source IN ('order_excess', 'order_cancel'))
+                  WHERE ob.order_id = r.order_id AND ob.status = 'open'
+                    AND (ob.source IN ('order_excess', 'order_cancel')
+                         OR (r.review_reason <> 'overpaid' AND ob.source IN ('partial_delivery', 'customer_return'))))
             ELSE 0 END::bigint AS refund_remaining
 FROM rows AS r
 LEFT JOIN ord.orders_v AS o ON o.id = r.order_id
@@ -483,8 +456,8 @@ type ListBankTxnRowsRow struct {
 }
 
 // Dòng của màn Xác nhận thanh toán: giao dịch tiền vào và lượt đang chờ khách chuyển (kind attempt, state waiting). tab: all |
-// waiting | paid | review; paid là tiền đã nằm trong đơn (chuyển thừa mà chỉ hoàn phần thừa cũng vậy). refund_remaining: dòng chuyển
-// thừa còn ở Cần xử lý, số tiền của đơn còn phải hoàn khách. Mới nhất trước theo (at, id); trang sau: dòng đứng sau (before_at,
+// waiting | paid | review; paid là tiền đã nằm trong đơn (chuyển thừa mà chỉ hoàn phần thừa cũng vậy). refund_remaining: dòng còn
+// ở Cần xử lý vì chuyển thừa, chuyển thiếu, đơn đã hủy, đã gửi hãng: số tiền của đơn còn phải hoàn khách. Mới nhất trước theo (at, id); trang sau: dòng đứng sau (before_at,
 // before_id). only_id: chỉ đọc một dòng (câu trả lời của lệnh ghi). Đơn ngoài phạm vi xem của người gọi thì không có dòng
 // (ord.order_visible, PQ-5); dòng chưa có đơn nhưng mã chuyển khoản tra ra lượt của một đơn (nghi trùng, đang giữ) thì xét
 // theo đơn đó (scope_order_id). Dòng thật sự không dẫn tới đơn nào thì ai có quyền cũng thấy. Tên người xác nhận do lớp HTTP tra.
@@ -599,6 +572,41 @@ type LockBankTxnMatchParams struct {
 func (q *Queries) LockBankTxnMatch(ctx context.Context, arg LockBankTxnMatchParams) error {
 	_, err := q.db.Exec(ctx, lockBankTxnMatch, arg.AccountID, arg.Amount)
 	return err
+}
+
+const openRefundTxnsOfOrder = `-- name: OpenRefundTxnsOfOrder :many
+SELECT id, review_reason::text AS review_reason
+FROM cash.bank_transactions
+WHERE order_id = $1::uuid AND state = 'review'
+  AND review_reason IN ('overpaid', 'order_shipped', 'order_cancelled', 'underpaid')
+ORDER BY id
+`
+
+type OpenRefundTxnsOfOrderRow struct {
+	ID           uuid.UUID
+	ReviewReason string
+}
+
+// Dòng còn ở Cần xử lý của đơn order_id (bên gọi đang giữ khóa đơn, ADR-46 nhóm 7) mà việc còn lại là hoàn tiền khách: chuyển thừa,
+// đơn đã gửi hãng, đơn đã hủy; chuyển thiếu cũng vậy khi đơn đã hủy. Index bank_transactions_order.
+func (q *Queries) OpenRefundTxnsOfOrder(ctx context.Context, orderID uuid.UUID) ([]OpenRefundTxnsOfOrderRow, error) {
+	rows, err := q.db.Query(ctx, openRefundTxnsOfOrder, orderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OpenRefundTxnsOfOrderRow{}
+	for rows.Next() {
+		var i OpenRefundTxnsOfOrderRow
+		if err := rows.Scan(&i.ID, &i.ReviewReason); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const orderRefundState = `-- name: OrderRefundState :one
@@ -996,6 +1004,20 @@ func (q *Queries) SetBankTransactionVerdict(ctx context.Context, arg SetBankTran
 		&i.TwinTxnID,
 	)
 	return i, err
+}
+
+const shippedMoneyOfOrder = `-- name: ShippedMoneyOfOrder :one
+SELECT coalesce(sum(amount), 0)::bigint AS total
+FROM cash.bank_transactions
+WHERE order_id = $1::uuid AND review_reason = 'order_shipped'
+`
+
+// Tổng tiền đã về lúc đơn order_id ở hãng (mọi dòng order_shipped của đơn, đã đóng hay chưa).
+func (q *Queries) ShippedMoneyOfOrder(ctx context.Context, orderID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, shippedMoneyOfOrder, orderID)
+	var total int64
+	err := row.Scan(&total)
+	return total, err
 }
 
 const twinCandidate = `-- name: TwinCandidate :one

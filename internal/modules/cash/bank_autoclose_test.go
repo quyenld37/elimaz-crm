@@ -55,6 +55,13 @@ func (e *attemptEnv) short(id string, amount int64) (order.Order, cash.AttemptVi
 	return o, at, v
 }
 
+// shortTwice: đơn 630.000, khách chuyển thiếu hai lần, 100.000 rồi 200.000.
+func (e *attemptEnv) shortTwice() (o order.Order, at cash.AttemptView, first, second cash.BankTxnView) {
+	e.t.Helper()
+	o, at, first = e.short("1", 100000)
+	return o, at, first, e.mustIngest(at.AccountID, e.transfer("2", at.TransferCode, 200000))
+}
+
 // wantAutoClosed đòi dòng v đã tự đóng vì đơn o đủ tiền (paid_later), xem wantAutoClosedAs.
 func (e *attemptEnv) wantAutoClosed(v cash.BankTxnView, o order.Order) {
 	e.t.Helper()
@@ -137,8 +144,7 @@ func TestAutoClose_UnderpaidThenOver(t *testing.T) {
 func TestAutoClose_TwoShortStayOpen(t *testing.T) {
 	t.Parallel()
 	e := newAttemptEnv(t)
-	o, at, first := e.short("1", 100000)
-	second := e.mustIngest(at.AccountID, e.transfer("2", at.TransferCode, 200000))
+	o, at, first, second := e.shortTwice()
 	e.wantStillOpen(first.ID, cash.ReviewUnderpaid)
 	e.wantStillOpen(second.ID, cash.ReviewUnderpaid)
 	if c := e.countTxns(cash.BankTxnFilter{}); c.Review != 2 {
@@ -322,16 +328,17 @@ func TestAutoClose_ShippedUnderpaidAlreadyRefunded(t *testing.T) {
 	e.cancel(o.ID)
 	e.mustDeliver(e.orderEvent(o.ID, "order.cancelled"))
 	e.wantRefund(o.ID, cash.RefundOrderCancel, 100000)
-	if _, err := e.pay(e.obligations(o.ID)[0].ID, 100000); err != nil {
-		t.Fatal(err)
-	}
+	e.mustPay(e.obligations(o.ID)[0].ID, 100000)
+	old := e.stuck(short) // dòng của bản cũ: nay trả đủ là tự đóng
 	e.reopen(o.ID)
-	e.wantStillOpen(short.ID, cash.ReviewUnderpaid)
 	if cod, err := e.shipD2(o.ID); err != nil || cod != 630000 {
 		t.Fatalf("gửi hãng: thu hộ %d, %v", cod, err)
 	}
 	e.closeShipped(o.ID)
-	e.wantAutoClosedAs(short, o, cash.ResolutionRefunded)
+	if n := e.count(`SELECT count(*) FROM cash.bank_transactions WHERE id = $1 AND state = 'resolved' AND resolution = 'refunded'
+		AND resolved_by IS NULL AND version = $2`, old.ID, old.Version+1); n != 1 {
+		t.Error("dòng thiếu đã hoàn khách không đóng với refunded khi gửi hãng")
+	}
 	if c := e.countTxns(cash.BankTxnFilter{}); c.Paid != 0 || c.Review != 0 {
 		t.Errorf("số đếm: %+v; muốn Đã thanh toán 0, Cần xử lý 0", c)
 	}

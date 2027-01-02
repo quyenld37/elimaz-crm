@@ -15,13 +15,22 @@ import (
 func (f *feed) partialDelivery(o order.Order, collected int64) {
 	f.e.t.Helper()
 	var ship uuid.UUID
-	f.do("hãng lấy hàng", func(tx pgx.Tx) error {
+	f.do("tạo vận đơn", func(tx pgx.Tx) error {
 		s, err := f.e.shop.Shipment(f.e.t.Context(), tx, f.e.seller, o.ID, f.e.user)
 		if err != nil {
 			return err //nolint:wrapcheck // test
 		}
 		ship = s.ID
-		_, err = f.e.w.OnShipmentEvent(f.e.t.Context(), tx, f.e.seller, o.ID, ship, order.StepPickedUp, f.e.orderActor(),
+		return nil
+	})
+	f.partialDeliveryOf(o, ship, collected)
+}
+
+// partialDeliveryOf là partialDelivery cho đơn đã có vận đơn ship.
+func (f *feed) partialDeliveryOf(o order.Order, ship uuid.UUID, collected int64) {
+	f.e.t.Helper()
+	f.do("hãng lấy hàng", func(tx pgx.Tx) error {
+		_, err := f.e.w.OnShipmentEvent(f.e.t.Context(), tx, f.e.seller, o.ID, ship, order.StepPickedUp, f.e.orderActor(),
 			time.Now().UTC())
 		return err //nolint:wrapcheck // test
 	})

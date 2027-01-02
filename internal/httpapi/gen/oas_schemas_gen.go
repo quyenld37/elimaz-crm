@@ -7755,9 +7755,10 @@ type BankTransaction struct {
 	RefundRemaining      OptMoney `json:"refundRemaining"`
 	// Paid_later: dòng chuyển thiếu, hệ thống tự đóng khi đơn đã đủ tiền (không có
 	// confirmedBy). to_cod không có confirmedBy: dòng chuyển thiếu, hệ thống tự đóng khi
-	// đơn gửi hãng (phần còn lại là thu hộ của vận đơn). excess_refunded: dòng
-	// chuyển thừa, phần thừa đã hoàn khách đủ. excess_not_due: dòng chuyển thừa,
-	// phần thừa được miễn hay không còn phải hoàn.
+	// đơn gửi hãng (phần còn lại là thu hộ của vận đơn). refunded không có
+	// confirmedBy: tiền đã hoàn khách đủ, hệ thống tự đóng. excess_refunded: phần
+	// thừa đã hoàn khách đủ, đơn giữ phần còn lại. excess_not_due: được miễn hay
+	// không còn phải hoàn.
 	Resolution OptBankTransactionResolution `json:"resolution"`
 	// Tên nhân viên đã xử lý; hệ thống tự khớp hay tự đóng thì vắng.
 	ConfirmedBy OptString `json:"confirmedBy"`
@@ -8228,9 +8229,10 @@ func (*BankTransactionPage) listBankTransactionsRes() {}
 
 // Paid_later: dòng chuyển thiếu, hệ thống tự đóng khi đơn đã đủ tiền (không có
 // confirmedBy). to_cod không có confirmedBy: dòng chuyển thiếu, hệ thống tự đóng khi
-// đơn gửi hãng (phần còn lại là thu hộ của vận đơn). excess_refunded: dòng
-// chuyển thừa, phần thừa đã hoàn khách đủ. excess_not_due: dòng chuyển thừa,
-// phần thừa được miễn hay không còn phải hoàn.
+// đơn gửi hãng (phần còn lại là thu hộ của vận đơn). refunded không có
+// confirmedBy: tiền đã hoàn khách đủ, hệ thống tự đóng. excess_refunded: phần
+// thừa đã hoàn khách đủ, đơn giữ phần còn lại. excess_not_due: được miễn hay
+// không còn phải hoàn.
 type BankTransactionResolution string
 
 const (
