@@ -135,6 +135,18 @@ func ListSuppliers(ctx context.Context, tx pgx.Tx, q string, includeArchived boo
 	return out, nil
 }
 
+// SupplierName trả tên nhà cung cấp id, kể cả đã xóa hay lưu trữ (sản phẩm còn gắn vẫn hiện tên). Không có → ErrNotFound.
+func SupplierName(ctx context.Context, tx pgx.Tx, id uuid.UUID) (string, error) {
+	name, err := store.New(tx).SupplierName(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	if err != nil {
+		return "", fmt.Errorf("đọc tên nhà cung cấp: %w", err)
+	}
+	return name, nil
+}
+
 // lockSupplier khóa dòng nhà cung cấp chưa xóa id (ADR-46 nhóm 11) rồi so version. Lỗi: ErrNotFound (không có, đã
 // xóa, tenant khác), ErrVersionConflict.
 func lockSupplier(ctx context.Context, q *store.Queries, id uuid.UUID, version int64) (store.LockSupplierRow, error) {

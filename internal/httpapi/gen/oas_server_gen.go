@@ -665,6 +665,12 @@ type Handler interface {
 	//
 	// POST /api/v1/catalog/attributes
 	CreateAttribute(ctx context.Context, req *CreateAttributeRequest, params CreateAttributeParams) (CreateAttributeRes, error)
+	// CreateBrand implements createBrand operation.
+	//
+	// Tạo thương hiệu (tên không trùng; mã có nhập thì không trùng).
+	//
+	// POST /api/v1/catalog/brands
+	CreateBrand(ctx context.Context, req *BrandInput, params CreateBrandParams) (CreateBrandRes, error)
 	// CreateCallLog implements createCallLog operation.
 	//
 	// Ghi kết quả cuộc gọi khách; "hẹn gọi lại" tự tạo nhắc việc (Q14, Task 169).
@@ -1056,6 +1062,12 @@ type Handler interface {
 	//
 	// POST /api/v1/catalog/attribute-values/{id}/delete
 	DeleteAttributeValue(ctx context.Context, req *SoftDeleteRequest, params DeleteAttributeValueParams) (DeleteAttributeValueRes, error)
+	// DeleteBrand implements deleteBrand operation.
+	//
+	// Xóa thương hiệu khi không sản phẩm chưa xóa nào gắn.
+	//
+	// POST /api/v1/catalog/brands/{id}/delete
+	DeleteBrand(ctx context.Context, req *SoftDeleteRequest, params DeleteBrandParams) (DeleteBrandRes, error)
 	// DeleteCareGroup implements deleteCareGroup operation.
 	//
 	// Xóa nhóm; đang dùng cho kịch bản đang bật → 409 tag_in_use.
@@ -2336,6 +2348,13 @@ type Handler interface {
 	//
 	// GET /api/v1/birthday-gifts/todo
 	ListBirthdayTodo(ctx context.Context, params ListBirthdayTodoParams) (ListBirthdayTodoRes, error)
+	// ListBrands implements listBrands operation.
+	//
+	// Mọi thương hiệu của shop (cả đang ẩn) theo thứ tự, kèm số sản phẩm đang
+	// gắn.
+	//
+	// GET /api/v1/catalog/brands
+	ListBrands(ctx context.Context) (ListBrandsRes, error)
 	// ListCallbackTaskCalls implements listCallbackTaskCalls operation.
 	//
 	// Mọi cuộc gọi đã ghi (recordCallbackOutcome) của các việc gọi lại thuộc cùng
@@ -2828,6 +2847,20 @@ type Handler interface {
 	//
 	// GET /api/v1/settings/print-templates/history
 	ListPrintTemplateHistory(ctx context.Context, params ListPrintTemplateHistoryParams) (ListPrintTemplateHistoryRes, error)
+	// ListProductHistory implements listProductHistory operation.
+	//
+	// 200 lần sửa mới nhất của sản phẩm cha và các sản phẩm con (ai, lúc nào,
+	// trường nào; không có giá trị).
+	//
+	// GET /api/v1/catalog/products/{id}/history
+	ListProductHistory(ctx context.Context, params ListProductHistoryParams) (ListProductHistoryRes, error)
+	// ListProductPromotions implements listProductPromotions operation.
+	//
+	// Chiến dịch giảm giá và đợt flash sale có sản phẩm này (tối đa 100, bắt đầu
+	// muộn nhất trước).
+	//
+	// GET /api/v1/catalog/products/{id}/promotions
+	ListProductPromotions(ctx context.Context, params ListProductPromotionsParams) (ListProductPromotionsRes, error)
 	// ListProducts implements listProducts operation.
 	//
 	// WarehouseId (không bắt buộc) thêm cột available (tổng có thể bán của các biến
@@ -4284,6 +4317,12 @@ type Handler interface {
 	//
 	// PUT /api/v1/channels/{id}/automation-rules/{kind}
 	UpdateAutomationRule(ctx context.Context, req *UpdateAutomationRuleRequest, params UpdateAutomationRuleParams) (UpdateAutomationRuleRes, error)
+	// UpdateBrand implements updateBrand operation.
+	//
+	// Thay phần nhập của thương hiệu khi version còn khớp.
+	//
+	// PUT /api/v1/catalog/brands/{id}
+	UpdateBrand(ctx context.Context, req *UpdateBrandRequest, params UpdateBrandParams) (UpdateBrandRes, error)
 	// UpdateCareGroup implements updateCareGroup operation.
 	//
 	// Sửa tên, điều kiện, mức giảm, bật tắt một nhóm; version phải khớp.

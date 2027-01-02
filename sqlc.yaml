@@ -67,6 +67,11 @@ sql:
               type: int64
               pointer: true
             nullable: true
+          - column: catalog.products.wholesale_price
+            go_type:
+              type: int64
+              pointer: true
+            nullable: true
           - db_type: uuid
             go_type:
               import: github.com/google/uuid

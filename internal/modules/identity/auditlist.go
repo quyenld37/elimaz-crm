@@ -2,6 +2,7 @@ package identity
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -120,13 +121,19 @@ func ListAuditLogs(ctx context.Context, tx pgx.Tx, f AuditFilter) ([]AuditLog, *
 		last := rows[AuditPageSize-1]
 		next = &AuditCursor{CreatedAt: last.CreatedAt, ID: last.ID}
 	}
+	out, err := auditLogsOf(ctx, q, rows)
+	return out, next, err
+}
+
+// auditLogsOf đổi các dòng nhật ký sang AuditLog kèm tên người làm, tên khóa dịch vụ.
+func auditLogsOf(ctx context.Context, q *store.Queries, rows []store.ListAuditLogsRow) ([]AuditLog, error) {
 	names, err := auditActorNames(ctx, q, rows)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	keyNames, err := auditKeyNames(ctx, q, rows)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	out := make([]AuditLog, 0, len(rows))
 	for _, r := range rows {
@@ -143,7 +150,37 @@ func ListAuditLogs(ctx context.Context, tx pgx.Tx, f AuditFilter) ([]AuditLog, *
 			out[len(out)-1].EntityName = keyNames[actorKey("service", r.EntityID)]
 		}
 	}
-	return out, next, nil
+	return out, nil
+}
+
+// ListEntitiesAudit trả 200 dòng nhật ký mới nhất của các thực thể (loại trong types, mã trong ids), mới nhất trước: lịch sử
+// sửa của sản phẩm cha cùng các sản phẩm con. Chạy trong tenancy.WithTenant. Không trả giá trị trước, sau.
+func ListEntitiesAudit(ctx context.Context, tx pgx.Tx, types, ids []string) ([]AuditLog, error) {
+	q := store.New(tx)
+	rows, err := q.ListEntitiesAudit(ctx, store.ListEntitiesAuditParams{EntityTypes: types, EntityIds: ids})
+	if err != nil {
+		return nil, fmt.Errorf("đọc nhật ký của các thực thể: %w", err)
+	}
+	same := make([]store.ListAuditLogsRow, 0, len(rows))
+	for _, r := range rows {
+		same = append(same, store.ListAuditLogsRow(r))
+	}
+	return auditLogsOf(ctx, q, same)
+}
+
+// AuditActorOfAction trả tên nhân viên làm action đầu tiên trên thực thể (người tạo); "" khi không có dòng nào, không phải
+// nhân viên hay không còn tên.
+func AuditActorOfAction(ctx context.Context, tx pgx.Tx, entityType, entityID, action string) (string, error) {
+	name, err := store.New(tx).AuditActorOfAction(ctx, store.AuditActorOfActionParams{
+		EntityType: entityType, EntityID: entityID, Action: action,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("đọc người làm %s: %w", action, err)
+	}
+	return name, nil
 }
 
 // auditActorNames đọc tên người làm (nhân viên, khóa dịch vụ) của rows bằng một câu; khóa của map là actorKey. Mã

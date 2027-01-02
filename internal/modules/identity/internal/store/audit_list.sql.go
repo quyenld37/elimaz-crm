@@ -56,6 +56,29 @@ func (q *Queries) AuditActorNames(ctx context.Context, arg AuditActorNamesParams
 	return items, nil
 }
 
+const auditActorOfAction = `-- name: AuditActorOfAction :one
+SELECT COALESCE(u.display_name, '')::text AS name
+FROM identity.audit_logs AS a
+LEFT JOIN identity.users AS u ON a.actor_type = 'staff' AND u.id::text = a.actor_id
+WHERE a.entity_type = $1 AND a.entity_id = $2::text AND a.action = $3
+ORDER BY a.created_at, a.id
+LIMIT 1
+`
+
+type AuditActorOfActionParams struct {
+	EntityType string
+	EntityID   string
+	Action     string
+}
+
+// Nhân viên làm action đầu tiên trên một thực thể (người tạo sản phẩm); ” khi không phải nhân viên hay không còn tên.
+func (q *Queries) AuditActorOfAction(ctx context.Context, arg AuditActorOfActionParams) (string, error) {
+	row := q.db.QueryRow(ctx, auditActorOfAction, arg.EntityType, arg.EntityID, arg.Action)
+	var name string
+	err := row.Scan(&name)
+	return name, err
+}
+
 const auditActors = `-- name: AuditActors :many
 SELECT 'staff'::text AS actor_type, u.id, u.display_name AS name, (u.status = 'active') AS active
 FROM identity.users AS u
@@ -209,6 +232,70 @@ func (q *Queries) ListAuditLogs(ctx context.Context, arg ListAuditLogsParams) ([
 	items := []ListAuditLogsRow{}
 	for rows.Next() {
 		var i ListAuditLogsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ActorType,
+			&i.ActorID,
+			&i.Action,
+			&i.EntityType,
+			&i.EntityID,
+			&i.ChangedFields,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEntitiesAudit = `-- name: ListEntitiesAudit :many
+SELECT id, actor_type, COALESCE(actor_id, '')::text AS actor_id, action, entity_type,
+       COALESCE(entity_id, '')::text AS entity_id,
+       (CASE WHEN jsonb_typeof(after -> 'fields') = 'array'
+             THEN ARRAY(SELECT jsonb_array_elements_text(after -> 'fields'))
+             WHEN jsonb_typeof(after -> 'changed') = 'array'
+             THEN ARRAY(SELECT jsonb_array_elements_text(after -> 'changed'))
+             WHEN jsonb_typeof(after -> 'changed_fields') = 'array'
+             THEN ARRAY(SELECT jsonb_array_elements_text(after -> 'changed_fields'))
+             ELSE changed_fields END)::text[] AS changed_fields,
+       created_at
+FROM identity.audit_logs
+WHERE entity_type = ANY($1::text[]) AND entity_id = ANY($2::text[])
+ORDER BY created_at DESC, id DESC
+LIMIT 200
+`
+
+type ListEntitiesAuditParams struct {
+	EntityTypes []string
+	EntityIds   []string
+}
+
+type ListEntitiesAuditRow struct {
+	ID            uuid.UUID
+	ActorType     string
+	ActorID       string
+	Action        string
+	EntityType    string
+	EntityID      string
+	ChangedFields []string
+	CreatedAt     time.Time
+}
+
+// Dòng audit của nhiều thực thể (lịch sử sửa của sản phẩm cha và các sản phẩm con), mới nhất trước, tối đa 200 dòng. Cách đọc
+// changed_fields như ListAuditLogs; không đọc giá trị. Index audit_logs_entity (0004).
+func (q *Queries) ListEntitiesAudit(ctx context.Context, arg ListEntitiesAuditParams) ([]ListEntitiesAuditRow, error) {
+	rows, err := q.db.Query(ctx, listEntitiesAudit, arg.EntityTypes, arg.EntityIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListEntitiesAuditRow{}
+	for rows.Next() {
+		var i ListEntitiesAuditRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.ActorType,

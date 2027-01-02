@@ -51,6 +51,8 @@ var (
 	ErrAlreadyExists = errors.New("catalog: đã có mục cùng tên hoặc cùng mã")
 	// ErrAttributeInUse: thuộc tính hay giá trị còn mẫu chưa xóa đang dùng (AttributeInUseError mang số mẫu).
 	ErrAttributeInUse = errors.New("catalog: thuộc tính đang được dùng")
+	// ErrBrandInUse: thương hiệu còn mẫu chưa xóa đang gắn (BrandInUseError mang số mẫu).
+	ErrBrandInUse = errors.New("catalog: thương hiệu đang được dùng")
 	// ErrAttributeProtected: thuộc tính màu, size (gắn với biến thể) và thuộc tính bắt buộc để lên kệ không xóa được.
 	ErrAttributeProtected = errors.New("catalog: thuộc tính này không xóa được")
 	// ErrNotReadyForShelf: mẫu Mới chưa đủ điều kiện để sang Đang bán (NotReadyForShelfError mang lý do; SP-6).
@@ -82,7 +84,7 @@ func (e *NotReadyForShelfError) Error() string { return ErrNotReadyForShelf.Erro
 // Is cho errors.Is(err, ErrNotReadyForShelf).
 func (e *NotReadyForShelfError) Is(target error) bool { return target == ErrNotReadyForShelf }
 
-// Tên ràng buộc unique trong migrations/0114_catalog.sql, 0120_catalog_classification.sql → sentinel.
+// Tên ràng buộc unique trong migrations/0114_catalog.sql, 0120_catalog_classification.sql, 0925_catalog_brands.sql → sentinel.
 const (
 	codeUniqueViolation = "23505"
 	codeFKViolation     = "23503"
@@ -99,18 +101,18 @@ func mapWriteError(err error) error {
 		switch pgErr.ConstraintName {
 		case "variants_sku_key":
 			return ErrSKUTaken
-		case "variants_barcode_key":
+		case "variants_barcode_key", "products_barcode_key":
 			return ErrBarcodeTaken
 		case "variants_option_key":
 			return ErrDuplicateOption
 		case "products_code_key":
 			return ErrCodeTaken
 		case "categories_slug_key", "categories_name_key", "attributes_code_key", "attribute_values_value_key",
-			"tags_code_key":
+			"tags_code_key", "brands_name_key", "brands_code_key":
 			return ErrAlreadyExists
 		}
 	case codeFKViolation:
-		return ErrNotFound // người bán không có trong tenant
+		return ErrNotFound // người bán, thương hiệu, nhà cung cấp không có trong tenant
 	}
 	return err
 }

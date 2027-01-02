@@ -67,6 +67,8 @@ const PRODUCT = {
   articleHtml: "",
   version: 1,
   unit: "Chiếc",
+  barcode: "",
+  createdAt: "2026-12-01T00:00:00Z",
   images: [{ id: "i1", fileId: "f1", position: 0 }],
   variants: [
     {
@@ -91,6 +93,9 @@ export const catalogApi = (permissions: readonly string[]) => (req: Request) => 
     "/catalog/products/p1/classification": { productId: "p1", version: 1, attributeValueIds: [], tagIds: [] },
     "/catalog/categories": [
       { id: "c1", name: "Váy", slug: "vay", depth: 0, position: 1, status: "active", version: 1 },
+    ],
+    "/catalog/brands": [
+      { id: "b1", name: "Elimaz", code: "ELZ", note: "", position: 0, status: "active", version: 1, productCount: 0 },
     ],
     "/catalog/attributes": [
       { id: "a1", name: "Chất liệu", code: "chat-lieu", position: 1, version: 1, productCount: 0, values: [] },

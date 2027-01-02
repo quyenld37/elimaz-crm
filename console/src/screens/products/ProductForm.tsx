@@ -8,7 +8,6 @@ import {
   getProduct,
   getProductClassification,
   listSuppliers,
-  listTags,
   listWarehouses,
   type Attribute,
   type Product,
@@ -35,8 +34,7 @@ import {
   useLeaveGuard,
   usePerms,
 } from "../../shared/khung";
-import { addValue, attributesKey, useAttributes } from "./attributeQuery";
-import { useCategories } from "./categoryQuery";
+import { addValue, attributesKey } from "./attributeQuery";
 import { draftFromProduct, emptyDraft, validate, type Draft } from "./editRules";
 import { commonOf, fillNew, setAll, type Bulk, type BulkKey, type Change } from "./formBlocks";
 import { ArticleEditor } from "./ArticleEditor";
@@ -54,6 +52,7 @@ import { missingOf } from "./shelfRules";
 import { WebsiteTab } from "./WebsiteTab";
 import { useUploads } from "../../shared/useUpload";
 import { hasOpening, imagesOf, useSaveProduct, type SaveFail, type StepName } from "./useSaveProduct";
+import { useProductChoices } from "./tagQuery";
 import type { Choice } from "./ValuePicker";
 
 type FormTab = "basic" | "website";
@@ -292,9 +291,7 @@ function Editor({
   }, [jump]);
   const { progress } = save;
 
-  const categories = useCategories();
-  const attributes = useAttributes();
-  const tags = useQuery({ queryKey: queryKey(TOPICS.product, "tags"), queryFn: () => unwrap(listTags()) });
+  const { categories, attributes, brands, tags } = useProductChoices();
   const withOpening = adding && canStock;
   const warehouses = useQuery({
     queryKey: queryKey("inventory.warehouses"),
@@ -303,9 +300,18 @@ function Editor({
   });
   const suppliers = useQuery({
     queryKey: queryKey("inventory.suppliers"),
-    enabled: withOpening,
+    enabled: can("inventory.read"),
     queryFn: () => unwrap(listSuppliers()),
   });
+  const current = loaded?.product;
+  // Nhà cung cấp đang gắn mà không nằm trong danh sách (máy chủ trả tối đa 200): vẫn hiện tên.
+  const supplierChoices =
+    current?.supplierId === undefined || suppliers.data?.some((s) => s.id === current.supplierId) !== false
+      ? suppliers.data
+      : [
+          ...suppliers.data,
+          { id: current.supplierId, name: current.supplierName ?? "Nhà cung cấp", status: "active" as const },
+        ];
   const active = (warehouses.data ?? []).filter((w) => w.status === "active");
   // Shop chỉ có một cửa hàng thì chọn sẵn.
   const warehouseId = warehouse !== "" ? warehouse : active.length === 1 ? (active[0]?.id ?? "") : "";
@@ -379,6 +385,14 @@ function Editor({
     fields: {
       ...(tried ? validation.fields : {}),
       ...(serverCode === "code_taken" && serverText !== undefined ? { code: serverText } : {}),
+      // Lúc tạo, máy chủ không nói mã vạch nào trùng: chỉ chỉ vào ô này khi không dòng con nào có mã vạch gõ tay.
+      ...(serverCode === "barcode_taken" &&
+      serverText !== undefined &&
+      fail?.step === "product" &&
+      draft.barcode.trim() !== "" &&
+      (progress.productId !== undefined || draft.rows.every((r) => r.barcode.trim() === ""))
+        ? { barcode: serverText }
+        : {}),
     },
     rows: {
       ...(tried ? validation.rows : {}),
@@ -568,12 +582,15 @@ function Editor({
                 canLater={rights.update}
                 canStatus={rights.status}
                 canAddCategory={rights.category}
+                canAddBrand={rights.brand}
                 draft={draft}
                 onDraft={change}
                 errors={shown.fields}
                 codeLocked={progress.productId !== undefined}
                 categories={categories.data ?? []}
                 tags={tags.data ?? []}
+                brands={brands.data ?? []}
+                suppliers={can("inventory.read") ? (supplierChoices ?? []) : undefined}
                 weight={bulk.weight}
                 onWeight={(v) => {
                   bulkChange("weight", v);
@@ -588,6 +605,17 @@ function Editor({
                     canCost={canCost}
                     price={bulk.price}
                     costPrice={bulk.costPrice}
+                    wholesale={
+                      rights.wholesale
+                        ? {
+                            value: draft.wholesale,
+                            error: shown.fields.wholesale,
+                            onChange: (wholesale) => {
+                              change((d) => ({ ...d, wholesale }));
+                            },
+                          }
+                        : undefined
+                    }
                     onChange={bulkChange}
                     onDone={bulkDone}
                   />

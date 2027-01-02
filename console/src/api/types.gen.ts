@@ -116,7 +116,7 @@ export type Error = {
      */
     existingId?: string;
     /**
-     * Chỉ có ở category_in_use, attribute_in_use — số sản phẩm cha chưa xóa còn gắn danh mục hay thuộc tính
+     * Chỉ có ở category_in_use, attribute_in_use, brand_in_use — số sản phẩm cha chưa xóa còn gắn danh mục hay thuộc tính
      */
     products?: number;
     /**
@@ -1316,6 +1316,13 @@ export type CreateProductRequest = {
      * Đơn vị tính (HD-2); vắng mặt → "Chiếc", rỗng là chưa có. Có ký tự điều khiển → 422 invalid_input
      */
     unit?: string;
+    barcode?: Barcode;
+    brandId?: string;
+    /**
+     * Nhà cung cấp; gửi trường này mà thiếu quyền inventory.read → 403 forbidden, không ghi gì
+     */
+    supplierId?: string;
+    wholesalePrice?: Money;
     variants: Array<VariantInput>;
 };
 
@@ -1347,6 +1354,22 @@ export type UpdateProductRequest = {
      * Đơn vị tính mới (HD-2): vắng mặt giữ nguyên; rỗng bỏ đơn vị tính. Cần catalog.update như tên, mô tả
      */
     unit?: string;
+    /**
+     * Mã vạch mới của sản phẩm cha; vắng mặt giữ nguyên, rỗng bỏ mã vạch
+     */
+    barcode?: string;
+    /**
+     * Vắng mặt giữ nguyên; null bỏ thương hiệu
+     */
+    brandId?: string | null;
+    /**
+     * Vắng mặt giữ nguyên; null bỏ nhà cung cấp; gửi trường này mà thiếu quyền inventory.read → 403 forbidden, không ghi gì
+     */
+    supplierId?: string | null;
+    /**
+     * Vắng mặt giữ nguyên; null bỏ giá sỉ; gửi trường này mà thiếu quyền catalog.wholesale.read → 403 forbidden, không ghi gì
+     */
+    wholesalePrice?: number | null;
     /**
      * Số đo mới của mẫu (cm, mỗi số 0,1–1000, tối đa một chữ số thập phân; sai → 422 invalid_input): vắng mặt giữ nguyên; null bỏ cả ba số; một đối tượng đặt đúng các số trong đó (số vắng mặt là bỏ số đó) (Task 516, 517)
      */
@@ -3093,6 +3116,28 @@ export type Product = {
      */
     unit: string;
     /**
+     * Mã vạch của sản phẩm cha; rỗng là chưa có
+     */
+    barcode: string;
+    /**
+     * Thương hiệu (listBrands); vắng mặt là chưa gắn
+     */
+    brandId?: string;
+    /**
+     * Nhà cung cấp; vắng mặt khi chưa gắn hoặc người gọi thiếu inventory.read
+     */
+    supplierId?: string;
+    /**
+     * Tên nhà cung cấp, kể cả đã xóa; vắng mặt cùng lúc với supplierId
+     */
+    supplierName?: string;
+    wholesalePrice?: Money;
+    createdAt: string;
+    /**
+     * Tên nhân viên đã thêm sản phẩm; vắng mặt khi sản phẩm nhập từ tệp, từ hệ thống khác
+     */
+    createdByName?: string;
+    /**
      * Theo thứ tự nhân viên đặt (reorderProductVariants), rồi mã; biến thể mới ở cuối (Task 513)
      */
     variants: Array<Variant>;
@@ -3384,6 +3429,62 @@ export type UpdateAttributeValueRequest = {
     version: number;
     value?: ClassName;
     position?: Position;
+};
+
+export type BrandInput = {
+    name: ClassName;
+    /**
+     * Mã thương hiệu; rỗng hay vắng mặt là chưa có
+     */
+    code?: string;
+    note?: string;
+    position?: Position;
+    status?: BrandStatus;
+};
+
+/**
+ * Thay toàn bộ phần nhập; trường vắng mặt về mặc định (mã, ghi chú rỗng, thứ tự 0, trạng thái active)
+ */
+export type UpdateBrandRequest = {
+    version: number;
+    name: ClassName;
+    code?: string;
+    note?: string;
+    position?: Position;
+    status?: BrandStatus;
+};
+
+/**
+ * active Hoạt động; hidden Ẩn (không hiện ở ô chọn của form, sản phẩm đang gắn vẫn giữ)
+ */
+export type BrandStatus = 'active' | 'hidden';
+
+export type Brand = {
+    id: string;
+    name: string;
+    code: string;
+    note: string;
+    position: Position;
+    status: BrandStatus;
+    version: number;
+    /**
+     * Số sản phẩm cha chưa xóa đang gắn
+     */
+    productCount: number;
+};
+
+export type ProductPromotion = {
+    /**
+     * campaign chiến dịch giảm giá (có percent); flash đợt flash sale (có salePrice)
+     */
+    kind: 'campaign' | 'flash';
+    id: string;
+    name: string;
+    status: 'draft' | 'paused' | 'scheduled' | 'active' | 'ended';
+    startsAt: string;
+    endsAt: string;
+    percent?: number;
+    salePrice?: Money;
 };
 
 export type Tag = {
@@ -13047,6 +13148,28 @@ export type ProductWritable = {
      */
     unit: string;
     /**
+     * Mã vạch của sản phẩm cha; rỗng là chưa có
+     */
+    barcode: string;
+    /**
+     * Thương hiệu (listBrands); vắng mặt là chưa gắn
+     */
+    brandId?: string;
+    /**
+     * Nhà cung cấp; vắng mặt khi chưa gắn hoặc người gọi thiếu inventory.read
+     */
+    supplierId?: string;
+    /**
+     * Tên nhà cung cấp, kể cả đã xóa; vắng mặt cùng lúc với supplierId
+     */
+    supplierName?: string;
+    wholesalePrice?: Money;
+    createdAt: string;
+    /**
+     * Tên nhân viên đã thêm sản phẩm; vắng mặt khi sản phẩm nhập từ tệp, từ hệ thống khác
+     */
+    createdByName?: string;
+    /**
      * Theo thứ tự nhân viên đặt (reorderProductVariants), rồi mã; biến thể mới ở cuối (Task 513)
      */
     variants: Array<Variant>;
@@ -13103,6 +13226,8 @@ export type OrderId = string;
 export type VariantId = string;
 
 export type CategoryId = string;
+
+export type BrandId = string;
 
 export type AttributeId = string;
 
@@ -17545,6 +17670,182 @@ export type DeleteAttributeValueResponses = {
 };
 
 export type DeleteAttributeValueResponse = DeleteAttributeValueResponses[keyof DeleteAttributeValueResponses];
+
+export type ListBrandsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/catalog/brands';
+};
+
+export type ListBrandsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListBrandsError = ListBrandsErrors[keyof ListBrandsErrors];
+
+export type ListBrandsResponses = {
+    /**
+     * Thương hiệu
+     */
+    200: Array<Brand>;
+};
+
+export type ListBrandsResponse = ListBrandsResponses[keyof ListBrandsResponses];
+
+export type CreateBrandData = {
+    body: BrandInput;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/catalog/brands';
+};
+
+export type CreateBrandErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CreateBrandError = CreateBrandErrors[keyof CreateBrandErrors];
+
+export type CreateBrandResponses = {
+    /**
+     * Thương hiệu vừa tạo
+     */
+    201: Brand;
+};
+
+export type CreateBrandResponse = CreateBrandResponses[keyof CreateBrandResponses];
+
+export type UpdateBrandData = {
+    body: UpdateBrandRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/catalog/brands/{id}';
+};
+
+export type UpdateBrandErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type UpdateBrandError = UpdateBrandErrors[keyof UpdateBrandErrors];
+
+export type UpdateBrandResponses = {
+    /**
+     * Thương hiệu sau khi sửa
+     */
+    200: Brand;
+};
+
+export type UpdateBrandResponse = UpdateBrandResponses[keyof UpdateBrandResponses];
+
+export type DeleteBrandData = {
+    body: SoftDeleteRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/catalog/brands/{id}/delete';
+};
+
+export type DeleteBrandErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type DeleteBrandError = DeleteBrandErrors[keyof DeleteBrandErrors];
+
+export type DeleteBrandResponses = {
+    /**
+     * Đã xóa
+     */
+    204: void;
+};
+
+export type DeleteBrandResponse = DeleteBrandResponses[keyof DeleteBrandResponses];
+
+export type ListProductHistoryData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/catalog/products/{id}/history';
+};
+
+export type ListProductHistoryErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListProductHistoryError = ListProductHistoryErrors[keyof ListProductHistoryErrors];
+
+export type ListProductHistoryResponses = {
+    /**
+     * Lịch sử sửa, mới nhất trước
+     */
+    200: Array<AuditLog>;
+};
+
+export type ListProductHistoryResponse = ListProductHistoryResponses[keyof ListProductHistoryResponses];
+
+export type ListProductPromotionsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/catalog/products/{id}/promotions';
+};
+
+export type ListProductPromotionsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListProductPromotionsError = ListProductPromotionsErrors[keyof ListProductPromotionsErrors];
+
+export type ListProductPromotionsResponses = {
+    /**
+     * Chương trình
+     */
+    200: Array<ProductPromotion>;
+};
+
+export type ListProductPromotionsResponse = ListProductPromotionsResponses[keyof ListProductPromotionsResponses];
 
 export type ListTagsData = {
     body?: never;

@@ -71,3 +71,7 @@ FROM inventory.suppliers
 WHERE deleted_at IS NOT NULL AND purged_at IS NULL AND deleted_at > now() - make_interval(days => @keep_days::int)
 ORDER BY deleted_at DESC, id DESC
 LIMIT @lim::int;
+
+-- name: SupplierName :one
+-- Tên nhà cung cấp của sản phẩm, kể cả đã xóa hay lưu trữ.
+SELECT name FROM inventory.suppliers WHERE id = @id;

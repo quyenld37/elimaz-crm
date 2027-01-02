@@ -29,11 +29,11 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | Sản phẩm tồn kho | Tách quyền | `inventory.read` | Tab Tồn kho trong chi tiết sản phẩm |
 | Thời gian lưu kho | Khóa |  | Màn đang khóa hoặc máy chủ chưa có (`san-pham.md`) |
 | Xem giá nhập sản phẩm | Tách quyền | `catalog.read` | Thiếu quyền thì máy chủ không trả giá nhập, giá vốn |
-| Xem giá sỉ | Khóa |  | CRM chưa có bán sỉ |
+| Xem giá sỉ | Có sẵn quyền | `catalog.wholesale.read` | Xem, gõ giá sỉ của sản phẩm (san-pham.md việc 15) |
 | Chia sản phẩm theo thuộc tính | Khóa |  | Nút "Chia thuộc tính" ở màn Sản phẩm của Nhanh; CRM chưa làm |
 | Chi tiết sản phẩm | Tách quyền | `catalog.read` |  |
 | Sản phẩm chi nhánh | Khóa |  | Màn đang khóa hoặc máy chủ chưa có (`san-pham.md`) |
-| Log sửa xóa sản phẩm | Khóa | `audit.read` | Màn Lịch sử sửa xóa đang khóa |
+| Log sửa xóa sản phẩm | Có sẵn quyền | `catalog.log.read` | Tab Lịch sử sửa của sản phẩm; như Nhanh, chưa nhóm nào tích sẵn |
 | Gắn nhãn sản phẩm | Khóa | `catalog.manage` | Gắn nhãn đang khóa |
 | **In mã vạch sản phẩm** | | | |
 | In mã vạch sản phẩm | Khóa |  | Màn đang khóa hoặc máy chủ chưa có (`san-pham.md`) |
@@ -47,7 +47,7 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | Sửa Lô sản phẩm | Khóa |  | Màn đang khóa hoặc máy chủ chưa có (`san-pham.md`) |
 | Xóa Lô sản phẩm | Khóa |  | Màn đang khóa hoặc máy chủ chưa có (`san-pham.md`) |
 | **Thương hiệu sản phẩm** | | | |
-| Quản lý thương hiệu sản phẩm | Khóa |  | Màn đang khóa hoặc máy chủ chưa có (`san-pham.md`) |
+| Quản lý thương hiệu sản phẩm | Có sẵn quyền | `catalog.brand.manage` | Màn Thương hiệu (san-pham.md việc 15) |
 
 ## Kho hàng
 

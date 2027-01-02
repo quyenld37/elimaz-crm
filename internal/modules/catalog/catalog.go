@@ -94,9 +94,18 @@ type ProductInput struct {
 	Measure                 MeasureMm
 	// Unit: đơn vị tính in trên hóa đơn điện tử (HD-2); nil → DefaultUnit, "" là chưa có đơn vị tính.
 	Unit     *string
+	Details  ProductDetails
 	Variants []VariantInput
 
 	CheckShelf bool
+}
+
+// ProductDetails là các trường thêm theo Nhanh (docs/plan/san-pham.md việc 15, migration 0925). BrandID, SupplierID,
+// WholesalePrice nil là chưa có; Barcode là mã vạch của chính mẫu (không phải của biến thể), rỗng là chưa có.
+type ProductDetails struct {
+	BrandID, SupplierID *uuid.UUID
+	Barcode             string
+	WholesalePrice      *int64
 }
 
 // DefaultUnit là đơn vị tính của mẫu khi người tạo không nhập (mặc định của cột catalog.products.unit, migration 0901).
@@ -137,9 +146,43 @@ type ProductPatch struct {
 	Measure           *MeasureMm
 	// Unit: đơn vị tính (HD-2); "" bỏ đơn vị tính.
 	Unit *string
+	// Các trường của ProductDetails; uuid.Nil bỏ thương hiệu, nhà cung cấp; "" bỏ mã vạch; ClearWholesale bỏ giá sỉ (thắng
+	// WholesalePrice).
+	BrandID, SupplierID *uuid.UUID
+	Barcode             *string
+	WholesalePrice      *int64
+	ClearWholesale      bool
 
 	KeepStatus, KeepFields bool
 	CheckShelf             bool
+}
+
+// details trả phần ProductDetails của mẫu sau khi áp bản sửa lên d.
+func (p ProductPatch) details(d ProductDetails) ProductDetails {
+	if p.BrandID != nil {
+		d.BrandID = idOrNil(p.BrandID)
+	}
+	if p.SupplierID != nil {
+		d.SupplierID = idOrNil(p.SupplierID)
+	}
+	if p.Barcode != nil {
+		d.Barcode = *p.Barcode
+	}
+	if p.WholesalePrice != nil {
+		d.WholesalePrice = p.WholesalePrice
+	}
+	if p.ClearWholesale {
+		d.WholesalePrice = nil
+	}
+	return d
+}
+
+// idOrNil: con trỏ tới uuid.Nil (yêu cầu bỏ gắn) → nil.
+func idOrNil(id *uuid.UUID) *uuid.UUID {
+	if *id == uuid.Nil {
+		return nil
+	}
+	return id
 }
 
 // forbidden: after (mẫu sau sửa, đã chuẩn hóa) khác before (mẫu đang lưu) ở phần người sửa phải giữ nguyên.
@@ -149,7 +192,8 @@ func (p ProductPatch) forbidden(before, after Product) bool {
 	}
 	sameArticle := len(before.Article)+len(after.Article) == 0 || reflect.DeepEqual(before.Article, after.Article)
 	return p.KeepFields && (after.Name != before.Name || after.Description != before.Description || !sameArticle ||
-		!reflect.DeepEqual(before.Measure, after.Measure) || after.Unit != before.Unit)
+		!reflect.DeepEqual(before.Measure, after.Measure) || after.Unit != before.Unit ||
+		!reflect.DeepEqual(before.Details, after.Details))
 }
 
 // VariantPatch là phần sửa của biến thể; trường nil giữ nguyên. ColorHex "" bỏ màu hex; ClearCostPrice bỏ giá nhập
@@ -171,9 +215,11 @@ type Product struct {
 	Status                  ProductStatus
 	Measure                 MeasureMm
 	// Unit: đơn vị tính in trên hóa đơn điện tử; "" là chưa có.
-	Unit     string
-	Version  int64
-	Variants []Variant
+	Unit      string
+	Details   ProductDetails
+	CreatedAt time.Time
+	Version   int64
+	Variants  []Variant
 }
 
 // Variant là một biến thể. ColorHex rỗng là không có.

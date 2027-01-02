@@ -13,6 +13,7 @@ import (
 
 var regexMap = map[string]ogenregex.Regexp{
 	"^(#[0-9A-Fa-f]{6})?$":            ogenregex.MustCompile("^(#[0-9A-Fa-f]{6})?$"),
+	"^([0-9A-Za-z-]{4,32})?$":         ogenregex.MustCompile("^([0-9A-Za-z-]{4,32})?$"),
 	"^([0-9]{10}|[0-9]{13})?$":        ogenregex.MustCompile("^([0-9]{10}|[0-9]{13})?$"),
 	"^([01][0-9]|2[0-3]):[0-5][0-9]$": ogenregex.MustCompile("^([01][0-9]|2[0-3]):[0-5][0-9]$"),
 	"^(order_count|delivered_count|returned_count|total_spent|days_since_last_order|return_rate_bp):(gte|lte):[0-9]{1,16}$": ogenregex.MustCompile("^(order_count|delivered_count|returned_count|total_spent|days_since_last_order|return_rate_bp):(gte|lte):[0-9]{1,16}$"),

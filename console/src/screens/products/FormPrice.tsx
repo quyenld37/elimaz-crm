@@ -1,14 +1,17 @@
 // Khối "Giá": hai ô đặt giá cho mọi dòng màu, size. Người thiếu quyền xem giá không thấy Giá nhập.
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { INPUT, LockedItems, MoneyInput, Section } from "../../shared/khung";
 
 export function FormPrice({
   canCost,
   costPrice,
   price,
+  wholesale,
   onChange,
   onDone,
 }: {
+  /** Giá sỉ của cả sản phẩm; thiếu quyền xem thì vắng. */
+  wholesale?: { value: string; error: string | undefined; onChange: (v: string) => void } | undefined;
   canCost: boolean;
   costPrice: string;
   price: string;
@@ -41,11 +44,27 @@ export function FormPrice({
             />
           </Field>
         ))}
+        {wholesale !== undefined && (
+          <Field className="gap-1.5" data-invalid={wholesale.error !== undefined}>
+            <FieldLabel htmlFor="sp-wholesale">Giá sỉ</FieldLabel>
+            <MoneyInput
+              id="sp-wholesale"
+              label="Giá sỉ"
+              placeholder="VD: 120.000"
+              className={INPUT}
+              disabled={false}
+              invalid={wholesale.error !== undefined}
+              value={wholesale.value}
+              onChange={wholesale.onChange}
+            />
+            {wholesale.error !== undefined && <FieldError>{wholesale.error}</FieldError>}
+          </Field>
+        )}
       </div>
       <FieldDescription className="text-xs">
-        Đặt giá cho mọi dòng màu, size; dòng nào khác giá thì sửa trong bảng.
+        Giá nhập, giá bán lẻ đặt cho mọi dòng màu, size; dòng nào khác giá thì sửa trong bảng.
       </FieldDescription>
-      <LockedItems items={["Giá bán sỉ", "VAT", "Giá đã gồm VAT", "Danh mục ngành nghề", "Thuế", "Giảm VAT"]} />
+      <LockedItems items={["VAT", "Giá đã gồm VAT", "Danh mục ngành nghề", "Thuế", "Giảm VAT"]} />
     </Section>
   );
 }

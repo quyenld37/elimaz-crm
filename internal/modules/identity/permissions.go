@@ -209,6 +209,10 @@ var Permissions = []PermissionDef{ //nolint:gochecknoglobals // danh sách hằn
 	{"catalog.attribute.manage", ScopeNone},
 	{"catalog.attribute_value.manage", ScopeNone},
 	{"catalog.category.manage", ScopeNone},
+	// Việc 15 của docs/plan/san-pham.md: thương hiệu, giá sỉ (xem và gõ), lịch sử sửa.
+	{"catalog.brand.manage", ScopeNone},
+	{"catalog.wholesale.read", ScopeNone},
+	{"catalog.log.read", ScopeNone},
 	{"inventory.balance.read", ScopeByTarget},
 	{"inventory.documents.read", ScopeByTarget},
 	{"inventory.documents.detail", ScopeByTarget},

@@ -130,7 +130,7 @@ type errorBody struct {
 	// Chỉ có ở legacy_return_exists (M7, Task 264): phiếu hàng hoàn đã có cùng tham chiếu; import_exists (Task 268): bản
 	// nhập đơn dự phòng đã có của cùng tệp.
 	ExistingID *string `json:"existingId,omitempty"`
-	// products chỉ có ở category_in_use, attribute_in_use: số mẫu chưa xóa đang dùng; children chỉ có ở category_in_use: số
+	// products chỉ có ở category_in_use, attribute_in_use, brand_in_use: số mẫu chưa xóa đang dùng; children chỉ có ở category_in_use: số
 	// danh mục con active đang chặn lưu trữ.
 	Products *int32 `json:"products,omitempty"`
 	Children *int32 `json:"children,omitempty"`

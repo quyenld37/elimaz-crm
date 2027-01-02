@@ -122,7 +122,11 @@ func (h *handler) productWithImages(ctx context.Context, tx pgx.Tx, u identity.A
 	if err != nil {
 		return nil, err
 	}
-	return productOut(p, imgs, costs)
+	out, err := productOut(p, imgs, costs)
+	if err != nil {
+		return nil, err
+	}
+	return out, fillDetails(ctx, tx, u, p, out)
 }
 
 func (h *handler) imageView() catalog.ImageView {

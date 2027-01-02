@@ -166,7 +166,8 @@ export const SEED_ROWS: readonly SeedRow[] = [
     parentId: "san-pham/quan-ly-san-pham",
     level: 3,
     name: "Xem giá sỉ",
-    state: "locked",
+    state: "ready",
+    key: "catalog.wholesale.read",
     defaultFor: ["reconciler", "accounting", "store_manager", "cs_lead", "stock_staff", "director"],
   },
   {
@@ -201,7 +202,8 @@ export const SEED_ROWS: readonly SeedRow[] = [
     parentId: "san-pham/quan-ly-san-pham",
     level: 3,
     name: "Log sửa xóa sản phẩm",
-    state: "locked",
+    state: "ready",
+    key: "catalog.log.read",
     defaultFor: [],
   },
   {
@@ -311,7 +313,7 @@ export const SEED_ROWS: readonly SeedRow[] = [
     parentId: "san-pham",
     level: 2,
     name: "Thương hiệu sản phẩm",
-    state: "locked",
+    state: "ready",
     defaultFor: [],
   },
   {
@@ -319,7 +321,8 @@ export const SEED_ROWS: readonly SeedRow[] = [
     parentId: "san-pham/thuong-hieu-san-pham",
     level: 3,
     name: "Quản lý thương hiệu sản phẩm",
-    state: "locked",
+    state: "ready",
+    key: "catalog.brand.manage",
     defaultFor: ["controller", "cs_lead"],
   },
   { id: "kho-hang", parentId: null, level: 1, name: "Kho hàng", state: "ready", defaultFor: [] },

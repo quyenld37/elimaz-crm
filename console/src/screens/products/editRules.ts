@@ -77,6 +77,14 @@ export interface Draft {
   measure: Record<MeasureKey, string>;
   /** Đơn vị tính; "" là chưa có. */
   unit: string;
+  /** Mã vạch của sản phẩm cha; "" là không có. */
+  barcode: string;
+  /** "" là chưa chọn. */
+  brandId: string;
+  /** Nhà cung cấp của sản phẩm, khác nhà cung cấp của phiếu tồn đầu; "" là chưa chọn. */
+  supplierId: string;
+  /** Chữ trong ô Giá sỉ; người thiếu quyền xem giá sỉ thì máy chủ không trả nên luôn trống. */
+  wholesale: string;
   /**
    * Khóa các dòng nhân viên đã kéo, bấm ↑ ↓. Có giá trị: thứ tự do người đặt, dòng sinh thêm vào cuối;
    * không có: dòng mới xếp theo màu × size sau các dòng đã lưu.
@@ -158,8 +166,20 @@ export function emptyDraft(): Draft {
     article: [],
     measure: measureText(undefined),
     unit: DEFAULT_UNIT,
+    barcode: "",
+    brandId: "",
+    supplierId: "",
+    wholesale: "",
   };
 }
+
+/** Mã vạch, thương hiệu, nhà cung cấp, giá sỉ của bản đã lưu. */
+const detailsOf = (p: Product) => ({
+  barcode: p.barcode,
+  brandId: p.brandId ?? "",
+  supplierId: p.supplierId ?? "",
+  wholesale: moneyInput(p.wholesalePrice),
+});
 
 /** Ô số đo từ measureCm của máy chủ (số vắng mặt → ô trống; số lẻ viết dấu phẩy: 72,5). */
 function measureText(m: MeasureCm | undefined): Record<MeasureKey, string> {
@@ -219,6 +239,7 @@ export function draftFromProduct(p: Product, c: ProductClassification): Draft {
     article: editBlocks(p.article),
     measure: measureText(p.measureCm),
     unit: p.unit,
+    ...detailsOf(p),
   };
 }
 
@@ -351,6 +372,8 @@ export interface Validation {
     colors?: string;
     sizes?: string;
     article?: string;
+    barcode?: string;
+    wholesale?: string;
   } & Partial<Record<MeasureKey, string>>;
   rows: Record<string, RowErrors>;
   /** Khóa khối bài viết → câu lỗi. */
@@ -358,6 +381,7 @@ export interface Validation {
 }
 
 export const TEXT_SKU_DUP = "Trùng mã với dòng khác";
+const TEXT_BAD_BARCODE = "Mã vạch 4–32 ký tự chữ không dấu, số";
 export const TEXT_BARCODE_DUP = "Trùng mã vạch với dòng khác";
 export const MAX_WEIGHT = 50_000;
 export const MAX_QTY = 1_000_000;
@@ -392,6 +416,9 @@ export function validate(d: Draft, mode: "create" | "edit", { canCost = true }: 
   if (charCount(d.description) > MAX_DESCRIPTION) fields.description = "Mô tả ngắn tối đa 1.000 ký tự";
   if (d.rows.length > MAX_VARIANTS) fields.variants = "Một sản phẩm tối đa 200 dòng màu, size";
   for (const k of MEASURE_KEYS) if (measureNumber(d.measure[k]) === null) fields[k] = TEXT_BAD_MEASURE;
+  const barcode = d.barcode.trim();
+  if (barcode !== "" && !BARCODE_RE.test(barcode)) fields.barcode = TEXT_BAD_BARCODE;
+  if (d.wholesale.trim() !== "" && parseMoney(d.wholesale) === null) fields.wholesale = TEXT_BAD_PRICE;
   const art = checkArticle(d.article);
   if (art.article !== undefined) fields.article = art.article;
 
@@ -409,7 +436,7 @@ export function validate(d: Draft, mode: "create" | "edit", { canCost = true }: 
     else if ((skuCount.get(sku.toUpperCase()) ?? 0) > 1) e.sku = TEXT_SKU_DUP;
     const bc = r.barcode.trim();
     if (bc === "" && r.id !== undefined) e.barcode = "Mã vạch đã lưu không để trống được";
-    else if (bc !== "" && !BARCODE_RE.test(bc)) e.barcode = "Mã vạch 4–32 ký tự chữ không dấu, số";
+    else if (bc !== "" && !BARCODE_RE.test(bc)) e.barcode = TEXT_BAD_BARCODE;
     else if (bc !== "" && d.rows.some((x) => x !== r && x.barcode.trim() === bc)) e.barcode = TEXT_BARCODE_DUP;
     if (r.price.trim() === "") e.price = "Nhập giá bán";
     else if (parseMoney(r.price) === null) e.price = TEXT_BAD_PRICE;
@@ -462,6 +489,11 @@ export function createBody(d: Draft, { canCost = true }: CostRule = {}): CreateP
   const m = measureBody(d.measure);
   if (m !== undefined) out.measureCm = m;
   if (d.unit.trim() !== DEFAULT_UNIT) out.unit = d.unit.trim();
+  if (d.barcode.trim() !== "") out.barcode = d.barcode.trim();
+  if (d.brandId !== "") out.brandId = d.brandId;
+  if (d.supplierId !== "") out.supplierId = d.supplierId;
+  const wholesale = optMoney(d.wholesale);
+  if (wholesale !== undefined) out.wholesalePrice = wholesale;
   return out;
 }
 
@@ -520,6 +552,11 @@ export function savePlan(base: Draft, edit: Draft, { canCost = true }: CostRule 
   if (!sameArticle(base.article, edit.article)) p.article = articleBody(edit.article);
   if (!sameMeasure(base.measure, edit.measure)) p.measureCm = measureBody(edit.measure) ?? null;
   if (edit.unit.trim() !== base.unit) p.unit = edit.unit.trim();
+  if (edit.barcode.trim() !== base.barcode) p.barcode = edit.barcode.trim();
+  if (edit.brandId !== base.brandId) p.brandId = edit.brandId === "" ? null : edit.brandId;
+  if (edit.supplierId !== base.supplierId) p.supplierId = edit.supplierId === "" ? null : edit.supplierId;
+  const wholesale = optMoney(edit.wholesale);
+  if (wholesale !== optMoney(base.wholesale)) p.wholesalePrice = wholesale ?? null;
   if (Object.keys(p).length > 0) steps.push({ kind: "product", body: p });
   if (classificationChanged(base, edit)) steps.push({ kind: "classification", body: classificationBody(edit) });
   for (const r of edit.rows)
@@ -551,7 +588,10 @@ export interface Pair {
   edit: Draft;
 }
 
-/** Bước sửa mẫu xong: bản đã lưu nhận tên, mô tả, trạng thái, bài viết, số đo, đơn vị tính mới; cả hai nhận version mới. */
+/**
+ * Bước sửa mẫu xong: bản đã lưu nhận tên, mô tả, trạng thái, bài viết, số đo, đơn vị tính, mã vạch, thương hiệu,
+ * nhà cung cấp, giá sỉ mới; cả hai nhận version mới.
+ */
 export function applyProduct({ base, edit }: Pair, p: Product): Pair {
   return {
     base: {
@@ -562,6 +602,7 @@ export function applyProduct({ base, edit }: Pair, p: Product): Pair {
       article: editBlocks(p.article),
       measure: measureText(p.measureCm),
       unit: p.unit,
+      ...detailsOf(p),
       version: p.version,
     },
     edit: { ...edit, version: p.version },
@@ -634,6 +675,10 @@ export function changeSummary(plan: readonly SaveStep[]): { count: number; text:
     article: "bài viết",
     measureCm: "số đo",
     unit: "đơn vị tính",
+    barcode: "mã vạch",
+    brandId: "thương hiệu",
+    supplierId: "nhà cung cấp",
+    wholesalePrice: "giá sỉ",
   };
   const variantFields = new Map<string, number>();
   let added = 0;

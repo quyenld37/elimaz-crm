@@ -47,7 +47,8 @@ Phần B:
 | Chi tiết: Thông tin, Tồn kho, Ảnh | Làm | Việc 3 |
 | Chi tiết: XNK | Làm | Chủ shop 23/12 đêm: mở khóa; cùng dữ liệu với `kho-hang.md`, việc 9 |
 | Chi tiết: Website | Làm | Việc 13, mở khóa 28/12 |
-| Chi tiết: Khuyến mại, Lịch sử sửa, API | Khóa | |
+| Chi tiết: Khuyến mại, Lịch sử sửa | Làm | Việc 15, mở khóa 02/01/2027 |
+| Chi tiết: Kênh bán, API | Bỏ | Chủ shop 02/01/2027, `tong.md` mục "Bỏ khỏi menu" |
 | Menu dòng: Sửa | Làm | |
 | Menu dòng: Xóa | Làm | Việc 7. Log của Nhanh có 39 lần xóa sản phẩm |
 | Menu dòng: Khuyến mại, Xem trên website | Khóa | |
@@ -55,7 +56,8 @@ Phần B:
 | Danh mục | Làm | Việc 8 (chủ shop 23/12 tối) |
 | Thuộc tính | Làm | Việc 9. Trên Nhanh, Màu sắc có 87 giá trị lúc chiều 23/12 và 88 lúc tối: shop thêm màu mới thường xuyên |
 | Nhà cung cấp | Khóa | Việc 10. Trên Nhanh shop có 0 nhà cung cấp |
-| Thương hiệu, Lô, Thời gian lưu kho, Tồn kho, In mã vạch, Lịch sử sửa xóa | Khóa | Việc 12, 14 |
+| Thương hiệu | Làm | Việc 15, mở khóa 02/01/2027 |
+| Lô, Thời gian lưu kho, Tồn kho, In mã vạch, Lịch sử sửa xóa | Khóa | Việc 12, 14 |
 
 Không mục nào bị bỏ.
 
@@ -97,8 +99,8 @@ Bật thêm được trong nút Cột: ID, Lỗi.
 **Mở từ đâu:** nút Thêm mới; menu dòng → Sửa; nút Sửa trong chi tiết. Popup lớn trên danh sách, điện thoại là ngăn kéo từ dưới lên.
 
 **Hiện gì:** tab **Thông tin cơ bản**; tab Website, Bảo hành, Giá chi nhánh (khóa). Trong Thông tin cơ bản, các khối theo thứ tự của Nhanh:
-- **Thông tin** (trái): Tên*, Loại sản phẩm (chỉ "Sản phẩm", các loại khác khóa), Mã sản phẩm*, Trạng thái (Mới chọn sẵn, Đang bán, Ngừng bán, Hết hàng, đúng bốn tên của Nhanh), Danh mục, Nhãn, Chiều dài, rộng, cao (cm), Khối lượng (gram). Có chỗ nhưng khóa: Đơn vị tính, Mã vạch chung, Sản phẩm cha (CRM tạo màu, size ngay trong sản phẩm nên không cần chọn cha), Danh mục nội bộ, Thương hiệu, Lấy số lượng đến số thập phân; nút thêm nhanh nhãn. Nút thêm nhanh danh mục: làm (việc 8).
-- **Giá** (phải): Giá nhập, Giá bán lẻ; Giá bán sỉ, VAT, Giá đã gồm VAT, Danh mục ngành nghề, Thuế, Giảm VAT (khóa). Có hai ô "Đặt giá cho mọi dòng" để khỏi gõ từng size.
+- **Thông tin** (trái): Tên*, Loại sản phẩm (chỉ "Sản phẩm", các loại khác khóa), Mã sản phẩm*, Trạng thái (Mới chọn sẵn, Đang bán, Ngừng bán, Hết hàng, đúng bốn tên của Nhanh), Danh mục, Nhãn, Chiều dài, rộng, cao (cm), Khối lượng (gram). Mã vạch, Thương hiệu, Nhà cung cấp, Đơn vị tính: việc 14, 15. Có chỗ nhưng khóa: Sản phẩm cha (CRM tạo màu, size ngay trong sản phẩm nên không cần chọn cha), Danh mục nội bộ, Lấy số lượng đến số thập phân; nút thêm nhanh nhãn. Nút thêm nhanh danh mục: làm (việc 8).
+- **Giá** (phải): Giá nhập, Giá bán lẻ, Giá sỉ (việc 15); VAT, Giá đã gồm VAT, Danh mục ngành nghề, Thuế, Giảm VAT (khóa). Có hai ô "Đặt giá cho mọi dòng" để khỏi gõ từng size.
 - **Ảnh** (phải): tải ảnh lên, kéo đổi thứ tự, gắn ảnh vào màu. Tối đa 50 ảnh.
 - **Thuộc tính:** chọn giá trị từ danh sách có sẵn của shop (Chất liệu vải, Form dáng…). Cạnh từng thuộc tính có nút + để **thêm giá trị mới** (màu, size) ngay trong form, như Nhanh: làm. **Chủ shop 23/12 (tối): thao tác phải linh hoạt, đơn giản, nhanh, hợp lý.** Cách làm: ô chọn nhiều giá trị; gõ là lọc ngay trong danh sách (shop có 88 màu); gõ tên chưa có thì dòng đầu là "Thêm màu '…'", bấm hoặc Enter là thêm và chọn luôn, không mở hộp khác, không rời form; giá trị vừa thêm dùng được ngay cho sản phẩm sau; gõ trùng tên đã có (kể cả khác hoa thường, dấu) thì chọn cái đã có, không tạo trùng. Tạo thuộc tính mới: làm ở màn Thuộc tính (việc 9).
 - **Sản phẩm con:** chọn các màu, chọn các size → bảng tự sinh mỗi màu × size một dòng: Màu, Size, Mã, Mã vạch, Giá nhập, Giá bán, Trạng thái. Mã gợi ý sẵn "MÃ-MÀU-SIZE", sửa được. Mã vạch để trống thì máy tự sinh.
@@ -134,11 +136,11 @@ Kiểm: 1 màu 1 size, 10 màu × 5 size, chỉ có size (xem mục Rà 24/12 �
 - **Tồn kho:** mỗi kho một dòng: Kho, Tồn, Lỗi, Đang giao hàng, Tồn trong kho, Tạm giữ, Có thể bán. Chọn được một màu, size hoặc cả sản phẩm.
 - **Ảnh:** ảnh theo từng màu, bấm xem lớn.
 - **XNK:** các lần nhập, xuất của sản phẩm này, cột như tab Sản phẩm xuất nhập kho (`kho-hang.md`, việc 9). Từ danh sách sản phẩm cũng mở thẳng được lịch sử nhập xuất của một dòng, như Nhanh; bấm vào đâu (Mã sản phẩm hay biểu tượng trên dòng): hai bản ghi về Nhanh đang lệch nhau, xem mục Rà 24/12 ở cuối tệp.
-- Khuyến mại, Website, Lịch sử sửa, API: khóa.
+- Website: việc 13. Khuyến mại, Lịch sử sửa: việc 15.
 
 **Bấm từng bước:** mở → xem tab Thông tin → bấm Tồn kho để xem từng kho → đóng. Chỉ xem, không đổi gì.
 
-**Khóa gì:** các tab trên; Mã vạch chung, Thương hiệu, Loại, Nhà cung cấp, Đơn vị tính, Người tạo, Ngày tạo, Giá sỉ, bảng Kênh bán; trong Thao tác: In mã vạch, Sửa trên website, Chia thuộc tính; các cột Đang xuất chuyển kho, Chờ nhập, Tạm giữ linh kiện, Bảo hành, Đặt trước; link Tìm đơn hàng đang chuyển, tạm giữ.
+**Khóa gì** (thông tin sản phẩm đã mở ở việc 15): trong Thao tác: In mã vạch, Sửa trên website, Chia thuộc tính; các cột Đang xuất chuyển kho, Chờ nhập, Tạm giữ linh kiện, Bảo hành, Đặt trước; link Tìm đơn hàng đang chuyển, tạm giữ.
 Các mục "Tính lại số…" của Nhanh cũng khóa: CRM tính tồn từ sổ kho nên không cần, nhưng chưa bỏ khi bạn chưa đồng ý.
 
 **Khi lỗi:** sản phẩm vừa bị người khác xóa → một câu, đóng popup, tải lại danh sách.
@@ -149,7 +151,7 @@ Các mục "Tính lại số…" của Nhanh cũng khóa: CRM tính tồn từ s
 
 **Mở từ đâu:** menu trái, mở mục Sản phẩm.
 
-**Hiện gì:** Danh sách sản phẩm, Danh mục, Thuộc tính (bấm được); rồi Thương hiệu, Nhà cung cấp, Lô sản phẩm, Thời gian lưu kho, Tồn kho, In mã vạch: chữ mờ, có ổ khóa, không bấm được. Gõ thẳng đường dẫn cũ cũng không mở ra màn làm dở.
+**Hiện gì:** Danh sách sản phẩm, Danh mục, Thuộc tính và Thương hiệu (việc 15) (bấm được); rồi Nhà cung cấp, Lô sản phẩm, Thời gian lưu kho, Tồn kho, In mã vạch: chữ mờ, có ổ khóa, không bấm được. Gõ thẳng đường dẫn cũ cũng không mở ra màn làm dở.
 
 **Bấm từng bước, khóa gì, khi lỗi:** không có gì thêm.
 
@@ -316,11 +318,31 @@ Hiện đúng chỗ, có ổ khóa. Cột, bộ lọc, nút đã chép ở `docs
 
 | Màn, ô | Vì sao khóa |
 |---|---|
-| Thương hiệu, Danh mục nội bộ, Đơn vị tính, Giá sỉ, VAT, Combo, IMEI, Bảo hành | Máy chủ chưa có chỗ lưu |
+| Danh mục nội bộ, VAT, Combo, IMEI, Bảo hành | Máy chủ chưa có chỗ lưu |
 | Lô sản phẩm | 0 dòng trên Nhanh, máy chủ chưa có |
 | Thời gian lưu kho, Tồn kho (mỗi kho một cột) | Chưa có API; tồn từng sản phẩm đã xem được ở việc 3 |
-| Lịch sử sửa xóa, Lịch sử sửa của sản phẩm | Dữ liệu đã lưu ở máy chủ, khi cần thì làm màn |
+| Lịch sử sửa xóa (màn chung) | Nhật ký thao tác đã có; lịch sử của từng sản phẩm ở việc 15 |
 | Set lại SP hot, new, cha con; Giá theo chi nhánh; Khuyến mại từ dòng | Máy chủ chưa có |
+
+## Việc 15. Mở khóa thông tin sản phẩm (chủ shop duyệt 02/01/2027)
+
+**Mở từ đâu:** tab Thông tin, Khuyến mại, Lịch sử sửa của chi tiết sản phẩm; form Thêm, Sửa sản phẩm; menu Sản phẩm > Thương hiệu.
+
+**Hiện gì:**
+- Chi tiết: Mã vạch, Thương hiệu, Loại (chỉ có "Sản phẩm"), Nhà cung cấp, Người tạo, Đơn vị tính, Ngày tạo, Giá sỉ. Chưa có thì "—".
+- Khuyến mại: Chương trình, Loại (Giảm giá, Flash sale), Mức giảm hay giá, Thời gian, Trạng thái. Chỉ xem. Mã giảm giá áp cho cả đơn nên không có ở đây.
+- Lịch sử sửa: Thời gian, Người sửa, Thao tác, Trường đã sửa (200 lần mới nhất, cả sản phẩm con). Không có giá trị cũ, mới.
+- Thương hiệu: lọc Tên, Mã, Trạng thái; cột Tên, Mã, Số SP, Thứ tự, Ghi chú, Trạng thái.
+
+**Bấm từng bước:** form sản phẩm có ô Mã vạch, Thương hiệu, Nhà cung cấp, Giá sỉ. Thương hiệu: Thêm mới, Sửa, Xóa; còn sản phẩm gắn thì không xóa được.
+
+**Bỏ:** bảng Kênh bán, tab API. Ở Thương hiệu: thương hiệu cha, ảnh, bài viết, 3 ô meta (web mới không có trang thương hiệu). VAT, IMEI, Combo, ô SEO vẫn khóa.
+
+**Khi lỗi:** mã vạch trùng → báo ở ô Mã vạch. Thương hiệu trùng tên, mã → báo ở form. Người khác vừa sửa → tải lại.
+
+**Quyền:** Giá sỉ cần `catalog.wholesale.read`; Lịch sử sửa cần `catalog.log.read` (như Nhanh, chỉ chủ); Khuyến mại cần `promotion.read`; ghi thương hiệu cần `catalog.brand.manage`. Thiếu quyền thì ẩn.
+
+**API và cách kiểm:** migration `0925`, `0926`; `listBrands`, `createBrand`, `updateBrand`, `deleteBrand`, `listProductHistory`, `listProductPromotions`, trường mới ở `getProduct`, `createProduct`, `updateProduct`. Người tạo lấy từ nhật ký lúc tạo; sản phẩm nạp thẳng từ Nhanh thì trống. Test: `TestBrandAPI`, `TestProductDetailsAPI`, `TestProductPromotionsAPI`, `TestProduct_Details`, `TestBrand_WriteAndDelete`.
 
 ## Chưa rõ
 

@@ -120,6 +120,7 @@ func TestSyncDefaultRoles_AccountingCod(t *testing.T) {
 // Migration 0880 trên dữ liệu cũ, hai shop. Shop A: nhóm Kế toán đã sửa tay (chỉ còn order.read) nhận đủ ba khóa, giữ
 // quyền cũ và cờ đã sửa; nhóm khác (Chăm sóc khách hàng) không nhận gì. Shop B: nhóm Kế toán đã có sẵn files.upload →
 // không lỗi trùng, đủ ba khóa. Không nhóm nào nhận cash.adjust.
+// Các migration sau 0880 cũng chạy: 0926 thêm catalog.wholesale.read cho Kế toán của cả hai shop.
 func TestMigration_CustomizedAccountingRole(t *testing.T) {
 	t.Parallel()
 	_, ownerURL, _ := testkit.CreateDatabase(t)
@@ -158,14 +159,14 @@ func TestMigration_CustomizedAccountingRole(t *testing.T) {
 		return out, customized
 	}
 	if got, customized := perms(tenants[0], "accounting"); !customized ||
-		!slices.Equal(got, []string{"cash.statements.confirm", "cash.statements.import", "files.upload", "order.read"}) {
+		!slices.Equal(got, []string{"cash.statements.confirm", "cash.statements.import", "catalog.wholesale.read", "files.upload", "order.read"}) {
 		t.Errorf("shop A, Kế toán đã sửa tay: %v (đã sửa %v)", got, customized)
 	}
 	if got, _ := perms(tenants[0], "cs"); !slices.Equal(got, []string{"order.read"}) {
 		t.Errorf("shop A, nhóm khác không được nhận gì: %v", got)
 	}
 	if got, _ := perms(tenants[1], "accounting"); !slices.Equal(got,
-		[]string{"cash.cod.read", "cash.statements.confirm", "cash.statements.import", "files.upload"}) {
+		[]string{"cash.cod.read", "cash.statements.confirm", "cash.statements.import", "catalog.wholesale.read", "files.upload"}) {
 		t.Errorf("shop B, Kế toán: %v", got)
 	}
 }

@@ -13,11 +13,11 @@ san-pham/quan-ly-san-pham/sua-thong-tin-tren-website	san-pham/quan-ly-san-pham	3
 san-pham/quan-ly-san-pham/san-pham-ton-kho	san-pham/quan-ly-san-pham	3	Sản phẩm tồn kho	ready	inventory.balance.read	inventory.read	controller reconciler accounting store_manager cashier cs_lead cs purchaser sales stock_keeper stock_staff director
 san-pham/quan-ly-san-pham/thoi-gian-luu-kho	san-pham/quan-ly-san-pham	3	Thời gian lưu kho	locked			controller reconciler accounting cs_lead purchaser stock_keeper stock_staff director
 san-pham/quan-ly-san-pham/xem-gia-nhap-san-pham	san-pham/quan-ly-san-pham	3	Xem giá nhập sản phẩm	ready	catalog.cost.read		purchaser stock_keeper director
-san-pham/quan-ly-san-pham/xem-gia-si	san-pham/quan-ly-san-pham	3	Xem giá sỉ	locked			reconciler accounting store_manager cs_lead stock_staff director
+san-pham/quan-ly-san-pham/xem-gia-si	san-pham/quan-ly-san-pham	3	Xem giá sỉ	ready	catalog.wholesale.read		reconciler accounting store_manager cs_lead stock_staff director
 san-pham/quan-ly-san-pham/chia-san-pham-theo-thuoc-tinh	san-pham/quan-ly-san-pham	3	Chia sản phẩm theo thuộc tính	locked			controller accounting stock_keeper director
 san-pham/quan-ly-san-pham/chi-tiet-san-pham	san-pham/quan-ly-san-pham	3	Chi tiết sản phẩm	ready	catalog.detail	catalog.read	controller reconciler accounting store_manager cashier cs_lead cs purchaser sales stock_keeper stock_staff director
 san-pham/quan-ly-san-pham/san-pham-chi-nhanh	san-pham/quan-ly-san-pham	3	Sản phẩm chi nhánh	locked			controller director
-san-pham/quan-ly-san-pham/log-sua-xoa-san-pham	san-pham/quan-ly-san-pham	3	Log sửa xóa sản phẩm	locked			
+san-pham/quan-ly-san-pham/log-sua-xoa-san-pham	san-pham/quan-ly-san-pham	3	Log sửa xóa sản phẩm	ready	catalog.log.read		
 san-pham/quan-ly-san-pham/gan-nhan-san-pham	san-pham/quan-ly-san-pham	3	Gắn nhãn sản phẩm	locked			controller
 san-pham/quan-ly-imei	san-pham	2	Quản lý imei				
 san-pham/in-ma-vach-san-pham	san-pham	2	In mã vạch sản phẩm				
@@ -33,7 +33,7 @@ san-pham/lo-san-pham/them-lo-san-pham	san-pham/lo-san-pham	3	Thêm Lô sản ph�
 san-pham/lo-san-pham/sua-lo-san-pham	san-pham/lo-san-pham	3	Sửa Lô sản phẩm	locked			controller cs_lead
 san-pham/lo-san-pham/xoa-lo-san-pham	san-pham/lo-san-pham	3	Xóa Lô sản phẩm	locked			
 san-pham/thuong-hieu-san-pham	san-pham	2	Thương hiệu sản phẩm				
-san-pham/thuong-hieu-san-pham/quan-ly-thuong-hieu-san-pham	san-pham/thuong-hieu-san-pham	3	Quản lý thương hiệu sản phẩm	locked			controller cs_lead
+san-pham/thuong-hieu-san-pham/quan-ly-thuong-hieu-san-pham	san-pham/thuong-hieu-san-pham	3	Quản lý thương hiệu sản phẩm	ready	catalog.brand.manage		controller cs_lead
 kho-hang		1	Kho hàng				
 kho-hang/phieu-xnk	kho-hang	2	Phiếu XNK				
 kho-hang/phieu-xnk/danh-sach-phieu-xnk	kho-hang/phieu-xnk	3	Danh sách phiếu XNK	ready	inventory.documents.read	inventory.read	controller store_manager purchaser stock_keeper stock_staff director

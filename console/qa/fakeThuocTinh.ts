@@ -90,12 +90,12 @@ export function touchAttribute(key: unknown): void {
   }
 }
 
-const err = (status: number, error: string, more: Obj = {}) => ({
+export const err = (status: number, error: string, more: Obj = {}) => ({
   status,
   body: { error, request_id: "qa-7f3a2c", ...more },
 });
-const ok = (body: unknown, status = 200) => ({ status, body });
-const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+export const ok = (body: unknown, status = 200) => ({ status, body });
+export const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const nameTaken = (a: FakeAttribute, value: string, self = "") =>
   findValue(
     a.values.filter((v) => v.id !== self),

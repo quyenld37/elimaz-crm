@@ -108,14 +108,14 @@ describe("buildMenu", () => {
     expect(staff?.children.map((c) => c.path)).toEqual(["/kenh-ban/ban-le/moi"]);
   });
 
-  it("Sản phẩm: ba mục bấm được đúng thứ tự, Nhập Excel không hiện; hai dòng khóa không tiêu đề, đúng thứ tự", () => {
+  it("Sản phẩm: ba mục bấm được đúng thứ tự, Nhập Excel không hiện; một dòng khóa", () => {
     const products = flat(buildMenu(SCREENS, ALL_GRANTS)).find((i) => i.key === "products");
     expect(products?.path).toBe("/san-pham");
     expect(products?.children.map((c) => c.label)).toEqual(["Danh sách sản phẩm", "Danh mục", "Thuộc tính"]);
     expect(products?.children.map((c) => c.path)).not.toContain("/nhap-excel");
     expect(products?.locked).toEqual([
       {
-        items: ["In mã vạch", "Thương hiệu"],
+        items: ["In mã vạch"],
       },
     ]);
   });

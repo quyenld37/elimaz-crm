@@ -1,7 +1,7 @@
 // Luật hiện của màn Nhật ký thao tác: nhãn tiếng Việt
 // của mã hành động, loại thực thể, loại người làm, tên trường đổi mà máy chủ ghi (mã lấy từ các chỗ gọi audit trong
 // internal/); mã chưa có nhãn hiện nguyên mã. Khoảng ngày VN → mốc giờ [from, to) của listAuditLogs.
-import type { AuditActor, AuditLog } from "../../api";
+import type { AuditActor, AuditLog } from "../api";
 
 /** Nhãn của mã hành động; cũng là danh sách của ô lọc "Thao tác" (API lọc đúng một mã). */
 export const ACTION_TEXT: Readonly<Record<string, string>> = {
@@ -169,8 +169,17 @@ export const ACTION_TEXT: Readonly<Record<string, string>> = {
   "catalog.category.create": "Tạo danh mục",
   "catalog.category.update": "Sửa danh mục",
   "catalog.category.archive": "Ẩn danh mục",
+  "catalog.brand.create": "Tạo thương hiệu",
+  "catalog.brand.update": "Sửa thương hiệu",
+  "catalog.brand.delete": "Xóa thương hiệu",
   "catalog.image.attach": "Thêm ảnh sản phẩm",
   "catalog.image.reorder": "Xếp lại ảnh sản phẩm",
+  "catalog.image.color": "Đổi màu của ảnh sản phẩm",
+  "catalog.image.delete": "Xóa ảnh sản phẩm",
+  "catalog.image.restore": "Khôi phục ảnh sản phẩm",
+  "catalog.variant.reorder": "Xếp lại màu, size",
+  "catalog.product.publish": "Hiện sản phẩm lên website",
+  "catalog.product.unpublish": "Ẩn sản phẩm khỏi website",
   "catalog.import.create": "Tải tệp nhập sản phẩm",
   "catalog.import.applied": "Nhập xong sản phẩm từ tệp",
   "catalog.product.classify": "Đổi danh mục sản phẩm",
@@ -322,6 +331,7 @@ const ENTITY_TEXT: Readonly<Record<string, string>> = {
   "cash.payment_settings": "Cài đặt thanh toán",
   "catalog.attribute": "Thuộc tính",
   "catalog.category": "Danh mục",
+  "catalog.brand": "Thương hiệu",
   "catalog.import": "Tệp nhập sản phẩm",
   "catalog.product": "Sản phẩm",
   "catalog.variant": "Màu, size",
@@ -453,6 +463,11 @@ const FIELD_TEXT: Readonly<Record<string, string>> = {
   barcode: "mã vạch",
   price: "giá bán",
   costPrice: "giá nhập",
+  wholesalePrice: "giá sỉ",
+  brandId: "thương hiệu",
+  supplierId: "nhà cung cấp",
+  unit: "đơn vị tính",
+  noteLength: "ghi chú",
   weightGrams: "cân nặng",
   descriptionLength: "mô tả",
   articleBlocks: "bài viết",

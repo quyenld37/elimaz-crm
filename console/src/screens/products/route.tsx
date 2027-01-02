@@ -1,6 +1,7 @@
 // Màn Sản phẩm (tự đăng ký, quy ước src/app/loadScreens.ts).
 import type { ScreenRoute } from "../../app/loadScreens";
 import { AttributeList } from "./AttributeList";
+import { BrandList } from "./BrandList";
 import { CategoryList } from "./CategoryList";
 import { ProductList } from "./ProductList";
 import { ProductRedirect } from "./ProductRedirect";
@@ -31,6 +32,14 @@ export const screens: readonly ScreenRoute[] = [
     permission: "catalog.read",
     order: 25,
     element: <AttributeList />,
+  },
+  {
+    path: "/san-pham/thuong-hieu",
+    label: "Thương hiệu",
+    group: "Sản phẩm",
+    permission: "catalog.read",
+    order: 26,
+    element: <BrandList />,
   },
   // Task 324: thêm mẫu ("/san-pham/moi") và sửa mẫu; Task 723: đường cũ chuyển về danh sách mở khung phải. Xem cần
   // catalog.read và catalog.detail; thêm, sửa, xóa theo khóa riêng (productRights.ts).

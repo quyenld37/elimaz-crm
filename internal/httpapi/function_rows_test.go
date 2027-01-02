@@ -24,6 +24,7 @@ func modifierRows() map[identity.Permission]splitRoute {
 		"order.discount":                 {"order.create", "createOrder"},
 		"order.price":                    {"order.create", "createOrder"},
 		"catalog.cost.read":              {"catalog.read", "listProducts"},
+		"catalog.wholesale.read":         {"catalog.detail", "getProduct"},
 		"customer.phone.read":            {"order.read", "listOrders"},
 		"inventory.documents.note":       {"inventory.documents.update", "editPostedStockDocument"},
 		"inventory.move_lines.update":    {"inventory.documents.update", "editPostedStockDocument"},

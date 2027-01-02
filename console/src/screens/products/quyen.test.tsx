@@ -4,6 +4,7 @@ import { cleanup, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderScreens } from "../../app/screenTestkit";
 import { AttributeList } from "./AttributeList";
+import { BrandList } from "./BrandList";
 import { CategoryList } from "./CategoryList";
 import { ProductList } from "./ProductList";
 import { productRights } from "./productRights";
@@ -110,9 +111,39 @@ describe("danh sách", () => {
   });
 });
 
+describe("chi tiết sản phẩm", () => {
+  it("thiếu quyền: ẩn Giá sỉ, tab Khuyến mại, Lịch sử sửa; đủ quyền thì hiện", async () => {
+    open(READ, "/x?xem=p1");
+    expect(await screen.findByText("Thương hiệu")).toBeTruthy();
+    expect(screen.queryByText("Giá sỉ")).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Khuyến mại" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Lịch sử sửa" })).toBeNull();
+    cleanup();
+    open([...READ, "catalog.wholesale.read", "promotion.read", "catalog.log.read"], "/x?xem=p1");
+    expect(await screen.findByText("Giá sỉ")).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Khuyến mại" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Lịch sử sửa" })).toBeTruthy();
+  });
+
+  it("form: ô Giá sỉ, Nhà cung cấp của sản phẩm, nút thêm thương hiệu theo quyền", async () => {
+    open([...READ, "catalog.update"], "/x?sua=p1");
+    await screen.findByLabelText("Mã vạch");
+    expect(screen.queryByLabelText("Giá sỉ")).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Nhà cung cấp của sản phẩm" })).toBeNull();
+    expect(button("Thêm nhanh thương hiệu")).toBeNull();
+    cleanup();
+    open([...READ, "catalog.update", "catalog.wholesale.read", "inventory.read", "catalog.brand.manage"], "/x?sua=p1");
+    await screen.findByLabelText("Mã vạch");
+    expect(screen.getByLabelText("Giá sỉ")).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Nhà cung cấp của sản phẩm" })).toBeTruthy();
+    expect(button("Thêm nhanh thương hiệu")).toBeTruthy();
+  });
+});
+
 it.each([
   ["Danh mục", <CategoryList key="c" />, "catalog.category.manage", "Váy"],
   ["Thuộc tính", <AttributeList key="a" />, "catalog.attribute.manage", "Chất liệu"],
+  ["Thương hiệu", <BrandList key="b" />, "catalog.brand.manage", "Elimaz"],
 ])("màn %s: nút Thêm mới theo %s", async (_, element, key, row) => {
   open(["catalog.read", ...WRITE.filter((k) => k !== key)], "/x", element);
   await screen.findAllByText(row);

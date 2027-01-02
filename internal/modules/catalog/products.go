@@ -50,6 +50,10 @@ func (w Writer) CreateProduct(ctx context.Context, tx pgx.Tx, in ProductInput, a
 	if err := codeHeldByDeleted(ctx, tx, p.SellerID, p.Code); err != nil {
 		return Product{}, err
 	}
+	q := store.New(tx)
+	if err := shareLockBrand(ctx, q, p.Details.BrandID); err != nil {
+		return Product{}, err
+	}
 	vs := make([]VariantInput, 0, len(in.Variants))
 	for _, v := range in.Variants {
 		nv, err := normalizeVariant(v)
@@ -58,7 +62,6 @@ func (w Writer) CreateProduct(ctx context.Context, tx pgx.Tx, in ProductInput, a
 		}
 		vs = append(vs, nv)
 	}
-	q := store.New(tx)
 	row, err := q.InsertProduct(ctx, store.InsertProductParams{
 		ID: in.ID, TenantID: actor.TenantID, SellerID: p.SellerID, Code: p.Code, Name: p.Name, NameSearch: textnorm.Fold(p.Name),
 		Description: p.Description, Article: stored, Status: string(p.Status),
@@ -67,8 +70,11 @@ func (w Writer) CreateProduct(ctx context.Context, tx pgx.Tx, in ProductInput, a
 	if err != nil {
 		return Product{}, fmt.Errorf("ghi mẫu: %w", mapWriteError(err))
 	}
-	p.ID, p.Version = row.ID, row.Version
+	p.ID, p.Version, p.CreatedAt = row.ID, row.Version, row.CreatedAt
 	if err := setMeasureAndUnit(ctx, q, p); err != nil {
+		return Product{}, err
+	}
+	if err := setDetails(ctx, q, p); err != nil {
 		return Product{}, err
 	}
 	p.Variants = make([]Variant, 0, len(vs))
@@ -111,7 +117,54 @@ func setMeasureAndUnit(ctx context.Context, q *store.Queries, p Product) error {
 	return nil
 }
 
-// UpdateProduct sửa tên, mô tả, bài viết, trạng thái, số đo, đơn vị tính của mẫu id của người bán sellerID khi version còn khớp; version tăng 1. Khóa dòng mẫu
+// setDetails ghi thương hiệu, nhà cung cấp, mã vạch, giá sỉ của mẫu vừa tạo khi có nhập.
+func setDetails(ctx context.Context, q *store.Queries, p Product) error {
+	if p.Details == (ProductDetails{}) {
+		return nil
+	}
+	if err := q.SetProductDetails(ctx, store.SetProductDetailsParams{
+		SellerID: p.SellerID, ID: p.ID, BrandID: p.Details.BrandID, SupplierID: p.Details.SupplierID,
+		Barcode: p.Details.Barcode, WholesalePrice: p.Details.WholesalePrice,
+	}); err != nil {
+		return fmt.Errorf("ghi thông tin thêm của mẫu: %w", mapWriteError(err))
+	}
+	return nil
+}
+
+// input là dữ liệu của mẫu before sau khi áp bản sửa.
+func (p ProductPatch) input(before Product) (ProductInput, error) {
+	in := ProductInput{
+		SellerID: before.SellerID, Code: before.Code, Name: before.Name, Description: before.Description,
+		Status: before.Status, Measure: before.Measure, Unit: &before.Unit, Details: before.Details,
+	}
+	article, err := json.Marshal(before.Article)
+	if err != nil {
+		return ProductInput{}, fmt.Errorf("mã hóa bài viết cũ: %w", err)
+	}
+	in.Article = article
+	if p.Name != nil {
+		in.Name = *p.Name
+	}
+	if p.Description != nil {
+		in.Description = *p.Description
+	}
+	if p.Article != nil {
+		in.Article = *p.Article
+	}
+	if p.Status != nil {
+		in.Status = *p.Status
+	}
+	if p.Measure != nil {
+		in.Measure = *p.Measure
+	}
+	if p.Unit != nil {
+		in.Unit = p.Unit
+	}
+	in.Details = p.details(before.Details)
+	return in, nil
+}
+
+// UpdateProduct sửa tên, mô tả, bài viết, trạng thái, số đo, đơn vị tính, các trường ProductDetails của mẫu id của người bán sellerID khi version còn khớp; version tăng 1. Khóa dòng mẫu
 // trước khi so version (hai người cùng version: đúng một người thành công). Lỗi: ErrNotFound, ErrVersionConflict,
 // ErrInvalidInput, ErrInvalidMeasure, ErrInvalidArticle (gồm khối image mới trỏ tệp không phải ảnh sản phẩm ready của
 // tenant), ErrProductChangeForbidden (patch.KeepStatus, KeepFields), NotReadyForShelfError (patch.CheckShelf). published_at
@@ -122,35 +175,16 @@ func (w Writer) UpdateProduct(ctx context.Context, tx pgx.Tx, sellerID, id uuid.
 	if err := w.check(); err != nil {
 		return Product{}, err
 	}
+	if err := shareLockBrand(ctx, store.New(tx), patch.details(ProductDetails{}).BrandID); err != nil {
+		return Product{}, err
+	}
 	before, err := lockProduct(ctx, tx, sellerID, id, version)
 	if err != nil {
 		return Product{}, err
 	}
-	in := ProductInput{
-		SellerID: before.SellerID, Code: before.Code, Name: before.Name, Description: before.Description,
-		Status: before.Status, Measure: before.Measure, Unit: &before.Unit,
-	}
-	in.Article, err = json.Marshal(before.Article)
+	in, err := patch.input(before)
 	if err != nil {
-		return Product{}, fmt.Errorf("mã hóa bài viết cũ: %w", err)
-	}
-	if patch.Name != nil {
-		in.Name = *patch.Name
-	}
-	if patch.Description != nil {
-		in.Description = *patch.Description
-	}
-	if patch.Article != nil {
-		in.Article = *patch.Article
-	}
-	if patch.Status != nil {
-		in.Status = *patch.Status
-	}
-	if patch.Measure != nil {
-		in.Measure = *patch.Measure
-	}
-	if patch.Unit != nil {
-		in.Unit = patch.Unit
+		return Product{}, err
 	}
 	after, stored, err := newProduct(in)
 	if err != nil {
@@ -165,18 +199,19 @@ func (w Writer) UpdateProduct(ctx context.Context, tx pgx.Tx, sellerID, id uuid.
 		}
 	}
 	q := store.New(tx)
-	after.ID = id
+	after.ID, after.CreatedAt = id, before.CreatedAt
 	after.Version, err = q.UpdateProduct(ctx, store.UpdateProductParams{
 		SellerID: sellerID, ID: id, Version: version, Name: after.Name, NameSearch: textnorm.Fold(after.Name), Description: after.Description,
 		Article: stored, Status: string(after.Status),
 		LengthMm: optInt4(after.Measure.Length), WidthMm: optInt4(after.Measure.Width), HeightMm: optInt4(after.Measure.Height),
-		Unit: after.Unit,
+		Unit: after.Unit, BrandID: after.Details.BrandID, SupplierID: after.Details.SupplierID,
+		Barcode: after.Details.Barcode, WholesalePrice: after.Details.WholesalePrice,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Product{}, ErrVersionConflict // không xảy ra khi đã giữ khóa dòng; giữ để an toàn
 	}
 	if err != nil {
-		return Product{}, fmt.Errorf("sửa mẫu: %w", err)
+		return Product{}, fmt.Errorf("sửa mẫu: %w", mapWriteError(err))
 	}
 	if err := patch.checkShelf(ctx, q, before, after); err != nil {
 		return Product{}, err
@@ -247,7 +282,10 @@ func productFromRow(row store.LockProductRow) (Product, error) {
 		ID: row.ID, SellerID: row.SellerID, Code: row.Code, Name: row.Name, Description: row.Description,
 		Article: blocks, Status: ProductStatus(row.Status), Version: row.Version,
 		Measure: MeasureMm{Length: optIntOf(row.LengthMm), Width: optIntOf(row.WidthMm), Height: optIntOf(row.HeightMm)},
-		Unit:    row.Unit,
+		Unit:    row.Unit, CreatedAt: row.CreatedAt,
+		Details: ProductDetails{
+			BrandID: row.BrandID, SupplierID: row.SupplierID, Barcode: row.Barcode, WholesalePrice: row.WholesalePrice,
+		},
 	}, nil
 }
 
@@ -266,7 +304,13 @@ func newProduct(in ProductInput) (Product, []byte, error) {
 	if in.Unit != nil {
 		unit = strings.TrimSpace(*in.Unit)
 	}
+	details := in.Details
+	details.Barcode = strings.TrimSpace(details.Barcode)
 	switch {
+	case details.Barcode != "" && !barcodePattern.MatchString(details.Barcode):
+		return Product{}, nil, ErrInvalidInput
+	case details.WholesalePrice != nil && (*details.WholesalePrice < 0 || *details.WholesalePrice > MaxMoney):
+		return Product{}, nil, ErrInvalidPrice
 	case !ok, !validLine(name, maxName), !validDescription(in.Description), unit != "" && !validLine(unit, MaxUnit),
 		status != StatusDraft && status != StatusActive && status != StatusOutOfStock && status != StatusDiscontinued:
 		return Product{}, nil, ErrInvalidInput
@@ -283,7 +327,7 @@ func newProduct(in ProductInput) (Product, []byte, error) {
 	}
 	return Product{
 		SellerID: in.SellerID, Code: code, Name: name, Description: in.Description, Article: blocks,
-		Status: status, Measure: in.Measure.clone(), Unit: unit,
+		Status: status, Measure: in.Measure.clone(), Unit: unit, Details: details,
 	}, stored, nil
 }
 

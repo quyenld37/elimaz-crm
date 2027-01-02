@@ -286,6 +286,9 @@ import type {
   CreateAttributeData,
   CreateAttributeErrors,
   CreateAttributeResponses,
+  CreateBrandData,
+  CreateBrandErrors,
+  CreateBrandResponses,
   CreateCallLogData,
   CreateCallLogErrors,
   CreateCallLogResponses,
@@ -436,6 +439,9 @@ import type {
   DeleteAttributeValueData,
   DeleteAttributeValueErrors,
   DeleteAttributeValueResponses,
+  DeleteBrandData,
+  DeleteBrandErrors,
+  DeleteBrandResponses,
   DeleteCareGroupData,
   DeleteCareGroupErrors,
   DeleteCareGroupResponses,
@@ -972,6 +978,9 @@ import type {
   ListBirthdayTodoData,
   ListBirthdayTodoErrors,
   ListBirthdayTodoResponses,
+  ListBrandsData,
+  ListBrandsErrors,
+  ListBrandsResponses,
   ListCallbackTaskCallsData,
   ListCallbackTaskCallsErrors,
   ListCallbackTaskCallsResponses,
@@ -1194,6 +1203,12 @@ import type {
   ListPrintTemplateHistoryData,
   ListPrintTemplateHistoryErrors,
   ListPrintTemplateHistoryResponses,
+  ListProductHistoryData,
+  ListProductHistoryErrors,
+  ListProductHistoryResponses,
+  ListProductPromotionsData,
+  ListProductPromotionsErrors,
+  ListProductPromotionsResponses,
   ListProductsData,
   ListProductsErrors,
   ListProductsResponses,
@@ -1774,6 +1789,9 @@ import type {
   UpdateAutomationRuleData,
   UpdateAutomationRuleErrors,
   UpdateAutomationRuleResponses,
+  UpdateBrandData,
+  UpdateBrandErrors,
+  UpdateBrandResponses,
   UpdateCareGroupData,
   UpdateCareGroupErrors,
   UpdateCareGroupResponses,
@@ -4015,6 +4033,84 @@ export const deleteAttributeValue = <ThrowOnError extends boolean = false>(
       "Content-Type": "application/json",
       ...options.headers,
     },
+  });
+
+/**
+ * Mọi thương hiệu của shop (cả đang ẩn) theo thứ tự, kèm số sản phẩm đang gắn
+ */
+export const listBrands = <ThrowOnError extends boolean = false>(
+  options?: Options<ListBrandsData, ThrowOnError>,
+): RequestResult<ListBrandsResponses, ListBrandsErrors, ThrowOnError> =>
+  (options?.client ?? client).get<ListBrandsResponses, ListBrandsErrors, ThrowOnError>({
+    url: "/api/v1/catalog/brands",
+    ...options,
+  });
+
+/**
+ * Tạo thương hiệu (tên không trùng; mã có nhập thì không trùng)
+ */
+export const createBrand = <ThrowOnError extends boolean = false>(
+  options: Options<CreateBrandData, ThrowOnError>,
+): RequestResult<CreateBrandResponses, CreateBrandErrors, ThrowOnError> =>
+  (options.client ?? client).post<CreateBrandResponses, CreateBrandErrors, ThrowOnError>({
+    url: "/api/v1/catalog/brands",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Thay phần nhập của thương hiệu khi version còn khớp
+ */
+export const updateBrand = <ThrowOnError extends boolean = false>(
+  options: Options<UpdateBrandData, ThrowOnError>,
+): RequestResult<UpdateBrandResponses, UpdateBrandErrors, ThrowOnError> =>
+  (options.client ?? client).put<UpdateBrandResponses, UpdateBrandErrors, ThrowOnError>({
+    url: "/api/v1/catalog/brands/{id}",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Xóa thương hiệu khi không sản phẩm chưa xóa nào gắn
+ */
+export const deleteBrand = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteBrandData, ThrowOnError>,
+): RequestResult<DeleteBrandResponses, DeleteBrandErrors, ThrowOnError> =>
+  (options.client ?? client).post<DeleteBrandResponses, DeleteBrandErrors, ThrowOnError>({
+    url: "/api/v1/catalog/brands/{id}/delete",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * 200 lần sửa mới nhất của sản phẩm cha và các sản phẩm con (ai, lúc nào, trường nào; không có giá trị)
+ */
+export const listProductHistory = <ThrowOnError extends boolean = false>(
+  options: Options<ListProductHistoryData, ThrowOnError>,
+): RequestResult<ListProductHistoryResponses, ListProductHistoryErrors, ThrowOnError> =>
+  (options.client ?? client).get<ListProductHistoryResponses, ListProductHistoryErrors, ThrowOnError>({
+    url: "/api/v1/catalog/products/{id}/history",
+    ...options,
+  });
+
+/**
+ * Chiến dịch giảm giá và đợt flash sale có sản phẩm này (tối đa 100, bắt đầu muộn nhất trước)
+ */
+export const listProductPromotions = <ThrowOnError extends boolean = false>(
+  options: Options<ListProductPromotionsData, ThrowOnError>,
+): RequestResult<ListProductPromotionsResponses, ListProductPromotionsErrors, ThrowOnError> =>
+  (options.client ?? client).get<ListProductPromotionsResponses, ListProductPromotionsErrors, ThrowOnError>({
+    url: "/api/v1/catalog/products/{id}/promotions",
+    ...options,
   });
 
 /**
