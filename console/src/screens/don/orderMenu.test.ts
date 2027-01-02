@@ -156,16 +156,6 @@ describe("orderMenu", () => {
       "cancelled",
     ]);
   });
-
-  it("Khiếu nại (khóa) có ở Thất bại và Đang hoàn chưa về shop", () => {
-    const locked = (o: Partial<MenuOrder> & { label: OrderLabel }) =>
-      orderMenu({ cancelKind: "customer", tracking: false, ...o }, all).flatMap((m) =>
-        m.act === undefined ? m.text : [],
-      );
-    expect(locked({ label: "delivery_failed" })).toContain("Khiếu nại");
-    expect(locked({ label: "returning" })).toContain("Khiếu nại");
-    expect(locked({ label: "returning", backAtShop: true })).not.toContain("Khiếu nại");
-  });
 });
 
 describe("tab và ô lọc trạng thái", () => {
@@ -195,6 +185,18 @@ describe("tab và ô lọc trạng thái", () => {
     expect(sliceQuery(tab)).toEqual({ label: ["awaiting_payment"] });
     expect(sliceCount(counts, tab)).toBe(0);
     expect(sliceCount({ ...counts, labels: [...counts.labels, { label: "awaiting_payment", count: 3 }] }, tab)).toBe(3);
+  });
+  it("không còn tab khóa: tab nào cũng có đơn hoặc danh sách riêng", () => {
+    expect(TABS.map((t) => t.text)).toEqual([
+      "Tất cả",
+      "Xác nhận thanh toán",
+      "Xác nhận",
+      "In & đóng gói",
+      "Đang chuyển",
+      "Cần xử lý",
+    ]);
+    const subs = TABS.flatMap((t) => t.subs ?? []);
+    expect(subs.filter((s) => s.slice === undefined && s.view === undefined)).toEqual([]);
   });
   it("tab Tất cả không lọc", () => {
     expect(sliceQuery(slice("all"))).toEqual({});

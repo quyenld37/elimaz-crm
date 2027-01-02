@@ -32,8 +32,6 @@ export interface MenuOrder {
   cancelKind: OrderCancelKind;
   /** Đơn đang còn mã vận đơn. */
   tracking: boolean;
-  /** Hãng đã trả hàng về shop, kho chưa nhận. */
-  backAtShop?: boolean;
   /** Đơn khách trả lại hàng: chỉ xem. */
   isReturn?: boolean;
   /** Vì sao chưa đổi trạng thái, gửi hãng được (đang chờ khách chuyển khoản). */
@@ -106,7 +104,6 @@ const TEXT: Readonly<Record<ActKey, string>> = {
 };
 
 const DANGER: readonly ActKey[] = ["cancel", "carrierCancel", "delete"];
-const COMPLAINT: MenuItem = { text: "Khiếu nại" };
 
 /** Mục khóa ở mọi trạng thái, cuối menu. */
 export const LATER: readonly MenuItem[] = [
@@ -150,9 +147,9 @@ function entries(o: MenuOrder): readonly Entry[] {
     case "shipping":
       return ["carrierCancel", "makeReturn", "copy"];
     case "delivery_failed":
-      return ["view", "askReturn", "makeReturn", "copy", COMPLAINT];
+      return ["view", "askReturn", "makeReturn", "copy"];
     case "returning":
-      return ["receive", "makeReturn", "copy", ...(o.backAtShop === true ? [] : [COMPLAINT])];
+      return ["receive", "makeReturn", "copy"];
     case "delivered":
       return ["makeReturn", "copy", { text: "Đã đối soát đơn hàng" }];
     case "sending":
@@ -224,7 +221,6 @@ export const menuOrder = (o: OrderListItem, hold?: string): MenuOrder => ({
   label: o.label,
   cancelKind: cancelKindOf(o),
   tracking: (o.shipment?.trackingCode ?? "") !== "",
-  backAtShop: o.shipment?.status === "returned",
   isReturn: returnLinkOf(o).isReturn,
   hold,
 });

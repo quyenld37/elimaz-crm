@@ -210,7 +210,7 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | Copy đơn hàng | Tách quyền | `order.create` |  |
 | Gộp đơn hàng | Khóa |  | Đang khóa ở `don-hang.md` |
 | Danh sách đơn hàng đã bị xóa | Chờ máy chủ |  | Tab Lịch sử sửa xóa, don-hang.md việc 7e |
-| Kiểm tra đơn trùng | Khóa |  | Màn Đơn trùng đang khóa; popup Nghi trùng đi kèm Hủy đơn |
+| Kiểm tra đơn trùng | Khóa |  | Màn Đơn trùng đã bỏ (02/01/2027); popup Nghi trùng đi kèm Hủy đơn |
 | Đổi trạng thái và ngày giao hàng | Tách quyền | `order.confirm`, `order.cancel` | Chờ xác nhận, Hủy đơn, kèm "Không trùng" ở popup Nghi trùng (`order.duplicates.resolve`); ngày giao hàng CRM chưa có |
 | Đổi đơn Thành công sang trạng thái khác | Khóa | `fulfillment.correct` | Không có trong menu trạng thái của plan Đơn hàng |
 | Đổi đơn sang trạng thái Thành công | Khóa | `fulfillment.manual_status` | Chỉ dùng cho đơn tự giao, chưa có trên màn |
@@ -226,12 +226,12 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | Xuất excel danh sách đơn hàng | Khóa |  | Nút Xuất dữ liệu đang khóa |
 | Đối soát đơn tự vận chuyển | Có sẵn quyền | `cash.statements.import` (kèm `cash.statements.confirm`, `files.upload`) | Mở ở DS-3 (30/12/2026): Đối soát COD, nhập và chốt bảng kê. Tích sẵn cho Kế toán, không theo ô tích của Nhanh; điều chỉnh sổ (`cash.adjust`) vẫn chỉ chủ shop |
 | Cho tự sửa chiết khấu đơn hàng | Tách quyền | `order.create`, `order.update` |  |
-| Đóng gói đơn hàng | Khóa | `fulfillment.pack` | Màn Đóng gói quét mã đang khóa |
+| Đóng gói đơn hàng | Khóa | `fulfillment.pack` | Màn Đóng gói quét mã đã bỏ (02/01/2027) |
 | Sửa thanh toán đơn sau khi đã gửi HVC kết nối riêng | Khóa |  | Đang khóa ở `don-hang.md` |
 | Đơn chờ gửi lại sang hãng vận chuyển | Khóa |  | Đang khóa ở `don-hang.md` |
 | Cập nhật người đóng gói | Khóa |  | Đang khóa ở `don-hang.md` |
 | Gắn nhãn đơn hàng | Khóa |  | Đang khóa ở `don-hang.md` |
-| Quản lý giao hàng 1 phần | Khóa | `fulfillment.correct` | Tab GH1P đang khóa |
+| Quản lý giao hàng 1 phần | Khóa | `fulfillment.correct` | Tab GH1P đã bỏ (02/01/2027) |
 | **/order/payment** | | | |
 | Danh sách các lần đã thanh toán (Doanh nghiệp) | Khóa |  | Đang khóa ở `don-hang.md` |
 | Danh sách nợ cước | Khóa |  | Đang khóa ở `don-hang.md` |

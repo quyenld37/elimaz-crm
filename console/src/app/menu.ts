@@ -114,13 +114,6 @@ export const LOCKED: Readonly<Partial<Record<MenuKey, readonly LockedGroup[]>>> 
       ],
     },
   ],
-  orders: [
-    {
-      items: ["Chờ duyệt gửi", "Chờ gửi vận chuyển", "Đóng gói", "Biên bản bàn giao", "Đơn trùng", "Khiếu nại"],
-    },
-    // Màn thật (screens/don), đứng dưới cả các dòng khóa. Nhóm riêng: thiếu quyền xem thì chỉ ẩn dòng này.
-    { items: ["Lịch sử sửa xóa"] },
-  ],
   promo: [
     {
       items: ["Bảng giá", "Chiết khấu", "Quà tặng", "Đổi điểm", "Hoa hồng bán hàng"],

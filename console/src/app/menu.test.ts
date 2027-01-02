@@ -79,14 +79,7 @@ describe("buildMenu", () => {
       expect(item?.children).toEqual([]);
       expect(item?.locked).toEqual(LOCKED[k]);
     }
-    expect(items.find((i) => i.key === "orders")?.locked[0]?.items).toEqual([
-      "Chờ duyệt gửi",
-      "Chờ gửi vận chuyển",
-      "Đóng gói",
-      "Biên bản bàn giao",
-      "Đơn trùng",
-      "Khiếu nại",
-    ]);
+    expect(items.find((i) => i.key === "orders")?.locked).toEqual([]);
     expect(items.find((i) => i.key === "channels")?.locked.map((g) => g.title)).toEqual(["Cửa hàng", "Sàn TMĐT"]);
   });
 
@@ -171,14 +164,14 @@ describe("buildMenu", () => {
     expect(orders?.path).toBe("/don");
   });
 
-  it("Đơn hàng: Lịch sử sửa xóa đứng cuối, dưới cả dòng khóa; thiếu quyền xem thì chỉ mất dòng đó", () => {
+  it("Đơn hàng: Lịch sử sửa xóa là màn con thường; thiếu quyền xem thì chỉ mất dòng đó", () => {
     const list = [...SCREENS, scr("/don/lich-su-sua-xoa", "Lịch sử sửa xóa", "Đơn hàng", "order.deleted.read")];
     const rows = (grants: Grant[]) =>
       flat(buildMenu(list, grants))
         .find((i) => i.key === "orders")
-        ?.locked.flatMap((g) => g.items.map((x) => (typeof x === "string" ? x : `mở:${x.path}`)));
-    expect(rows([...ALL_GRANTS, grant("order.deleted.read")])?.at(-1)).toBe("mở:/don/lich-su-sua-xoa");
-    expect(rows(ALL_GRANTS)?.at(-1)).toBe("Khiếu nại");
+        ?.children.map((c) => c.label);
+    expect(rows([...ALL_GRANTS, grant("order.deleted.read")])).toContain("Lịch sử sửa xóa");
+    expect(rows(ALL_GRANTS)).toEqual(["Danh sách đơn", "Trả hàng"]);
   });
 
   it("Tổng quan là màn /bao-cao/tong-quan, không lẫn trong Báo cáo", () => {

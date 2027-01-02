@@ -1,4 +1,5 @@
-// Tab, tab con và ô lọc Trạng thái của danh sách đơn, tên và thứ tự như Nhanh (plan việc 1). Mỗi mục là một lát cắt: các
+// Tab, tab con và ô lọc Trạng thái của danh sách đơn, tên và thứ tự như Nhanh (plan việc 1), bỏ các
+// tab shop không dùng (chủ shop 02/01/2027). Mỗi mục là một lát cắt: các
 // nhãn của máy chủ, riêng đơn đã hủy chia tiếp theo loại hủy.
 import type { ListOrdersData, OrderCancelKind, OrderCounts, OrderLabel } from "../../api";
 import { CANCEL_KIND_TEXT, LABEL_TEXT } from "./labels";
@@ -11,12 +12,12 @@ export interface Slice {
 export interface SubTab {
   key: string;
   text: string;
-  /** Không có cả slice lẫn view: mục còn khóa. */
   slice?: Slice;
   /** Danh sách riêng, không phải lát cắt của danh sách đơn. */
   view?: "callbacks" | "stuck" | "incidents";
 }
 export interface Tab extends SubTab {
+  slice: Slice;
   subs?: readonly SubTab[];
 }
 
@@ -50,17 +51,12 @@ export const TABS: readonly Tab[] = [
       { key: "xu-ly", text: "Cần xử lý", slice: { labels: ["delivery_failed", "cancel_requested"] } },
       { key: "goi-lai", text: "Cần gọi lại", view: "callbacks" },
       { key: "hvc-huy", text: "HVC hủy đơn", slice: { labels: ["cancelled"], kinds: ["carrier"] } },
-      { key: "vuot-can", text: "Vượt cân" },
       { key: "hoan", text: "Xác nhận hoàn", slice: { labels: ["returning"] } },
       { key: "cham", text: "Chuyển chậm", view: "stuck" },
       { key: "het", text: "Hết hàng", slice: { labels: ["out_of_stock", "cancelled"], kinds: ["out_of_stock"] } },
-      { key: "dat-truoc", text: "Đơn đặt trước" },
       { key: "su-co", text: "Sự cố giao hàng", view: "incidents" },
     ],
   },
-  { key: "tien", text: "Thanh toán" },
-  { key: "khieu-nai", text: "Khiếu nại" },
-  { key: "gh1p", text: "GH1P" },
 ];
 
 const one = (l: OrderLabel, ...more: OrderLabel[]) => ({

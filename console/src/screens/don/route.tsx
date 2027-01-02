@@ -15,7 +15,7 @@ import { provideOrderSlots } from "../../shared/khung";
 // Tổng quan hiện nhãn và chi tiết đơn tại chỗ; Hộp chat lên đơn ngay trong khung phải.
 provideOrderSlots({ Badge: OrderListBadge, Peek: OrderPeek, Form: OrderColumn, Jobs: RequestJobs });
 
-// Chủ shop 24/12: màn này không còn trên menu (hiện thành dòng khóa); gõ thẳng đường cũ thì về Danh sách đơn.
+// Chủ shop 24/12: màn này không còn trên menu; gõ thẳng đường cũ thì về Danh sách đơn.
 export const screens: readonly ScreenRoute[] = [
   // Task 85 (M2-28). Mỗi trang một khóa xem (docs/plan/phan-quyen-nut-don-hang.md); nút ghi hiện theo quyền riêng của từng việc.
   {

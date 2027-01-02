@@ -29,12 +29,27 @@ Phần A, dữ liệu giả:
 
 **Để sau, chưa làm** (chủ shop 23/12/2026: "ghi vào các task nhưng để khóa hết, chỉ làm luồng chính đã"). Nội dung đã ghi sẵn để khi mở khóa thì làm:
 
-- [ ] 12. Đơn trùng
-- [ ] 13. Đóng gói bằng quét mã
-- [ ] 14. Đơn chờ gửi vận chuyển
+- Bỏ 12. Đơn trùng
+- Bỏ 13. Đóng gói bằng quét mã
+- Bỏ 14. Đơn chờ gửi vận chuyển
 - [x] 15. Yêu cầu về đơn hàng (từ website): đạt trên trang thật, chủ shop chốt giao diện 29/12
 - [x] 17. Đặt cọc, Chuyển khoản ở form đơn: đạt trên trang thật, chủ shop chốt giao diện 29/12
-- [ ] 16. Biên bản bàn giao, Khiếu nại, Xác nhận thanh toán
+- Bỏ 16. Biên bản bàn giao, Khiếu nại (Xác nhận thanh toán đã làm, `thanh-toan-truc-tuyen.md`)
+
+**Bỏ khỏi màn (chủ shop 02/01/2027: "tab nào, menu nào không dùng hoặc không cần thiết thì bỏ đi").** Xem trên Nhanh 02/01/2027,
+khoảng ngày 03/11/2026 đến 02/01/2027, trừ chỗ ghi khác. Chỗ nào dưới đây trong tệp này còn ghi "khóa" thì theo bảng này.
+
+| Mục | Trên Nhanh | CRM thay bằng |
+|---|---|---|
+| Tab Thanh toán | Hãng đã chuyển tiền COD chưa: Chưa chuyển 6.286, Chậm chuyển 4.852, Đã chuyển 0 (shop không đánh dấu) | Tiền COD, tab Chưa chuyển tiền (`tien-cod.md` việc 5) |
+| Tab và menu Khiếu nại, mục Khiếu nại ở menu trạng thái | 22 dòng từ trước tới nay, mới nhất 08/04/2026, hãng Best | Sự cố giao hàng |
+| Tab GH1P | 0 đơn ở cả 4 tab con | Xem lại khi mở Giao một phần |
+| Tab con Vượt cân, Đơn đặt trước | 0 đơn | Hết hàng |
+| Menu Chờ duyệt gửi | Nhanh không có; tự gửi hãng đang tắt | Hiện lại khi làm Tự gửi hãng (`giao-hang.md` việc 4) |
+| Menu Chờ gửi vận chuyển | 0 đơn | Gửi lại trong từng đơn |
+| Menu Đóng gói | Đóng gói 0, Đơn đã đóng gói 0 | Tab In & đóng gói |
+| Menu Biên bản bàn giao | 166 biên bản, mới nhất 31/03/2026, hãng Best | Không |
+| Menu Đơn trùng | 8 khách có từ 2 đơn trong 3 ngày | Nhãn Nghi trùng và bộ lọc Đơn nghi trùng |
 
 Phần B:
 
@@ -80,7 +95,7 @@ Bản trước còn hai tên "Nháp" và "Chờ duyệt giảm giá": **đã b�
 
 **Hiện gì,** từ trên xuống:
 - Tiêu đề, nút **Thêm mới** góc phải. Bỏ toàn bộ ô con số tổng quan.
-- Tab có số đếm: Tất cả, Xác nhận thanh toán, Xác nhận, In & đóng gói, Đang chuyển, Cần xử lý, Thanh toán, Khiếu nại, GH1P. Tab
+- Tab có số đếm: Tất cả, Xác nhận thanh toán, Xác nhận, In & đóng gói, Đang chuyển, Cần xử lý. Tab
   In & đóng gói và Cần xử lý có thêm hàng tab con.
 - Một hàng bộ lọc: Ngày tạo, ô tìm (ID, SĐT, tên khách), Trạng thái, Hãng vận chuyển, Nguồn đơn hàng, Nhân viên bán hàng, nút Lọc thêm.
 - Bảng: ô tích; ID + giờ + nguồn; Khách (SĐT, tên, địa chỉ); **mỗi sản phẩm một dòng: ảnh, tên - màu - size, giá, số giảm màu cam,
@@ -97,7 +112,7 @@ Bản trước còn hai tên "Nháp" và "Chờ duyệt giảm giá": **đã b�
 2. Chọn bộ lọc → bảng và số đếm trên tab đổi ngay. Bộ lọc đang bật hiện thành chip, bấm x để bỏ, có "Xóa lọc".
 3. Bấm ID hoặc dòng đơn → mở chi tiết (việc 4). Đóng lại vẫn đúng chỗ đang xem.
 
-**Khóa gì:** tab Xác nhận thanh toán, Thanh toán, Khiếu nại, GH1P; tab con Vượt cân, Chuyển chậm (màn Đơn kẹt cũ), Đơn đặt trước; trong tab Cần xử lý thêm hai tab con dời từ mục Giao hàng, đều khóa: Cần gọi lại, Cần xem (`giao-hang.md`, việc 1, 2, 3); lọc theo Cửa hàng; lưu bộ lọc; nút kênh sàn (Shopee, Tiktok, Lazada, Tiki); nhập từ file.
+**Khóa gì:** lọc theo Cửa hàng; lưu bộ lọc; nút kênh sàn (Shopee, Tiktok, Lazada, Tiki); nhập từ file.
 
 **Lọc theo Sản phẩm và Mã vận đơn: làm** (mở khóa tối 23/12). Hai ô này nằm ngay hàng lọc mặc định của Nhanh, và tìm đơn theo mã vận đơn là cách nhận ra đơn khi hàng hoàn về hay khi hãng gọi. Máy chủ chưa có: việc 9.
 
@@ -117,8 +132,8 @@ dài, giảm giá, chưa có địa chỉ, 0 đơn, hơn 1 trang.
 | Mới, Chờ xác nhận, Hết hàng (đơn chưa hủy) | Xác nhận đơn hàng, Gửi sang hãng vận chuyển (tự xác nhận trước), Chờ xác nhận, Sửa, Hủy đơn, Xóa, Tạo phiếu trả hàng | — |
 | Đã xác nhận, Đang đóng gói, Đã đóng gói | Gửi sang hãng vận chuyển, Sửa, Hủy đơn, Xóa, Tạo phiếu trả hàng | — |
 | Chờ thu gom, Đang chuyển | Báo hãng vận chuyển hủy đơn, Tạo phiếu trả hàng | — |
-| Thất bại | Xem vận đơn, Báo hãng hoàn hàng, Tạo phiếu trả hàng | Khiếu nại |
-| Đang hoàn, Xác nhận hoàn | Nhận hàng hoàn, Tạo phiếu trả hàng | Khiếu nại (chỉ ở Đang hoàn, như Nhanh) |
+| Thất bại | Xem vận đơn, Báo hãng hoàn hàng, Tạo phiếu trả hàng | — |
+| Đang hoàn, Xác nhận hoàn | Nhận hàng hoàn, Tạo phiếu trả hàng | — |
 | Thành công | Tạo phiếu trả hàng | Đã đối soát đơn hàng |
 | Đơn có dòng nhỏ "Đang gửi hãng", "Chưa rõ hãng đã nhận", "Đã báo hãng hủy" | Kiểm tra với hãng, Xem chi tiết | Sửa, Hủy đơn, Xóa |
 | Khách hủy, Hết hàng (đơn đã hủy), **chưa có hoặc không còn mã vận đơn** | Xác nhận đơn hàng, Gửi sang hãng vận chuyển, Sửa, Xóa, Tạo phiếu trả hàng | — |
@@ -406,10 +421,8 @@ lưu trước ngày này, hiện câu chung. Kiểm: đơn chưa gửi, đang ch
 |---|---|---|
 | Danh sách, chi tiết, thêm, sửa, gửi hãng, in | Làm | Việc 1 đến 8 |
 | Trả hàng | Làm | Việc 7 |
-| Đơn trùng | **Khóa** | Việc 12 |
-| Đóng gói | **Khóa** | Việc 13 |
-| Chờ gửi vận chuyển | **Khóa** | Việc 14 |
-| Biên bản bàn giao, Khiếu nại, Xác nhận thanh toán | **Khóa** | Việc 16 |
+| Đơn trùng, Đóng gói, Chờ gửi vận chuyển, Biên bản bàn giao, Khiếu nại | **Bỏ** (02/01/2027) | Bảng "Bỏ khỏi màn" ở đầu tệp |
+| Xác nhận thanh toán | Làm | `thanh-toan-truc-tuyen.md` |
 | Đối soát | Chuyển sang module Tiền COD | Plan Tiền COD |
 | Nguồn đơn hàng | Chuyển sang module Cài đặt | `docs/plan/cai-dat.md` |
 | Lịch sử sửa xóa | Làm (chủ shop 24/12; bản 23/12 ghi "Để sau") | Việc 7e |
@@ -434,7 +447,7 @@ màn làm dở. Làm cùng lúc phần menu của bốn tệp kia (`tong.md`): g
 - Đơn gửi hãng bị lỗi vẫn xem và gửi lại được ở từng đơn (việc 5), chỉ thiếu danh sách gom chung.
 - Khách gửi yêu cầu hủy, đổi, trả từ website thì **CRM chưa có chỗ xem**. Phải mở khóa việc 15 trước khi website mới nhận đơn thật.
 
-## Việc 12 (khóa, để sau). Đơn trùng
+## Việc 12 (bỏ 02/01/2027). Đơn trùng
 
 **Mở từ đâu:** menu Đơn hàng → Đơn trùng. Nhãn "Nghi trùng" trên danh sách đơn giữ như đang có.
 
@@ -480,7 +493,7 @@ Chủ shop 02/01/2027: muốn biết đơn trùng với đơn nào và xử lý 
 - [x] Chủ shop chốt màn (02/01/2027)
 - [x] Nối API: bộ lọc `orderId`, `hiddenCount`, quyền, kèm test
 
-## Việc 13 (khóa, để sau). Đóng gói bằng quét mã
+## Việc 13 (bỏ 02/01/2027). Đóng gói bằng quét mã
 
 **Mở từ đâu:** menu Đơn hàng → Đóng gói.
 
@@ -501,7 +514,7 @@ Không đổi tiền, không đổi tồn. **Đã đóng gói thì không lùi l
 **API và cách kiểm:** `setPackingStatus`, `searchVariants` (tìm theo mã vạch), `getOrder` đã có. Thiếu: tìm đơn theo mã vận đơn, vì `listOrders` chỉ tìm theo mã đơn, SĐT, tên (việc 9). Kiểm: đơn 1 món, đơn 1 món SL 3, đơn 6 món, quét nhầm món, quét dư, quét hai lần
 cùng một đơn; thử bằng máy quét hoặc điện thoại thật.
 
-## Việc 14 (khóa, để sau). Đơn chờ gửi vận chuyển
+## Việc 14 (bỏ 02/01/2027). Đơn chờ gửi vận chuyển
 
 **Mở từ đâu:** menu Đơn hàng → Chờ gửi vận chuyển.
 
@@ -561,7 +574,7 @@ cùng một đơn; thử bằng máy quét hoặc điện thoại thật.
 
 **API và cách kiểm:** `listOrderRequests`, `countOrderRequests`, `getOrderRequest`, `replyOrderRequest`, `setOrderRequestStatus`: đủ. Kiểm: đủ 4 loại; có và không có ảnh; lời khách dài; hai người cùng xử lý; gửi yêu cầu thật từ website rồi xem khách đọc được trả lời; màn 1512 và 375.
 
-## Việc 16 (khóa, để sau). Biên bản bàn giao, Khiếu nại, Xác nhận thanh toán
+## Việc 16 (bỏ 02/01/2027, trừ Xác nhận thanh toán). Biên bản bàn giao, Khiếu nại, Xác nhận thanh toán
 
 Cột, bộ lọc, nút của từng màn đã chép ở `docs/luong-nhanh/don-hang.md`, khi cần thì làm theo đó.
 
@@ -654,7 +667,7 @@ Kiểm: chỉ cọc; chỉ chuyển khoản; cả hai; trả đủ 100% (thu h�
 | Lưu code | Commit: toàn bộ giao diện mới đang nằm trên máy, chưa commit lần nào | Chủ shop bảo commit |
 | Module Cài đặt | Mẫu in; thêm nguồn đơn hàng (`docs/plan/cai-dat.md`) | Tới lượt module Cài đặt |
 
-**Đang khóa trên màn, chưa hẹn ngày:** xác nhận thanh toán, khiếu nại, biên bản bàn giao, GH1P; tab Thanh toán (tab API đã bỏ khỏi chi tiết đơn, chủ shop 02/01/2027); nhập từ file; nhãn, tệp đính kèm; đặt cọc, chuyển khoản, quẹt thẻ; tạo link thanh toán, sửa COD; đổi kho; lý do không nhặt được hàng; ĐVT, IMEI, VAT, mô tả; hãng khác, tự vận chuyển, ngày giao hàng, mã khuyến mại của hãng. Chủ shop 23/12 (tối) xác nhận vẫn khóa: đặt cọc và chuyển khoản trước ở đơn bán; gắn nhãn đơn (shop không dùng); xuất dữ liệu ra Excel.
+**Đang khóa trên màn, chưa hẹn ngày:** tab Thanh toán trong chi tiết đơn (tab API đã bỏ khỏi chi tiết đơn, chủ shop 02/01/2027); nhập từ file; nhãn, tệp đính kèm; đặt cọc, chuyển khoản, quẹt thẻ; tạo link thanh toán, sửa COD; đổi kho; lý do không nhặt được hàng; ĐVT, IMEI, VAT, mô tả; hãng khác, tự vận chuyển, ngày giao hàng, mã khuyến mại của hãng. Chủ shop 23/12 (tối) xác nhận vẫn khóa: đặt cọc và chuyển khoản trước ở đơn bán; gắn nhãn đơn (shop không dùng); xuất dữ liệu ra Excel.
 
 ## Chưa rõ
 

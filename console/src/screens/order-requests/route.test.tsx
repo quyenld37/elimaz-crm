@@ -17,5 +17,5 @@ it("menu Đơn hàng: mục mở khóa, có số đếm, cần order.requests.re
   const orders = items("order.requests.read").find((i) => i.key === "orders");
   expect(orders?.children.map((c) => [c.label, c.badge !== undefined])).toEqual([["Yêu cầu về đơn hàng", true]]);
   expect(items("order.read").some((i) => i.key === "orders")).toBe(false);
-  expect(LOCKED.orders?.flatMap((g) => g.items)).not.toContain("Yêu cầu về đơn hàng");
+  expect(LOCKED.orders).toBeUndefined();
 });

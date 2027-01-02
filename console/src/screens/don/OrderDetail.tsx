@@ -205,14 +205,13 @@ function GoOrder({ id, code, onGo }: { id: string; code: string; onGo: (id: stri
 /** Đơn đầy đủ nhìn từ menu trạng thái. */
 const menuOf = (
   o: Order,
-  shipment: { trackingCode?: string; status?: string } | undefined,
+  shipment: { trackingCode?: string } | undefined,
   hold: string | undefined,
 ): MenuOrder => ({
   label: o.label ?? "new",
   cancelKind: cancelKindOf(o),
   // Vận đơn chưa tải xong thì coi như còn mã: không để lộ Xóa, Sửa ở đơn đã gửi hãng.
   tracking: shipment === undefined ? o.currentShipmentId !== undefined : (shipment.trackingCode ?? "") !== "",
-  backAtShop: shipment?.status === "returned",
   isReturn: returnLinkOf(o).isReturn,
   hold,
 });

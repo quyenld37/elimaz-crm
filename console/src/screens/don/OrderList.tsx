@@ -105,7 +105,6 @@ const isNarrow = () => window.matchMedia(NARROW).matches;
 
 /** Tab con là danh sách riêng: khóa quyền để thấy nó. */
 const VIEW_PERM = { callbacks: PERM.callbackWork, stuck: PERM.shipmentRead, incidents: PERM.shipmentRead } as const;
-const unlocked = (s: SubTab) => s.slice !== undefined || s.view !== undefined;
 
 /** Tham số mở popup đơn, form Thêm đơn; và tham số chỉ dùng bên trong chúng. */
 const OPENERS = ["don", "moi"];
@@ -115,13 +114,12 @@ const INSIDE = ["tab"];
 function useFilters() {
   const { can } = usePerms();
   const [sp, set] = useDialogLink(OPENERS, INSIDE);
-  const tab = TABS.find((t) => t.key === sp.get("nhom") && t.slice !== undefined) ?? TABS[0];
+  const tab = TABS.find((t) => t.key === sp.get("nhom")) ?? TABS[0];
   const status = STATUS_FILTERS.find((s) => s.key === sp.get("tt"));
   // Cần xử lý mở thẳng tab con đầu như Nhanh; In & đóng gói thì để tất cả.
   const sub =
-    tab?.subs?.find(
-      (s) => s.key === sp.get("con") && unlocked(s) && (s.view === undefined || can(VIEW_PERM[s.view])),
-    ) ?? (tab?.key === "todo" ? tab.subs?.[0] : undefined);
+    tab?.subs?.find((s) => s.key === sp.get("con") && (s.view === undefined || can(VIEW_PERM[s.view]))) ??
+    (tab?.key === "todo" ? tab.subs?.[0] : undefined);
   // Mở từ một ô báo cáo: kỳ của ô đó thay cho "30 ngày qua" mặc định.
   const report = readOrderReport(sp);
   const defaultRange: Range = report === undefined ? DEFAULT_RANGE : "all";
@@ -622,8 +620,6 @@ function CreateButton({ onNew }: { onNew: () => void }) {
   );
 }
 
-const lockedText = (s: SubTab) => !unlocked(s) && <Lock aria-label="Đang khóa, sẽ làm sau" className="size-3.5" />;
-
 function OrderTabs({ f, counts }: { f: Filters; counts: OrderCounts | undefined }) {
   return (
     <Tabs
@@ -642,12 +638,10 @@ function OrderTabs({ f, counts }: { f: Filters; counts: OrderCounts | undefined 
             <TabsTrigger
               key={t.key}
               value={t.key}
-              disabled={t.slice === undefined}
               className="flex-none gap-1.5 px-3 after:bg-primary group-data-horizontal/tabs:after:bottom-[-2px] data-active:text-primary-strong"
             >
               {t.text}
-              {lockedText(t)}
-              {t.slice !== undefined && counts !== undefined && (
+              {counts !== undefined && (
                 <span className="text-xs text-muted-foreground tabular-nums">
                   {formatCount(sliceCount(counts, t.slice))}
                 </span>
@@ -684,7 +678,6 @@ function SubTabs({ f, counts }: { f: Filters; counts: OrderCounts | undefined })
             size="sm"
             variant="secondary"
             aria-pressed={on}
-            disabled={!unlocked(s)}
             className={cn(
               "rounded-full px-3 text-xs text-foreground-mid max-md:h-9",
               on && "bg-primary-soft text-primary-strong ring-1 ring-primary ring-inset hover:bg-primary-soft",
@@ -694,7 +687,6 @@ function SubTabs({ f, counts }: { f: Filters; counts: OrderCounts | undefined })
             }}
           >
             {s.text}
-            {lockedText(s)}
             {countOf(s) !== undefined && <span className="tabular-nums opacity-70">{countOf(s)}</span>}
           </Button>
         );
