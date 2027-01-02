@@ -110,7 +110,7 @@ function productOf(p: Product): ApiProduct {
     createdAt: p.updatedAt,
     createdByName: "Quyên",
     ...(p.brandId === undefined ? {} : { brandId: p.brandId }),
-    ...(p.supplierId === undefined
+    ...(view.kho === false || p.supplierId === undefined
       ? {}
       : { supplierId: p.supplierId, supplierName: str(SUPPLIERS.find((s) => s.id === p.supplierId)?.name) }),
     ...(view.gia === false || p.wholesalePrice === undefined ? {} : { wholesalePrice: p.wholesalePrice }),

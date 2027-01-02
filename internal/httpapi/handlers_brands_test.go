@@ -19,7 +19,7 @@ func newDetailsAPIEnv(t *testing.T) *catalogAPIEnv {
 	e := newCatalogAPIEnv(t)
 	u := e.staff.User(t, e.tenant, catalogFull, "active")
 	e.staff.Grant(t, e.tenant, u, withSplit("catalog.manage", "catalog.read", "catalog.cost.read", "catalog.brand.manage",
-		"catalog.wholesale.read", "catalog.log.read", "promotion.read"), "all", "")
+		"catalog.wholesale.read", "catalog.log.read", "promotion.read", "inventory.read"), "all", "")
 	return e
 }
 
@@ -69,7 +69,7 @@ func TestBrandAPI(t *testing.T) {
 }
 
 // Trường thêm của mẫu qua API: nhà cung cấp kèm tên, người tạo, giá sỉ; thiếu catalog.wholesale.read thì không thấy giá sỉ và
-// gửi giá sỉ (cả null) → 403, không ghi gì; null bỏ từng trường; lịch sử sửa chỉ có tên trường và cần khóa riêng.
+// gửi giá sỉ (cả null) → 403, không ghi gì; nhà cung cấp cũng vậy với inventory.read; null bỏ từng trường; lịch sử sửa chỉ có tên trường và cần khóa riêng.
 func TestProductDetailsAPI(t *testing.T) {
 	t.Parallel()
 	e := newDetailsAPIEnv(t)
@@ -82,6 +82,8 @@ func TestProductDetailsAPI(t *testing.T) {
 	const path = "/api/v1/catalog/products"
 	expect(t, "tạo kèm giá sỉ, thiếu quyền", e.do(http.MethodPost, path, catalogManager, "p0", with(`"wholesalePrice":250000`)),
 		http.StatusForbidden, "forbidden")
+	expect(t, "tạo kèm nhà cung cấp, thiếu quyền", e.do(http.MethodPost, path, catalogManager, "p00",
+		with(`"supplierId":"`+supplier.String()+`"`)), http.StatusForbidden, "forbidden")
 	rec := e.do(http.MethodPost, path, catalogFull, "p1",
 		with(`"wholesalePrice":250000,"barcode":"2000000029245","supplierId":"`+supplier.String()+`"`))
 	p := decodeJSON(t, rec)
@@ -90,10 +92,13 @@ func TestProductDetailsAPI(t *testing.T) {
 		t.Fatalf("createProduct: %d %v", rec.Code, p)
 	}
 	one := path + "/" + p["id"].(string) //nolint:forcetypeassert // test
-	if got := decodeJSON(t, e.do(http.MethodGet, one, catalogManager, "", "")); got["wholesalePrice"] != nil || got["barcode"] != "2000000029245" {
-		t.Errorf("người thiếu quyền giá sỉ: %v", got)
+	if got := decodeJSON(t, e.do(http.MethodGet, one, catalogManager, "", "")); got["wholesalePrice"] != nil || got["barcode"] != "2000000029245" ||
+		got["supplierId"] != nil || got["supplierName"] != nil {
+		t.Errorf("người thiếu quyền giá sỉ, nhà cung cấp: %v", got)
 	}
 	expect(t, "bỏ giá sỉ, thiếu quyền", e.do(http.MethodPatch, one, catalogManager, "u0", `{"version":1,"wholesalePrice":null}`),
+		http.StatusForbidden, "forbidden")
+	expect(t, "bỏ nhà cung cấp, thiếu quyền", e.do(http.MethodPatch, one, catalogManager, "u00", `{"version":1,"supplierId":null}`),
 		http.StatusForbidden, "forbidden")
 	upd := e.do(http.MethodPatch, one, catalogFull, "u1", `{"version":1,"wholesalePrice":null,"supplierId":null,"barcode":""}`)
 	if got := decodeJSON(t, upd); upd.Code != http.StatusOK || got["wholesalePrice"] != nil || got["supplierId"] != nil || got["barcode"] != "" {

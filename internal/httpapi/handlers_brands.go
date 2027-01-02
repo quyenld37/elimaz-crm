@@ -21,20 +21,22 @@ import (
 // permWholesaleRead là quyền xem giá sỉ; gửi giá sỉ cũng cần quyền này (docs/quyen.md).
 const permWholesaleRead = identity.Permission("catalog.wholesale.read")
 
-// requireWholesaleRead chặn yêu cầu có gửi giá sỉ của người thiếu catalog.wholesale.read → errForbiddenTarget (403). Gọi
-// trước transaction, như requireCostRead.
-func requireWholesaleRead(ctx context.Context) error {
+// requireDetailRead chặn yêu cầu có gửi nhà cung cấp của người thiếu inventory.read (khóa của listSuppliers), gửi giá sỉ
+// của người thiếu catalog.wholesale.read → errForbiddenTarget (403). Gọi trước transaction, như requireCostRead.
+func requireDetailRead(ctx context.Context, supplier, wholesale bool) error {
 	u, ok := authUser(ctx)
 	switch {
 	case !ok:
 		return errNoAuthUser
-	case !identity.Can(u, permWholesaleRead, nil):
+	case supplier && !identity.Can(u, permInvRead, nil):
+		return fmt.Errorf("gửi nhà cung cấp: %w", errForbiddenTarget)
+	case wholesale && !identity.Can(u, permWholesaleRead, nil):
 		return fmt.Errorf("gửi giá sỉ: %w", errForbiddenTarget)
 	}
 	return nil
 }
 
-// detailsIn đọc các trường thêm của yêu cầu tạo mẫu; gửi giá sỉ cần catalog.wholesale.read.
+// detailsIn đọc các trường thêm của yêu cầu tạo mẫu; quyền theo requireDetailRead.
 func detailsIn(ctx context.Context, req *gen.CreateProductRequest) (catalog.ProductDetails, error) {
 	d := catalog.ProductDetails{Barcode: string(req.Barcode.Value), WholesalePrice: optMoney(req.WholesalePrice)}
 	if req.BrandId.Set {
@@ -43,26 +45,21 @@ func detailsIn(ctx context.Context, req *gen.CreateProductRequest) (catalog.Prod
 	if req.SupplierId.Set {
 		d.SupplierID = &req.SupplierId.Value
 	}
-	if d.WholesalePrice != nil {
-		return d, requireWholesaleRead(ctx)
-	}
-	return d, nil
+	return d, requireDetailRead(ctx, d.SupplierID != nil, d.WholesalePrice != nil)
 }
 
-// detailsPatch chép các trường thêm của yêu cầu sửa vào patch: null bỏ giá trị, vắng mặt giữ nguyên; gửi giá sỉ (kể cả
-// null) cần catalog.wholesale.read.
+// detailsPatch chép các trường thêm của yêu cầu sửa vào patch: null bỏ giá trị, vắng mặt giữ nguyên; quyền theo
+// requireDetailRead, kể cả khi gửi null.
 func detailsPatch(ctx context.Context, req *gen.UpdateProductRequest, patch *catalog.ProductPatch) error {
 	patch.Barcode = optString(req.Barcode.Set, req.Barcode.Value)
 	patch.BrandID, patch.SupplierID = nilOrID(req.BrandId), nilOrID(req.SupplierId)
-	if !req.WholesalePrice.Set {
-		return nil
-	}
-	if req.WholesalePrice.Null {
+	switch {
+	case req.WholesalePrice.Null:
 		patch.ClearWholesale = true
-	} else {
+	case req.WholesalePrice.Set:
 		patch.WholesalePrice = &req.WholesalePrice.Value
 	}
-	return requireWholesaleRead(ctx)
+	return requireDetailRead(ctx, req.SupplierId.Set, req.WholesalePrice.Set)
 }
 
 // nilOrID: vắng mặt → nil; null → uuid.Nil (bỏ).
@@ -77,14 +74,15 @@ func nilOrID(v gen.OptNilUUID) *uuid.UUID {
 	return &id
 }
 
-// fillDetails điền các trường thêm của mẫu p vào out: tên nhà cung cấp, người tạo đọc trong tx; giá sỉ chỉ có khi u được xem.
+// fillDetails điền các trường thêm của mẫu p vào out: người tạo đọc trong tx; nhà cung cấp, giá sỉ chỉ có
+// khi u được xem (requireDetailRead).
 func fillDetails(ctx context.Context, tx pgx.Tx, u identity.AuthUser, p catalog.Product, out *gen.Product) error {
 	d := p.Details
 	out.Barcode, out.CreatedAt = d.Barcode, p.CreatedAt
 	if d.BrandID != nil {
 		out.BrandId = gen.NewOptUUID(*d.BrandID)
 	}
-	if d.SupplierID != nil {
+	if d.SupplierID != nil && identity.Can(u, permInvRead, nil) {
 		out.SupplierId = gen.NewOptUUID(*d.SupplierID)
 		name, err := inventory.SupplierName(ctx, tx, *d.SupplierID)
 		if err != nil && !errors.Is(err, inventory.ErrNotFound) {

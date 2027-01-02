@@ -19580,6 +19580,7 @@ components:
         supplierId:
           type: string
           format: uuid
+          description: Nhà cung cấp; gửi trường này mà thiếu quyền inventory.read → 403 forbidden, không ghi gì
         wholesalePrice:
           $ref: "#/components/schemas/Money"
           description: Giá sỉ; gửi trường này mà thiếu quyền catalog.wholesale.read → 403 forbidden, không ghi gì
@@ -19642,7 +19643,7 @@ components:
           type: string
           format: uuid
           nullable: true
-          description: Vắng mặt giữ nguyên; null bỏ nhà cung cấp
+          description: Vắng mặt giữ nguyên; null bỏ nhà cung cấp; gửi trường này mà thiếu quyền inventory.read → 403 forbidden, không ghi gì
         wholesalePrice:
           type: integer
           format: int64
@@ -22513,10 +22514,10 @@ components:
         supplierId:
           type: string
           format: uuid
-          description: Nhà cung cấp; vắng mặt là chưa gắn
+          description: Nhà cung cấp; vắng mặt khi chưa gắn hoặc người gọi thiếu inventory.read
         supplierName:
           type: string
-          description: Tên nhà cung cấp, kể cả đã xóa; vắng mặt khi chưa gắn
+          description: Tên nhà cung cấp, kể cả đã xóa; vắng mặt cùng lúc với supplierId
         wholesalePrice:
           $ref: "#/components/schemas/Money"
           description: Giá sỉ; vắng mặt khi chưa có hoặc người gọi thiếu catalog.wholesale.read

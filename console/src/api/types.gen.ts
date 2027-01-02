@@ -1318,6 +1318,9 @@ export type CreateProductRequest = {
     unit?: string;
     barcode?: Barcode;
     brandId?: string;
+    /**
+     * Nhà cung cấp; gửi trường này mà thiếu quyền inventory.read → 403 forbidden, không ghi gì
+     */
     supplierId?: string;
     wholesalePrice?: Money;
     variants: Array<VariantInput>;
@@ -1360,7 +1363,7 @@ export type UpdateProductRequest = {
      */
     brandId?: string | null;
     /**
-     * Vắng mặt giữ nguyên; null bỏ nhà cung cấp
+     * Vắng mặt giữ nguyên; null bỏ nhà cung cấp; gửi trường này mà thiếu quyền inventory.read → 403 forbidden, không ghi gì
      */
     supplierId?: string | null;
     /**
@@ -3121,11 +3124,11 @@ export type Product = {
      */
     brandId?: string;
     /**
-     * Nhà cung cấp; vắng mặt là chưa gắn
+     * Nhà cung cấp; vắng mặt khi chưa gắn hoặc người gọi thiếu inventory.read
      */
     supplierId?: string;
     /**
-     * Tên nhà cung cấp, kể cả đã xóa; vắng mặt khi chưa gắn
+     * Tên nhà cung cấp, kể cả đã xóa; vắng mặt cùng lúc với supplierId
      */
     supplierName?: string;
     wholesalePrice?: Money;
@@ -13138,11 +13141,11 @@ export type ProductWritable = {
      */
     brandId?: string;
     /**
-     * Nhà cung cấp; vắng mặt là chưa gắn
+     * Nhà cung cấp; vắng mặt khi chưa gắn hoặc người gọi thiếu inventory.read
      */
     supplierId?: string;
     /**
-     * Tên nhà cung cấp, kể cả đã xóa; vắng mặt khi chưa gắn
+     * Tên nhà cung cấp, kể cả đã xóa; vắng mặt cùng lúc với supplierId
      */
     supplierName?: string;
     wholesalePrice?: Money;

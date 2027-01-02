@@ -24340,9 +24340,11 @@ type CreateProductRequest struct {
 	// khiển → 422 invalid_input.
 	Unit OptString `json:"unit"`
 	// Mã vạch của sản phẩm cha; vắng mặt là chưa có.
-	Barcode    OptBarcode `json:"barcode"`
-	BrandId    OptUUID    `json:"brandId"`
-	SupplierId OptUUID    `json:"supplierId"`
+	Barcode OptBarcode `json:"barcode"`
+	BrandId OptUUID    `json:"brandId"`
+	// Nhà cung cấp; gửi trường này mà thiếu quyền inventory.read → 403 forbidden, không
+	// ghi gì.
+	SupplierId OptUUID `json:"supplierId"`
 	// Giá sỉ; gửi trường này mà thiếu quyền catalog.wholesale.read → 403 forbidden, không
 	// ghi gì.
 	WholesalePrice OptMoney       `json:"wholesalePrice"`
@@ -68642,9 +68644,9 @@ type Product struct {
 	Barcode string `json:"barcode"`
 	// Thương hiệu (listBrands); vắng mặt là chưa gắn.
 	BrandId OptUUID `json:"brandId"`
-	// Nhà cung cấp; vắng mặt là chưa gắn.
+	// Nhà cung cấp; vắng mặt khi chưa gắn hoặc người gọi thiếu inventory.read.
 	SupplierId OptUUID `json:"supplierId"`
-	// Tên nhà cung cấp, kể cả đã xóa; vắng mặt khi chưa gắn.
+	// Tên nhà cung cấp, kể cả đã xóa; vắng mặt cùng lúc với supplierId.
 	SupplierName OptString `json:"supplierName"`
 	// Giá sỉ; vắng mặt khi chưa có hoặc người gọi thiếu catalog.wholesale.read.
 	WholesalePrice OptMoney  `json:"wholesalePrice"`
@@ -91456,7 +91458,8 @@ type UpdateProductRequest struct {
 	Barcode OptString `json:"barcode"`
 	// Vắng mặt giữ nguyên; null bỏ thương hiệu.
 	BrandId OptNilUUID `json:"brandId"`
-	// Vắng mặt giữ nguyên; null bỏ nhà cung cấp.
+	// Vắng mặt giữ nguyên; null bỏ nhà cung cấp; gửi trường này mà thiếu quyền
+	// inventory.read → 403 forbidden, không ghi gì.
 	SupplierId OptNilUUID `json:"supplierId"`
 	// Vắng mặt giữ nguyên; null bỏ giá sỉ; gửi trường này mà thiếu quyền
 	// catalog.wholesale.read → 403 forbidden, không ghi gì.

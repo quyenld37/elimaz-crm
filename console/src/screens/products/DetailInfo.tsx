@@ -135,7 +135,7 @@ export function DetailInfo({
               ))}
               <Info label="Thương hiệu">{brand ?? "—"}</Info>
               <Info label="Loại">Sản phẩm</Info>
-              <Info label="Nhà cung cấp">{product.supplierName ?? "—"}</Info>
+              {canStock && <Info label="Nhà cung cấp">{product.supplierName ?? "—"}</Info>}
               <Info label="Người tạo">{product.createdByName ?? "—"}</Info>
               <Info label="Đơn vị tính">{product.unit === "" ? "—" : product.unit}</Info>
               <Info label="Ngày tạo">{formatDateTime(product.createdAt)}</Info>
