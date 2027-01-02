@@ -439,7 +439,7 @@ func moveDetailSQL(lines string) string {
 	return fmt.Sprintf(`WITH lines AS (%s
 ), g AS (
     SELECT l.variant_id, sum(l.qty)::bigint AS units, %s AS total, %s AS gross, %s AS cost
-    FROM (SELECT n.*, div(c.total * n.qty, c.issued) AS cost FROM lines AS n
+    FROM (SELECT n.*, CASE WHEN c.issued >= n.qty THEN div(c.total * n.qty, c.issued) END AS cost FROM lines AS n
           LEFT JOIN LATERAL (
               SELECT sum(ic.quantity)::numeric AS issued,
                      CASE WHEN count(*) = count(ic.unit_cost) THEN sum(ic.quantity::numeric * ic.unit_cost) END AS total
