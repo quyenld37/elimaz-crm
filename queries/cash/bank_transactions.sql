@@ -227,7 +227,9 @@ SELECT r.id, r.at, r.amount, r.kind, r.state, r.review_reason, r.resolution, r.o
        CASE WHEN r.state = 'review' AND r.review_reason IN ('overpaid', 'underpaid', 'order_cancelled', 'order_shipped')
             THEN (SELECT COALESCE(sum(ob.amount - ob.paid_amount), 0)
                   FROM cash.refund_obligations AS ob
-                  WHERE ob.order_id = r.order_id AND ob.status = 'open' AND ob.source IN ('order_excess', 'order_cancel'))
+                  WHERE ob.order_id = r.order_id AND ob.status = 'open'
+                    AND (ob.source IN ('order_excess', 'order_cancel')
+                         OR (r.review_reason <> 'overpaid' AND ob.source IN ('partial_delivery', 'customer_return'))))
             ELSE 0 END::bigint AS refund_remaining
 FROM rows AS r
 LEFT JOIN ord.orders_v AS o ON o.id = r.order_id

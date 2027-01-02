@@ -131,6 +131,64 @@ func TestAutoClose_ShippedOrderDetached(t *testing.T) {
 	}
 }
 
+// latePartial: như lateShipped 630.000 với thu hộ 630.000, rồi hãng giao một trong hai món (khách phải trả 330.000) và thu
+// collected: phần phải hoàn chuyển sang khoản partial_delivery. Trả về khoản đó.
+func (e *attemptEnv) latePartial(id string, collected int64) (order.Order, cash.BankTxnView, cash.RefundObligation) {
+	e.t.Helper()
+	e.staff.Exec(e.t, e.tenant, func(tx pgx.Tx) error { return order.EnsureDefaults(e.t.Context(), tx, e.tenant) })
+	o, _, v := e.lateShipped(id, 630000)
+	f := &feed{e: e.payEnv, seen: map[uuid.UUID]bool{}}
+	f.partialDeliveryOf(o, *e.get(o.ID).CurrentShipmentID, collected)
+	for _, ob := range e.obligations(o.ID) {
+		if ob.Source == cash.RefundPartialDelivery {
+			return o, v, ob
+		}
+	}
+	e.t.Fatal("giao một phần mà không có khoản partial_delivery")
+	return o, v, cash.RefundObligation{}
+}
+
+// Hãng giao một phần: khoản thừa khép nhưng shop còn nợ ở khoản giao một phần, nên dòng ở lại tới khi trả đủ khoản đó.
+func TestAutoClose_ShippedPartialDelivery(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		collected, owed int64
+		resolution      string
+	}{
+		{300000, 600000, cash.ResolutionExcessRefunded}, // đơn giữ 30.000 của lần chuyển khoản
+		{330000, 630000, cash.ResolutionRefunded},
+	} {
+		e := newAttemptEnv(t)
+		o, v, ob := e.latePartial("1", c.collected)
+		if ob.Amount != c.owed {
+			t.Fatalf("hãng thu %d: phải hoàn %d, muốn %d", c.collected, ob.Amount, c.owed)
+		}
+		e.wantStillOpen(v.ID, cash.ReviewOrderShipped)
+		e.wantLeft(v.ID, c.owed)
+		e.mustPay(ob.ID, 200000)
+		e.wantStillOpen(v.ID, cash.ReviewOrderShipped)
+		e.mustPay(ob.ID, c.owed-200000)
+		e.wantAutoClosedAs(v, o, c.resolution)
+	}
+}
+
+// Migration 0924 sửa dòng 0923 đóng nhầm ở đơn giao một phần: còn phải hoàn → về Cần xử lý; đã trả đủ → đúng cách đóng.
+func TestMigration0924_PartialDelivery(t *testing.T) {
+	t.Parallel()
+	e := newAttemptEnv(t)
+	_, owed, _ := e.latePartial("1", 300000)
+	_, paid, ob := e.latePartial("2", 300000)
+	e.mustPay(ob.ID, 600000)
+	paid = e.stuck(paid)
+	e.runBackfill("0923_cash_bank_txn_refunded.sql")
+	e.runBackfill("0924_cash_bank_txn_partial_owed.sql")
+	e.wantStillOpen(owed.ID, cash.ReviewOrderShipped)
+	e.wantLeft(owed.ID, 600000)
+	if n := e.count(`SELECT count(*) FROM cash.bank_transactions WHERE id = $1 AND state = 'resolved' AND resolution = 'excess_refunded'`, paid.ID); n != 1 {
+		t.Error("dòng đã trả đủ khoản giao một phần không đóng với excess_refunded")
+	}
+}
+
 // Migration 0923 trên dòng của bản cũ: đơn hủy đã hoàn đủ, đơn đã gửi hãng đã hoàn đủ → refunded; đơn hủy được miễn →
 // excess_not_due; còn phải hoàn, hay tiền về sau mà chưa tính → giữ nguyên.
 func TestMigration0923_ClosesRefunded(t *testing.T) {
@@ -161,6 +219,7 @@ func TestMigration0923_ClosesRefunded(t *testing.T) {
 	_, _, shippedOwed := e.lateShipped("7", 80000)
 
 	e.runBackfill("0923_cash_bank_txn_refunded.sql")
+	e.runBackfill("0924_cash_bank_txn_partial_owed.sql") // lên cùng bản: không đụng các ca này
 	for name, c := range map[string]struct {
 		id                uuid.UUID
 		state, resolution string

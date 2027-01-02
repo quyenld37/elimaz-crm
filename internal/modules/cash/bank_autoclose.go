@@ -132,7 +132,7 @@ func (s *Service) closeSettled(ctx context.Context, tx pgx.Tx, tenantID, orderID
 // closeRefunded đóng các dòng còn ở Cần xử lý của đơn orderID mà việc còn lại chỉ là hoàn khách, khi shop không còn phải hoàn đồng
 // nào (chủ shop 01/01/2027 cho chuyển thừa, 02/01/2027 cho đơn đã gửi hãng, đơn đã hủy và chuyển thiếu của đơn đã hủy). Không có
 // người đóng, trong tx của bên gọi đang giữ khóa đơn. Gọi ngay trong lần trả hay miễn khoản hoàn (payRefund, WaiveRefund) và sau
-// mỗi lần consumer tính lại. Còn phải hoàn một phần, hay tiền vừa về chưa được tính vào khoản hoàn (refunds.ExcessOf) → ở lại.
+// mỗi lần consumer tính lại đơn chưa hủy. Còn phải hoàn một phần, hay tiền vừa về chưa được tính vào khoản hoàn (refunds.ExcessOf) → ở lại.
 // Cách đóng: refundedAs.
 func (s *Service) closeRefunded(ctx context.Context, tx pgx.Tx, tenantID, orderID uuid.UUID) error {
 	q := store.New(tx)
@@ -168,18 +168,32 @@ func (s *Service) closeRefunded(ctx context.Context, tx pgx.Tx, tenantID, orderI
 }
 
 // refundedAs là cách đóng dòng lý do reason của đơn không còn phải hoàn ex; shipped là tổng tiền về lúc đơn ở hãng. Rỗng: dòng ở
-// lại (chuyển thiếu, "đơn đã hủy" của đơn không còn hủy: tiền nằm trong đơn, việc còn lại không phải là hoàn).
+// lại (chuyển thiếu, "đơn đã hủy" của đơn không còn hủy: tiền nằm trong đơn, việc còn lại không phải là hoàn; đơn đã gửi hãng còn
+// khoản hoàn khác đang mở: hãng giao một phần thì phần phải hoàn nằm ở khoản partial_delivery).
 //   - ResolutionRefunded: đơn hủy đã trả khách hết tiền đơn, hay tiền về lúc đơn ở hãng đã trả đủ: đơn không giữ tiền của dòng.
 //   - ResolutionExcessRefunded: phần thừa đã trả đủ, đơn giữ phần còn lại.
 //   - ResolutionExcessNotDue: được miễn, hay không còn phải hoàn (tiền đã vào đơn).
 func refundedAs(ex refunds.Excess, reason string, shipped int64) string {
-	ofOrder := reason == ReviewUnderpaid || reason == ReviewOrderCancelled
+	repaid := ex.Repaid
+	switch reason {
+	case ReviewUnderpaid, ReviewOrderCancelled:
+		if !ex.Cancelled {
+			return ""
+		}
+		repaid = false
+	case ReviewOrderShipped:
+		if ex.OtherOpen {
+			return ""
+		}
+		repaid = ex.Repaid || ex.PartialPaid > 0
+		if repaid && ex.Paid+ex.PartialPaid >= shipped {
+			return ResolutionRefunded
+		}
+	}
 	switch {
-	case ofOrder && !ex.Cancelled:
-		return ""
-	case ex.OrderRepaid, reason == ReviewOrderShipped && ex.Repaid && ex.Paid >= shipped:
+	case ex.OrderRepaid:
 		return ResolutionRefunded
-	case ex.Repaid && !ofOrder:
+	case repaid:
 		return ResolutionExcessRefunded
 	}
 	return ResolutionExcessNotDue
