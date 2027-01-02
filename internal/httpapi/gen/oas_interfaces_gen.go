@@ -1709,6 +1709,10 @@ type LockStaffRes interface {
 	lockStaffRes()
 }
 
+type LogOrderPrintRes interface {
+	logOrderPrintRes()
+}
+
 type LoginRes interface {
 	loginRes()
 }

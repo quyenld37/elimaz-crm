@@ -4355,6 +4355,16 @@ func (UnimplementedHandler) LockStaff(ctx context.Context, params LockStaffParam
 	return r, ht.ErrNotImplemented
 }
 
+// LogOrderPrint implements logOrderPrint operation.
+//
+// Ghi "in đơn hàng" vào lịch sử thao tác của từng đơn vừa in, mỗi lần in một
+// mục; không đổi đơn.
+//
+// POST /api/v1/orders/print-log
+func (UnimplementedHandler) LogOrderPrint(ctx context.Context, req *LogOrderPrintRequest, params LogOrderPrintParams) (r LogOrderPrintRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // Login implements login operation.
 //
 // Đúng: 204 kèm hai cookie __Host-crm_session, __Host-crm_device. Mọi kiểu sai (tên lạ, sai

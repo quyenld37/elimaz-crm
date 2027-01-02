@@ -39071,6 +39071,106 @@ func (s *Server) handleLockStaffRequest(args [1]string, argsEscaped bool, w http
 	}
 }
 
+// handleLogOrderPrintRequest handles logOrderPrint operation.
+//
+// Ghi "in đơn hàng" vào lịch sử thao tác của từng đơn vừa in, mỗi lần in một
+// mục; không đổi đơn.
+//
+// POST /api/v1/orders/print-log
+func (s *Server) handleLogOrderPrintRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: LogOrderPrintOperation,
+			ID:   "logOrderPrint",
+		}
+	)
+	params, err := decodeLogOrderPrintParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeLogOrderPrintRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response LogOrderPrintRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    LogOrderPrintOperation,
+			OperationSummary: "Ghi \"in đơn hàng\" vào lịch sử thao tác của từng đơn vừa in, mỗi lần in một mục; không đổi đơn",
+			OperationID:      "logOrderPrint",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *LogOrderPrintRequest
+			Params   = LogOrderPrintParams
+			Response = LogOrderPrintRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackLogOrderPrintParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.LogOrderPrint(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.LogOrderPrint(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeLogOrderPrintResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleLoginRequest handles login operation.
 //
 // Đúng: 204 kèm hai cookie __Host-crm_session, __Host-crm_device. Mọi kiểu sai (tên lạ, sai

@@ -8305,6 +8305,24 @@ paths:
                 $ref: "#/components/schemas/PackingResultList"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/orders/print-log:
+    post:
+      operationId: logOrderPrint
+      summary: 'Ghi "in đơn hàng" vào lịch sử thao tác của từng đơn vừa in, mỗi lần in một mục; không đổi đơn'
+      x-permission: fulfillment.print
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LogOrderPrintRequest"
+      responses:
+        "204":
+          description: Đã ghi
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/callback-tasks:
     get:
       operationId: listCallbackTasks
@@ -24248,7 +24266,7 @@ components:
           type: string
           description: >-
             Chuỗi mở, không phải enum (M4 thêm conversation, call; C7, Task 169). Khách: order_created, order_status, note, merge,
-            merge_undone, tag. Đơn: status, edit, note; M3 thêm shipment, payment, return; claim là nhân viên nhận đơn.
+            merge_undone, tag. Đơn: status, edit, note; M3 thêm shipment, payment, return; claim là nhân viên nhận đơn, print là một lần in đơn.
         refId:
           type: string
           format: uuid
@@ -28213,6 +28231,18 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PickingOrder"
+    LogOrderPrintRequest:
+      type: object
+      additionalProperties: false
+      required: [orderIds]
+      properties:
+        orderIds:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: string
+            format: uuid
     SetPackingStatusRequest:
       type: object
       additionalProperties: false

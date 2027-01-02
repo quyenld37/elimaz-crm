@@ -108,6 +108,7 @@ func orderRoutes() map[string]orderRule {
 			readsOnly: true, hidden: errSourceHidden,
 		},
 		"setPackingStatus":             body(refOrder, "orderIds"),
+		"logOrderPrint":                reads(body(refOrder, "orderIds")),
 		"createCallLog":                body(refOrder, "orderId"),
 		"attachBankTransaction":        body(refOrder, "orderId"),
 		"createAffiliateChangeRequest": body(refOrder, "orderId"),
@@ -145,8 +146,7 @@ func orderRoutes() map[string]orderRule {
 		refRequest: {"getOrderRequest", "replyOrderRequest", "setOrderRequestStatus"},
 		refRefund:  {"payRefundObligation", "waiveRefundObligation", "putRefundBankAccount", "revealRefundBankAccount"},
 		refAffiliate: {
-			"reviewAffiliateAttribution", "getAffiliateCommission",
-			"decideAffiliateChangeRequest", "cancelAffiliateChangeRequest",
+			"reviewAffiliateAttribution", "getAffiliateCommission", "decideAffiliateChangeRequest", "cancelAffiliateChangeRequest",
 		},
 	}
 	for kind, ops := range byPath {

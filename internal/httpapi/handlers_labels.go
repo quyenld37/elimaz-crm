@@ -218,3 +218,30 @@ func (h *handler) packingResults(ctx context.Context, tx pgx.Tx, u identity.Auth
 	}
 	return body, nil
 }
+
+// LogOrderPrint (POST /api/v1/orders/print-log, fulfillment.print ở kho của mọi đơn): ghi audit "in đơn hàng" cho từng đơn
+// vừa in để lịch sử thao tác có ai in, lúc nào; không đổi đơn. Một đơn ngoài phạm vi kho hay không có → 404, không ghi đơn nào.
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) LogOrderPrint(ctx context.Context, req *gen.LogOrderPrintRequest, _ gen.LogOrderPrintParams) (gen.LogOrderPrintRes, error) {
+	if _, err := h.refusableWrite(ctx, http.StatusNoContent, isOrderChangeRefusal, "ghi lần in đơn", func(tx pgx.Tx, u identity.AuthUser) (any, error) {
+		whs, err := queries.OrderWarehouses(ctx, tx, req.OrderIds)
+		if err != nil {
+			return nil, err //nolint:wrapcheck // đã bọc trong queries
+		}
+		for _, id := range req.OrderIds {
+			if wh, ok := whs[id]; !ok || canAt(u, wh, permPrint) != nil {
+				return nil, order.ErrNotFound
+			}
+		}
+		for id := range whs { // mã trùng trong yêu cầu ghi một dòng
+			if err := h.audit(ctx, tx, u, order.ActionPrint, "order", id, nil, nil); err != nil {
+				return nil, err
+			}
+		}
+		return nil, nil //nolint:nilnil // 204 không có thân
+	}); err != nil {
+		return nil, err
+	}
+	return &gen.LogOrderPrintNoContent{}, nil
+}

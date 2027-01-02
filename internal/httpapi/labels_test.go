@@ -258,3 +258,50 @@ func TestPackingAPI(t *testing.T) {
 		t.Fatalf("đơn lạ = %d, muốn 404", code)
 	}
 }
+
+// Ghi lần in: mỗi lần in một mục "print" có người in ở lịch sử thao tác, gửi lại cùng khóa không ghi thêm, mã trùng ghi một mục;
+// đơn không đổi version; kho khác → 403, đơn lạ → 404 và không ghi đơn nào.
+func TestLogOrderPrintAPI(t *testing.T) {
+	t.Parallel()
+	e := newLabelAPIEnv(t)
+	o, _, _ := e.shippedOrder("o1", line(e.variant(e.shop.Seller, 250000, 10), 1))
+	version := func() int {
+		return e.count("SELECT version FROM ord.orders WHERE id = '" + o + "'")
+	}
+	before := version()
+	body := func(ids ...string) string { return `{"orderIds":["` + strings.Join(ids, `","`) + `"]}` }
+	for _, c := range []struct {
+		user, key, body string
+		want, prints    int
+	}{
+		{labelW2, "w2", body(o), http.StatusForbidden, 0},
+		{labelPrinter, "la", body(o, uuid.NewString()), http.StatusNotFound, 0},
+		{labelPrinter, "p1", body(o, o), http.StatusNoContent, 1},
+		{labelPrinter, "p1", body(o, o), http.StatusNoContent, 1},
+		{labelPrinter, "p2", body(o), http.StatusNoContent, 2},
+	} {
+		if code, b := e.as(c.user, http.MethodPost, "/api/v1/orders/print-log", c.key, c.body); code != c.want {
+			t.Fatalf("%s %s = %d %s, muốn %d", c.user, c.key, code, b, c.want)
+		}
+		if n := e.count(`SELECT count(*) FROM identity.audit_logs WHERE action = 'order.print' AND actor_type = 'staff'
+			AND entity_id = '` + o + `'`); n != c.prints {
+			t.Fatalf("sau %s: %d lần in, muốn %d", c.key, n, c.prints)
+		}
+	}
+	if got := version(); got != before {
+		t.Fatalf("in làm đổi version: %d → %d", before, got)
+	}
+	prints := 0
+	rec := serveAs(e.srv, e.keys, http.MethodGet, "/api/v1/orders/"+o+"/timeline", orderViewer, "", "")
+	for _, it := range decodeJSON(t, rec)["items"].([]any) { //nolint:forcetypeassert // test
+		if m := it.(map[string]any); m["kind"] == "print" { //nolint:forcetypeassert // test
+			prints++
+			if m["actor"] == nil || m["actorType"] != "staff" {
+				t.Errorf("mục in không có người in: %v", m)
+			}
+		}
+	}
+	if prints != 2 {
+		t.Fatalf("lịch trình có %d lần in, muốn 2", prints)
+	}
+}

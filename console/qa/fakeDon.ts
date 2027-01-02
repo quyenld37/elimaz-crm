@@ -1890,6 +1890,10 @@ export function donGia(
         ).map(itemOf),
       });
     }
+    case "POST /orders/print-log":
+      for (const r of ROWS)
+        if (Array.isArray(body.orderIds) && body.orderIds.includes(r.order.id)) log(r, { kind: "print" });
+      return { status: 204, body: null };
     case "POST /orders/packing": {
       const to = body.to === "packed" ? "packed" : "packing";
       const ids: unknown[] = Array.isArray(body.orderIds) ? body.orderIds : [];
@@ -1903,7 +1907,7 @@ export function donGia(
           log(r, {
             kind: "note",
             actorType: "service",
-            note: to === "packed" ? "Đã đóng gói" : "Đã in đơn, chuyển sang Đang đóng gói",
+            note: to === "packed" ? "Đã đóng gói" : "Chuyển sang Đang đóng gói",
           });
           relabel(r, to, { packingStatus: to === "packed" ? "packed" : "picking" });
           return { orderId, result: "updated" };

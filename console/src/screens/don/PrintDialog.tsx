@@ -7,6 +7,7 @@ import { CircleAlert, Pencil, Printer, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   getShipment,
+  logOrderPrint,
   setPackingStatus,
   type Order,
   type Return,
@@ -101,7 +102,7 @@ export interface PrintJob {
   /** Đơn sẽ sang Đang đóng gói sau khi in. */
   unsent: readonly Order[];
   busy: boolean;
-  /** Hộp in vừa đóng: đơn chưa gửi hãng đổi trạng thái. */
+  /** Hộp in vừa đóng: ghi lần in, đơn chưa gửi hãng đổi trạng thái. */
   afterPrint: () => void;
 }
 
@@ -128,6 +129,9 @@ export function usePrint(ids: readonly string[]): { gate: ReactNode } | PrintJob
   const act = useWriteAction(sendAct);
   const pack = useWriteAction((key, body: SetPackingStatusRequest) =>
     unwrap(setPackingStatus({ body, headers: { "Idempotency-Key": key } })),
+  );
+  const logPrint = useWriteAction((key, orderIds: string[]) =>
+    unwrap(logOrderPrint({ body: { orderIds }, headers: { "Idempotency-Key": key } })),
   );
   if ([...orders, ...ships].some((q) => q.isPending)) {
     return { gate: <Skeleton className="h-96 rounded-xl" aria-label="Đang tải đơn để in" /> };
@@ -156,6 +160,15 @@ export function usePrint(ids: readonly string[]): { gate: ReactNode } | PrintJob
   const unsent = can(PERM.shipmentPack)
     ? [...writable.filter((o) => o.label === "confirmed" && o.currentShipmentId === undefined), ...fresh]
     : [];
+  // Lịch trình ghi ai in, lúc nào (chủ shop 02/01/2027), cả khi in lại và đơn đã gửi hãng. Ghi lỗi thì vẫn đổi trạng thái.
+  const printed = async () => {
+    // Không chờ ghi xong mới chuyển: đóng màn in giữa chừng thì lệnh chưa gửi sẽ không gửi nữa.
+    const log = logPrint.run(ready.map((o) => o.id));
+    await toPacking();
+    const r = await log;
+    if (!r.ok) failToast("Chưa ghi được lần in vào lịch trình", r.error);
+    void qc.invalidateQueries({ queryKey: queryKey("order.changed") });
+  };
   const toPacking = async () => {
     const ok: string[] = [];
     for (const o of unsent) {
@@ -167,7 +180,6 @@ export function usePrint(ids: readonly string[]): { gate: ReactNode } | PrintJob
     const r = await pack.run({ orderIds: ok, to: "picking" });
     if (r.ok) toast.success(`${formatCount(ok.length)} đơn chuyển sang Đang đóng gói`);
     else failToast("Đơn chưa chuyển được sang Đang đóng gói", r.error);
-    void qc.invalidateQueries({ queryKey: queryKey("order.changed") });
   };
   return {
     ready,
@@ -175,8 +187,8 @@ export function usePrint(ids: readonly string[]): { gate: ReactNode } | PrintJob
     ...sheet,
     values: ready.map((o) => orderValues(o, shipOf(o), sheet.shop)),
     unsent,
-    busy: pack.pending || act.pending,
-    afterPrint: () => void toPacking(),
+    busy: logPrint.pending || pack.pending || act.pending,
+    afterPrint: () => void printed(),
   };
 }
 

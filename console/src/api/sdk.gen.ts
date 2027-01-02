@@ -1296,6 +1296,9 @@ import type {
   LoginData,
   LoginErrors,
   LoginResponses,
+  LogOrderPrintData,
+  LogOrderPrintErrors,
+  LogOrderPrintResponses,
   LogoutData,
   LogoutErrors,
   LogoutResponses,
@@ -6834,6 +6837,21 @@ export const setPackingStatus = <ThrowOnError extends boolean = false>(
 ): RequestResult<SetPackingStatusResponses, SetPackingStatusErrors, ThrowOnError> =>
   (options.client ?? client).post<SetPackingStatusResponses, SetPackingStatusErrors, ThrowOnError>({
     url: "/api/v1/orders/packing",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Ghi "in đơn hàng" vào lịch sử thao tác của từng đơn vừa in, mỗi lần in một mục; không đổi đơn
+ */
+export const logOrderPrint = <ThrowOnError extends boolean = false>(
+  options: Options<LogOrderPrintData, ThrowOnError>,
+): RequestResult<LogOrderPrintResponses, LogOrderPrintErrors, ThrowOnError> =>
+  (options.client ?? client).post<LogOrderPrintResponses, LogOrderPrintErrors, ThrowOnError>({
+    url: "/api/v1/orders/print-log",
     ...options,
     headers: {
       "Content-Type": "application/json",
