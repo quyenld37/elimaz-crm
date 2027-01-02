@@ -3,7 +3,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "react-router";
-import { Lock, Search, UserPlus, UserSearch } from "lucide-react";
+import { Search, UserPlus, UserSearch } from "lucide-react";
 import { queryKey } from "../../app/queryClient";
 import { countCustomers, listCustomers, type CustomerCounts } from "../../api";
 import { unwrap } from "../../app/errors";
@@ -417,7 +417,7 @@ function CustomerTabs({
       value={tab}
       onValueChange={(v) => {
         const next = TABS.find((t) => t.key === v)?.key;
-        if (next !== undefined && next !== "birthday") onTab(next);
+        if (next !== undefined) onTab(next);
       }}
     >
       <div ref={bar} className="no-scrollbar shrink-0 overflow-x-auto border-b">
@@ -440,11 +440,9 @@ function CustomerTabs({
               <TabsTrigger
                 key={t.key}
                 value={t.key}
-                disabled={t.locked === true}
                 className="flex-none gap-1.5 px-3 after:bg-primary group-data-horizontal/tabs:after:bottom-[-2px] data-active:text-primary-strong"
               >
                 {t.text}
-                {t.locked === true && <Lock aria-label="Đang khóa, sẽ làm sau" className="size-3.5" />}
                 {text !== undefined && <span className="text-xs text-muted-foreground tabular-nums">{text}</span>}
               </TabsTrigger>
             );

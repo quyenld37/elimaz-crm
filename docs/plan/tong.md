@@ -2,9 +2,36 @@
 
 Ngày 23/12/2026. Trang này chỉ đường: mỗi module một tệp, thứ tự làm, quy ước chung. Chi tiết nằm trong từng tệp.
 
-**Luật chung:** nội dung, tên gọi, thứ tự khối theo CRM Nhanh; giao diện đẹp và dễ dùng hơn theo `DESIGN.md`. Chỉ làm luồng chính. Cái chưa làm vẫn hiện, có ổ khóa, không bấm được. Không thêm, bớt, đổi tên khi chưa hỏi chủ shop.
+**Luật chung:** nội dung, tên gọi, thứ tự khối theo CRM Nhanh; giao diện đẹp và dễ dùng hơn theo `DESIGN.md`. Chỉ làm luồng chính. Cái chưa làm vẫn hiện, có ổ khóa, không bấm được, trừ mục shop không dùng thì bỏ hẳn (mục "Bỏ khỏi menu"). Không thêm, bớt, đổi tên khi chưa hỏi chủ shop.
 
 **Cách đọc trang này (sửa 24/12, lượt rà trước khi code):** phiên code đọc từ đầu tới hết mục "Chờ chủ shop quyết". Mục "Nhật ký quyết định" ở cuối chỉ để tra vì sao; trong nhật ký dòng sau đè dòng trước, câu đã hết hiệu lực được gạch ngang. Khi nhật ký và plan của module nói khác nhau thì theo plan của module và mục "Quyết định đang hiệu lực".
+
+## Bỏ khỏi menu (chủ shop 02/01/2027)
+
+"Rà soát so với Nhanh, tab nào, menu nào không dùng hoặc không cần thiết thì bỏ đi", rồi "Rà và bỏ nốt". Các mục dưới đây không còn
+dòng khóa trên menu. Tệp module nào còn ghi "khóa" cho các mục này thì theo bảng này. Nội dung việc vẫn giữ để dùng khi cần làm
+lại. Phần Đơn hàng: bảng "Bỏ khỏi màn" trong `don-hang.md`. Số liệu xem trên Nhanh 02/01/2027, riêng Hình thức chăm sóc, Đổi điểm,
+Tồn tổng công ty lấy từ lần xem tháng 12 (`docs/luong-nhanh/`).
+
+| Menu | Bỏ | Vì sao |
+|---|---|---|
+| Sản phẩm | Nhà cung cấp, Lô sản phẩm | 0 dòng |
+| Sản phẩm | Tồn kho | Shop có một kho; xem ở Danh sách sản phẩm, báo cáo Tồn kho theo sản phẩm |
+| Sản phẩm | Thời gian lưu kho | Trang báo cáo, 0 báo cáo đã lưu (Nhanh không cho biết có ai mở xem), máy chủ chưa có |
+| Kho hàng | Chuyển kho, Phiếu nháp, Hạn mức tồn kho, Vị trí sản phẩm, Tồn tổng công ty, Hàng lỗi | 0 dòng |
+| Kho hàng | Dự báo nhập hàng | Như Thời gian lưu kho |
+| Kho hàng | Hàng giữ quá lâu | Nhanh không có |
+| Kho hàng | Hàng hoàn của đơn cũ | Chủ shop đã bỏ 28/12/2026 |
+| Khuyến mãi | Bảng giá, Chiết khấu, Quà tặng, Đổi điểm, Hoa hồng bán hàng | 0 dòng |
+| Khách hàng | Nhóm khách hàng | 4 nhóm lập cùng ngày 15/09/2026, shop không dùng (chốt 23/12/2026); các tab danh sách khách thay |
+| Khách hàng | Thẻ khách hàng, Hình thức chăm sóc | 0 dòng, 1 dòng |
+| Khách hàng | Tab Mua nhiều + sinh nhật trong tháng | Màn Quà sinh nhật thay |
+| Kênh bán | Hóa đơn nháp, Bán sỉ, Nợ quà tặng; tab Xác nhận thanh toán của danh sách hóa đơn | 0 dòng; Đơn hàng → Xác nhận thanh toán thay |
+| Kênh bán | Lazada, Tiki, Facebook Shop | Chưa nối gian hàng nào, không nằm trong hai sàn làm trước |
+
+**Còn khóa, không bỏ:** In mã vạch (chủ shop 31/12: giữ khóa); Thương hiệu (Nhanh có 3 thương hiệu đang gắn 1.142 sản phẩm); Tồn đầu kỳ (cần
+trước ngày chạy thật); Lịch sử sửa xóa của kho (142 dòng, mới nhất 24/12/2026); Góp ý từ website (máy chủ đã nhận, chưa có chỗ xem);
+Shopee, Tiktok (plan đã chốt 30/12); Tiền COD (đang làm theo `tien-cod.md`); Live (chủ shop khóa 01/01/2027).
 
 ## Các module
 

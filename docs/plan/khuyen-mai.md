@@ -1,5 +1,7 @@
 # Plan module Khuyến mãi
 
+**02/01/2027:** chủ shop bỏ một số dòng khóa trên menu; danh sách ở `tong.md`, mục "Bỏ khỏi menu". Chỗ nào dưới đây còn ghi khóa thì theo đó.
+
 Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026). Nội dung của Nhanh: `docs/luong-nhanh/khuyen-mai.md`. Giao diện: `DESIGN.md`. Quy ước chung: `docs/plan/tong.md`. **Chủ shop 23/12 (tối):** đưa lên nhóm ưu tiên cùng Đơn hàng, Sản phẩm, Khách hàng, Cài đặt (`tong.md`).
 
 **Mục tiêu:** tạo mã giảm giá đúng ngay lần đầu, biết mã nào đang chạy và đã dùng bao nhiêu lượt.

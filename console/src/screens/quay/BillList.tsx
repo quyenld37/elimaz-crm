@@ -1,13 +1,12 @@
 // Danh sách hóa đơn bán lẻ (docs/plan/kenh-ban.md, việc A3): cột và bộ lọc như Nhanh, mỗi sản phẩm một dòng; bấm một dòng
-// mở chi tiết tại chỗ. Sửa, xóa hóa đơn, xuất dữ liệu, tab Xác nhận thanh toán: khóa.
+// mở chi tiết tại chỗ. Sửa, xóa hóa đơn, xuất dữ liệu: khóa. Một danh sách, không tab.
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { listPosSales, type PosBill, type PosBillLine } from "../../api";
 import { unwrap } from "../../app/errors";
-import { CodeLink, LockedMenu, LockedTabs, Money, formatCount, formatMoney, listTime } from "../../shared/khung";
+import { CodeLink, LockedMenu, Money, formatCount, formatMoney, listTime } from "../../shared/khung";
 import {
   Buyer,
   DocCard,
@@ -22,8 +21,6 @@ import {
   type DocQuery,
 } from "./billParts";
 import { DocScreen } from "./DocScreen";
-
-const TAB = "flex-none px-3 after:bg-primary data-active:text-primary-strong";
 
 /** Một trang hóa đơn bán lẻ, mới nhất trước. */
 export const fetchBills = (query: DocQuery) => unwrap(listPosSales({ query }));
@@ -207,18 +204,6 @@ export function BillList() {
             <Plus /> Thêm mới
           </NewBill>
         </>
-      }
-      tabs={
-        <Tabs value="all">
-          <div className="no-scrollbar shrink-0 overflow-x-auto border-b">
-            <TabsList variant="line" aria-label="Loại hóa đơn" className="h-11 min-w-max justify-start px-2">
-              <TabsTrigger value="all" className={TAB}>
-                Tất cả
-              </TabsTrigger>
-              <LockedTabs items={["Xác nhận thanh toán"]} className={TAB} />
-            </TabsList>
-          </div>
-        </Tabs>
       }
     >
       {(rows, today, open) => (

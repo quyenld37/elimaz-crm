@@ -1,5 +1,7 @@
 # Plan phần Kênh bán: Cửa hàng (bán tại quầy), Sàn TMĐT
 
+**02/01/2027:** chủ shop bỏ một số dòng khóa trên menu; danh sách ở `tong.md`, mục "Bỏ khỏi menu". Chỗ nào dưới đây còn ghi khóa thì theo đó.
+
 Trạng thái: **bản 2 (30/12/2026), chủ shop duyệt 30/12 ("Duyệt theo đề xuất"): cả plan và 7 câu ở mục "Chủ shop đã
 chốt".** Đang dựng màn Phần A bằng dữ liệu giả. Phần B chờ cổng B0. Nội dung của Nhanh:
 `docs/luong-nhanh/kenh-ban.md` (xem lại 30/12). Quy ước chung: `docs/plan/tong.md`. Giao diện: `DESIGN.md`.

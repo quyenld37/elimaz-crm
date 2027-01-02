@@ -1,5 +1,7 @@
 # Plan module Sản phẩm
 
+**02/01/2027:** chủ shop bỏ một số dòng khóa trên menu; danh sách ở `tong.md`, mục "Bỏ khỏi menu". Chỗ nào dưới đây còn ghi khóa thì theo đó.
+
 Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026). Nội dung của Nhanh: `docs/luong-nhanh/san-pham.md`. Giao diện: `DESIGN.md`. Quy ước chung cho mọi module (khóa, bảng, popup, lỗi): `docs/plan/tong.md`.
 
 **Mục tiêu:** tìm một sản phẩm, thấy ngay giá và còn bao nhiêu cái ở từng màu, từng size; thêm và sửa sản phẩm trong một popup.
