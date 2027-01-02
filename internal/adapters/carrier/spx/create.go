@@ -176,8 +176,10 @@ func (a *Adapter) existing(ctx context.Context, acc fulfillment.Account, code st
 	lk, err := a.LookupByCode(ctx, acc, code)
 	if err != nil || !lk.Found || lk.TrackingCode == "" {
 		return fulfillment.CreateResult{}, fmt.Errorf("tạo vận đơn SPX (mã đã dùng): %w",
-			&fulfillment.CarrierError{Class: fulfillment.ClassUnknownOutcome, Code: codeDuplicate, Err: errUnknown,
-				Message: "SPX báo trùng mã đơn nhưng tra chưa thấy đơn"})
+			&fulfillment.CarrierError{
+				Class: fulfillment.ClassUnknownOutcome, Code: codeDuplicate, Err: errUnknown,
+				Message: "SPX báo trùng mã đơn nhưng tra chưa thấy đơn",
+			})
 	}
 	return fulfillment.CreateResult{TrackingCode: lk.TrackingCode}, nil
 }
