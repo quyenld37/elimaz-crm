@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { OrderListItem } from "../../api";
 import { ApiError } from "../../app/errors";
-import { bulkHold, bulkReason, confirmable, receivedText, sendable } from "./listRules";
+import { bulkHold, bulkReason, confirmable, paidOf, receivedText, sendable } from "./listRules";
 import { DAY_MS, listTime, rangeQuery, thumbSrc, vnMidnight } from "../../shared/khung";
 
 // 19/12/2026 14:30 giờ Việt Nam = 07:30 UTC.
@@ -21,6 +21,13 @@ const row = (o: Partial<OrderListItem>): OrderListItem => ({
   createdAt: "2026-12-19T07:00:00Z",
   duplicateSuspect: false,
   ...o,
+});
+
+it("đã trả: tiền đơn trừ tiền còn thu; đơn COD và đơn trả hàng là 0", () => {
+  expect(paidOf(row({ codAmount: 0 }))).toBe(500_000);
+  expect(paidOf(row({ codAmount: 400_000 }))).toBe(100_000);
+  expect(paidOf(row({}))).toBe(0);
+  expect(paidOf(row({ kind: "customer_return", codAmount: 0 }))).toBe(0);
 });
 
 describe("kỳ lọc theo giờ Việt Nam", () => {
