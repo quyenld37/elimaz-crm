@@ -4,7 +4,15 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { PackageX } from "lucide-react";
 import { toast } from "sonner";
-import { getOrder, requestShipmentReturn, searchVariants, syncShipment, type Order } from "../../api";
+import {
+  cancelShipment,
+  getOrder,
+  getShipment,
+  requestShipmentReturn,
+  searchVariants,
+  syncShipment,
+  type Order,
+} from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
@@ -79,6 +87,16 @@ export function useOrderJobs(
     unwrap(syncShipment({ path: { id: b.id }, headers: { "Idempotency-Key": key } })),
   );
 
+  const detach = useWriteAction((key, b: { id: string }) =>
+    unwrap(
+      cancelShipment({
+        path: { id: b.id },
+        body: { reason: "Hãng chưa nhận đơn, gỡ vận đơn để sửa đơn" },
+        headers: { "Idempotency-Key": key },
+      }),
+    ),
+  );
+
   // Đọc lại đơn ngay trước khi ghi: dòng của danh sách không mang version.
   const quick = async (key: QuickKey, id: string) => {
     const fresh = await unwrap(getOrder({ path: { id } }));
@@ -93,6 +111,25 @@ export function useOrderJobs(
     if (r.ok) toast.info("Đã hỏi hãng, có kết quả sẽ tự hiện");
     else failToast("Chưa hỏi được hãng", r.error);
     void qc.invalidateQueries({ queryKey: queryKey(SHIPMENT_TOPIC) });
+  };
+  // Đọc lại vận đơn ngay trước khi gỡ: hãng vừa nhận đơn thì không được hủy nhầm vận đơn thật.
+  const editUnsent = async (id: string) => {
+    const { currentShipmentId } = await unwrap(getOrder({ path: { id } }));
+    if (currentShipmentId !== undefined) {
+      const s = await unwrap(getShipment({ path: { id: currentShipmentId } }));
+      if (s.createState !== "not_sent") {
+        void qc.invalidateQueries({ queryKey: queryKey(SHIPMENT_TOPIC) });
+        toast.info("Vận đơn vừa đổi trạng thái, xem lại rồi làm tiếp");
+        return;
+      }
+      const r = await detach.run({ id: currentShipmentId });
+      if (!r.ok) {
+        failToast("Chưa mở sửa được đơn", r.error);
+        return;
+      }
+      await qc.invalidateQueries({ queryKey: queryKey(ORDER_TOPIC) });
+    }
+    go(id, "sua");
   };
   const now = (id: string, job: Promise<void>) => {
     setBusy(id);
@@ -121,6 +158,9 @@ export function useOrderJobs(
       case "wait":
       case "unwait":
         now(id, quick(act, id));
+        return;
+      case "editUnsent":
+        now(id, editUnsent(id));
         return;
       case "check":
         now(id, check(id));

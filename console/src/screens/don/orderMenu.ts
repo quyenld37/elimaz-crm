@@ -11,6 +11,8 @@ export type ActKey =
   | "unwait"
   | "ship"
   | "edit"
+  /** Sửa đơn mà hãng chắc chưa nhận: gỡ vận đơn hỏng khỏi đơn rồi mới mở form. */
+  | "editUnsent"
   | "cancel"
   | "carrierCancel"
   | "askReturn"
@@ -32,6 +34,8 @@ export interface MenuOrder {
   cancelKind: OrderCancelKind;
   /** Đơn đang còn mã vận đơn. */
   tracking: boolean;
+  /** Đang gửi hãng mà hãng chắc chưa nhận (create_state not_sent). */
+  notSent?: boolean;
   /** Đơn khách trả lại hàng: chỉ xem. */
   isReturn?: boolean;
   /** Vì sao chưa đổi trạng thái, gửi hãng được (đang chờ khách chuyển khoản). */
@@ -59,6 +63,7 @@ const NEED: Readonly<Record<ActKey, Need | undefined>> = {
   unwait: PERM.orderCancel,
   ship: PERM.shipmentShip,
   edit: PERM.orderUpdate,
+  editUnsent: [PERM.orderUpdate, PERM.shipmentCancel],
   cancel: PERM.orderCancel,
   carrierCancel: [PERM.orderCancel, PERM.shipmentCancel],
   askReturn: PERM.shipmentCancel,
@@ -90,6 +95,7 @@ const TEXT: Readonly<Record<ActKey, string>> = {
   unwait: "Bỏ chờ khách",
   ship: "Gửi sang hãng vận chuyển",
   edit: "Sửa",
+  editUnsent: "Sửa",
   cancel: "Hủy đơn",
   carrierCancel: "Báo hãng vận chuyển hủy đơn",
   askReturn: "Báo hãng hoàn hàng",
@@ -154,6 +160,16 @@ function entries(o: MenuOrder): readonly Entry[] {
       return ["makeReturn", "copy", { text: "Đã đối soát đơn hàng" }];
     case "sending":
     case "cancel_requested":
+      if (o.label === "sending" && o.notSent === true)
+        return [
+          "check",
+          "view",
+          "copy",
+          "editUnsent",
+          // Đơn còn vận đơn nên máy chủ đòi cả quyền hủy vận đơn.
+          { text: TEXT.cancel, act: "cancel", danger: true, need: NEED.carrierCancel },
+          { text: TEXT.delete, why: "Hủy đơn trước rồi mới xóa được", need: NEED.delete },
+        ];
       return [
         "check",
         "view",

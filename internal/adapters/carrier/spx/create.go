@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -56,7 +57,7 @@ func (a *Adapter) pickupWindow(ctx context.Context, u user, serviceType int) (ts
 // service_type theo r.Service ("2" hỏa tốc: mã SPX dạng VN…BU, không bắt đầu "SPX"), item_list từ r.Items khi bật giao
 // một phần (Task 625). Hãng
 // tới lấy (Options.Pickup) → collect_type 1 với khung của 1.1; không → 2 (drop off). Kết quả: mã SPX (tracking_no),
-// phí estimated_shipping_fee. 13103 (mã đã dùng: lần trước đã tạo, ví dụ quá giờ; trong fail_list hay ở ret_code của
+// phí estimated_shipping_fee. Trùng mã (duplicateOrder; lần trước đã tạo, ví dụ quá giờ; trong fail_list hay ở ret_code của
 // lô) → tra 1.3 theo mã và trả đúng vận đơn đó; tra không thấy → không rõ. Lỗi theo bảng mã ở docs/carriers/spx.md: chắc chưa gửi (bọc ErrNotSent), hãng
 // từ chối (bọc ErrRejected), còn lại không rõ.
 func (a *Adapter) CreateShipment(ctx context.Context, acc fulfillment.Account, r fulfillment.CreateRequest) (fulfillment.CreateResult, error) {
@@ -74,7 +75,7 @@ func (a *Adapter) CreateShipment(ctx context.Context, acc fulfillment.Account, r
 	var d batchData
 	err = a.call(ctx, kindCreate, "/open/api/v1/order/batch_create_order", createBatch{user: u, Orders: []orderCreate{o}}, &d)
 	switch {
-	case err != nil && errorCode(err) == code(retDuplicateOrder): // 13103 ở cấp lô (một đơn mỗi lô): như trong fail_list
+	case err != nil && duplicateErr(err): // trùng mã ở cấp lô (một đơn mỗi lô): như trong fail_list
 		return a.existing(ctx, acc, r.Code)
 	case err != nil:
 		return fulfillment.CreateResult{}, fmt.Errorf("tạo vận đơn SPX: %w", err)
@@ -87,7 +88,7 @@ func (a *Adapter) CreateShipment(ctx context.Context, acc fulfillment.Account, r
 	}
 	f, ok := findFail(d.FailList, r.Code)
 	switch {
-	case ok && f.RetCode == retDuplicateOrder:
+	case ok && duplicateOrder(f.RetCode, f.Message):
 		return a.existing(ctx, acc, r.Code)
 	case ok:
 		return fulfillment.CreateResult{}, fmt.Errorf("tạo vận đơn SPX: %w", classifyFail(kindCreate, f))
@@ -155,13 +156,30 @@ func (a *Adapter) createOrder(acc fulfillment.Account, r fulfillment.CreateReque
 	return o, u, nil
 }
 
-// existing trả vận đơn đã có của order_id code (sau 13103): tra 1.3 thấy → mã SPX (phí không biết lúc này); không thấy
+// duplicateOrder cho biết SPX báo order_id đã dùng: 13103 như tài liệu, hay 13101 kèm "order id duplicate" (API thật,
+// 02/01/2027).
+func duplicateOrder(ret int, msg string) bool {
+	m := strings.ToLower(msg)
+	return ret == retDuplicateOrder ||
+		ret == retCreateFailed && strings.Contains(m, "order id") && strings.Contains(m, "duplicate")
+}
+
+// duplicateErr như duplicateOrder cho lỗi đã phân lớp của cả lô.
+func duplicateErr(err error) bool {
+	ce, ok := errors.AsType[*fulfillment.CarrierError](err)
+	return ok && (ce.Code == code(retDuplicateOrder) || ce.Code == code(retCreateFailed) && duplicateOrder(retCreateFailed, ce.Message))
+}
+
+// existing trả vận đơn đã có của order_id code (sau khi SPX báo trùng mã): tra 1.3 thấy → mã SPX (phí không biết lúc này); không thấy
 // hay tra lỗi → không rõ (spx_13103_duplicate), chờ người.
 func (a *Adapter) existing(ctx context.Context, acc fulfillment.Account, code string) (fulfillment.CreateResult, error) {
 	lk, err := a.LookupByCode(ctx, acc, code)
 	if err != nil || !lk.Found || lk.TrackingCode == "" {
 		return fulfillment.CreateResult{}, fmt.Errorf("tạo vận đơn SPX (mã đã dùng): %w",
-			&fulfillment.CarrierError{Class: fulfillment.ClassUnknownOutcome, Code: codeDuplicate, Err: errUnknown})
+			&fulfillment.CarrierError{
+				Class: fulfillment.ClassUnknownOutcome, Code: codeDuplicate, Err: errUnknown,
+				Message: "SPX báo trùng mã đơn nhưng tra chưa thấy đơn",
+			})
 	}
 	return fulfillment.CreateResult{TrackingCode: lk.TrackingCode}, nil
 }

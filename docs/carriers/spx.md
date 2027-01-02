@@ -82,7 +82,8 @@ liệu không buộc dùng V2 (QĐ-129-4).
 - Tài liệu: ngay sau khi tạo (đặc biệt trong 1 s) 1.3 có thể tạm trả 13251 "order id cannot be found". Không nguy
   hiểm: `order_id` ở SPX là duy nhất — gửi lại cùng mã trả 13103 ("The order id has been used already"). Adapter gặp
   13103 khi tạo thì tra 1.3 theo mã: thấy → trả đúng vận đơn đã có (không tạo vận đơn thứ hai); tra không thấy hay lỗi
-  → lỗi `unknown_outcome` (`spx_13103_duplicate`), chờ người.
+  → lỗi `unknown_outcome` (`spx_13103_duplicate`), CRM tự tra lại mỗi 30 giây.
+- API thật (môi trường thử, 02/01/2027) báo trùng bằng 13101 kèm "order id duplicate": adapter xử lý như 13103.
 
 ## Địa chỉ và địa giới
 
@@ -493,7 +494,7 @@ nhất (giờ): spx_<mã>: <thông điệp SPX>").
 | Cancel | 13001 hết lượt | dead → việc `manual_cancel` | Cần xem: "Hủy tay trên trang hãng…" + "Hãng báo lỗi gần nhất: spx_13001: Cancel Order Failed." |
 | Cancel | 13002 | tra 1.3 (mục Hủy) | theo trạng thái thật |
 | Cancel, bất kỳ | sau đó tra trạng thái (lịch `fulfillment.poll`: `cancel_requested` mỗi 15 phút) ra 7001 | vận đơn cancelled; việc `manual_cancel`/`in_doubt_cancel` tự đóng (`carrier_cancelled`), needs_review tính lại | hết Cần xem |
-| CreateShipment (1.2) | 13101 | thử lại có giới hạn cùng `order_id`; hãng đã giữ đơn → lần sau 13103 → tra 1.3 → đúng vận đơn đó | đơn ở "Đang gửi hãng" |
+| CreateShipment (1.2) | 13101 (không kèm "order id duplicate") | thử lại có giới hạn cùng `order_id`; hãng đã giữ đơn → lần sau 13103 → tra 1.3 → đúng vận đơn đó | đơn ở "Đang gửi hãng" |
 | CreateShipment | 13101 hết lượt | không rõ (in_doubt) → tra 1.3 theo mã: có → nhận mã; không → chưa tạo, chờ người gửi lại | Cần xem "Không rõ đã tạo…" + lỗi SPX |
 | CreateShipment | 10080 (hết giờ chốt) | chưa gửi (lần sau lấy khung mới) | như chưa gửi |
 | CreateShipment | 1.1 lỗi bất kỳ | chưa gửi (1.2 chưa đi) | như chưa gửi |
