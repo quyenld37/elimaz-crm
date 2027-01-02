@@ -291,4 +291,17 @@ func TestLogOrderPrintAPI(t *testing.T) {
 	if got := version(); got != before {
 		t.Fatalf("in làm đổi version: %d → %d", before, got)
 	}
+	prints := 0
+	rec := serveAs(e.srv, e.keys, http.MethodGet, "/api/v1/orders/"+o+"/timeline", orderViewer, "", "")
+	for _, it := range decodeJSON(t, rec)["items"].([]any) { //nolint:forcetypeassert // test
+		if m := it.(map[string]any); m["kind"] == "print" { //nolint:forcetypeassert // test
+			prints++
+			if m["actor"] == nil || m["actorType"] != "staff" {
+				t.Errorf("mục in không có người in: %v", m)
+			}
+		}
+	}
+	if prints != 2 {
+		t.Fatalf("lịch trình có %d lần in, muốn 2", prints)
+	}
 }

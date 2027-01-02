@@ -162,9 +162,11 @@ export function usePrint(ids: readonly string[]): { gate: ReactNode } | PrintJob
     : [];
   // Lịch trình ghi ai in, lúc nào (chủ shop 02/01/2027), cả khi in lại và đơn đã gửi hãng. Ghi lỗi thì vẫn đổi trạng thái.
   const printed = async () => {
-    const r = await logPrint.run(ready.map((o) => o.id));
-    if (!r.ok) failToast("Chưa ghi được lần in vào lịch trình", r.error);
+    // Không chờ ghi xong mới chuyển: đóng màn in giữa chừng thì lệnh chưa gửi sẽ không gửi nữa.
+    const log = logPrint.run(ready.map((o) => o.id));
     await toPacking();
+    const r = await log;
+    if (!r.ok) failToast("Chưa ghi được lần in vào lịch trình", r.error);
     void qc.invalidateQueries({ queryKey: queryKey("order.changed") });
   };
   const toPacking = async () => {

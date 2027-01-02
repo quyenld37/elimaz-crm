@@ -34,9 +34,9 @@ function Screen({ ids }: { ids: readonly string[] }) {
   return <button onClick={job.afterPrint}>Hộp in đóng</button>;
 }
 
-async function show(orders: readonly Order[]) {
+async function show(orders: readonly Order[], hold: Promise<void> | null = null) {
   const fake = stubApi(
-    emptyWrites(),
+    { ...emptyWrites(), hold },
     (_, path) => {
       const o = orders.find((x) => path.endsWith(`/orders/${x.id}`));
       if (o !== undefined) return reply(o);
@@ -69,6 +69,13 @@ it("in chung đơn đã gửi hãng và chưa gửi: chỉ chuyển đơn chưa 
   });
   expect(fake.writes[0]?.body).toEqual({ orderIds: ["a", "b"] });
   expect(fake.writes).toHaveLength(2);
+});
+
+it("máy chủ chưa trả lời việc ghi lần in: vẫn chuyển trạng thái ngay", async () => {
+  const fake = await show([order("a", "confirmed")], new Promise<void>(() => undefined));
+  await waitFor(() => {
+    expect(paths(fake)).toEqual(["/api/v1/orders/print-log", "/api/v1/orders/packing"]);
+  });
 });
 
 it("đơn đã gửi hãng: chỉ ghi lần in, không đổi trạng thái", async () => {
