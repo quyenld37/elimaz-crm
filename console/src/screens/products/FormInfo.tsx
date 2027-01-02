@@ -1,11 +1,12 @@
 // Khối "Thông tin" (trái) của form sản phẩm, ô theo thứ tự của Nhanh (plan việc 2).
 import { useState } from "react";
 import { Plus } from "lucide-react";
-import type { Category, Tag } from "../../api";
+import type { Brand, Category, Supplier, Tag } from "../../api";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { LockedItems, Section } from "../../shared/khung";
+import { BrandForm } from "./BrandForm";
 import { CategoryForm } from "./CategoryForm";
 import { MAX_NAME, MAX_UNIT, MEASURE_KEYS, setCode, type Draft, type MeasureKey, type Validation } from "./editRules";
 import { Gate, TextField } from "./formFields";
@@ -31,6 +32,64 @@ const TYPES = [
 ];
 const NONE = "none";
 
+/** Ô chọn một thương hiệu, một nhà cung cấp: chỉ cái đang dùng, cộng cái đang gắn dù đã ẩn. */
+function PickOne({
+  label,
+  none,
+  hiddenNote,
+  options,
+  value,
+  onValue,
+  onAdd,
+}: {
+  label: string;
+  none: string;
+  hiddenNote: string;
+  options: readonly { id: string; name: string; status: string }[];
+  value: string;
+  onValue: (id: string) => void;
+  onAdd?: (() => void) | undefined;
+}) {
+  return (
+    <Field className="gap-1.5">
+      <FieldLabel>{label}</FieldLabel>
+      <div className="flex gap-2">
+        <Select
+          value={value === "" ? NONE : value}
+          onValueChange={(v) => {
+            onValue(v === NONE ? "" : v);
+          }}
+        >
+          <SelectTrigger aria-label={label} className="min-w-0 flex-1 data-[size=default]:h-9">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={NONE}>{none}</SelectItem>
+            {options
+              .filter((o) => o.status === "active" || o.id === value)
+              .map((o) => (
+                <SelectItem key={o.id} value={o.id}>
+                  {o.status === "active" ? o.name : `${o.name} (${hiddenNote})`}
+                </SelectItem>
+              ))}
+          </SelectContent>
+        </Select>
+        {onAdd !== undefined && (
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-lg"
+            aria-label={`Thêm nhanh ${label.toLowerCase()}`}
+            onClick={onAdd}
+          >
+            <Plus />
+          </Button>
+        )}
+      </div>
+    </Field>
+  );
+}
+
 export function FormInfo({
   draft,
   onDraft,
@@ -38,6 +97,8 @@ export function FormInfo({
   codeLocked,
   categories,
   tags,
+  brands,
+  suppliers,
   weight,
   onWeight,
   onWeightDone,
@@ -45,6 +106,7 @@ export function FormInfo({
   canLater,
   canStatus,
   canAddCategory,
+  canAddBrand,
 }: {
   /** Ô đi cùng lệnh tạo, sửa sản phẩm: tên, mã, số đo. */
   canEdit: boolean;
@@ -52,6 +114,7 @@ export function FormInfo({
   canLater: boolean;
   canStatus: boolean;
   canAddCategory: boolean;
+  canAddBrand: boolean;
   draft: Draft;
   onDraft: (d: Draft) => void;
   errors: Validation["fields"];
@@ -59,11 +122,15 @@ export function FormInfo({
   codeLocked: boolean;
   categories: readonly Category[];
   tags: readonly Tag[];
+  brands: readonly Brand[];
+  /** Thiếu quyền xem nhà cung cấp: vắng, không hiện ô. */
+  suppliers: readonly Pick<Supplier, "id" | "name" | "status">[] | undefined;
   weight: string;
   onWeight: (v: string) => void;
   onWeightDone: () => void;
 }) {
   const [addingCategory, setAddingCategory] = useState(false);
+  const [addingBrand, setAddingBrand] = useState(false);
   const options = categoryOptions(categories);
   // Sản phẩm đang thuộc danh mục đã cất: vẫn hiện tên, không tự đổi.
   const kept = categories.find((c) => c.id === draft.categoryId && c.status !== "active");
@@ -187,6 +254,58 @@ export function FormInfo({
           />
         )}
       </Field>
+      <Gate on={canEdit}>
+        <PickOne
+          label="Thương hiệu"
+          none="Chưa chọn thương hiệu"
+          hiddenNote="đã ẩn"
+          options={brands}
+          value={draft.brandId}
+          onValue={(brandId) => {
+            onDraft({ ...draft, brandId });
+          }}
+          onAdd={
+            canEdit && canAddBrand
+              ? () => {
+                  setAddingBrand(true);
+                }
+              : undefined
+          }
+        />
+        {suppliers !== undefined && (
+          <PickOne
+            label="Nhà cung cấp của sản phẩm"
+            none="Chưa chọn nhà cung cấp"
+            hiddenNote="ngừng dùng"
+            options={suppliers}
+            value={draft.supplierId}
+            onValue={(supplierId) => {
+              onDraft({ ...draft, supplierId });
+            }}
+          />
+        )}
+        <TextField
+          label="Mã vạch"
+          placeholder="VD: 2000000029245"
+          maxLength={32}
+          value={draft.barcode}
+          error={errors.barcode}
+          onValue={(barcode) => {
+            onDraft({ ...draft, barcode });
+          }}
+        />
+      </Gate>
+      {addingBrand && (
+        <BrandForm
+          onClose={() => {
+            setAddingBrand(false);
+          }}
+          onSaved={(b) => {
+            setAddingBrand(false);
+            onDraft({ ...draft, brandId: b.id });
+          }}
+        />
+      )}
       <fieldset disabled={!canLater} className="min-w-0 sm:col-span-2">
         <ValuePicker
           label="Nhãn"
@@ -241,16 +360,7 @@ export function FormInfo({
         </FieldDescription>
       </fieldset>
       <div className="sm:col-span-2">
-        <LockedItems
-          items={[
-            "Mã vạch chung",
-            "Sản phẩm cha",
-            "Danh mục nội bộ",
-            "Thương hiệu",
-            "Lấy số lượng đến số thập phân",
-            "Thêm nhanh nhãn",
-          ]}
-        />
+        <LockedItems items={["Sản phẩm cha", "Danh mục nội bộ", "Lấy số lượng đến số thập phân", "Thêm nhanh nhãn"]} />
       </div>
     </Section>
   );

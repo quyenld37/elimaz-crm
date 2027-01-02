@@ -20,5 +20,8 @@ export function productRights(can: (p: string) => boolean) {
     category: can("catalog.category.manage"),
     attribute: can("catalog.attribute.manage"),
     value: can("catalog.attribute_value.manage"),
+    brand: can("catalog.brand.manage"),
+    /** Xem và sửa Giá sỉ cùng khóa. */
+    wholesale: can("catalog.wholesale.read"),
   };
 }

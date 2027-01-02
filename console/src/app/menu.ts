@@ -95,7 +95,7 @@ export interface LockedGroup {
 export const LOCKED: Readonly<Partial<Record<MenuKey, readonly LockedGroup[]>>> = {
   products: [
     {
-      items: ["In mã vạch", "Thương hiệu"],
+      items: ["In mã vạch"],
     },
   ],
   stock: [{ items: ["Tồn đầu kỳ", "Lịch sử sửa xóa"] }],

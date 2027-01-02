@@ -6,6 +6,7 @@
 //   GET  /api/v1/gia/san-pham/nhat-ky  các lệnh ghi đã nhận kèm Idempotency-Key.
 import type { ArticleBlock, Product as ApiProduct, ProductStatus, Variant as ApiVariant } from "../src/api/index.ts";
 import { CATEGORIES, writeCategory } from "./fakeDanhMuc.ts";
+import { historyOf, listBrandsFake, promotionsOf, touchBrand, writeBrand } from "./fakeThuongHieu.ts";
 import { listAttributesFake, touchAttribute, writeAttribute } from "./fakeThuocTinh.ts";
 import { PHIEU, docOut, ghiPhieu, suaXoaPhieu, thieuHang } from "./fakeKho.ts";
 import {
@@ -47,7 +48,14 @@ let seq = 1000;
 const newId = (kind: number) => id(kind, ++seq);
 
 const TAGS = ["Hàng mới", "Bán chạy", "Hè 2027"].map((name, i) => ({ id: id(0x82, i), code: `n${String(i)}`, name }));
-const SUPPLIERS: Obj[] = [];
+const SUPPLIERS: Obj[] = ["Xưởng may Hà Nội", "Vải Ninh Hiệp"].map((name, i) => ({
+  id: id(0x85, 900 + i),
+  name,
+  phone: "",
+  note: "",
+  status: "active",
+  version: 1,
+}));
 const DOCS = new Map<string, { doc: Obj; lines: Obj[] }>();
 const FILES = new Map<string, { bytes?: Buffer; type: string }>();
 
@@ -98,6 +106,14 @@ function productOf(p: Product): ApiProduct {
     status: p.status,
     version: p.version ?? 1,
     unit: p.unit ?? "Chiếc",
+    barcode: p.barcode ?? "",
+    createdAt: p.updatedAt,
+    createdByName: "Quyên",
+    ...(p.brandId === undefined ? {} : { brandId: p.brandId }),
+    ...(p.supplierId === undefined
+      ? {}
+      : { supplierId: p.supplierId, supplierName: str(SUPPLIERS.find((s) => s.id === p.supplierId)?.name) }),
+    ...(view.gia === false || p.wholesalePrice === undefined ? {} : { wholesalePrice: p.wholesalePrice }),
     ...(p.measureCm === undefined ? {} : { measureCm: p.measureCm }),
     variants: p.variants.map((v) => variantOf(p, v)),
     images: imagesOfProduct(p).map((i, position) => ({
@@ -144,6 +160,19 @@ function newVariant(b: Obj): Variant {
     at: [stockOf(0), stockOf(0)],
   };
 }
+
+/** Mã vạch, thương hiệu, nhà cung cấp, giá sỉ: vắng giữ nguyên, null hay "" là bỏ. */
+function setDetails(p: Product, b: Obj) {
+  if (typeof b.barcode === "string") p.barcode = b.barcode;
+  if (typeof b.brandId === "string") p.brandId = b.brandId;
+  if (b.brandId === null) delete p.brandId;
+  if (typeof b.supplierId === "string") p.supplierId = b.supplierId;
+  if (b.supplierId === null) delete p.supplierId;
+  if (typeof b.wholesalePrice === "number") p.wholesalePrice = b.wholesalePrice;
+  if (b.wholesalePrice === null) delete p.wholesalePrice;
+}
+const barcodeTaken = (b: Obj, self?: Product) =>
+  str(b.barcode) !== "" && PRODUCTS.some((p) => p !== self && p.barcode === str(b.barcode));
 
 /** Đổi sản phẩm phải đúng version đang có; đúng thì version tăng. */
 function bump(p: Product, version: unknown): FormReply | undefined {
@@ -203,11 +232,14 @@ function write(method: string, path: string, b: Obj, query: URLSearchParams): Fo
     PRODUCTS.map((p) => p.categoryId),
   );
   if (category !== undefined) return category;
+  const brand = writeBrand(method, path, b);
+  if (brand !== undefined) return brand;
   const attribute = writeAttribute(method, path, b);
   if (attribute !== undefined) return attribute;
   if (path === "/catalog/products" && method === "POST") {
     const code = str(b.code).toUpperCase();
     if (PRODUCTS.some((p) => p.code.toUpperCase() === code)) return err(409, "code_taken");
+    if (barcodeTaken(b)) return err(409, "barcode_taken");
     for (const v of list(b.variants)) {
       const e = taken(v);
       if (e !== undefined) return err(409, e);
@@ -228,6 +260,7 @@ function write(method: string, path: string, b: Obj, query: URLSearchParams): Fo
       variants: list(b.variants).map(newVariant),
     };
     if (p.status === "active" && notReady(p).length > 0) return refuseShelf(p);
+    setDetails(p, b);
     PRODUCTS.unshift(p);
     return ok(productOf(p), 201);
   }
@@ -268,6 +301,7 @@ function write(method: string, path: string, b: Obj, query: URLSearchParams): Fo
     }
     if (rest === "" && method === "PATCH") {
       if (p.status === "draft" && b.status === "active" && notReady(p).length > 0) return refuseShelf(p);
+      if (barcodeTaken(b, p)) return err(409, "barcode_taken");
       const bad = bump(p, b.version);
       if (bad !== undefined) return bad;
       if (typeof b.name === "string") p.name = b.name;
@@ -277,6 +311,7 @@ function write(method: string, path: string, b: Obj, query: URLSearchParams): Fo
       if (isObj(b.measureCm)) p.measureCm = b.measureCm;
       if (b.measureCm === null) delete p.measureCm;
       if (typeof b.unit === "string") p.unit = b.unit;
+      setDetails(p, b);
       return ok(productOf(p));
     }
     if (rest === "/classification" && method === "PUT") {
@@ -421,6 +456,7 @@ export function sanPhamFormGia(method: string, url: URL, body: Obj, key: string)
     const c = CATEGORIES.find((x) => x.slug === body.code);
     if (c !== undefined) c.version++;
     touchAttribute(body.code);
+    touchBrand(body.code);
     return ok({ version: p?.version });
   }
   if (method === "GET") {
@@ -428,6 +464,11 @@ export function sanPhamFormGia(method: string, url: URL, body: Obj, key: string)
       if (view.che === "tai-tt") return { status: 0, body: null, hang: true };
       if (view.che === "loi-tt") return err(500, "internal");
       return ok(view.che === "rong-tt" ? [] : listAttributesFake());
+    }
+    if (path === "/catalog/brands") {
+      if (view.che === "tai-th") return { status: 0, body: null, hang: true };
+      if (view.che === "loi-th") return err(500, "internal");
+      return ok(view.che === "rong-th" ? [] : listBrandsFake());
     }
     if (path === "/catalog/tags") return ok(TAGS);
     if (path === "/inventory/suppliers") return ok(SUPPLIERS);
@@ -438,12 +479,14 @@ export function sanPhamFormGia(method: string, url: URL, body: Obj, key: string)
     }
     const file = /^\/files\/([^/]+)$/u.exec(path)?.[1];
     if (file !== undefined) return FILES.has(file) ? ok(fileInfo(file)) : undefined;
-    const m = /^\/catalog\/products\/([^/]+)(\/classification)?$/u.exec(path);
+    const m = /^\/catalog\/products\/([^/]+)(\/classification|\/promotions|\/history)?$/u.exec(path);
     if (m === null) return undefined;
     if (view.che === "tai-chi-tiet") return { status: 0, body: null, hang: true };
     if (view.che === "loi-chi-tiet") return err(500, "internal");
     const p = PRODUCTS.find((x) => x.id === m[1]);
     if (p === undefined) return err(404, "not_found");
+    if (m[2] === "/promotions") return ok(promotionsOf(p));
+    if (m[2] === "/history") return ok(historyOf(p));
     return ok(m[2] === undefined ? productOf(p) : classificationOf(p));
   }
   const call = `${method} ${path}`;

@@ -39,7 +39,7 @@ import {
   entityOptionText,
   entityText,
   isUuid,
-} from "./auditRules";
+} from "../../shared/auditRules";
 import { PickFilter } from "./PickFilter";
 
 const TOPIC = "identity.audit_logs";

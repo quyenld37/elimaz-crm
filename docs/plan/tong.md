@@ -30,7 +30,7 @@ Tồn tổng công ty lấy từ lần xem tháng 12 (`docs/luong-nhanh/`).
 | Kênh bán | Hóa đơn nháp, Bán sỉ, Nợ quà tặng; tab Xác nhận thanh toán của danh sách hóa đơn | 0 dòng; Đơn hàng → Xác nhận thanh toán thay |
 | Kênh bán | Lazada, Tiki, Facebook Shop | Chưa nối gian hàng nào, không nằm trong hai sàn làm trước |
 
-**Còn khóa, không bỏ:** In mã vạch (chủ shop 31/12: giữ khóa); Thương hiệu (Nhanh có 3 thương hiệu đang gắn 1.142 sản phẩm); Tồn đầu kỳ (cần
+**Còn khóa, không bỏ:** In mã vạch (chủ shop 31/12: giữ khóa); Tồn đầu kỳ (cần
 trước ngày chạy thật); Lịch sử sửa xóa của kho (142 dòng, mới nhất 24/12/2026); Góp ý từ website (máy chủ đã nhận, chưa có chỗ xem);
 Shopee, Tiktok (plan đã chốt 30/12); Tiền COD (đang làm theo `tien-cod.md`); Live (chủ shop khóa 01/01/2027).
 

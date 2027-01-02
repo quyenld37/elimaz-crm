@@ -61,6 +61,8 @@ function product(variants: Variant[], extra: Partial<Product> = {}): Product {
     status: "active",
     version: 7,
     unit: "Chiếc",
+    barcode: "",
+    createdAt: "2026-12-01T00:00:00Z",
     variants,
     images: [],
     ...extra,
@@ -85,6 +87,45 @@ describe("suggestSku", () => {
   });
   it("không quá 64 ký tự", () => {
     expect(suggestSku("A".repeat(60), "Đỏ đô", "M").length).toBeLessThanOrEqual(64);
+  });
+});
+
+describe("mã vạch, thương hiệu, nhà cung cấp, giá sỉ", () => {
+  const p = product([], { barcode: "2000000029245", brandId: "b1", supplierId: "s1", wholesalePrice: 120_000 });
+  const base = draftFromProduct(p, CLS);
+
+  it("tạo: chỉ gửi ô có giá trị", () => {
+    const empty = createBody(newDraft());
+    for (const k of ["barcode", "brandId", "supplierId", "wholesalePrice"]) expect(empty).not.toHaveProperty(k);
+    expect(
+      createBody({ ...newDraft(), barcode: " 2000 ", brandId: "b1", supplierId: "s1", wholesale: "120.000" }),
+    ).toMatchObject({ barcode: "2000", brandId: "b1", supplierId: "s1", wholesalePrice: 120_000 });
+  });
+
+  it("sửa: chỉ gửi ô đổi; bỏ thì gửi null, mã vạch gửi rỗng", () => {
+    expect(savePlan(base, { ...base, wholesale: "120000", barcode: " 2000000029245 " })).toEqual([]);
+    expect(savePlan(base, { ...base, brandId: "b2" })).toEqual([{ kind: "product", body: { brandId: "b2" } }]);
+    const cleared = savePlan(base, { ...base, barcode: "", brandId: "", supplierId: "", wholesale: "" });
+    expect(cleared).toEqual([
+      { kind: "product", body: { barcode: "", brandId: null, supplierId: null, wholesalePrice: null } },
+    ]);
+    expect(changeSummary(cleared).text).toBe("mã vạch, thương hiệu, nhà cung cấp, giá sỉ");
+  });
+
+  it("máy chủ không trả giá sỉ (thiếu quyền): lưu ô khác không gửi giá sỉ", () => {
+    const hidden = draftFromProduct(product([]), CLS);
+    expect(savePlan(hidden, { ...hidden, name: "Tên mới" })).toEqual([{ kind: "product", body: { name: "Tên mới" } }]);
+  });
+
+  it("lưu xong thì hết thay đổi", () => {
+    const edit = { ...base, brandId: "" };
+    const next = applyProduct({ base, edit }, { ...p, brandId: undefined, version: 8 });
+    expect(savePlan(next.base, next.edit)).toEqual([]);
+  });
+
+  it("mã vạch, giá sỉ sai dạng thì báo lỗi", () => {
+    const { fields } = validate({ ...base, barcode: "a b", wholesale: "12,5" }, "edit");
+    expect(fields).toMatchObject({ barcode: "Mã vạch 4–32 ký tự chữ không dấu, số", wholesale: "Giá không hợp lệ" });
   });
 });
 

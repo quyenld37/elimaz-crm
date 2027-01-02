@@ -120,6 +120,10 @@ export interface Product {
   article?: ArticleBlock[];
   tagIds?: string[];
   attributeValueIds?: string[];
+  barcode?: string;
+  brandId?: string;
+  supplierId?: string;
+  wholesalePrice?: number;
   images?: { id: string; fileId: string; color?: string; url: string }[];
   variants: Variant[];
 }
@@ -261,6 +265,8 @@ export let view: {
   kho?: boolean;
   gia?: boolean;
   sua?: boolean;
+  /** false: thiếu quyền quản lý thương hiệu. */
+  thuongHieu?: boolean;
   che?: string;
   motKho?: boolean;
   ghi?: boolean;
@@ -388,7 +394,8 @@ export function sanPhamGrants(body: unknown): unknown {
   if (typeof body !== "object" || body === null || !("grants" in body) || !Array.isArray(body.grants)) return body;
   const off = [
     ...(view.kho === false ? ["inventory.read"] : []),
-    ...(view.gia === false ? ["catalog.cost.read"] : []),
+    ...(view.gia === false ? ["catalog.cost.read", "catalog.wholesale.read"] : []),
+    ...(view.thuongHieu === false ? ["catalog.brand.manage"] : []),
     ...(view.sua === false ? SUA : []),
     ...(view.ghi === false ? ["inventory.documents.post"] : []),
     ...(view.lap === false ? ["inventory.documents.create"] : []),

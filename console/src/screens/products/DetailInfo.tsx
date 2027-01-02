@@ -1,7 +1,7 @@
-// Tab Thông tin: khối thông tin và giá theo thứ tự của Nhanh, Nhãn, Kênh bán (khóa), bảng sản phẩm con.
+// Tab Thông tin: khối thông tin và giá theo thứ tự của Nhanh, Nhãn, bảng sản phẩm con.
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { Lock, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { getProductClassification, listTags } from "../../api";
 import { unwrap } from "../../app/errors";
 import { TOPICS, queryKey } from "../../app/queryClient";
@@ -9,9 +9,19 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ErrorBlock, LoadingLines, Money, Section, StatusBadge, Fact } from "../../shared/khung";
+import {
+  ErrorBlock,
+  Fact,
+  LoadingLines,
+  Money,
+  Section,
+  StatusBadge,
+  formatDateTime,
+  formatMoney,
+} from "../../shared/khung";
 import { useAttributes } from "./attributeQuery";
 import { isProtected } from "./attributeRules";
+import { useBrands } from "./brandQuery";
 import { useCategories } from "./categoryQuery";
 import { chosenAttributes, profits, rangeText } from "./detailRules";
 import type { Product } from "../../api";
@@ -20,8 +30,6 @@ import { Available, Count } from "./ProductTable";
 import { fetchProductRow } from "./productRow";
 import { STATUS_CHIP, categoryOptions } from "./productRules";
 import { variantLabel } from "../../shared/moveLine";
-
-const Locked = () => <Lock aria-label="Đang khóa" className="size-3.5 text-muted-foreground" />;
 
 function Info({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -48,11 +56,13 @@ export function DetailInfo({
   product,
   canStock,
   canCost,
+  canWholesale,
   onAddVariant,
 }: {
   product: Product;
   canStock: boolean;
   canCost: boolean;
+  canWholesale: boolean;
   /** Không có quyền sửa: không truyền. */
   onAddVariant?: () => void;
 }) {
@@ -63,6 +73,7 @@ export function DetailInfo({
   });
   const categories = useCategories();
   const attributes = useAttributes();
+  const brands = useBrands();
   const tags = useQuery({ queryKey: queryKey(TOPICS.product, "tags"), queryFn: () => unwrap(listTags()) });
   // Giá vốn và số tồn không nằm trong getProduct.
   const row = useQuery({
@@ -70,7 +81,7 @@ export function DetailInfo({
     queryFn: () => fetchProductRow(product),
   });
 
-  const failed = [classification, categories, tags, attributes].find((q) => q.isError);
+  const failed = [classification, categories, tags, attributes, brands].find((q) => q.isError);
   if (failed !== undefined) {
     return <ErrorBlock error={failed.error} what="thông tin sản phẩm" onRetry={() => void failed.refetch()} />;
   }
@@ -78,7 +89,8 @@ export function DetailInfo({
     classification.data === undefined ||
     categories.data === undefined ||
     tags.data === undefined ||
-    attributes.data === undefined
+    attributes.data === undefined ||
+    brands.data === undefined
   ) {
     return <LoadingLines n={8} />;
   }
@@ -90,6 +102,7 @@ export function DetailInfo({
     attributeValueIds,
   );
   const category = categoryOptions(categories.data).find((c) => c.id === categoryId)?.label;
+  const brand = brands.data.find((b) => b.id === product.brandId)?.name;
   const myTags = tags.data.filter((t) => tagIds.includes(t.id));
   const m = product.measureCm;
   const measure =
@@ -113,20 +126,19 @@ export function DetailInfo({
               </Info>
               <Info label="Tên">{product.name}</Info>
               <Info label="Mã">{product.code}</Info>
-              <Info label="Mã vạch">
-                <Locked />
-              </Info>
+              <Info label="Mã vạch">{product.barcode === "" ? "—" : product.barcode}</Info>
               <Info label="Danh mục">{category ?? "—"}</Info>
               {chosen.map((a) => (
                 <Info key={a.id} label={a.name}>
                   {a.text}
                 </Info>
               ))}
-              {["Thương hiệu", "Loại", "Nhà cung cấp", "Người tạo", "Đơn vị tính", "Ngày tạo"].map((t) => (
-                <Info key={t} label={t}>
-                  <Locked />
-                </Info>
-              ))}
+              <Info label="Thương hiệu">{brand ?? "—"}</Info>
+              <Info label="Loại">Sản phẩm</Info>
+              <Info label="Nhà cung cấp">{product.supplierName ?? "—"}</Info>
+              <Info label="Người tạo">{product.createdByName ?? "—"}</Info>
+              <Info label="Đơn vị tính">{product.unit === "" ? "—" : product.unit}</Info>
+              <Info label="Ngày tạo">{formatDateTime(product.createdAt)}</Info>
               <Info label="Khối lượng">
                 {rangeText(
                   product.variants.map((v) => v.weightGrams),
@@ -165,28 +177,25 @@ export function DetailInfo({
                   </div>
                 )}
               </Info>
-              <Info label="Giá sỉ">
-                <Locked />
-              </Info>
+              {canWholesale && (
+                <Info label="Giá sỉ">
+                  {product.wholesalePrice === undefined ? "—" : formatMoney(product.wholesalePrice)}
+                </Info>
+              )}
             </dl>
           </div>
         </Section>
-        <div className="flex min-w-0 flex-col gap-4">
-          <Section title="Nhãn" className="flex flex-wrap gap-2">
-            {myTags.length === 0 ? (
-              <p className="text-foreground-mid">Chưa gắn nhãn</p>
-            ) : (
-              myTags.map((t) => (
-                <StatusBadge key={t.id} hue="gray">
-                  {t.name}
-                </StatusBadge>
-              ))
-            )}
-          </Section>
-          <Section title="Kênh bán" aside={<Locked />}>
-            <p className="text-foreground-mid">Bảng kênh bán và số lượng sẽ làm sau.</p>
-          </Section>
-        </div>
+        <Section title="Nhãn" className="flex flex-wrap gap-2">
+          {myTags.length === 0 ? (
+            <p className="text-foreground-mid">Chưa gắn nhãn</p>
+          ) : (
+            myTags.map((t) => (
+              <StatusBadge key={t.id} hue="gray">
+                {t.name}
+              </StatusBadge>
+            ))
+          )}
+        </Section>
       </div>
 
       <Section

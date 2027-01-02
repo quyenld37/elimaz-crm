@@ -158,7 +158,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
     if (
       profile === "thuong" &&
       !ownLists &&
-      /^\/api\/v1\/(gia\/san-pham|files\/|catalog\/(products|deleted-products|categories|attributes|attribute-values|tags|variants\/(?!search))|inventory\/(warehouses$|suppliers|documents|moves(\/|$)|move-lines|balances$|stocktakes))/u.test(
+      /^\/api\/v1\/(gia\/san-pham|files\/|catalog\/(products|deleted-products|categories|brands|attributes|attribute-values|tags|variants\/(?!search))|inventory\/(warehouses$|suppliers|documents|moves(\/|$)|move-lines|balances$|stocktakes))/u.test(
         pathname,
       )
     ) {

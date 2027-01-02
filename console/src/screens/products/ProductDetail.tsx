@@ -2,7 +2,7 @@
 // sản phẩm con>. Chỉ xem. Tab theo thứ tự của Nhanh; mỗi tab tự tải phần của nó.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { ChevronDown, Lock, Pencil, X } from "lucide-react";
+import { ChevronDown, Pencil, X } from "lucide-react";
 import { toast } from "sonner";
 import { getProduct } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
@@ -26,9 +26,11 @@ import {
   thumbSrc,
   usePerms,
 } from "../../shared/khung";
+import { DetailHistory } from "./DetailHistory";
 import { DetailImages } from "./DetailImages";
 import { DetailInfo } from "./DetailInfo";
 import { DetailMoves } from "./DetailMoves";
+import { DetailPromotions } from "./DetailPromotions";
 import { DetailStock } from "./DetailStock";
 import { DetailWebsite } from "./WebsiteTab";
 import { productRights } from "./productRights";
@@ -39,11 +41,10 @@ const TABS = [
   { key: "tin", text: "Thông tin" },
   { key: "kho", text: "Tồn kho", need: "inventory.read" },
   { key: "anh", text: "Ảnh" },
-  { key: "khuyen-mai", text: "Khuyến mại", locked: true },
+  { key: "khuyen-mai", text: "Khuyến mại", need: "promotion.read" },
   { key: "website", text: "Website" },
-  { key: "lich-su", text: "Lịch sử sửa", locked: true },
+  { key: "lich-su", text: "Lịch sử sửa", need: "catalog.log.read" },
   { key: "xnk", text: "XNK", need: "inventory.move_lines.read" },
-  { key: "api", text: "API", locked: true },
 ] as const;
 
 const ACTIONS = ["In mã vạch", "Sửa trên website", "Chia thuộc tính", "Tính lại số tồn"];
@@ -85,7 +86,7 @@ export function ProductDetail(p: ProductDetailProps) {
 
   const data = product.data;
   const tabs = TABS.filter((t) => !("need" in t) || can(t.need));
-  const tab = tabs.find((t) => t.key === p.tab && !("locked" in t))?.key ?? "tin";
+  const tab = tabs.find((t) => t.key === p.tab)?.key ?? "tin";
   const cover = data?.images.at(0);
   const chip = data === undefined ? undefined : STATUS_CHIP[data.status];
 
@@ -140,10 +141,9 @@ export function ProductDetail(p: ProductDetailProps) {
                 key={t.key}
                 value={t.key}
                 ref={t.key === tab ? showTab : undefined}
-                disabled={"locked" in t}
-                className="flex-none gap-1.5 px-3 after:bg-primary data-active:text-primary-strong"
+                className="flex-none px-3 after:bg-primary data-active:text-primary-strong"
               >
-                {t.text} {"locked" in t && <Lock aria-label="Đang khóa" className="size-3.5" />}
+                {t.text}
               </TabsTrigger>
             ))}
           </TabsList>
@@ -160,12 +160,17 @@ export function ProductDetail(p: ProductDetailProps) {
               product={data}
               canStock={canStock}
               canCost={can("catalog.cost.read")}
+              canWholesale={can("catalog.wholesale.read")}
               {...(rights.edit && rights.update ? { onAddVariant: p.onAddVariant } : {})}
             />
           ) : tab === "kho" ? (
             <DetailStock product={data} variantId={p.variantId} onVariant={p.onVariant} />
           ) : tab === "anh" ? (
             <DetailImages product={data} canManage={rights.edit && rights.upload} />
+          ) : tab === "khuyen-mai" ? (
+            <DetailPromotions product={data} />
+          ) : tab === "lich-su" ? (
+            <DetailHistory product={data} />
           ) : tab === "website" ? (
             <DetailWebsite key={data.version} product={data} />
           ) : (
