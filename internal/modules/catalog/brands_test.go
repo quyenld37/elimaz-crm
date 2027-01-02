@@ -22,7 +22,7 @@ func (e *catalogEnv) mustBrand(in catalog.BrandInput) catalog.Brand {
 	var b catalog.Brand
 	if err := e.brandTx(func(tx pgx.Tx, w catalog.Writer, u identity.AuthUser) (err error) {
 		b, err = w.CreateBrand(e.t.Context(), tx, in, u)
-		return err
+		return err //nolint:wrapcheck // test
 	}); err != nil {
 		e.t.Fatalf("CreateBrand(%+v): %v", in, err)
 	}
@@ -52,7 +52,7 @@ func TestBrand_WriteAndDelete(t *testing.T) {
 	} {
 		if err := e.brandTx(func(tx pgx.Tx, w catalog.Writer, u identity.AuthUser) error {
 			_, err := w.CreateBrand(t.Context(), tx, c.in, u)
-			return err
+			return err //nolint:wrapcheck // test
 		}); !errors.Is(err, c.want) {
 			t.Errorf("CreateBrand(%+v): %v, mong %v", c.in, err, c.want)
 		}
@@ -63,7 +63,7 @@ func TestBrand_WriteAndDelete(t *testing.T) {
 	update := func(version int64) (out catalog.Brand, err error) {
 		err = e.brandTx(func(tx pgx.Tx, w catalog.Writer, u identity.AuthUser) (err error) {
 			out, err = w.UpdateBrand(t.Context(), tx, b.ID, version, catalog.BrandInput{Name: "Elimaz VN", Status: catalog.BrandHidden}, u)
-			return err
+			return err //nolint:wrapcheck // test
 		})
 		return out, err
 	}

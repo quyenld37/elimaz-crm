@@ -116,6 +116,24 @@ func TestProductDetailsAPI(t *testing.T) {
 	expect(t, "shop khác", e.do(http.MethodGet, one+"/history", catalogOtherB, "", ""), http.StatusForbidden, "forbidden")
 }
 
+// insertCampaign thêm chiến dịch giảm 20% đang chạy; kind khác rỗng thì nhắm vào target.
+func insertCampaign(t *testing.T, tx pgx.Tx, tenant, seller uuid.UUID, name, scope, kind string, target uuid.UUID, deleted bool) {
+	t.Helper()
+	id := uuid.New()
+	if _, err := tx.Exec(t.Context(), `INSERT INTO promotion.web_campaigns (id, tenant_id, seller_id, name, percent, scope, state, starts_at,
+		ends_at, created_by, deleted_at) VALUES ($1, $2, $3, $4, 20, $5, 'enabled', now() - interval '1 hour', now() + interval '1 day',
+		$6, CASE WHEN $7 THEN now() END)`, id, tenant, seller, name, scope, uuid.New(), deleted); err != nil {
+		t.Fatal(err)
+	}
+	if kind == "" {
+		return
+	}
+	if _, err := tx.Exec(t.Context(), `INSERT INTO promotion.web_campaign_targets (tenant_id, campaign_id, target_kind, target_id)
+		VALUES ($1, $2, $3, $4)`, tenant, id, kind, target); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // Khuyến mại của mẫu: chiến dịch cả shop, theo danh mục cha của mẫu, đợt flash có biến thể của mẫu đều hiện; chiến dịch của mẫu
 // khác và chiến dịch đã xóa thì không.
 func TestProductPromotionsAPI(t *testing.T) {
@@ -131,19 +149,7 @@ func TestProductPromotionsAPI(t *testing.T) {
 		}
 		parent, child, flash, wh := uuid.New(), uuid.New(), uuid.New(), uuid.New()
 		campaign := func(name, scope, kind string, target uuid.UUID, deleted bool) {
-			cid := uuid.New()
-			if _, err := tx.Exec(ctx, `INSERT INTO promotion.web_campaigns (id, tenant_id, seller_id, name, percent, scope, state, starts_at,
-				ends_at, created_by, deleted_at) VALUES ($1, $2, $3, $4, 20, $5, 'enabled', now() - interval '1 hour', now() + interval '1 day',
-				$6, CASE WHEN $7 THEN now() END)`, cid, e.tenant, seller, name, scope, uuid.New(), deleted); err != nil {
-				t.Fatal(err)
-			}
-			if kind == "" {
-				return
-			}
-			if _, err := tx.Exec(ctx, `INSERT INTO promotion.web_campaign_targets (tenant_id, campaign_id, target_kind, target_id)
-				VALUES ($1, $2, $3, $4)`, e.tenant, cid, kind, target); err != nil {
-				t.Fatal(err)
-			}
+			insertCampaign(t, tx, e.tenant, seller, name, scope, kind, target, deleted)
 		}
 		for _, q := range []struct {
 			sql  string

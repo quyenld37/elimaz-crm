@@ -131,6 +131,39 @@ func setDetails(ctx context.Context, q *store.Queries, p Product) error {
 	return nil
 }
 
+// input là dữ liệu của mẫu before sau khi áp bản sửa.
+func (p ProductPatch) input(before Product) (ProductInput, error) {
+	in := ProductInput{
+		SellerID: before.SellerID, Code: before.Code, Name: before.Name, Description: before.Description,
+		Status: before.Status, Measure: before.Measure, Unit: &before.Unit, Details: before.Details,
+	}
+	article, err := json.Marshal(before.Article)
+	if err != nil {
+		return ProductInput{}, fmt.Errorf("mã hóa bài viết cũ: %w", err)
+	}
+	in.Article = article
+	if p.Name != nil {
+		in.Name = *p.Name
+	}
+	if p.Description != nil {
+		in.Description = *p.Description
+	}
+	if p.Article != nil {
+		in.Article = *p.Article
+	}
+	if p.Status != nil {
+		in.Status = *p.Status
+	}
+	if p.Measure != nil {
+		in.Measure = *p.Measure
+	}
+	if p.Unit != nil {
+		in.Unit = p.Unit
+	}
+	in.Details = p.details(before.Details)
+	return in, nil
+}
+
 // UpdateProduct sửa tên, mô tả, bài viết, trạng thái, số đo, đơn vị tính, các trường ProductDetails của mẫu id của người bán sellerID khi version còn khớp; version tăng 1. Khóa dòng mẫu
 // trước khi so version (hai người cùng version: đúng một người thành công). Lỗi: ErrNotFound, ErrVersionConflict,
 // ErrInvalidInput, ErrInvalidMeasure, ErrInvalidArticle (gồm khối image mới trỏ tệp không phải ảnh sản phẩm ready của
@@ -149,33 +182,10 @@ func (w Writer) UpdateProduct(ctx context.Context, tx pgx.Tx, sellerID, id uuid.
 	if err != nil {
 		return Product{}, err
 	}
-	in := ProductInput{
-		SellerID: before.SellerID, Code: before.Code, Name: before.Name, Description: before.Description,
-		Status: before.Status, Measure: before.Measure, Unit: &before.Unit, Details: before.Details,
-	}
-	in.Article, err = json.Marshal(before.Article)
+	in, err := patch.input(before)
 	if err != nil {
-		return Product{}, fmt.Errorf("mã hóa bài viết cũ: %w", err)
+		return Product{}, err
 	}
-	if patch.Name != nil {
-		in.Name = *patch.Name
-	}
-	if patch.Description != nil {
-		in.Description = *patch.Description
-	}
-	if patch.Article != nil {
-		in.Article = *patch.Article
-	}
-	if patch.Status != nil {
-		in.Status = *patch.Status
-	}
-	if patch.Measure != nil {
-		in.Measure = *patch.Measure
-	}
-	if patch.Unit != nil {
-		in.Unit = patch.Unit
-	}
-	in.Details = patch.details(before.Details)
 	after, stored, err := newProduct(in)
 	if err != nil {
 		return Product{}, err
