@@ -271,7 +271,7 @@ function MainItem({
   counts: Counts;
   isOpen: (s: Screen) => boolean;
 }) {
-  const { setOpenMobile } = useSidebar();
+  const { setOpenMobile, state, isMobile } = useSidebar();
   const Icon = MENU_ICON[item.key];
   const close = () => {
     setOpenMobile(false);
@@ -279,7 +279,12 @@ function MainItem({
   // Mục chỉ có dòng khóa (chưa có màn nào): bấm để mở, đóng danh sách khóa, không đi đâu.
   const [open, setOpen] = useState(false);
   const sub = item.key !== "settings" && (item.children.length > 1 || item.locked.length > 0);
-  const expanded = sub && (item.path === null ? open : active);
+  // Mục đang mở: bấm lại thì thu gọn danh sách con, bấm nữa thì mở ra; rời mục thì lần sau vào lại mở như thường.
+  const [folded, setFolded] = useState(false);
+  if (!active && folded) setFolded(false);
+  const expanded = sub && (item.path === null ? open : active && !folded);
+  // Menu thu nhỏ còn biểu tượng thì không thấy danh sách con: bấm vẫn là đi tới màn.
+  const foldable = sub && active && (isMobile || state === "expanded");
   const body = (
     <>
       <Icon />
@@ -317,8 +322,23 @@ function MainItem({
         </SidebarMenuButton>
       ) : (
         <SidebarMenuButton asChild isActive={active} tooltip={item.label} className={box}>
-          <Link to={item.path} onClick={close} aria-current={active && !expanded ? "page" : undefined}>
+          <Link
+            to={item.path}
+            onClick={(e) => {
+              if (!foldable) {
+                close();
+                return;
+              }
+              // Ctrl, Cmd, Shift + bấm: để trình duyệt mở tab mới.
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+              e.preventDefault();
+              setFolded((v) => !v);
+            }}
+            aria-current={active && !expanded ? "page" : undefined}
+            aria-expanded={foldable ? expanded : undefined}
+          >
             {body}
+            {foldable && <ChevronDown aria-hidden className={cn("text-muted-foreground", expanded && "rotate-180")} />}
           </Link>
         </SidebarMenuButton>
       )}
