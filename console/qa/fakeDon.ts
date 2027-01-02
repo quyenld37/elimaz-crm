@@ -484,7 +484,6 @@ function buildRow(i: number, now: number, done?: string): Row {
     ...(care === undefined ? {} : { careBy: care }),
     // Đơn website không có người tạo.
     ...(channel === "web" ? {} : { createdBy: pick(STAFF_ROWS, i + 1 + Math.floor(i / SOURCES.length)) }),
-    duplicateSuspect: i === 3,
     packingStatus: label === "packed" ? "packed" : label === "packing" ? "picking" : "none",
     shippingFee: goods >= 500_000 ? 0 : 30_000,
     orderDiscount: label === "awaiting_discount_approval" ? 180_000 : 0,
@@ -2163,6 +2162,7 @@ export function donGia(
         ...orderOut(r),
         paymentAttempt: attemptOf(str(o.id)),
         ...(listed(o, viewer) ? {} : { readOnly: true }),
+        duplicateSuspect: suspect(r),
       });
     case "GET timeline":
       return ok({ items: r.timeline });
