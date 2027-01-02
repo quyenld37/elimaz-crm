@@ -7,8 +7,7 @@ import type { ScreenRoute } from "../../app/loadScreens";
 
 export const screens: readonly ScreenRoute[] = [
   // Danh sách đọc listOrders (order.read) và listWarehouses (inventory.read). Chủ shop 19/12: Đóng gói là trang riêng
-  // trong menu Đơn hàng, giữ đường cũ cho liên kết đã có. Chủ shop 24/12: Đóng gói thành dòng khóa trên menu (việc 13
-  // để sau); gõ thẳng đường cũ thì về Danh sách đơn.
+  // trong menu Đơn hàng, giữ đường cũ cho liên kết đã có. Chủ shop 24/12: không còn trên menu; gõ thẳng đường cũ thì về Danh sách đơn.
   {
     path: "/warehouse/pack",
     also: ["/warehouse/picking-list"],

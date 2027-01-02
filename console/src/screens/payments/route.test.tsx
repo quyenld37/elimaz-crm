@@ -7,7 +7,6 @@ import { screens } from "./route";
 
 const PATH = "/don/xac-nhan-thanh-toan";
 const LABEL = "Xác nhận thanh toán";
-const OTHERS = ["Chờ duyệt gửi", "Chờ gửi vận chuyển", "Đóng gói", "Biên bản bàn giao", "Đơn trùng", "Khiếu nại"];
 const grant = (permission: string) => ({ permission, scope: { type: "all" as const, id: "" } });
 const orders = (...perms: string[]) =>
   buildMenu([...don, ...screens], perms.map(grant))
@@ -21,11 +20,11 @@ it("đúng đường, quyền, thứ tự không trùng màn khác của Đơn h
   expect([22, ...routeRows(don).map((r) => r[6])]).not.toContain(21);
 });
 
-it("có quyền thì mục mở, có số đếm; không có quyền thì mất mục đó, các mục khóa còn lại vẫn đủ", () => {
+it("có quyền thì mục mở, có số đếm; không có quyền thì mất mục đó; Đơn hàng không còn dòng khóa", () => {
   const mine = orders("order.read", "cash.payments.record");
   expect(mine?.children.find((c) => c.label === LABEL)?.badge).toBeDefined();
-  expect(mine?.locked.flatMap((g) => g.items)).toEqual(OTHERS);
+  expect(mine?.locked).toEqual([]);
   const other = orders("order.read");
   expect(other?.children.map((c) => c.label)).not.toContain(LABEL);
-  expect(other?.locked.flatMap((g) => g.items)).toEqual(OTHERS);
+  expect(other?.locked).toEqual([]);
 });

@@ -3,7 +3,7 @@
 import { Navigate } from "react-router";
 import type { ScreenRoute } from "../../app/loadScreens";
 
-// Chủ shop 24/12: màn này không còn trên menu (hiện thành dòng khóa); gõ thẳng đường cũ thì về Danh sách đơn.
+// Chủ shop 24/12: màn này không còn trên menu; gõ thẳng đường cũ thì về Danh sách đơn.
 export const screens: readonly ScreenRoute[] = [
   {
     path: "/ops/dispatch-review",

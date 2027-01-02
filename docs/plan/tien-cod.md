@@ -50,7 +50,7 @@ Làn máy chủ (vùng tiền):
 
 ## Việc 1. Menu và khung màn
 
-**Mở từ đâu:** menu Đơn hàng → **Đối soát COD**, đặt sau Khiếu nại như Nhanh. Cần `cash.cod.read`; không có thì ẩn.
+**Mở từ đâu:** menu Đơn hàng → **Đối soát COD**, đứng cuối, trên Lịch sử sửa xóa. Cần `cash.cod.read`; không có thì ẩn.
 
 **Hiện gì:** một màn, bốn tab: **Đối soát · Lệch đối soát · Chưa chuyển tiền · Tiền phải hoàn khách.** Tab Lệch đối soát
 và Chưa chuyển tiền có số đếm khi lớn hơn 0. Mục "Tiền COD" và bốn dòng khóa của nó trên menu trái: gỡ.

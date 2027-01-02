@@ -25,7 +25,7 @@ Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026)
 | Đơn kẹt | Đơn hàng, tab Cần xử lý → Chuyển chậm | Mở khóa 28/12, việc 3 |
 | Cần xem | Đơn hàng, tab Cần xử lý, tab con có khóa (`don-hang.md` việc 1) | Khóa, việc 3b |
 | Cần gọi lại | Đơn hàng, tab Cần xử lý, tab con (`don-hang.md` việc 1) | Mở khóa 28/12, việc 2 |
-| Chờ duyệt gửi | Đơn hàng, menu phụ (`don-hang.md` việc 11) | Khóa, việc 4 |
+| Chờ duyệt gửi | Không còn trên menu (chủ shop 02/01/2027), hiện lại khi làm Tự gửi hãng | Để sau, việc 4 |
 | Tự gửi hãng | Cài đặt → Đơn hàng và vận chuyển | Khóa, việc 4 |
 | Tài khoản hãng | Cài đặt → Đơn hàng và vận chuyển | Làm, plan Cài đặt việc 3 |
 | Giữ hàng quá hạn | Kho hàng | Khóa, plan Kho hàng việc 14 |
