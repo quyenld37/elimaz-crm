@@ -94,11 +94,8 @@ describe("buildMenu", () => {
       "Tìm hóa đơn",
       "Trả hàng",
       "Hóa đơn điện tử",
-      "Hóa đơn nháp",
-      "Bán sỉ",
-      "Nợ quà tặng",
     ]);
-    expect(item?.locked[1]?.items).toEqual(["Shopee", "Tiktok", "Lazada", "Tiki", "Facebook Shop"]);
+    expect(item?.locked[1]?.items).toEqual(["Shopee", "Tiktok"]);
   });
 
   it("Kênh bán: thiếu quyền Bán tại quầy thì không thấy nhóm Cửa hàng; nhân viên không còn gì thì ẩn cả mục", () => {
@@ -111,14 +108,14 @@ describe("buildMenu", () => {
     expect(staff?.children.map((c) => c.path)).toEqual(["/kenh-ban/ban-le/moi"]);
   });
 
-  it("Sản phẩm: ba mục bấm được đúng thứ tự, Nhập Excel không hiện; sáu dòng khóa không tiêu đề, đúng thứ tự", () => {
+  it("Sản phẩm: ba mục bấm được đúng thứ tự, Nhập Excel không hiện; hai dòng khóa không tiêu đề, đúng thứ tự", () => {
     const products = flat(buildMenu(SCREENS, ALL_GRANTS)).find((i) => i.key === "products");
     expect(products?.path).toBe("/san-pham");
     expect(products?.children.map((c) => c.label)).toEqual(["Danh sách sản phẩm", "Danh mục", "Thuộc tính"]);
     expect(products?.children.map((c) => c.path)).not.toContain("/nhap-excel");
     expect(products?.locked).toEqual([
       {
-        items: ["Tồn kho", "In mã vạch", "Nhà cung cấp", "Thương hiệu", "Thời gian lưu kho", "Lô sản phẩm"],
+        items: ["In mã vạch", "Thương hiệu"],
       },
     ]);
   });
@@ -132,14 +129,14 @@ describe("buildMenu", () => {
     expect(flat(buildMenu(list, [grant("order.read")])).some((i) => i.key === "orders")).toBe(true);
   });
 
-  it("Khuyến mãi: Coupon rồi tới các dòng khóa; thiếu promotion.read thì không thấy cả mục", () => {
+  it("Khuyến mãi: Coupon, không dòng khóa; thiếu promotion.read thì không thấy cả mục", () => {
     const list = [
       scr("/ma-giam-gia", "Coupon", "Khuyến mãi", "promotion.read"),
       scr("/kho/ton", "Tồn kho", "Kho", "inventory.read"),
     ];
     const promo = flat(buildMenu(list, [grant("promotion.read")])).find((i) => i.key === "promo");
     expect(promo?.children.map((c) => c.label)).toEqual(["Coupon"]);
-    expect(promo?.locked[0]?.items).toEqual(["Bảng giá", "Chiết khấu", "Quà tặng", "Đổi điểm", "Hoa hồng bán hàng"]);
+    expect(promo?.locked).toEqual([]);
     expect(flat(buildMenu(list, [grant("inventory.read")])).some((i) => i.key === "promo")).toBe(false);
   });
 
@@ -147,9 +144,7 @@ describe("buildMenu", () => {
     const item = flat(buildMenu(SCREENS, ALL_GRANTS)).find((i) => i.key === "customers");
     expect(item?.path).toBe("/khach");
     expect(item?.children.map((c) => c.label)).toEqual(["Danh sách khách hàng"]);
-    expect(item?.locked.map((g) => g.items)).toEqual([
-      ["Nhóm khách hàng", "Thẻ khách hàng", "Hình thức chăm sóc", "Góp ý từ website"],
-    ]);
+    expect(item?.locked.map((g) => g.items)).toEqual([["Góp ý từ website"]]);
     expect(item?.children.some((c) => c.path.endsWith("gop-y"))).toBe(false);
   });
 
@@ -252,19 +247,7 @@ describe("buildMenu", () => {
     expect(stock?.children.map((c) => c.path)).toEqual(["/kho/phieu", "/kho/kiem-kho"]);
     expect(stock?.locked).toEqual([
       {
-        items: [
-          "Chuyển kho",
-          "Hạn mức tồn kho",
-          "Dự báo nhập hàng",
-          "Hàng lỗi",
-          "Hàng giữ quá lâu",
-          "Vị trí sản phẩm",
-          "Phiếu nháp",
-          "Tồn tổng công ty",
-          "Hàng hoàn của đơn cũ",
-          "Tồn đầu kỳ",
-          "Lịch sử sửa xóa",
-        ],
+        items: ["Tồn đầu kỳ", "Lịch sử sửa xóa"],
       },
     ]);
   });

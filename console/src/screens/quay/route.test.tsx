@@ -43,9 +43,6 @@ it("menu Cửa hàng: Bán lẻ, Tìm hóa đơn, Trả hàng là màn thật đ
     "mở:/kenh-ban/tim-hoa-don",
     "mở:/kenh-ban/tra-hang",
     "Hóa đơn điện tử",
-    "Hóa đơn nháp",
-    "Bán sỉ",
-    "Nợ quà tặng",
   ]);
 });
 

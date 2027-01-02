@@ -37,11 +37,10 @@ export const TAB_FIELDS: Readonly<Record<TabKey, readonly RangeField[]>> = {
   deleted: [],
 };
 
-/** Thứ tự như Nhanh; `locked`: chưa làm, có ổ khóa. */
-export const TABS: readonly { key: TabKey | "birthday"; text: string; locked?: boolean }[] = [
+/** Thứ tự như Nhanh. */
+export const TABS: readonly { key: TabKey; text: string }[] = [
   { key: "all", text: "Tất cả" },
   { key: "many", text: "Mua nhiều" },
-  { key: "birthday", text: "Mua nhiều + sinh nhật trong tháng", locked: true },
   { key: "often", text: "Mua thường xuyên" },
   { key: "lapsed", text: "Lâu chưa mua" },
   { key: "deleted", text: "Đã xóa" },
@@ -93,8 +92,7 @@ export function urlOf(s: View): URLSearchParams {
 }
 
 export function readUrl(sp: URLSearchParams): View {
-  const found = TABS.find((t) => t.key === sp.get("tab") && t.locked !== true)?.key;
-  const tab = found === undefined || found === "birthday" ? "all" : found;
+  const tab = TABS.find((t) => t.key === sp.get("tab"))?.key ?? "all";
   const ranges: Ranges = { ...TAB_PRESET[tab] };
   for (const f of TAB_FIELDS[tab]) {
     for (const k of [f.from, f.to]) {

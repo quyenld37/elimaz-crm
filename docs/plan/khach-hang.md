@@ -1,5 +1,7 @@
 # Plan module Khách hàng
 
+**02/01/2027:** chủ shop bỏ một số dòng khóa trên menu; danh sách ở `tong.md`, mục "Bỏ khỏi menu". Chỗ nào dưới đây còn ghi khóa thì theo đó.
+
 Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026). Nội dung của Nhanh: `docs/luong-nhanh/khach-hang.md`. Giao diện: `DESIGN.md`. Quy ước chung: `docs/plan/tong.md`.
 
 **Mục tiêu:** gõ SĐT hoặc tên là ra khách; mở ra thấy ngay đã mua gì, có hay hoàn hàng không, và lên đơn luôn được.

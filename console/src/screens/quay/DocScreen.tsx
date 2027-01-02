@@ -52,7 +52,6 @@ const useKeptSize = keptState("50");
 export function DocScreen<T>({
   title,
   actions,
-  tabs,
   topic,
   what,
   empty,
@@ -61,8 +60,6 @@ export function DocScreen<T>({
 }: {
   title: string;
   actions: ReactNode;
-  /** Hàng tab trên bộ lọc. */
-  tabs?: ReactNode;
   topic: string;
   /** Tên danh sách trong câu báo lỗi: "danh sách hóa đơn". */
   what: string;
@@ -95,7 +92,6 @@ export function DocScreen<T>({
     <div className="flex flex-col gap-3 p-4 md:h-0 md:grow md:gap-4 md:px-6 md:pt-5 md:pb-4">
       <PageHeader title={title} actions={actions} />
       <Card className="min-h-0 flex-1 gap-0 py-0">
-        {tabs}
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b p-3">
           {box("code", "ID hóa đơn", "ID hóa đơn")}
           <StoreSelect />
