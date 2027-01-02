@@ -48,8 +48,7 @@ func (e *attemptEnv) lateShipped(id string, amount int64) (order.Order, cash.Att
 func TestAutoClose_UnderpaidCancelledRefunded(t *testing.T) {
 	t.Parallel()
 	e := newAttemptEnv(t)
-	o, at, first := e.short("1", 100000)
-	second := e.mustIngest(at.AccountID, e.transfer("2", at.TransferCode, 200000))
+	o, _, first, second := e.shortTwice()
 	e.cancel(o.ID)
 	e.mustDeliver(e.orderEvent(o.ID, "order.cancelled"))
 	e.wantStillOpen(first.ID, cash.ReviewUnderpaid)
