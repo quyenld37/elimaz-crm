@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-// Trình duyệt không cho biết bấm In hay Hủy: chỉ khi người dùng bấm Đã in thì đơn mới được xác nhận và đổi trạng thái.
+// Như Nhanh: hộp in đóng lại là đơn chưa gửi hãng sang Đang đóng gói, không hỏi; đơn đã gửi hãng giữ nguyên.
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Order } from "../../api";
 import { emptyWrites, renderScreens, reply, stubApi } from "../../app/screenTestkit";
-import { AskPrinted, usePrint } from "./PrintDialog";
+import { usePrint } from "./PrintDialog";
 
 vi.mock("../../shared/khung", async (load) => ({
   ...(await load<typeof import("../../shared/khung")>()),
@@ -31,12 +31,7 @@ const order = (id: string, label: Order["label"], extra: Partial<Order> = {}) =>
 function Screen({ ids }: { ids: readonly string[] }) {
   const job = usePrint(ids);
   if ("gate" in job) return job.gate;
-  return (
-    <>
-      <button onClick={job.afterPrint}>Hộp in đóng</button>
-      <AskPrinted job={job} />
-    </>
-  );
+  return <button onClick={job.afterPrint}>Hộp in đóng</button>;
 }
 
 async function show(orders: readonly Order[]) {
@@ -57,28 +52,25 @@ async function show(orders: readonly Order[]) {
 
 const paths = (f: { writes: { path: string }[] }) => f.writes.map((w) => w.path);
 
-it.each(["Chưa in", "Close"])("%s: không xác nhận, không đổi trạng thái", async (name) => {
-  const fake = await show([order("a", "new")]);
-  await screen.findByText("Đã in xong phiếu chưa?");
-  expect(fake.writes).toEqual([]);
-  fireEvent.click(screen.getByRole("button", { name }));
-  await waitFor(() => {
-    expect(screen.queryByText("Đã in xong phiếu chưa?")).toBeNull();
-  });
-  expect(fake.writes).toEqual([]);
-});
-
-it("Đã in: hỏi một lần cho nhiều đơn, xác nhận đơn Mới rồi chuyển cả hai", async () => {
+it("xác nhận đơn Mới rồi chuyển mọi đơn chưa gửi hãng, không hỏi", async () => {
   const fake = await show([order("a", "confirmed"), order("b", "new")]);
-  fireEvent.click(await screen.findByRole("button", { name: "Đã in" }));
   await waitFor(() => {
     expect(paths(fake)).toEqual(["/api/v1/orders/b/confirm", "/api/v1/orders/packing"]);
   });
   expect(fake.writes[1]?.body).toEqual({ orderIds: ["a", "b"], to: "picking" });
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-it("đơn đã gửi hãng: không hỏi", async () => {
+it("in chung đơn đã gửi hãng và chưa gửi: chỉ chuyển đơn chưa gửi", async () => {
+  const fake = await show([order("a", "confirmed", { currentShipmentId: "s1" }), order("b", "confirmed")]);
+  await waitFor(() => {
+    expect(fake.writes[0]?.body).toEqual({ orderIds: ["b"], to: "picking" });
+  });
+  expect(fake.writes).toHaveLength(1);
+});
+
+it("đơn đã gửi hãng: không đổi trạng thái", async () => {
   const fake = await show([order("a", "confirmed", { currentShipmentId: "s1" })]);
-  expect(screen.queryByText("Đã in xong phiếu chưa?")).toBeNull();
+  await Promise.resolve();
   expect(fake.writes).toEqual([]);
 });

@@ -1,9 +1,9 @@
-// In đơn (plan việc 6): chọn kiểu, xem trước đúng bản sẽ in, bấm In mở hộp in của trình duyệt. Hộp in đóng lại thì hỏi
-// đã in xong chưa (trình duyệt không cho biết bấm In hay Hủy); Đã in thì đơn chưa gửi hãng sang Đang đóng gói như Nhanh.
+// In đơn (plan việc 6): chọn kiểu, xem trước đúng bản sẽ in, bấm In mở hộp in của trình duyệt. Hộp in đóng lại là
+// đơn chưa gửi hãng sang Đang đóng gói như Nhanh, không hỏi (trình duyệt không cho biết bấm In hay Hủy).
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { Check, CircleAlert, Pencil, Printer, TriangleAlert, X } from "lucide-react";
+import { CircleAlert, Pencil, Printer, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   getShipment,
@@ -25,9 +25,6 @@ import {
   ErrorBlock,
   FullDialog,
   PERM,
-  Popup,
-  PopupBody,
-  PopupFooter,
   Section,
   formatCount,
   usePerms,
@@ -112,12 +109,8 @@ export interface PrintJob {
   /** Đơn sẽ sang Đang đóng gói sau khi in. */
   unsent: readonly Order[];
   busy: boolean;
-  /** Hộp in vừa đóng: hỏi đã in xong chưa nếu có đơn cần đổi trạng thái. */
+  /** Hộp in vừa đóng: đơn chưa gửi hãng đổi trạng thái. */
   afterPrint: () => void;
-  /** Đang hỏi đã in xong chưa (AskPrinted). */
-  asking: boolean;
-  /** Trả lời: true là đã in, đơn đổi trạng thái; false là chưa in, đơn giữ nguyên. */
-  answer: (printed: boolean) => void;
 }
 
 /** Đọc đơn để in và đổi trạng thái sau khi in. `gate`: đang tải hoặc không in được, vẽ nó thay cho màn in. */
@@ -140,7 +133,6 @@ export function usePrint(ids: readonly string[]): { gate: ReactNode } | PrintJob
   });
   const loaded = orders.flatMap((q) => q.data ?? []);
   const sheet = useSheet();
-  const [asking, setAsking] = useState(false);
   const act = useWriteAction(sendAct);
   const pack = useWriteAction((key, body: SetPackingStatusRequest) =>
     unwrap(setPackingStatus({ body, headers: { "Idempotency-Key": key } })),
@@ -192,14 +184,7 @@ export function usePrint(ids: readonly string[]): { gate: ReactNode } | PrintJob
     values: ready.map((o) => orderValues(o, shipOf(o), sheet.shop)),
     unsent,
     busy: pack.pending || act.pending,
-    afterPrint: () => {
-      if (unsent.length > 0) setAsking(true);
-    },
-    asking: asking && unsent.length > 0,
-    answer: (printed) => {
-      setAsking(false);
-      if (printed) void toPacking();
-    },
+    afterPrint: () => void toPacking(),
   };
 }
 
@@ -289,51 +274,6 @@ export function NextStatus({ job, many = false }: { job: PrintJob; many?: boolea
   );
 }
 
-/** Hỏi sau khi hộp in đóng: chỉ bấm Đã in thì đơn mới đổi trạng thái. */
-export function AskPrinted({ job }: { job: PrintJob }) {
-  if (!job.asking) return null;
-  const [first] = job.unsent;
-  const many = job.unsent.length > 1;
-  const who = many ? `${formatCount(job.unsent.length)} đơn` : "Đơn";
-  const notYet = () => {
-    job.answer(false);
-  };
-  return (
-    // dirty: bấm nhầm ra ngoài không tính là trả lời.
-    <Popup
-      icon={Printer}
-      title="Đã in xong phiếu chưa?"
-      text={many ? who : `Đơn ${first?.code ?? ""}`}
-      dirty
-      onClose={notYet}
-    >
-      <PopupBody>
-        <dl className="flex flex-col gap-2 rounded-lg bg-muted px-3 py-2.5">
-          <div className="flex gap-3">
-            <dt className="w-16 shrink-0 text-foreground-mid">Đã in</dt>
-            <dd className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              {who} chuyển sang <OrderStatusBadge o={{ label: "packing" }} />
-            </dd>
-          </div>
-          <div className="flex gap-3">
-            <dt className="w-16 shrink-0 text-foreground-mid">Chưa in</dt>
-            <dd>{who} giữ nguyên trạng thái</dd>
-          </div>
-        </dl>
-      </PopupBody>
-      <PopupFooter
-        cancel="Chưa in"
-        confirm="Đã in"
-        icon={Check}
-        onCancel={notYet}
-        onConfirm={() => {
-          job.answer(true);
-        }}
-      />
-    </Popup>
-  );
-}
-
 function PrintPanel({ ids }: { ids: readonly string[] }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [kind, setKind] = useState<PrintKind>(ORDER_KINDS[1] ?? RETURN_KIND_PRINT);
@@ -406,7 +346,6 @@ function PrintPanel({ ids }: { ids: readonly string[] }) {
       >
         <PrintPreview kind={shown} values={job.values} frame={frame} />
       </Section>
-      <AskPrinted job={job} />
     </div>
   );
 }

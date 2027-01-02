@@ -16,7 +16,6 @@ import { useItemStock, useOrderWarehouse, useTimeline } from "./orderData";
 import { useOrderCustomer } from "./useOrderCustomer";
 import { cutKindsText } from "./cutText";
 import {
-  AskPrinted,
   CutWarning,
   EditTemplateLink,
   NextStatus,
@@ -119,7 +118,6 @@ function Labels({ o }: { o: Order }) {
           }}
         />
       )}
-      <AskPrinted job={job} />
     </Section>
   );
 }
