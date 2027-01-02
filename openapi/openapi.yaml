@@ -3239,6 +3239,121 @@ paths:
           description: Đã xóa
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/catalog/brands:
+    get:
+      operationId: listBrands
+      summary: Mọi thương hiệu của shop (cả đang ẩn) theo thứ tự, kèm số sản phẩm đang gắn
+      x-permission: catalog.read
+      responses:
+        "200":
+          description: Thương hiệu
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Brand"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createBrand
+      summary: Tạo thương hiệu (tên không trùng; mã có nhập thì không trùng)
+      x-permission: catalog.brand.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BrandInput"
+      responses:
+        "201":
+          description: Thương hiệu vừa tạo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Brand"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/catalog/brands/{id}:
+    put:
+      operationId: updateBrand
+      summary: Thay phần nhập của thương hiệu khi version còn khớp
+      x-permission: catalog.brand.manage
+      parameters:
+        - $ref: "#/components/parameters/BrandID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateBrandRequest"
+      responses:
+        "200":
+          description: Thương hiệu sau khi sửa
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Brand"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/catalog/brands/{id}/delete:
+    post:
+      operationId: deleteBrand
+      summary: Xóa thương hiệu khi không sản phẩm chưa xóa nào gắn
+      x-permission: catalog.brand.manage
+      parameters:
+        - $ref: "#/components/parameters/BrandID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SoftDeleteRequest"
+      responses:
+        "204":
+          description: Đã xóa
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/catalog/products/{id}/history:
+    get:
+      operationId: listProductHistory
+      summary: 200 lần sửa mới nhất của sản phẩm cha và các sản phẩm con (ai, lúc nào, trường nào; không có giá trị)
+      x-permission: catalog.log.read
+      parameters:
+        - $ref: "#/components/parameters/ProductID"
+      responses:
+        "200":
+          description: Lịch sử sửa, mới nhất trước
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuditLog"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/catalog/products/{id}/promotions:
+    get:
+      operationId: listProductPromotions
+      summary: Chiến dịch giảm giá và đợt flash sale có sản phẩm này (tối đa 100, bắt đầu muộn nhất trước)
+      x-permission: promotion.read
+      parameters:
+        - $ref: "#/components/parameters/ProductID"
+      responses:
+        "200":
+          description: Chương trình
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProductPromotion"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/catalog/tags:
     get:
       operationId: listTags
@@ -16423,6 +16538,13 @@ components:
       schema:
         type: string
         format: uuid
+    BrandID:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     AttributeID:
       name: id
       in: path
@@ -17122,6 +17244,7 @@ components:
         - attribute_in_use
         - attribute_protected
         - barcode_taken
+        - brand_in_use
         - category_cycle
         - category_in_use
         - category_too_deep
@@ -17557,7 +17680,7 @@ components:
         products:
           type: integer
           format: int32
-          description: Chỉ có ở category_in_use, attribute_in_use — số sản phẩm cha chưa xóa còn gắn danh mục hay thuộc tính
+          description: Chỉ có ở category_in_use, attribute_in_use, brand_in_use — số sản phẩm cha chưa xóa còn gắn danh mục hay thuộc tính
         children:
           type: integer
           format: int32
@@ -19448,6 +19571,18 @@ components:
           type: string
           maxLength: 50
           description: 'Đơn vị tính (HD-2); vắng mặt → "Chiếc", rỗng là chưa có. Có ký tự điều khiển → 422 invalid_input'
+        barcode:
+          $ref: "#/components/schemas/Barcode"
+          description: Mã vạch của sản phẩm cha; vắng mặt là chưa có
+        brandId:
+          type: string
+          format: uuid
+        supplierId:
+          type: string
+          format: uuid
+        wholesalePrice:
+          $ref: "#/components/schemas/Money"
+          description: Giá sỉ; gửi trường này mà thiếu quyền catalog.wholesale.read → 403 forbidden, không ghi gì
         variants:
           type: array
           maxItems: 200
@@ -19494,6 +19629,27 @@ components:
           type: string
           maxLength: 50
           description: 'Đơn vị tính mới (HD-2): vắng mặt giữ nguyên; rỗng bỏ đơn vị tính. Cần catalog.update như tên, mô tả'
+        barcode:
+          type: string
+          pattern: "^([0-9A-Za-z-]{4,32})?$"
+          description: Mã vạch mới của sản phẩm cha; vắng mặt giữ nguyên, rỗng bỏ mã vạch
+        brandId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Vắng mặt giữ nguyên; null bỏ thương hiệu
+        supplierId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Vắng mặt giữ nguyên; null bỏ nhà cung cấp
+        wholesalePrice:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9007199254740991
+          nullable: true
+          description: Vắng mặt giữ nguyên; null bỏ giá sỉ; gửi trường này mà thiếu quyền catalog.wholesale.read → 403 forbidden, không ghi gì
         measureCm:
           type: object
           nullable: true
@@ -22312,7 +22468,7 @@ components:
           type: string
     Product:
       type: object
-      required: [id, code, name, description, article, articleHtml, status, version, unit, variants, images]
+      required: [id, code, name, description, article, articleHtml, status, version, unit, barcode, createdAt, variants, images]
       properties:
         id:
           type: string
@@ -22347,6 +22503,29 @@ components:
         unit:
           type: string
           description: 'Đơn vị tính in trên hóa đơn điện tử (HD-2); mặc định "Chiếc", rỗng là chưa có'
+        barcode:
+          type: string
+          description: Mã vạch của sản phẩm cha; rỗng là chưa có
+        brandId:
+          type: string
+          format: uuid
+          description: Thương hiệu (listBrands); vắng mặt là chưa gắn
+        supplierId:
+          type: string
+          format: uuid
+          description: Nhà cung cấp; vắng mặt là chưa gắn
+        supplierName:
+          type: string
+          description: Tên nhà cung cấp, kể cả đã xóa; vắng mặt khi chưa gắn
+        wholesalePrice:
+          $ref: "#/components/schemas/Money"
+          description: Giá sỉ; vắng mặt khi chưa có hoặc người gọi thiếu catalog.wholesale.read
+        createdAt:
+          type: string
+          format: date-time
+        createdByName:
+          type: string
+          description: Tên nhân viên đã thêm sản phẩm; vắng mặt khi sản phẩm nhập từ tệp, từ hệ thống khác
         variants:
           type: array
           description: Theo thứ tự nhân viên đặt (reorderProductVariants), rồi mã; biến thể mới ở cuối (Task 513)
@@ -22807,6 +22986,101 @@ components:
           $ref: "#/components/schemas/ClassName"
         position:
           $ref: "#/components/schemas/Position"
+    BrandInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          $ref: "#/components/schemas/ClassName"
+        code:
+          type: string
+          maxLength: 64
+          description: Mã thương hiệu; rỗng hay vắng mặt là chưa có
+        note:
+          type: string
+          maxLength: 1000
+        position:
+          $ref: "#/components/schemas/Position"
+        status:
+          $ref: "#/components/schemas/BrandStatus"
+    UpdateBrandRequest:
+      type: object
+      required: [version, name]
+      description: Thay toàn bộ phần nhập; trường vắng mặt về mặc định (mã, ghi chú rỗng, thứ tự 0, trạng thái active)
+      properties:
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+        name:
+          $ref: "#/components/schemas/ClassName"
+        code:
+          type: string
+          maxLength: 64
+        note:
+          type: string
+          maxLength: 1000
+        position:
+          $ref: "#/components/schemas/Position"
+        status:
+          $ref: "#/components/schemas/BrandStatus"
+    BrandStatus:
+      type: string
+      enum: [active, hidden]
+      description: active Hoạt động; hidden Ẩn (không hiện ở ô chọn của form, sản phẩm đang gắn vẫn giữ)
+    Brand:
+      type: object
+      required: [id, name, code, note, position, status, version, productCount]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        code:
+          type: string
+        note:
+          type: string
+        position:
+          $ref: "#/components/schemas/Position"
+        status:
+          $ref: "#/components/schemas/BrandStatus"
+        version:
+          type: integer
+          format: int64
+        productCount:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Số sản phẩm cha chưa xóa đang gắn
+    ProductPromotion:
+      type: object
+      required: [kind, id, name, status, startsAt, endsAt]
+      properties:
+        kind:
+          type: string
+          enum: [campaign, flash]
+          description: campaign chiến dịch giảm giá (có percent); flash đợt flash sale (có salePrice)
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        status:
+          type: string
+          enum: [draft, paused, scheduled, active, ended]
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        percent:
+          type: integer
+          format: int32
+        salePrice:
+          $ref: "#/components/schemas/Money"
+          description: Giá flash sale thấp nhất trong các sản phẩm con
     Tag:
       type: object
       required: [id, code, name]

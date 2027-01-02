@@ -18,6 +18,7 @@ Tồn tổng công ty lấy từ lần xem tháng 12 (`docs/luong-nhanh/`).
 | Sản phẩm | Nhà cung cấp, Lô sản phẩm | 0 dòng |
 | Sản phẩm | Tồn kho | Shop có một kho; xem ở Danh sách sản phẩm, báo cáo Tồn kho theo sản phẩm |
 | Sản phẩm | Thời gian lưu kho | Trang báo cáo, 0 báo cáo đã lưu (Nhanh không cho biết có ai mở xem), máy chủ chưa có |
+| Sản phẩm | Chi tiết sản phẩm: bảng Kênh bán, tab API | CRM chỉ nối web mới, không nối sàn (chủ shop duyệt 02/01/2027) |
 | Kho hàng | Chuyển kho, Phiếu nháp, Hạn mức tồn kho, Vị trí sản phẩm, Tồn tổng công ty, Hàng lỗi | 0 dòng |
 | Kho hàng | Dự báo nhập hàng | Như Thời gian lưu kho |
 | Kho hàng | Hàng giữ quá lâu | Nhanh không có |

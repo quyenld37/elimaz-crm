@@ -9734,6 +9734,206 @@ func (s *BirthdayYearGifts) SetRevenue(val OptInt64) {
 	s.Revenue = val
 }
 
+// Ref: #/components/schemas/Brand
+type Brand struct {
+	ID       uuid.UUID   `json:"id"`
+	Name     string      `json:"name"`
+	Code     string      `json:"code"`
+	Note     string      `json:"note"`
+	Position Position    `json:"position"`
+	Status   BrandStatus `json:"status"`
+	Version  int64       `json:"version"`
+	// Số sản phẩm cha chưa xóa đang gắn.
+	ProductCount int32 `json:"productCount"`
+}
+
+// GetID returns the value of ID.
+func (s *Brand) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *Brand) GetName() string {
+	return s.Name
+}
+
+// GetCode returns the value of Code.
+func (s *Brand) GetCode() string {
+	return s.Code
+}
+
+// GetNote returns the value of Note.
+func (s *Brand) GetNote() string {
+	return s.Note
+}
+
+// GetPosition returns the value of Position.
+func (s *Brand) GetPosition() Position {
+	return s.Position
+}
+
+// GetStatus returns the value of Status.
+func (s *Brand) GetStatus() BrandStatus {
+	return s.Status
+}
+
+// GetVersion returns the value of Version.
+func (s *Brand) GetVersion() int64 {
+	return s.Version
+}
+
+// GetProductCount returns the value of ProductCount.
+func (s *Brand) GetProductCount() int32 {
+	return s.ProductCount
+}
+
+// SetID sets the value of ID.
+func (s *Brand) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *Brand) SetName(val string) {
+	s.Name = val
+}
+
+// SetCode sets the value of Code.
+func (s *Brand) SetCode(val string) {
+	s.Code = val
+}
+
+// SetNote sets the value of Note.
+func (s *Brand) SetNote(val string) {
+	s.Note = val
+}
+
+// SetPosition sets the value of Position.
+func (s *Brand) SetPosition(val Position) {
+	s.Position = val
+}
+
+// SetStatus sets the value of Status.
+func (s *Brand) SetStatus(val BrandStatus) {
+	s.Status = val
+}
+
+// SetVersion sets the value of Version.
+func (s *Brand) SetVersion(val int64) {
+	s.Version = val
+}
+
+// SetProductCount sets the value of ProductCount.
+func (s *Brand) SetProductCount(val int32) {
+	s.ProductCount = val
+}
+
+func (*Brand) createBrandRes() {}
+func (*Brand) updateBrandRes() {}
+
+// Ref: #/components/schemas/BrandInput
+type BrandInput struct {
+	Name ClassName `json:"name"`
+	// Mã thương hiệu; rỗng hay vắng mặt là chưa có.
+	Code     OptString      `json:"code"`
+	Note     OptString      `json:"note"`
+	Position OptPosition    `json:"position"`
+	Status   OptBrandStatus `json:"status"`
+}
+
+// GetName returns the value of Name.
+func (s *BrandInput) GetName() ClassName {
+	return s.Name
+}
+
+// GetCode returns the value of Code.
+func (s *BrandInput) GetCode() OptString {
+	return s.Code
+}
+
+// GetNote returns the value of Note.
+func (s *BrandInput) GetNote() OptString {
+	return s.Note
+}
+
+// GetPosition returns the value of Position.
+func (s *BrandInput) GetPosition() OptPosition {
+	return s.Position
+}
+
+// GetStatus returns the value of Status.
+func (s *BrandInput) GetStatus() OptBrandStatus {
+	return s.Status
+}
+
+// SetName sets the value of Name.
+func (s *BrandInput) SetName(val ClassName) {
+	s.Name = val
+}
+
+// SetCode sets the value of Code.
+func (s *BrandInput) SetCode(val OptString) {
+	s.Code = val
+}
+
+// SetNote sets the value of Note.
+func (s *BrandInput) SetNote(val OptString) {
+	s.Note = val
+}
+
+// SetPosition sets the value of Position.
+func (s *BrandInput) SetPosition(val OptPosition) {
+	s.Position = val
+}
+
+// SetStatus sets the value of Status.
+func (s *BrandInput) SetStatus(val OptBrandStatus) {
+	s.Status = val
+}
+
+// Active Hoạt động; hidden Ẩn (không hiện ở ô chọn của form, sản phẩm đang gắn
+// vẫn giữ).
+// Ref: #/components/schemas/BrandStatus
+type BrandStatus string
+
+const (
+	BrandStatusActive BrandStatus = "active"
+	BrandStatusHidden BrandStatus = "hidden"
+)
+
+// AllValues returns all BrandStatus values.
+func (BrandStatus) AllValues() []BrandStatus {
+	return []BrandStatus{
+		BrandStatusActive,
+		BrandStatusHidden,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s BrandStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case BrandStatusActive:
+		return []byte(s), nil
+	case BrandStatusHidden:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *BrandStatus) UnmarshalText(data []byte) error {
+	switch BrandStatus(data) {
+	case BrandStatusActive:
+		*s = BrandStatusActive
+		return nil
+	case BrandStatusHidden:
+		*s = BrandStatusHidden
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/CallLog
 type CallLog struct {
 	ID             uuid.UUID   `json:"id"`
@@ -24138,8 +24338,15 @@ type CreateProductRequest struct {
 	MeasureCm   OptMeasureCm     `json:"measureCm"`
 	// Đơn vị tính (HD-2); vắng mặt → "Chiếc", rỗng là chưa có. Có ký tự điều
 	// khiển → 422 invalid_input.
-	Unit     OptString      `json:"unit"`
-	Variants []VariantInput `json:"variants"`
+	Unit OptString `json:"unit"`
+	// Mã vạch của sản phẩm cha; vắng mặt là chưa có.
+	Barcode    OptBarcode `json:"barcode"`
+	BrandId    OptUUID    `json:"brandId"`
+	SupplierId OptUUID    `json:"supplierId"`
+	// Giá sỉ; gửi trường này mà thiếu quyền catalog.wholesale.read → 403 forbidden, không
+	// ghi gì.
+	WholesalePrice OptMoney       `json:"wholesalePrice"`
+	Variants       []VariantInput `json:"variants"`
 }
 
 // GetCode returns the value of Code.
@@ -24175,6 +24382,26 @@ func (s *CreateProductRequest) GetMeasureCm() OptMeasureCm {
 // GetUnit returns the value of Unit.
 func (s *CreateProductRequest) GetUnit() OptString {
 	return s.Unit
+}
+
+// GetBarcode returns the value of Barcode.
+func (s *CreateProductRequest) GetBarcode() OptBarcode {
+	return s.Barcode
+}
+
+// GetBrandId returns the value of BrandId.
+func (s *CreateProductRequest) GetBrandId() OptUUID {
+	return s.BrandId
+}
+
+// GetSupplierId returns the value of SupplierId.
+func (s *CreateProductRequest) GetSupplierId() OptUUID {
+	return s.SupplierId
+}
+
+// GetWholesalePrice returns the value of WholesalePrice.
+func (s *CreateProductRequest) GetWholesalePrice() OptMoney {
+	return s.WholesalePrice
 }
 
 // GetVariants returns the value of Variants.
@@ -24215,6 +24442,26 @@ func (s *CreateProductRequest) SetMeasureCm(val OptMeasureCm) {
 // SetUnit sets the value of Unit.
 func (s *CreateProductRequest) SetUnit(val OptString) {
 	s.Unit = val
+}
+
+// SetBarcode sets the value of Barcode.
+func (s *CreateProductRequest) SetBarcode(val OptBarcode) {
+	s.Barcode = val
+}
+
+// SetBrandId sets the value of BrandId.
+func (s *CreateProductRequest) SetBrandId(val OptUUID) {
+	s.BrandId = val
+}
+
+// SetSupplierId sets the value of SupplierId.
+func (s *CreateProductRequest) SetSupplierId(val OptUUID) {
+	s.SupplierId = val
+}
+
+// SetWholesalePrice sets the value of WholesalePrice.
+func (s *CreateProductRequest) SetWholesalePrice(val OptMoney) {
+	s.WholesalePrice = val
 }
 
 // SetVariants sets the value of Variants.
@@ -27936,6 +28183,11 @@ type DeleteAttributeValueNoContent struct{}
 
 func (*DeleteAttributeValueNoContent) deleteAttributeValueRes() {}
 
+// DeleteBrandNoContent is response for DeleteBrand operation.
+type DeleteBrandNoContent struct{}
+
+func (*DeleteBrandNoContent) deleteBrandRes() {}
+
 // DeleteCareGroupNoContent is response for DeleteCareGroup operation.
 type DeleteCareGroupNoContent struct{}
 
@@ -29251,8 +29503,8 @@ type Error struct {
 	Count OptInt32 `json:"count"`
 	// Chỉ có ở legacy_return_exists, import_exists — bản ghi đã có (M7, Task 264, 268).
 	ExistingId OptUUID `json:"existingId"`
-	// Chỉ có ở category_in_use, attribute_in_use — số sản phẩm cha chưa xóa còn gắn danh
-	// mục hay thuộc tính.
+	// Chỉ có ở category_in_use, attribute_in_use, brand_in_use — số sản phẩm cha chưa xóa
+	// còn gắn danh mục hay thuộc tính.
 	Products OptInt32 `json:"products"`
 	// Chỉ có ở category_in_use — số danh mục con đang dùng.
 	Children OptInt32 `json:"children"`
@@ -29834,6 +30086,7 @@ func (*ErrorStatusCode) createAffiliatePayoutRunRes()       {}
 func (*ErrorStatusCode) createAffiliateRes()                {}
 func (*ErrorStatusCode) createAffiliateTermsRes()           {}
 func (*ErrorStatusCode) createAttributeRes()                {}
+func (*ErrorStatusCode) createBrandRes()                    {}
 func (*ErrorStatusCode) createCallLogRes()                  {}
 func (*ErrorStatusCode) createCareGroupRes()                {}
 func (*ErrorStatusCode) createCareReasonRes()               {}
@@ -29884,6 +30137,7 @@ func (*ErrorStatusCode) decideAffiliateChangeRequestRes()   {}
 func (*ErrorStatusCode) decideLaunchRunRes()                {}
 func (*ErrorStatusCode) deleteAttributeRes()                {}
 func (*ErrorStatusCode) deleteAttributeValueRes()           {}
+func (*ErrorStatusCode) deleteBrandRes()                    {}
 func (*ErrorStatusCode) deleteCareGroupRes()                {}
 func (*ErrorStatusCode) deleteConversationTagRes()          {}
 func (*ErrorStatusCode) deleteCouponBatchRes()              {}
@@ -30061,6 +30315,7 @@ func (*ErrorStatusCode) listBalancesRes()                   {}
 func (*ErrorStatusCode) listBankTransactionsRes()           {}
 func (*ErrorStatusCode) listBirthdayCustomersRes()          {}
 func (*ErrorStatusCode) listBirthdayTodoRes()               {}
+func (*ErrorStatusCode) listBrandsRes()                     {}
 func (*ErrorStatusCode) listCallbackTaskCallsRes()          {}
 func (*ErrorStatusCode) listCallbackTasksRes()              {}
 func (*ErrorStatusCode) listCampaignTargetsRes()            {}
@@ -30135,6 +30390,8 @@ func (*ErrorStatusCode) listPosReturnsRes()                 {}
 func (*ErrorStatusCode) listPosSalesRes()                   {}
 func (*ErrorStatusCode) listPosShiftsRes()                  {}
 func (*ErrorStatusCode) listPrintTemplateHistoryRes()       {}
+func (*ErrorStatusCode) listProductHistoryRes()             {}
+func (*ErrorStatusCode) listProductPromotionsRes()          {}
 func (*ErrorStatusCode) listProductsRes()                   {}
 func (*ErrorStatusCode) listPromotionProgramsRes()          {}
 func (*ErrorStatusCode) listReconcileFindingsRes()          {}
@@ -30328,6 +30585,7 @@ func (*ErrorStatusCode) updateAttributeRes()                {}
 func (*ErrorStatusCode) updateAttributeValueRes()           {}
 func (*ErrorStatusCode) updateAutoDispatchSettingsRes()     {}
 func (*ErrorStatusCode) updateAutomationRuleRes()           {}
+func (*ErrorStatusCode) updateBrandRes()                    {}
 func (*ErrorStatusCode) updateCareGroupRes()                {}
 func (*ErrorStatusCode) updateCareReasonRes()               {}
 func (*ErrorStatusCode) updateCareRuleRes()                 {}
@@ -40153,6 +40411,10 @@ func (s *ListBankTransactionsTab) UnmarshalText(data []byte) error {
 	}
 }
 
+type ListBrandsOKApplicationJSON []Brand
+
+func (*ListBrandsOKApplicationJSON) listBrandsRes() {}
+
 type ListCallbackTasksAssignee string
 
 const (
@@ -40959,6 +41221,14 @@ func (s *ListOrdersPackingStatus) UnmarshalText(data []byte) error {
 type ListPermissionsOKApplicationJSON []PermissionInfo
 
 func (*ListPermissionsOKApplicationJSON) listPermissionsRes() {}
+
+type ListProductHistoryOKApplicationJSON []AuditLog
+
+func (*ListProductHistoryOKApplicationJSON) listProductHistoryRes() {}
+
+type ListProductPromotionsOKApplicationJSON []ProductPromotion
+
+func (*ListProductPromotionsOKApplicationJSON) listProductPromotionsRes() {}
 
 type ListProductsDir string
 
@@ -46162,6 +46432,52 @@ func (o OptBool) Get() (v bool, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptBool) Or(d bool) bool {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptBrandStatus returns new OptBrandStatus with value set to v.
+func NewOptBrandStatus(v BrandStatus) OptBrandStatus {
+	return OptBrandStatus{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptBrandStatus is optional BrandStatus.
+type OptBrandStatus struct {
+	Value BrandStatus
+	Set   bool
+}
+
+// IsSet returns true if OptBrandStatus was set.
+func (o OptBrandStatus) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptBrandStatus) Reset() {
+	var v BrandStatus
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptBrandStatus) SetTo(v BrandStatus) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptBrandStatus) Get() (v BrandStatus, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptBrandStatus) Or(d BrandStatus) BrandStatus {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -68322,6 +68638,20 @@ type Product struct {
 	// Đơn vị tính in trên hóa đơn điện tử (HD-2); mặc định "Chiếc", rỗng là chưa
 	// có.
 	Unit string `json:"unit"`
+	// Mã vạch của sản phẩm cha; rỗng là chưa có.
+	Barcode string `json:"barcode"`
+	// Thương hiệu (listBrands); vắng mặt là chưa gắn.
+	BrandId OptUUID `json:"brandId"`
+	// Nhà cung cấp; vắng mặt là chưa gắn.
+	SupplierId OptUUID `json:"supplierId"`
+	// Tên nhà cung cấp, kể cả đã xóa; vắng mặt khi chưa gắn.
+	SupplierName OptString `json:"supplierName"`
+	// Giá sỉ; vắng mặt khi chưa có hoặc người gọi thiếu catalog.wholesale.read.
+	WholesalePrice OptMoney  `json:"wholesalePrice"`
+	CreatedAt      time.Time `json:"createdAt"`
+	// Tên nhân viên đã thêm sản phẩm; vắng mặt khi sản phẩm nhập từ tệp, từ hệ
+	// thống khác.
+	CreatedByName OptString `json:"createdByName"`
 	// Theo thứ tự nhân viên đặt (reorderProductVariants), rồi mã; biến thể mới ở
 	// cuối (Task 513).
 	Variants []Variant `json:"variants"`
@@ -68377,6 +68707,41 @@ func (s *Product) GetMeasureCm() OptMeasureCm {
 // GetUnit returns the value of Unit.
 func (s *Product) GetUnit() string {
 	return s.Unit
+}
+
+// GetBarcode returns the value of Barcode.
+func (s *Product) GetBarcode() string {
+	return s.Barcode
+}
+
+// GetBrandId returns the value of BrandId.
+func (s *Product) GetBrandId() OptUUID {
+	return s.BrandId
+}
+
+// GetSupplierId returns the value of SupplierId.
+func (s *Product) GetSupplierId() OptUUID {
+	return s.SupplierId
+}
+
+// GetSupplierName returns the value of SupplierName.
+func (s *Product) GetSupplierName() OptString {
+	return s.SupplierName
+}
+
+// GetWholesalePrice returns the value of WholesalePrice.
+func (s *Product) GetWholesalePrice() OptMoney {
+	return s.WholesalePrice
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *Product) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetCreatedByName returns the value of CreatedByName.
+func (s *Product) GetCreatedByName() OptString {
+	return s.CreatedByName
 }
 
 // GetVariants returns the value of Variants.
@@ -68437,6 +68802,41 @@ func (s *Product) SetMeasureCm(val OptMeasureCm) {
 // SetUnit sets the value of Unit.
 func (s *Product) SetUnit(val string) {
 	s.Unit = val
+}
+
+// SetBarcode sets the value of Barcode.
+func (s *Product) SetBarcode(val string) {
+	s.Barcode = val
+}
+
+// SetBrandId sets the value of BrandId.
+func (s *Product) SetBrandId(val OptUUID) {
+	s.BrandId = val
+}
+
+// SetSupplierId sets the value of SupplierId.
+func (s *Product) SetSupplierId(val OptUUID) {
+	s.SupplierId = val
+}
+
+// SetSupplierName sets the value of SupplierName.
+func (s *Product) SetSupplierName(val OptString) {
+	s.SupplierName = val
+}
+
+// SetWholesalePrice sets the value of WholesalePrice.
+func (s *Product) SetWholesalePrice(val OptMoney) {
+	s.WholesalePrice = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *Product) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetCreatedByName sets the value of CreatedByName.
+func (s *Product) SetCreatedByName(val OptString) {
+	s.CreatedByName = val
 }
 
 // SetVariants sets the value of Variants.
@@ -69189,6 +69589,204 @@ func (s *ProductPage) SetTotal(val int32) {
 }
 
 func (*ProductPage) listProductsRes() {}
+
+// Ref: #/components/schemas/ProductPromotion
+type ProductPromotion struct {
+	// Campaign chiến dịch giảm giá (có percent); flash đợt flash sale (có salePrice).
+	Kind     ProductPromotionKind   `json:"kind"`
+	ID       uuid.UUID              `json:"id"`
+	Name     string                 `json:"name"`
+	Status   ProductPromotionStatus `json:"status"`
+	StartsAt time.Time              `json:"startsAt"`
+	EndsAt   time.Time              `json:"endsAt"`
+	Percent  OptInt32               `json:"percent"`
+	// Giá flash sale thấp nhất trong các sản phẩm con.
+	SalePrice OptMoney `json:"salePrice"`
+}
+
+// GetKind returns the value of Kind.
+func (s *ProductPromotion) GetKind() ProductPromotionKind {
+	return s.Kind
+}
+
+// GetID returns the value of ID.
+func (s *ProductPromotion) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *ProductPromotion) GetName() string {
+	return s.Name
+}
+
+// GetStatus returns the value of Status.
+func (s *ProductPromotion) GetStatus() ProductPromotionStatus {
+	return s.Status
+}
+
+// GetStartsAt returns the value of StartsAt.
+func (s *ProductPromotion) GetStartsAt() time.Time {
+	return s.StartsAt
+}
+
+// GetEndsAt returns the value of EndsAt.
+func (s *ProductPromotion) GetEndsAt() time.Time {
+	return s.EndsAt
+}
+
+// GetPercent returns the value of Percent.
+func (s *ProductPromotion) GetPercent() OptInt32 {
+	return s.Percent
+}
+
+// GetSalePrice returns the value of SalePrice.
+func (s *ProductPromotion) GetSalePrice() OptMoney {
+	return s.SalePrice
+}
+
+// SetKind sets the value of Kind.
+func (s *ProductPromotion) SetKind(val ProductPromotionKind) {
+	s.Kind = val
+}
+
+// SetID sets the value of ID.
+func (s *ProductPromotion) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *ProductPromotion) SetName(val string) {
+	s.Name = val
+}
+
+// SetStatus sets the value of Status.
+func (s *ProductPromotion) SetStatus(val ProductPromotionStatus) {
+	s.Status = val
+}
+
+// SetStartsAt sets the value of StartsAt.
+func (s *ProductPromotion) SetStartsAt(val time.Time) {
+	s.StartsAt = val
+}
+
+// SetEndsAt sets the value of EndsAt.
+func (s *ProductPromotion) SetEndsAt(val time.Time) {
+	s.EndsAt = val
+}
+
+// SetPercent sets the value of Percent.
+func (s *ProductPromotion) SetPercent(val OptInt32) {
+	s.Percent = val
+}
+
+// SetSalePrice sets the value of SalePrice.
+func (s *ProductPromotion) SetSalePrice(val OptMoney) {
+	s.SalePrice = val
+}
+
+// Campaign chiến dịch giảm giá (có percent); flash đợt flash sale (có salePrice).
+type ProductPromotionKind string
+
+const (
+	ProductPromotionKindCampaign ProductPromotionKind = "campaign"
+	ProductPromotionKindFlash    ProductPromotionKind = "flash"
+)
+
+// AllValues returns all ProductPromotionKind values.
+func (ProductPromotionKind) AllValues() []ProductPromotionKind {
+	return []ProductPromotionKind{
+		ProductPromotionKindCampaign,
+		ProductPromotionKindFlash,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ProductPromotionKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ProductPromotionKindCampaign:
+		return []byte(s), nil
+	case ProductPromotionKindFlash:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ProductPromotionKind) UnmarshalText(data []byte) error {
+	switch ProductPromotionKind(data) {
+	case ProductPromotionKindCampaign:
+		*s = ProductPromotionKindCampaign
+		return nil
+	case ProductPromotionKindFlash:
+		*s = ProductPromotionKindFlash
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ProductPromotionStatus string
+
+const (
+	ProductPromotionStatusDraft     ProductPromotionStatus = "draft"
+	ProductPromotionStatusPaused    ProductPromotionStatus = "paused"
+	ProductPromotionStatusScheduled ProductPromotionStatus = "scheduled"
+	ProductPromotionStatusActive    ProductPromotionStatus = "active"
+	ProductPromotionStatusEnded     ProductPromotionStatus = "ended"
+)
+
+// AllValues returns all ProductPromotionStatus values.
+func (ProductPromotionStatus) AllValues() []ProductPromotionStatus {
+	return []ProductPromotionStatus{
+		ProductPromotionStatusDraft,
+		ProductPromotionStatusPaused,
+		ProductPromotionStatusScheduled,
+		ProductPromotionStatusActive,
+		ProductPromotionStatusEnded,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ProductPromotionStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case ProductPromotionStatusDraft:
+		return []byte(s), nil
+	case ProductPromotionStatusPaused:
+		return []byte(s), nil
+	case ProductPromotionStatusScheduled:
+		return []byte(s), nil
+	case ProductPromotionStatusActive:
+		return []byte(s), nil
+	case ProductPromotionStatusEnded:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ProductPromotionStatus) UnmarshalText(data []byte) error {
+	switch ProductPromotionStatus(data) {
+	case ProductPromotionStatusDraft:
+		*s = ProductPromotionStatusDraft
+		return nil
+	case ProductPromotionStatusPaused:
+		*s = ProductPromotionStatusPaused
+		return nil
+	case ProductPromotionStatusScheduled:
+		*s = ProductPromotionStatusScheduled
+		return nil
+	case ProductPromotionStatusActive:
+		*s = ProductPromotionStatusActive
+		return nil
+	case ProductPromotionStatusEnded:
+		*s = ProductPromotionStatusEnded
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // Ref: #/components/schemas/ProductReadiness
 type ProductReadiness struct {
@@ -88929,6 +89527,78 @@ func (s *UpdateAutomationRuleRequest) SetExpectedVersion(val int32) {
 	s.ExpectedVersion = val
 }
 
+// Thay toàn bộ phần nhập; trường vắng mặt về mặc định (mã, ghi chú rỗng,
+// thứ tự 0, trạng thái active).
+// Ref: #/components/schemas/UpdateBrandRequest
+type UpdateBrandRequest struct {
+	Version  int64          `json:"version"`
+	Name     ClassName      `json:"name"`
+	Code     OptString      `json:"code"`
+	Note     OptString      `json:"note"`
+	Position OptPosition    `json:"position"`
+	Status   OptBrandStatus `json:"status"`
+}
+
+// GetVersion returns the value of Version.
+func (s *UpdateBrandRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// GetName returns the value of Name.
+func (s *UpdateBrandRequest) GetName() ClassName {
+	return s.Name
+}
+
+// GetCode returns the value of Code.
+func (s *UpdateBrandRequest) GetCode() OptString {
+	return s.Code
+}
+
+// GetNote returns the value of Note.
+func (s *UpdateBrandRequest) GetNote() OptString {
+	return s.Note
+}
+
+// GetPosition returns the value of Position.
+func (s *UpdateBrandRequest) GetPosition() OptPosition {
+	return s.Position
+}
+
+// GetStatus returns the value of Status.
+func (s *UpdateBrandRequest) GetStatus() OptBrandStatus {
+	return s.Status
+}
+
+// SetVersion sets the value of Version.
+func (s *UpdateBrandRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
+// SetName sets the value of Name.
+func (s *UpdateBrandRequest) SetName(val ClassName) {
+	s.Name = val
+}
+
+// SetCode sets the value of Code.
+func (s *UpdateBrandRequest) SetCode(val OptString) {
+	s.Code = val
+}
+
+// SetNote sets the value of Note.
+func (s *UpdateBrandRequest) SetNote(val OptString) {
+	s.Note = val
+}
+
+// SetPosition sets the value of Position.
+func (s *UpdateBrandRequest) SetPosition(val OptPosition) {
+	s.Position = val
+}
+
+// SetStatus sets the value of Status.
+func (s *UpdateBrandRequest) SetStatus(val OptBrandStatus) {
+	s.Status = val
+}
+
 // Ref: #/components/schemas/UpdateCareGroupRequest
 type UpdateCareGroupRequest struct {
 	Version    int64          `json:"version"`
@@ -90782,6 +91452,15 @@ type UpdateProductRequest struct {
 	// Đơn vị tính mới (HD-2): vắng mặt giữ nguyên; rỗng bỏ đơn vị tính. Cần
 	// catalog.update như tên, mô tả.
 	Unit OptString `json:"unit"`
+	// Mã vạch mới của sản phẩm cha; vắng mặt giữ nguyên, rỗng bỏ mã vạch.
+	Barcode OptString `json:"barcode"`
+	// Vắng mặt giữ nguyên; null bỏ thương hiệu.
+	BrandId OptNilUUID `json:"brandId"`
+	// Vắng mặt giữ nguyên; null bỏ nhà cung cấp.
+	SupplierId OptNilUUID `json:"supplierId"`
+	// Vắng mặt giữ nguyên; null bỏ giá sỉ; gửi trường này mà thiếu quyền
+	// catalog.wholesale.read → 403 forbidden, không ghi gì.
+	WholesalePrice OptNilInt64 `json:"wholesalePrice"`
 	// Số đo mới của mẫu (cm, mỗi số 0,1–1000, tối đa một chữ số thập phân; sai
 	// → 422 invalid_input): vắng mặt giữ nguyên; null bỏ cả ba số; một đối tượng
 	// đặt đúng các số trong đó (số vắng mặt là bỏ số đó) (Task 516, 517).
@@ -90818,6 +91497,26 @@ func (s *UpdateProductRequest) GetUnit() OptString {
 	return s.Unit
 }
 
+// GetBarcode returns the value of Barcode.
+func (s *UpdateProductRequest) GetBarcode() OptString {
+	return s.Barcode
+}
+
+// GetBrandId returns the value of BrandId.
+func (s *UpdateProductRequest) GetBrandId() OptNilUUID {
+	return s.BrandId
+}
+
+// GetSupplierId returns the value of SupplierId.
+func (s *UpdateProductRequest) GetSupplierId() OptNilUUID {
+	return s.SupplierId
+}
+
+// GetWholesalePrice returns the value of WholesalePrice.
+func (s *UpdateProductRequest) GetWholesalePrice() OptNilInt64 {
+	return s.WholesalePrice
+}
+
 // GetMeasureCm returns the value of MeasureCm.
 func (s *UpdateProductRequest) GetMeasureCm() OptNilUpdateProductRequestMeasureCm {
 	return s.MeasureCm
@@ -90851,6 +91550,26 @@ func (s *UpdateProductRequest) SetStatus(val OptProductStatus) {
 // SetUnit sets the value of Unit.
 func (s *UpdateProductRequest) SetUnit(val OptString) {
 	s.Unit = val
+}
+
+// SetBarcode sets the value of Barcode.
+func (s *UpdateProductRequest) SetBarcode(val OptString) {
+	s.Barcode = val
+}
+
+// SetBrandId sets the value of BrandId.
+func (s *UpdateProductRequest) SetBrandId(val OptNilUUID) {
+	s.BrandId = val
+}
+
+// SetSupplierId sets the value of SupplierId.
+func (s *UpdateProductRequest) SetSupplierId(val OptNilUUID) {
+	s.SupplierId = val
+}
+
+// SetWholesalePrice sets the value of WholesalePrice.
+func (s *UpdateProductRequest) SetWholesalePrice(val OptNilInt64) {
+	s.WholesalePrice = val
 }
 
 // SetMeasureCm sets the value of MeasureCm.

@@ -331,6 +331,8 @@ func domainErrorSnapshot() []snapshotCase {
 		{"catalog.ErrAlreadyExists", catalog.ErrAlreadyExists, http.StatusConflict, "already_exists"},
 		{"catalog.ErrAttributeInUse", catalog.ErrAttributeInUse, http.StatusConflict, "attribute_in_use"},
 		{"catalog.AttributeInUseError", &catalog.AttributeInUseError{Products: 2}, http.StatusConflict, "attribute_in_use"},
+		{"catalog.ErrBrandInUse", catalog.ErrBrandInUse, http.StatusConflict, "brand_in_use"},
+		{"catalog.BrandInUseError", &catalog.BrandInUseError{Products: 2}, http.StatusConflict, "brand_in_use"},
 		{"catalog.ErrNotReadyForShelf", catalog.ErrNotReadyForShelf, http.StatusUnprocessableEntity, "not_ready_for_shelf"},
 		{"catalog.NotReadyForShelfError", &catalog.NotReadyForShelfError{Reasons: []string{"no_image"}}, http.StatusUnprocessableEntity, "not_ready_for_shelf"},
 		{"catalog.ErrAttributeProtected", catalog.ErrAttributeProtected, http.StatusConflict, "attribute_protected"},

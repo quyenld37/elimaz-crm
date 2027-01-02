@@ -946,6 +946,15 @@ func (UnimplementedHandler) CreateAttribute(ctx context.Context, req *CreateAttr
 	return r, ht.ErrNotImplemented
 }
 
+// CreateBrand implements createBrand operation.
+//
+// Tạo thương hiệu (tên không trùng; mã có nhập thì không trùng).
+//
+// POST /api/v1/catalog/brands
+func (UnimplementedHandler) CreateBrand(ctx context.Context, req *BrandInput, params CreateBrandParams) (r CreateBrandRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CreateCallLog implements createCallLog operation.
 //
 // Ghi kết quả cuộc gọi khách; "hẹn gọi lại" tự tạo nhắc việc (Q14, Task 169).
@@ -1484,6 +1493,15 @@ func (UnimplementedHandler) DeleteAttribute(ctx context.Context, req *SoftDelete
 //
 // POST /api/v1/catalog/attribute-values/{id}/delete
 func (UnimplementedHandler) DeleteAttributeValue(ctx context.Context, req *SoftDeleteRequest, params DeleteAttributeValueParams) (r DeleteAttributeValueRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// DeleteBrand implements deleteBrand operation.
+//
+// Xóa thương hiệu khi không sản phẩm chưa xóa nào gắn.
+//
+// POST /api/v1/catalog/brands/{id}/delete
+func (UnimplementedHandler) DeleteBrand(ctx context.Context, req *SoftDeleteRequest, params DeleteBrandParams) (r DeleteBrandRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3304,6 +3322,16 @@ func (UnimplementedHandler) ListBirthdayTodo(ctx context.Context, params ListBir
 	return r, ht.ErrNotImplemented
 }
 
+// ListBrands implements listBrands operation.
+//
+// Mọi thương hiệu của shop (cả đang ẩn) theo thứ tự, kèm số sản phẩm đang
+// gắn.
+//
+// GET /api/v1/catalog/brands
+func (UnimplementedHandler) ListBrands(ctx context.Context) (r ListBrandsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListCallbackTaskCalls implements listCallbackTaskCalls operation.
 //
 // Mọi cuộc gọi đã ghi (recordCallbackOutcome) của các việc gọi lại thuộc cùng
@@ -4015,6 +4043,26 @@ func (UnimplementedHandler) ListPosShifts(ctx context.Context, params ListPosShi
 //
 // GET /api/v1/settings/print-templates/history
 func (UnimplementedHandler) ListPrintTemplateHistory(ctx context.Context, params ListPrintTemplateHistoryParams) (r ListPrintTemplateHistoryRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListProductHistory implements listProductHistory operation.
+//
+// 200 lần sửa mới nhất của sản phẩm cha và các sản phẩm con (ai, lúc nào,
+// trường nào; không có giá trị).
+//
+// GET /api/v1/catalog/products/{id}/history
+func (UnimplementedHandler) ListProductHistory(ctx context.Context, params ListProductHistoryParams) (r ListProductHistoryRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListProductPromotions implements listProductPromotions operation.
+//
+// Chiến dịch giảm giá và đợt flash sale có sản phẩm này (tối đa 100, bắt đầu
+// muộn nhất trước).
+//
+// GET /api/v1/catalog/products/{id}/promotions
+func (UnimplementedHandler) ListProductPromotions(ctx context.Context, params ListProductPromotionsParams) (r ListProductPromotionsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -6050,6 +6098,15 @@ func (UnimplementedHandler) UpdateAutoDispatchSettings(ctx context.Context, req 
 //
 // PUT /api/v1/channels/{id}/automation-rules/{kind}
 func (UnimplementedHandler) UpdateAutomationRule(ctx context.Context, req *UpdateAutomationRuleRequest, params UpdateAutomationRuleParams) (r UpdateAutomationRuleRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UpdateBrand implements updateBrand operation.
+//
+// Thay phần nhập của thương hiệu khi version còn khớp.
+//
+// PUT /api/v1/catalog/brands/{id}
+func (UnimplementedHandler) UpdateBrand(ctx context.Context, req *UpdateBrandRequest, params UpdateBrandParams) (r UpdateBrandRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

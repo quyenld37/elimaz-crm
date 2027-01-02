@@ -63,3 +63,30 @@ UNION ALL
 SELECT 'service'::text AS actor_type, k.id, k.name, (k.revoked_at IS NULL) AS active
 FROM identity.service_keys AS k
 ORDER BY name, id;
+
+-- name: ListEntitiesAudit :many
+-- Dòng audit của nhiều thực thể (lịch sử sửa của sản phẩm cha và các sản phẩm con), mới nhất trước, tối đa 200 dòng. Cách đọc
+-- changed_fields như ListAuditLogs; không đọc giá trị. Index audit_logs_entity (0004).
+SELECT id, actor_type, COALESCE(actor_id, '')::text AS actor_id, action, entity_type,
+       COALESCE(entity_id, '')::text AS entity_id,
+       (CASE WHEN jsonb_typeof(after -> 'fields') = 'array'
+             THEN ARRAY(SELECT jsonb_array_elements_text(after -> 'fields'))
+             WHEN jsonb_typeof(after -> 'changed') = 'array'
+             THEN ARRAY(SELECT jsonb_array_elements_text(after -> 'changed'))
+             WHEN jsonb_typeof(after -> 'changed_fields') = 'array'
+             THEN ARRAY(SELECT jsonb_array_elements_text(after -> 'changed_fields'))
+             ELSE changed_fields END)::text[] AS changed_fields,
+       created_at
+FROM identity.audit_logs
+WHERE entity_type = ANY(@entity_types::text[]) AND entity_id = ANY(@entity_ids::text[])
+ORDER BY created_at DESC, id DESC
+LIMIT 200;
+
+-- name: AuditActorOfAction :one
+-- Nhân viên làm action đầu tiên trên một thực thể (người tạo sản phẩm); '' khi không phải nhân viên hay không còn tên.
+SELECT COALESCE(u.display_name, '')::text AS name
+FROM identity.audit_logs AS a
+LEFT JOIN identity.users AS u ON a.actor_type = 'staff' AND u.id::text = a.actor_id
+WHERE a.entity_type = @entity_type AND a.entity_id = @entity_id::text AND a.action = @action
+ORDER BY a.created_at, a.id
+LIMIT 1;

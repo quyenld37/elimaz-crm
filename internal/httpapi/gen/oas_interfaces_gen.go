@@ -369,6 +369,10 @@ type CreateAttributeRes interface {
 	createAttributeRes()
 }
 
+type CreateBrandRes interface {
+	createBrandRes()
+}
+
 type CreateCallLogRes interface {
 	createCallLogRes()
 }
@@ -567,6 +571,10 @@ type DeleteAttributeRes interface {
 
 type DeleteAttributeValueRes interface {
 	deleteAttributeValueRes()
+}
+
+type DeleteBrandRes interface {
+	deleteBrandRes()
 }
 
 type DeleteCareGroupRes interface {
@@ -1281,6 +1289,10 @@ type ListBirthdayTodoRes interface {
 	listBirthdayTodoRes()
 }
 
+type ListBrandsRes interface {
+	listBrandsRes()
+}
+
 type ListCallbackTaskCallsRes interface {
 	listCallbackTaskCallsRes()
 }
@@ -1575,6 +1587,14 @@ type ListPosShiftsRes interface {
 
 type ListPrintTemplateHistoryRes interface {
 	listPrintTemplateHistoryRes()
+}
+
+type ListProductHistoryRes interface {
+	listProductHistoryRes()
+}
+
+type ListProductPromotionsRes interface {
+	listProductPromotionsRes()
 }
 
 type ListProductsRes interface {
@@ -2347,6 +2367,10 @@ type UpdateAutoDispatchSettingsRes interface {
 
 type UpdateAutomationRuleRes interface {
 	updateAutomationRuleRes()
+}
+
+type UpdateBrandRes interface {
+	updateBrandRes()
 }
 
 type UpdateCareGroupRes interface {

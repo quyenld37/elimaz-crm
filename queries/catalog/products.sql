@@ -8,7 +8,7 @@
 INSERT INTO catalog.products (id, tenant_id, seller_id, code, name, name_search, description, article, status, created_at)
 VALUES (coalesce(nullif(@id::uuid, '00000000-0000-0000-0000-000000000000'), uuidv7()), @tenant_id, @seller_id, @code, @name, @name_search, @description, @article, @status,
         coalesce(sqlc.narg(created_at)::timestamptz, now()))
-RETURNING id, version;
+RETURNING id, version, created_at;
 
 -- name: SetProductMeasure :exec
 -- Số đo của mẫu vừa tạo trong cùng transaction (Task 516; NULL là chưa nhập). Không tăng version: là một phần của lần
@@ -24,13 +24,23 @@ UPDATE catalog.products
 SET unit = @unit
 WHERE seller_id = @seller_id AND id = @id;
 
+-- name: SetProductDetails :exec
+-- Thương hiệu, nhà cung cấp, mã vạch, giá sỉ của mẫu vừa tạo trong cùng transaction (migration 0925), chỉ gọi khi có nhập.
+-- Không tăng version, như SetProductMeasure; sửa sau đó đi qua UpdateProduct.
+UPDATE catalog.products
+SET brand_id = sqlc.narg(brand_id), supplier_id = sqlc.narg(supplier_id), barcode = @barcode,
+    wholesale_price = sqlc.narg(wholesale_price)
+WHERE seller_id = @seller_id AND id = @id;
+
 -- name: GetProduct :one
-SELECT id, seller_id, code, name, description, article, status, version, length_mm, width_mm, height_mm, unit
+SELECT id, seller_id, code, name, description, article, status, version, length_mm, width_mm, height_mm, unit,
+       brand_id, supplier_id, barcode, wholesale_price, created_at
 FROM catalog.products
 WHERE seller_id = @seller_id AND id = @id AND deleted_at IS NULL;
 
 -- name: LockProduct :one
-SELECT id, seller_id, code, name, description, article, status, version, length_mm, width_mm, height_mm, unit
+SELECT id, seller_id, code, name, description, article, status, version, length_mm, width_mm, height_mm, unit,
+       brand_id, supplier_id, barcode, wholesale_price, created_at
 FROM catalog.products
 WHERE seller_id = @seller_id AND id = @id AND deleted_at IS NULL
 FOR UPDATE;
@@ -40,7 +50,8 @@ FOR UPDATE;
 UPDATE catalog.products
 SET name = @name, name_search = @name_search, description = @description, article = @article, status = @status::text,
     length_mm = sqlc.narg(length_mm)::int, width_mm = sqlc.narg(width_mm)::int, height_mm = sqlc.narg(height_mm)::int,
-    unit = @unit,
+    unit = @unit, brand_id = sqlc.narg(brand_id), supplier_id = sqlc.narg(supplier_id), barcode = @barcode,
+    wholesale_price = sqlc.narg(wholesale_price),
     published_at = CASE WHEN @status::text = 'draft' THEN NULL
                         WHEN status = 'draft' AND @status::text = 'active' THEN now()
                         ELSE published_at END,

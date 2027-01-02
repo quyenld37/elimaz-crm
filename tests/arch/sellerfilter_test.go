@@ -39,6 +39,9 @@ func sellerExempt() map[string]string {
 		"queries/catalog/attributes.sql#RenameVariantSize":              "thuộc tính dùng chung cả shop (spec 05): đổi tên size trên mẫu của mọi người bán",
 		"queries/catalog/attributes.sql#LockDeletedProductsByValues":    "thuộc tính dùng chung cả shop (spec 05): xóa giá trị trên mẫu của mọi người bán",
 		"queries/catalog/attributes.sql#DeleteDeletedProductValueLinks": "thuộc tính dùng chung cả shop (spec 05): xóa giá trị trên mẫu của mọi người bán",
+		"queries/catalog/brands.sql#ListBrands":                         "thương hiệu dùng chung cả shop (không có seller_id): số mẫu của mọi người bán; chỉ trả số",
+		"queries/catalog/brands.sql#CountBrandProducts":                 "thương hiệu dùng chung cả shop: đếm mẫu của mọi người bán còn gắn trước khi xóa",
+		"queries/catalog/brands.sql#UnlinkDeletedProductsOfBrand":       "thương hiệu dùng chung cả shop: bỏ thương hiệu sắp xóa ở mẫu đã xóa của mọi người bán",
 		"queries/catalog/categories.sql#CategoryInUse": "danh mục dùng chung cả shop (spec 05: không có seller_id): " +
 			"đếm mẫu của mọi người bán còn dùng danh mục trước khi lưu trữ",
 		"queries/catalog/categories.sql#ListCategories": "danh mục dùng chung cả shop (spec 05: không có seller_id): " +

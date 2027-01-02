@@ -315,6 +315,18 @@ func (q *Queries) SupplierHasDraftImport(ctx context.Context, supplierID pgtype.
 	return in_use, err
 }
 
+const supplierName = `-- name: SupplierName :one
+SELECT name FROM inventory.suppliers WHERE id = $1
+`
+
+// Tên nhà cung cấp của sản phẩm, kể cả đã xóa hay lưu trữ.
+func (q *Queries) SupplierName(ctx context.Context, id uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, supplierName, id)
+	var name string
+	err := row.Scan(&name)
+	return name, err
+}
+
 const updateSupplier = `-- name: UpdateSupplier :one
 UPDATE inventory.suppliers
 SET name = $1, name_search = $2, phone = $3, note = $4, status = $5,

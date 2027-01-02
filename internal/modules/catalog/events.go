@@ -107,7 +107,16 @@ func productAudit(p Product) map[string]any {
 	m := map[string]any{
 		"code": p.Code, "name": p.Name, "status": string(p.Status), "version": p.Version,
 		"descriptionLength": len([]rune(p.Description)), "articleBlocks": len(p.Article), "variants": len(p.Variants),
-		"unit": p.Unit,
+		"unit": p.Unit, "barcode": p.Details.Barcode, "brandId": nil, "supplierId": nil, "wholesalePrice": nil,
+	}
+	if v := p.Details.BrandID; v != nil {
+		m["brandId"] = v.String()
+	}
+	if v := p.Details.SupplierID; v != nil {
+		m["supplierId"] = v.String()
+	}
+	if v := p.Details.WholesalePrice; v != nil {
+		m["wholesalePrice"] = *v
 	}
 	for k, v := range map[string]*int{"lengthMm": p.Measure.Length, "widthMm": p.Measure.Width, "heightMm": p.Measure.Height} {
 		if v != nil {

@@ -39,8 +39,13 @@ func (h *handler) CreateProduct(ctx context.Context, req *gen.CreateProductReque
 			return nil, err
 		}
 	}
+	details, err := detailsIn(ctx, req)
+	if err != nil {
+		return nil, err
+	}
 	in := catalog.ProductInput{
-		Code: string(req.Code), Name: req.Name, Description: req.Description.Value, Article: rawArticle(req.Article),
+		Details: details,
+		Code:    string(req.Code), Name: req.Name, Description: req.Description.Value, Article: rawArticle(req.Article),
 		Status: catalog.ProductStatus(req.Status.Value), CheckShelf: true,
 	}
 	if req.Unit.Set {
@@ -112,6 +117,9 @@ func (h *handler) GetProduct(ctx context.Context, params gen.GetProductParams) (
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) UpdateProduct(ctx context.Context, req *gen.UpdateProductRequest, params gen.UpdateProductParams) (gen.UpdateProductRes, error) {
 	patch := catalog.ProductPatch{CheckShelf: true}
+	if err := detailsPatch(ctx, req, &patch); err != nil {
+		return nil, err
+	}
 	if req.Name.Set {
 		patch.Name = &req.Name.Value
 	}

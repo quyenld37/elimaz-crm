@@ -293,6 +293,9 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `catalog.attribute.manage` | none | Phân quyền PQ-2 | owner, controller, store_manager, cs_lead, stock_keeper, director | Thêm, sửa, xóa thuộc tính |
 | `catalog.attribute_value.manage` | none | Phân quyền PQ-2 | owner, controller, store_manager, cs_lead, stock_keeper, director | Thêm, sửa, xóa giá trị thuộc tính |
 | `catalog.category.manage` | none | Phân quyền PQ-2 | owner, controller, store_manager, cs_lead, stock_keeper, director | Thêm, sửa, lưu trữ danh mục sản phẩm |
+| `catalog.brand.manage` | none | Sản phẩm việc 15 | owner, controller, cs_lead | Thêm, sửa, xóa thương hiệu (migration `0926`); xem danh sách thương hiệu chỉ cần `catalog.read` |
+| `catalog.wholesale.read` | none | Sản phẩm việc 15 | owner, reconciler, accounting, store_manager, cs_lead, stock_staff, director | Xem giá sỉ; gõ, sửa, bỏ giá sỉ (cùng `catalog.create` hay `catalog.update`), migration `0926`. Thiếu quyền: API sản phẩm không trả `wholesalePrice`; gửi `wholesalePrice` → 403, không ghi gì |
+| `catalog.log.read` | none | Sản phẩm việc 15 | owner | Xem lịch sử sửa của một sản phẩm (`listProductHistory`): ai, lúc nào, sửa trường nào; không có giá trị cũ, mới |
 | `inventory.balance.read` | theo đích: warehouse | Phân quyền PQ-2 | owner, controller, reconciler, accounting, store_manager, cashier, cs_lead, cs, purchaser, sales, stock_keeper, stock_staff, director | Xem sản phẩm tồn kho, đếm tồn |
 | `inventory.documents.read` | theo đích: warehouse | Phân quyền PQ-2 | owner, controller, store_manager, purchaser, stock_keeper, stock_staff, director | Xem danh sách phiếu kho và danh sách gộp xuất nhập kho |
 | `inventory.documents.detail` | theo đích: warehouse | Phân quyền PQ-2 | owner, controller, store_manager, purchaser, stock_keeper, stock_staff, director | Xem chi tiết phiếu kho và một phiếu của danh sách gộp |

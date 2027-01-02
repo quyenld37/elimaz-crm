@@ -49,11 +49,7 @@ func (h *handler) ListAuditLogs(ctx context.Context, params gen.ListAuditLogsPar
 		}
 		out.Items = out.Items[:0]
 		for _, r := range rows {
-			out.Items = append(out.Items, gen.AuditLog{
-				ID: r.ID, ActorType: gen.AuditLogActorType(r.ActorType), ActorId: nonEmpty(r.ActorID),
-				ActorName: nonEmpty(r.ActorName), Action: r.Action, EntityType: r.EntityType,
-				EntityId: nonEmpty(r.EntityID), EntityName: nonEmpty(r.EntityName), ChangedFields: r.ChangedFields, CreatedAt: r.CreatedAt,
-			})
+			out.Items = append(out.Items, auditLogOut(r))
 		}
 		out.NextCursor = gen.OptString{}
 		if next != nil {
@@ -64,6 +60,14 @@ func (h *handler) ListAuditLogs(ctx context.Context, params gen.ListAuditLogsPar
 		return nil, fmt.Errorf("nhật ký thao tác: %w", err)
 	}
 	return out, nil
+}
+
+func auditLogOut(r identity.AuditLog) gen.AuditLog {
+	return gen.AuditLog{
+		ID: r.ID, ActorType: gen.AuditLogActorType(r.ActorType), ActorId: nonEmpty(r.ActorID),
+		ActorName: nonEmpty(r.ActorName), Action: r.Action, EntityType: r.EntityType,
+		EntityId: nonEmpty(r.EntityID), EntityName: nonEmpty(r.EntityName), ChangedFields: r.ChangedFields, CreatedAt: r.CreatedAt,
+	}
 }
 
 // CountAuditLogs (GET /api/v1/identity/audit-logs/count, quyền audit.read; Task 637): tổng số dòng nhật ký khớp cùng bộ

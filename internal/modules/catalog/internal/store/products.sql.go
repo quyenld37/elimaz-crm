@@ -7,6 +7,7 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -52,7 +53,8 @@ func (q *Queries) DeletedProductCode(ctx context.Context, arg DeletedProductCode
 }
 
 const getProduct = `-- name: GetProduct :one
-SELECT id, seller_id, code, name, description, article, status, version, length_mm, width_mm, height_mm, unit
+SELECT id, seller_id, code, name, description, article, status, version, length_mm, width_mm, height_mm, unit,
+       brand_id, supplier_id, barcode, wholesale_price, created_at
 FROM catalog.products
 WHERE seller_id = $1 AND id = $2 AND deleted_at IS NULL
 `
@@ -63,18 +65,23 @@ type GetProductParams struct {
 }
 
 type GetProductRow struct {
-	ID          uuid.UUID
-	SellerID    uuid.UUID
-	Code        string
-	Name        string
-	Description string
-	Article     []byte
-	Status      string
-	Version     int64
-	LengthMm    pgtype.Int4
-	WidthMm     pgtype.Int4
-	HeightMm    pgtype.Int4
-	Unit        string
+	ID             uuid.UUID
+	SellerID       uuid.UUID
+	Code           string
+	Name           string
+	Description    string
+	Article        []byte
+	Status         string
+	Version        int64
+	LengthMm       pgtype.Int4
+	WidthMm        pgtype.Int4
+	HeightMm       pgtype.Int4
+	Unit           string
+	BrandID        *uuid.UUID
+	SupplierID     *uuid.UUID
+	Barcode        string
+	WholesalePrice *int64
+	CreatedAt      time.Time
 }
 
 func (q *Queries) GetProduct(ctx context.Context, arg GetProductParams) (GetProductRow, error) {
@@ -93,6 +100,11 @@ func (q *Queries) GetProduct(ctx context.Context, arg GetProductParams) (GetProd
 		&i.WidthMm,
 		&i.HeightMm,
 		&i.Unit,
+		&i.BrandID,
+		&i.SupplierID,
+		&i.Barcode,
+		&i.WholesalePrice,
+		&i.CreatedAt,
 	)
 	return i, err
 }
@@ -125,7 +137,7 @@ const insertProduct = `-- name: InsertProduct :one
 INSERT INTO catalog.products (id, tenant_id, seller_id, code, name, name_search, description, article, status, created_at)
 VALUES (coalesce(nullif($1::uuid, '00000000-0000-0000-0000-000000000000'), uuidv7()), $2, $3, $4, $5, $6, $7, $8, $9,
         coalesce($10::timestamptz, now()))
-RETURNING id, version
+RETURNING id, version, created_at
 `
 
 type InsertProductParams struct {
@@ -142,8 +154,9 @@ type InsertProductParams struct {
 }
 
 type InsertProductRow struct {
-	ID      uuid.UUID
-	Version int64
+	ID        uuid.UUID
+	Version   int64
+	CreatedAt time.Time
 }
 
 // Mẫu sản phẩm (kế hoạch M1, Task M1-27). Chạy trong tenancy.WithTenant. Mọi câu đọc, khóa, sửa có seller_id (ADR-29;
@@ -165,7 +178,7 @@ func (q *Queries) InsertProduct(ctx context.Context, arg InsertProductParams) (I
 		arg.CreatedAt,
 	)
 	var i InsertProductRow
-	err := row.Scan(&i.ID, &i.Version)
+	err := row.Scan(&i.ID, &i.Version, &i.CreatedAt)
 	return i, err
 }
 
@@ -268,7 +281,8 @@ func (q *Queries) LockDeletedProduct(ctx context.Context, arg LockDeletedProduct
 }
 
 const lockProduct = `-- name: LockProduct :one
-SELECT id, seller_id, code, name, description, article, status, version, length_mm, width_mm, height_mm, unit
+SELECT id, seller_id, code, name, description, article, status, version, length_mm, width_mm, height_mm, unit,
+       brand_id, supplier_id, barcode, wholesale_price, created_at
 FROM catalog.products
 WHERE seller_id = $1 AND id = $2 AND deleted_at IS NULL
 FOR UPDATE
@@ -280,18 +294,23 @@ type LockProductParams struct {
 }
 
 type LockProductRow struct {
-	ID          uuid.UUID
-	SellerID    uuid.UUID
-	Code        string
-	Name        string
-	Description string
-	Article     []byte
-	Status      string
-	Version     int64
-	LengthMm    pgtype.Int4
-	WidthMm     pgtype.Int4
-	HeightMm    pgtype.Int4
-	Unit        string
+	ID             uuid.UUID
+	SellerID       uuid.UUID
+	Code           string
+	Name           string
+	Description    string
+	Article        []byte
+	Status         string
+	Version        int64
+	LengthMm       pgtype.Int4
+	WidthMm        pgtype.Int4
+	HeightMm       pgtype.Int4
+	Unit           string
+	BrandID        *uuid.UUID
+	SupplierID     *uuid.UUID
+	Barcode        string
+	WholesalePrice *int64
+	CreatedAt      time.Time
 }
 
 func (q *Queries) LockProduct(ctx context.Context, arg LockProductParams) (LockProductRow, error) {
@@ -310,6 +329,11 @@ func (q *Queries) LockProduct(ctx context.Context, arg LockProductParams) (LockP
 		&i.WidthMm,
 		&i.HeightMm,
 		&i.Unit,
+		&i.BrandID,
+		&i.SupplierID,
+		&i.Barcode,
+		&i.WholesalePrice,
+		&i.CreatedAt,
 	)
 	return i, err
 }
@@ -359,6 +383,36 @@ func (q *Queries) SetProductCategory(ctx context.Context, arg SetProductCategory
 	var version int64
 	err := row.Scan(&version)
 	return version, err
+}
+
+const setProductDetails = `-- name: SetProductDetails :exec
+UPDATE catalog.products
+SET brand_id = $1, supplier_id = $2, barcode = $3,
+    wholesale_price = $4
+WHERE seller_id = $5 AND id = $6
+`
+
+type SetProductDetailsParams struct {
+	BrandID        *uuid.UUID
+	SupplierID     *uuid.UUID
+	Barcode        string
+	WholesalePrice *int64
+	SellerID       uuid.UUID
+	ID             uuid.UUID
+}
+
+// Thương hiệu, nhà cung cấp, mã vạch, giá sỉ của mẫu vừa tạo trong cùng transaction (migration 0925), chỉ gọi khi có nhập.
+// Không tăng version, như SetProductMeasure; sửa sau đó đi qua UpdateProduct.
+func (q *Queries) SetProductDetails(ctx context.Context, arg SetProductDetailsParams) error {
+	_, err := q.db.Exec(ctx, setProductDetails,
+		arg.BrandID,
+		arg.SupplierID,
+		arg.Barcode,
+		arg.WholesalePrice,
+		arg.SellerID,
+		arg.ID,
+	)
+	return err
 }
 
 const setProductMeasure = `-- name: SetProductMeasure :exec
@@ -445,28 +499,33 @@ const updateProduct = `-- name: UpdateProduct :one
 UPDATE catalog.products
 SET name = $1, name_search = $2, description = $3, article = $4, status = $5::text,
     length_mm = $6::int, width_mm = $7::int, height_mm = $8::int,
-    unit = $9,
+    unit = $9, brand_id = $10, supplier_id = $11, barcode = $12,
+    wholesale_price = $13,
     published_at = CASE WHEN $5::text = 'draft' THEN NULL
                         WHEN status = 'draft' AND $5::text = 'active' THEN now()
                         ELSE published_at END,
     version = version + 1, updated_at = now()
-WHERE seller_id = $10 AND id = $11 AND version = $12
+WHERE seller_id = $14 AND id = $15 AND version = $16
 RETURNING version
 `
 
 type UpdateProductParams struct {
-	Name        string
-	NameSearch  string
-	Description string
-	Article     []byte
-	Status      string
-	LengthMm    pgtype.Int4
-	WidthMm     pgtype.Int4
-	HeightMm    pgtype.Int4
-	Unit        string
-	SellerID    uuid.UUID
-	ID          uuid.UUID
-	Version     int64
+	Name           string
+	NameSearch     string
+	Description    string
+	Article        []byte
+	Status         string
+	LengthMm       pgtype.Int4
+	WidthMm        pgtype.Int4
+	HeightMm       pgtype.Int4
+	Unit           string
+	BrandID        *uuid.UUID
+	SupplierID     *uuid.UUID
+	Barcode        string
+	WholesalePrice *int64
+	SellerID       uuid.UUID
+	ID             uuid.UUID
+	Version        int64
 }
 
 // published_at như Publish, Unpublish: đặt lúc draft sang active, NULL khi về draft, còn lại giữ (vế phải là giá trị cũ).
@@ -481,6 +540,10 @@ func (q *Queries) UpdateProduct(ctx context.Context, arg UpdateProductParams) (i
 		arg.WidthMm,
 		arg.HeightMm,
 		arg.Unit,
+		arg.BrandID,
+		arg.SupplierID,
+		arg.Barcode,
+		arg.WholesalePrice,
 		arg.SellerID,
 		arg.ID,
 		arg.Version,
