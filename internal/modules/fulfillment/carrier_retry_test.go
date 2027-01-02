@@ -171,6 +171,31 @@ func TestCarrierRetry_CreateGeneric(t *testing.T) {
 	}
 }
 
+// Tạo: 13101 rồi lần gửi lại chưa tới hãng (503) hay bị từ chối → in_doubt, vận đơn không rõ: lần đầu hãng có thể đã giữ
+// đơn nên không được kết luận chưa gửi (nhân viên sửa rồi gửi mã mới là thành hai vận đơn) hay hủy vận đơn.
+func TestCarrierRetry_CreateGenericThenRefusedIsInDoubt(t *testing.T) {
+	t.Parallel()
+	for name, second := range map[string]error{
+		"chưa gửi": &fulfillment.CarrierError{Class: fulfillment.ClassNotSentRetry, Code: "http_503", Err: fulfillment.ErrNotSent},
+		"từ chối":  &fulfillment.CarrierError{Class: fulfillment.ClassRejected, Code: "spx_13102", Err: fulfillment.ErrRejected},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := newShipEnv(t)
+			e.carrier.PushFail("create", genericErr("spx_13101", "Create Order Failed."), second)
+			o, _ := e.order(1)
+			s := e.mustCreateShipment(o.ID)
+			e.drain()
+			if st := e.retryDue(e.createKey(s.ID)); st != "in_doubt" {
+				t.Fatalf("lần hai: lệnh %s, muốn in_doubt", st)
+			}
+			if v := e.view(s.ID); v.Status != "creating" || v.CreateState != "unknown" {
+				t.Fatalf("vận đơn = %s %s, muốn creating unknown", v.Status, v.CreateState)
+			}
+		})
+	}
+}
+
 // Sửa địa chỉ: 13401 → hẹn lại; lần gửi lại hãng "không" — lỗi từ chối hay KẾT QUẢ "không sửa" (UpdateRejected) →
 // không rõ (in_doubt), không ghi là hãng từ chối (lần trước có thể đã sửa dù báo lỗi); gọi hãng đúng 2 lần. Lỗi chưa
 // gửi thường (không SafeRetry) vẫn dead ngay như cũ.

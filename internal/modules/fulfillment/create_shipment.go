@@ -234,7 +234,8 @@ func (c *CreateCommand) target(ctx context.Context, j queue.Job, id uuid.UUID) (
 // thiếu adapter, khóa API) → not_sent (dead, chờ người gửi lại); hãng báo "thất bại chung" (Task 628) → tự gửi lại
 // cùng mã tối đa carrierSafeRetries lần chạy, hết lượt → lỗi (in_doubt, tra lại theo mã); từ chối, khóa sai, tài khoản
 // không dùng được, hãng chưa hỗ trợ → ghi dấu rejected rồi rejected (OnTerminal hủy vận đơn); lỗi khác, quá giờ → lỗi
-// (in_doubt). Lỗi hãng nào cũng ghi vào vận đơn (noteCarrierError).
+// (in_doubt). Lỗi hãng nào cũng ghi vào vận đơn (noteCarrierError). Lần chạy thứ hai trở đi (chỉ có sau "thất bại
+// chung") mà không gửi được hay bị từ chối → errMaybeCreated (in_doubt): chưa được kết luận là hãng chưa có đơn.
 func (c *CreateCommand) Execute(ctx context.Context, j queue.Job) (commands.Outcome, error) {
 	p, perr := parsePayload(j)
 	if perr != nil {
@@ -242,6 +243,9 @@ func (c *CreateCommand) Execute(ctx context.Context, j queue.Job) (commands.Outc
 	}
 	t, err := c.target(ctx, j, p.ShipmentID)
 	if out, failed := targetFailed(err); failed {
+		if out.Status == commands.StatusNotSent && j.Attempts > 1 {
+			return commands.Outcome{}, errMaybeCreated
+		}
 		return out, nil
 	}
 	switch create.ExecuteGate(t.ship) {
@@ -250,6 +254,9 @@ func (c *CreateCommand) Execute(ctx context.Context, j queue.Job) (commands.Outc
 	case create.GateLookup:
 		return c.lookupOutcome(ctx, t)
 	case create.GateSend:
+	}
+	if j.Attempts > 1 && (t.row.OrderStatus == order.StatusCancelRequested || t.refused != nil) {
+		return commands.Outcome{}, errMaybeCreated
 	}
 	if t.row.OrderStatus == order.StatusCancelRequested { // đơn đã yêu cầu hủy trước khi gửi: không tạo kiện
 		return commands.Outcome{Status: commands.StatusNotSent, Reason: reasonOrderCancelRequested}, nil
@@ -262,8 +269,16 @@ func (c *CreateCommand) Execute(ctx context.Context, j queue.Job) (commands.Outc
 		}
 		return c.refuse(ctx, j, t, *t.refused, "")
 	}
+	return c.send(ctx, j, t)
+}
+
+// send gọi CreateShipment rồi đổi lời hãng thành kết quả lệnh (xem Execute).
+func (c *CreateCommand) send(ctx context.Context, j queue.Job, t createTarget) (commands.Outcome, error) {
 	req, err := createRequest(t)
 	if err != nil {
+		if j.Attempts > 1 {
+			return commands.Outcome{}, errMaybeCreated
+		}
 		return commands.Outcome{Status: commands.StatusNotSent, Reason: reasonReadFailed}, nil //nolint:nilerr // chưa gửi gì
 	}
 	res, err := t.ad.CreateShipment(ctx, t.acc, req)
@@ -281,8 +296,15 @@ func (c *CreateCommand) Execute(ctx context.Context, j queue.Job) (commands.Outc
 	if !known {
 		return commands.Outcome{}, fmt.Errorf("tạo vận đơn ở hãng: %w", err)
 	}
+	if j.Attempts > 1 {
+		return commands.Outcome{}, fmt.Errorf("%w: %w", errMaybeCreated, err)
+	}
 	return c.refuse(ctx, j, t, out, authCode)
 }
+
+// errMaybeCreated: lần gửi trước hãng báo "thất bại chung" nhưng có thể đã giữ đơn. Phải tra lại theo mã, vì not_sent
+// cho nhân viên sửa đơn rồi gửi bằng mã mới, thành hai vận đơn thật.
+var errMaybeCreated = errors.New("lần gửi trước hãng có thể đã giữ đơn, cần tra lại theo mã")
 
 // targetFailed: đọc vận đơn của lệnh (trước khi gọi hãng) lỗi → không có vận đơn: rejected (dừng hẳn); lỗi đọc:
 // not_sent (chưa gửi gì). err nil → failed = false.

@@ -92,7 +92,7 @@ describe("orderMenu", () => {
   it("hãng chắc chưa nhận đơn: Sửa, Hủy mở lại, Xóa còn khóa; thiếu quyền hủy vận đơn thì không sửa được", () => {
     const o = { label: "sending", notSent: true } as const;
     expect(acts(o)).toEqual(["check", "view", "copy", "editUnsent", "cancel"]);
-    expect(acts(o, (p) => p !== "fulfillment.cancel")).not.toContain("editUnsent");
+    expect(acts(o, (p) => p !== "fulfillment.cancel")).toEqual(["check", "view", "copy"]);
     expect(
       orderMenu({ cancelKind: "customer", tracking: false, ...o }, all).find((m) => m.text === "Xóa")?.act,
     ).toBeUndefined();

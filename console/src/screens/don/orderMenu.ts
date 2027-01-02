@@ -166,7 +166,8 @@ function entries(o: MenuOrder): readonly Entry[] {
           "view",
           "copy",
           "editUnsent",
-          "cancel",
+          // Đơn còn vận đơn nên máy chủ đòi cả quyền hủy vận đơn.
+          { text: TEXT.cancel, act: "cancel", danger: true, need: NEED.carrierCancel },
           { text: TEXT.delete, why: "Hủy đơn trước rồi mới xóa được", need: NEED.delete },
         ];
       return [
