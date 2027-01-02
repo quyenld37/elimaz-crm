@@ -1674,6 +1674,7 @@ export { FormFooter, Labeled, MomentField } from "./FormParts"; // Ô có nhãn 
 export { LockedField } from "./LockedField"; // Ô nhập chưa làm: hiện đúng chỗ, có ổ khóa.
 export { CreateMenu, LockedBlock, LockedItem, LockedItems, LockedMenu, LockedSection, LockedTabs, RowMenuTrigger, TEXT_LATER } from "./Locked"; // Mục chưa làm: vẫn hiện, có ổ khóa, không bấm được.
 export { ListPager, Pager, SIZES, pageNav, pageRange, sizeParam } from "./Pager"; // Chân danh sách: Trước / Sau, 20-50-100 dòng.
+export { keptState, useKeptScroll } from "./kept"; // Danh sách nhớ ô tìm, chỗ đang cuộn khi sang màn khác rồi quay lại.
 export { patchParams, useCursors, useLinkParams, usePickedCursors } from "./listState"; // Tham số trên đường link của danh sách; con trỏ trang theo bộ lọc.
 export { Suggest, useDebounced } from "./Suggest"; // Ô gõ có gợi ý (tìm khách, tìm sản phẩm); useDebounced chờ ngừng gõ 250ms.
 export { VariantSearch } from "./VariantSearch"; // Ô tìm một sản phẩm (màu, size) theo mã hoặc tên.
