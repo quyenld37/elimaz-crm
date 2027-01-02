@@ -5,7 +5,6 @@ import { useNow } from "../../../app/useNow";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cn } from "cn";
 import {
   ColumnMenu,
   EmptyBlock,
@@ -30,7 +29,7 @@ import {
   useKeptScroll,
 } from "../../../shared/khung";
 import { listCareHistory } from "./careApi";
-import { ContactBadge, CustomerCell, Reason } from "./careParts";
+import { ContactBadge, CustomerCell, Reason, ListScroll } from "./careParts";
 import { CONTACTS, CONTACT_TEXT, KIND_TEXT, METHODS, METHOD_TEXT } from "./careRules";
 import type { CareResult } from "../../../api";
 import { ResultPopup } from "./ResultPopup";
@@ -199,13 +198,7 @@ export function HistoryTab({ customerId }: { customerId?: string }) {
           </div>
         )}
       </div>
-      <div
-        ref={scroller}
-        className={cn(
-          "min-h-0 flex-1 transition-opacity md:overflow-y-auto [&_[data-slot=table-container]]:overflow-visible",
-          list.isPlaceholderData && "pointer-events-none opacity-50",
-        )}
-      >
+      <ListScroll ref={scroller} stale={list.isPlaceholderData}>
         {list.data === undefined && list.isError ? (
           <ErrorBlock error={list.error} what="lịch sử chăm sóc" onRetry={() => void list.refetch()} />
         ) : list.data === undefined ? (
@@ -275,7 +268,7 @@ export function HistoryTab({ customerId }: { customerId?: string }) {
             onOpen={open}
           />
         )}
-      </div>
+      </ListScroll>
       <ListPager list={list} pages={pages} size={size} onSize={setSize} />
       {shown !== null && (
         <ResultPopup

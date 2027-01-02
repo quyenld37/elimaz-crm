@@ -26,7 +26,7 @@ import {
 import { searchable } from "../tabRules";
 import { careKey, listCareStaff, listCareTasks } from "./careApi";
 import { useCareList } from "./useCare";
-import { KindBadge, Phone } from "./careParts";
+import { KindBadge, Phone, ListScroll } from "./careParts";
 import {
   contactText,
   GROUPS,
@@ -119,13 +119,7 @@ export function TaskList() {
           </Button>
         </div>
       )}
-      <div
-        ref={scroller}
-        className={cn(
-          "min-h-0 flex-1 transition-opacity md:overflow-y-auto [&_[data-slot=table-container]]:overflow-visible",
-          list.isPlaceholderData && "pointer-events-none opacity-50",
-        )}
-      >
+      <ListScroll ref={scroller} stale={list.isPlaceholderData}>
         {list.data === undefined && list.isError ? (
           <ErrorBlock error={list.error} what="danh sách việc" onRetry={() => void list.refetch()} />
         ) : list.data === undefined ? (
@@ -191,7 +185,7 @@ export function TaskList() {
             </TableBody>
           </Table>
         )}
-      </div>
+      </ListScroll>
       <div className="flex shrink-0 items-center gap-2 border-t px-4 py-2 text-small text-muted-foreground">
         <Gift aria-hidden className="size-4" /> Quà sinh nhật cần nhắn
         <Lock aria-label="Đang khóa, sẽ làm sau" className="size-3.5" />

@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import { useWriteAction } from "../../../app/idempotency";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
-import { cn } from "cn";
 import {
   ColumnMenu,
   EmptyBlock,
@@ -29,7 +28,7 @@ import {
   keptState,
   useKeptScroll,
 } from "../../../shared/khung";
-import { CustomerCell } from "./careParts";
+import { CustomerCell, ListScroll } from "./careParts";
 import type { CareWait, CareWaitStatus } from "../../../api";
 import { cancelCareWait, listCareWaits } from "./careApi";
 import { WAITS, WAIT_TEXT, soldOutAgain } from "./groupRules";
@@ -169,13 +168,7 @@ export function WaitTab() {
           <div className="max-md:col-span-2 max-md:[&>*]:w-full">{add}</div>
         </div>
       </div>
-      <div
-        ref={scroller}
-        className={cn(
-          "min-h-0 flex-1 transition-opacity md:overflow-y-auto [&_[data-slot=table-container]]:overflow-visible",
-          list.isPlaceholderData && "pointer-events-none opacity-50",
-        )}
-      >
+      <ListScroll ref={scroller} stale={list.isPlaceholderData}>
         {list.data === undefined && list.isError ? (
           <ErrorBlock error={list.error} what="khách chờ hàng" onRetry={() => void list.refetch()} />
         ) : list.data === undefined ? (
@@ -228,7 +221,7 @@ export function WaitTab() {
             onOpen={undefined}
           />
         )}
-      </div>
+      </ListScroll>
       <ListPager list={list} pages={pages} size={size} onSize={setSize} />
       {adding && (
         <WaitForm
