@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { StarText } from "@/components/ui/label";
 import { INPUT, Popup, PopupBody, PopupError, PopupFooter, useLeaveBlock, useLeaveGuard } from "../../../shared/khung";
 import { KEY_PERMISSIONS, MAX_NAME, validateCreate } from "./serviceKeyRules";
 
@@ -152,7 +153,9 @@ export function NewKeyDialog({ siteId, onDone, onClose }: { siteId: string; onDo
           {errors.name !== undefined && <FieldError>{errors.name}</FieldError>}
         </Field>
         <FieldSet disabled={create.pending || lost} className="gap-1">
-          <FieldLegend variant="label">Được làm gì *</FieldLegend>
+          <FieldLegend variant="label">
+            <StarText>Được làm gì *</StarText>
+          </FieldLegend>
           {KEY_PERMISSIONS.map((p) => (
             <Field key={p.key} orientation="horizontal" className="items-start gap-3 py-1.5 max-md:min-h-11">
               <Checkbox

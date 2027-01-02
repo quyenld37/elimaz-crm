@@ -150,7 +150,9 @@ Font **Be Vietnam Pro** 400–700 (`@fontsource/be-vietnam-pro`). Mọi chữ th
   không tự ghép từ `div`. Không cài `native-select`, `form` (đã có `select`, `field`).
 - Ngoại lệ đã sửa tay, cập nhật shadcn phải giữ lại: nền ô nhập `bg-background` thay `bg-transparent` ở `input.tsx`,
   `textarea.tsx`, `select.tsx`, `combobox.tsx`, `input-group.tsx`; riêng `select.tsx` thêm cắt chữ (`data-cat-chu`,
-  `truncate`). Xem trước khi ghi đè: `npx shadcn add <tên> --diff`.
+  `truncate`); `label.tsx` tô đỏ dấu `*` của ô bắt buộc. Xem trước khi ghi đè: `npx shadcn add <tên> --diff`.
+- Ô bắt buộc: viết nhãn `Tên *` (có dấu cách), `Label`, `FieldLabel` tự tô đỏ dấu `*`. Nhãn không nằm trong hai mảnh này
+  (`FieldLegend`, `legend`, `span`) thì bọc `StarText`.
 - Đầu màn, thẻ khối, tiền, ảnh món, nhãn trạng thái, khối tải/trống/lỗi: `src/shared/khung` (`PageHeader`, `Section`,
   `Money`, `Thumb`, `StatusBadge`, `LoadingLines`, `EmptyBlock`, `ErrorBlock`). Vỏ và menu: `src/shell/Layout.tsx`.
   Màn mẫu để làm theo: Đơn hàng (`src/screens/don/OrderList.tsx`, `OrderDetail.tsx`). Chưa đẹp hoặc chưa hợp thì sửa khung, không vá ở màn.

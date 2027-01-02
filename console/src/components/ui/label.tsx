@@ -4,8 +4,20 @@ import * as React from "react"
 import { cn } from "cn"
 import { Label as LabelPrimitive } from "radix-ui"
 
+/** Nhãn ô bắt buộc viết "Tên *": dấu * cuối nhãn hiện màu đỏ. */
+function StarText({ children }: { children: string }) {
+  if (!children.endsWith(" *")) return children
+  return (
+    <span>
+      {children.slice(0, -1)}
+      <span className="text-destructive">*</span>
+    </span>
+  )
+}
+
 function Label({
   className,
+  children,
   ...props
 }: React.ComponentProps<typeof LabelPrimitive.Root>) {
   return (
@@ -16,8 +28,10 @@ function Label({
         className
       )}
       {...props}
-    />
+    >
+      {typeof children === "string" ? <StarText>{children}</StarText> : children}
+    </LabelPrimitive.Root>
   )
 }
 
-export { Label }
+export { Label, StarText }

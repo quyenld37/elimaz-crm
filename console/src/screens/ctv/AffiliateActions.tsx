@@ -48,7 +48,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Label, StarText } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "cn";
@@ -368,7 +368,9 @@ export function Tiles<K extends string>({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-sm font-medium">{label}</span>
+      <span className="text-sm font-medium">
+        <StarText>{label}</StarText>
+      </span>
       <RadioGroup
         aria-label={label}
         className="grid grid-cols-2 gap-2"
