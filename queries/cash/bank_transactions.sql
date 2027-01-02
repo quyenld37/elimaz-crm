@@ -120,21 +120,30 @@ SET state       = 'resolved',
 WHERE order_id = @order_id::uuid AND state = 'review' AND review_reason = 'underpaid'
 RETURNING id, resolution::text AS resolution;
 
--- name: HasOpenOverpaid :one
--- Đơn order_id có dòng chuyển thừa còn ở Cần xử lý không. Index bank_transactions_order.
-SELECT EXISTS (SELECT 1 FROM cash.bank_transactions
-               WHERE order_id = @order_id::uuid AND state = 'review' AND review_reason = 'overpaid')::boolean AS found;
+-- name: OpenRefundTxnsOfOrder :many
+-- Dòng còn ở Cần xử lý của đơn order_id (bên gọi đang giữ khóa đơn, ADR-46 nhóm 7) mà việc còn lại là hoàn tiền khách: chuyển thừa,
+-- đơn đã gửi hãng, đơn đã hủy; chuyển thiếu cũng vậy khi đơn đã hủy. Index bank_transactions_order.
+SELECT id, review_reason::text AS review_reason
+FROM cash.bank_transactions
+WHERE order_id = @order_id::uuid AND state = 'review'
+  AND review_reason IN ('overpaid', 'order_shipped', 'order_cancelled', 'underpaid')
+ORDER BY id;
 
--- name: CloseOverpaidOfOrder :many
--- Mọi dòng chuyển thừa còn ở Cần xử lý của đơn order_id (bên gọi đang giữ khóa đơn, ADR-46 nhóm 7) tự đóng với resolution, không
--- có người đóng (hệ thống). version tăng để lệnh xử lý tay đang mở nhận 409. Index bank_transactions_order.
+-- name: ShippedMoneyOfOrder :one
+-- Tổng tiền đã về lúc đơn order_id ở hãng (mọi dòng order_shipped của đơn, đã đóng hay chưa).
+SELECT coalesce(sum(amount), 0)::bigint AS total
+FROM cash.bank_transactions
+WHERE order_id = @order_id::uuid AND review_reason = 'order_shipped';
+
+-- name: AutoCloseBankTransaction :exec
+-- Dòng id còn ở Cần xử lý (bên gọi đang giữ khóa đơn của nó) tự đóng với resolution, không có người đóng (hệ thống). version
+-- tăng để lệnh xử lý tay đang mở nhận 409.
 UPDATE cash.bank_transactions
 SET state       = 'resolved',
     resolution  = @resolution::text,
     resolved_at = @now::timestamptz,
     version     = version + 1
-WHERE order_id = @order_id::uuid AND state = 'review' AND review_reason = 'overpaid'
-RETURNING id;
+WHERE id = @id AND state = 'review';
 
 -- name: RefundedTxnsOfOrder :many
 -- Giao dịch của đơn order_id mà tiền của nó đã được hoàn hết cho khách qua khoản hoàn do hủy, rồi đơn được mở lại (ADR-51):
@@ -184,8 +193,8 @@ WHERE order_id = @order_id;
 
 -- name: ListBankTxnRows :many
 -- Dòng của màn Xác nhận thanh toán: giao dịch tiền vào và lượt đang chờ khách chuyển (kind attempt, state waiting). tab: all |
--- waiting | paid | review; paid là tiền đã nằm trong đơn (chuyển thừa mà chỉ hoàn phần thừa cũng vậy). refund_remaining: dòng chuyển
--- thừa còn ở Cần xử lý, số tiền của đơn còn phải hoàn khách. Mới nhất trước theo (at, id); trang sau: dòng đứng sau (before_at,
+-- waiting | paid | review; paid là tiền đã nằm trong đơn (chuyển thừa mà chỉ hoàn phần thừa cũng vậy). refund_remaining: dòng còn
+-- ở Cần xử lý vì chuyển thừa, chuyển thiếu, đơn đã hủy, đã gửi hãng: số tiền của đơn còn phải hoàn khách. Mới nhất trước theo (at, id); trang sau: dòng đứng sau (before_at,
 -- before_id). only_id: chỉ đọc một dòng (câu trả lời của lệnh ghi). Đơn ngoài phạm vi xem của người gọi thì không có dòng
 -- (ord.order_visible, PQ-5); dòng chưa có đơn nhưng mã chuyển khoản tra ra lượt của một đơn (nghi trùng, đang giữ) thì xét
 -- theo đơn đó (scope_order_id). Dòng thật sự không dẫn tới đơn nào thì ai có quyền cũng thấy. Tên người xác nhận do lớp HTTP tra.
@@ -215,7 +224,7 @@ WITH rows AS (
 SELECT r.id, r.at, r.amount, r.kind, r.state, r.review_reason, r.resolution, r.order_id, r.provider_txn_id, r.content,
        r.payer_account, r.payer_name, r.transfer_code, r.resolved_by, r.version, r.expected, r.expires_at,
        COALESCE(o.code, '')::text AS order_code, COALESCE(o.status, '')::text AS order_status,
-       CASE WHEN r.state = 'review' AND r.review_reason = 'overpaid'
+       CASE WHEN r.state = 'review' AND r.review_reason IN ('overpaid', 'underpaid', 'order_cancelled', 'order_shipped')
             THEN (SELECT COALESCE(sum(ob.amount - ob.paid_amount), 0)
                   FROM cash.refund_obligations AS ob
                   WHERE ob.order_id = r.order_id AND ob.status = 'open' AND ob.source IN ('order_excess', 'order_cancel'))

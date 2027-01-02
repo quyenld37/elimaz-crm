@@ -322,16 +322,17 @@ func TestAutoClose_ShippedUnderpaidAlreadyRefunded(t *testing.T) {
 	e.cancel(o.ID)
 	e.mustDeliver(e.orderEvent(o.ID, "order.cancelled"))
 	e.wantRefund(o.ID, cash.RefundOrderCancel, 100000)
-	if _, err := e.pay(e.obligations(o.ID)[0].ID, 100000); err != nil {
-		t.Fatal(err)
-	}
+	e.mustPay(e.obligations(o.ID)[0].ID, 100000)
+	old := e.stuck(short) // dòng của bản cũ: nay trả đủ là tự đóng
 	e.reopen(o.ID)
-	e.wantStillOpen(short.ID, cash.ReviewUnderpaid)
 	if cod, err := e.shipD2(o.ID); err != nil || cod != 630000 {
 		t.Fatalf("gửi hãng: thu hộ %d, %v", cod, err)
 	}
 	e.closeShipped(o.ID)
-	e.wantAutoClosedAs(short, o, cash.ResolutionRefunded)
+	if n := e.count(`SELECT count(*) FROM cash.bank_transactions WHERE id = $1 AND state = 'resolved' AND resolution = 'refunded'
+		AND resolved_by IS NULL AND version = $2`, old.ID, old.Version+1); n != 1 {
+		t.Error("dòng thiếu đã hoàn khách không đóng với refunded khi gửi hãng")
+	}
 	if c := e.countTxns(cash.BankTxnFilter{}); c.Paid != 0 || c.Review != 0 {
 		t.Errorf("số đếm: %+v; muốn Đã thanh toán 0, Cần xử lý 0", c)
 	}

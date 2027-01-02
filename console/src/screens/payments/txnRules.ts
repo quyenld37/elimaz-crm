@@ -74,7 +74,10 @@ function resolvedText(t: BankTxn): string {
   if (t.resolution === "to_cod" && t.confirmedBy === undefined) return "Phần còn lại thu hộ";
   // Chuyển thừa: phần thừa đã giải quyết xong, đơn vẫn giữ tiền của nó.
   if (t.resolution === "excess_refunded") return "Đã hoàn phần thừa";
-  if (t.resolution === "excess_not_due") return "Không phải hoàn phần thừa";
+  if (t.resolution === "excess_not_due")
+    return t.reviewReason === "overpaid" ? "Không phải hoàn phần thừa" : "Không phải hoàn";
+  // Tiền đã trả lại khách hết, đơn không giữ.
+  if (t.resolution === "refunded") return "Đã hoàn tiền khách";
   return "Đã xử lý";
 }
 
@@ -108,7 +111,7 @@ export const reasonText = (r: ReviewReason, orderCancelled = false): string =>
 export const expectedText = (t: BankTxn): string | null =>
   t.expected === undefined || t.expected === t.amount ? null : `Đơn cần ${formatMoney(t.expected)}`;
 
-/** Chuyển thừa còn ở Cần xử lý: số còn phải trả khách. Trả đủ thì dòng tự đóng. */
+/** Dòng còn ở Cần xử lý vì phải hoàn khách: số còn phải trả. Trả đủ thì dòng tự đóng. */
 export const refundLeftText = (t: BankTxn): string | null =>
   t.refundRemaining === undefined ? null : `Còn phải hoàn ${formatMoney(t.refundRemaining)}`;
 

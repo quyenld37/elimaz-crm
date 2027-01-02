@@ -95,6 +95,14 @@ describe("dòng giao dịch", () => {
     expect(closed("excess_refunded")).toBe("Đã hoàn phần thừa");
     expect(closed("excess_not_due")).toBe("Không phải hoàn phần thừa");
   });
+  it("dòng đơn đã hủy, đã gửi hãng, chuyển thiếu tự đóng: nhãn nói đã hoàn khách hay không phải hoàn", () => {
+    for (const reviewReason of ["order_cancelled", "order_shipped", "underpaid"] as const) {
+      const closed = (resolution: "refunded" | "excess_not_due") =>
+        rowTone(txn({ state: "resolved", reviewReason, resolution }))?.text;
+      expect(closed("refunded")).toBe("Đã hoàn tiền khách");
+      expect(closed("excess_not_due")).toBe("Không phải hoàn");
+    }
+  });
   it("dòng chuyển thừa còn mở: hiện số còn phải hoàn, máy chủ không gửi thì không hiện", () => {
     expect(refundLeftText(txn({ state: "review", reviewReason: "overpaid", refundRemaining: 40_000 }))).toMatch(
       /^Còn phải hoàn 40\.000/u,

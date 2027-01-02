@@ -52,8 +52,8 @@ type BankTxnCursor struct {
 // BankTxnItem là một dòng của màn. Lượt đang chờ: State TxnWaiting, ID là mã lượt, At là lúc tạo, ExpiresAt có, các ô của giao
 // dịch rỗng. Expected: số đơn cần theo lượt của giao dịch (0: không biết). OrderCancelled: đơn của dòng đang ở đã hủy.
 // RefundedBeforeReopen: dòng "đơn đã hủy" còn ở Cần xử lý mà tiền của nó đã hoàn hết cho khách trước khi đơn mở lại (đơn
-// mở lại không nhận tiền này; refundedTxns). Chỉ ListBankTxns và GetBankTxnItem điền. RefundRemaining: dòng chuyển thừa còn ở Cần
-// xử lý, số tiền của đơn còn phải hoàn khách (0: không có khoản đang mở).
+// mở lại không nhận tiền này; refundedTxns). Chỉ ListBankTxns và GetBankTxnItem điền. RefundRemaining: dòng chuyển thừa, chuyển
+// thiếu, đơn đã hủy, đã gửi hãng còn ở Cần xử lý, số tiền của đơn còn phải hoàn khách (0: không có khoản đang mở).
 type BankTxnItem struct {
 	ID                              uuid.UUID
 	Waiting                         bool

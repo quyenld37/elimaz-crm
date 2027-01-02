@@ -250,15 +250,13 @@ func TestResolve_RefundNeedsOpenObligation(t *testing.T) {
 	e.wantClosed(v.ID, cash.ResolutionRefundOpened)
 }
 
-// Khoản hoàn của đơn đã được ghi trả từ trước khi bấm: chỉ đóng giao dịch với "refunded", không mở khoản mới, không lỗi.
+// Dòng của bản cũ còn treo, khoản hoàn của đơn đã được ghi trả từ trước khi bấm: chỉ đóng giao dịch với "refunded", không mở khoản mới, không lỗi.
 func TestResolveRefund_AlreadyPaid_ClosesTxn(t *testing.T) {
 	t.Parallel()
 	e := newAttemptEnv(t)
 	o, v := e.paidAfterCancel(true)
-	if _, err := e.pay(e.oneObligation(o.ID).ID, 630000); err != nil {
-		t.Fatal(err)
-	}
-	got, err := e.resolve(v, cash.ResolutionRefundOpened, "")
+	e.mustPay(e.oneObligation(o.ID).ID, 630000)
+	got, err := e.resolve(e.stuck(v), cash.ResolutionRefundOpened, "")
 	if err != nil || got.State != cash.TxnResolved {
 		t.Fatalf("đã hoàn trước đó: %+v %v", got, err)
 	}
@@ -366,9 +364,8 @@ func TestResolve_AcknowledgeReopenedOrder_RefundedBefore(t *testing.T) {
 	t.Parallel()
 	e := newAttemptEnv(t)
 	o, v := e.paidAfterCancel(true)
-	if _, err := e.pay(e.obligations(o.ID)[0].ID, 630000); err != nil {
-		t.Fatal(err)
-	}
+	e.mustPay(e.obligations(o.ID)[0].ID, 630000)
+	v = e.stuck(v) // dòng của bản cũ: nay trả đủ là tự đóng
 	if e.refundedBeforeReopen(v.ID) {
 		t.Error("đơn còn hủy mà dòng đã mang cờ hoàn trước khi mở lại")
 	}
@@ -423,9 +420,8 @@ func moneyAfterRefund(t *testing.T, consumerRan bool) {
 	t.Helper()
 	e := newAttemptEnv(t)
 	o, first := e.paidAfterCancel(true)
-	if _, err := e.pay(e.obligations(o.ID)[0].ID, 630000); err != nil {
-		t.Fatal(err)
-	}
+	e.mustPay(e.obligations(o.ID)[0].ID, 630000)
+	first = e.stuck(first) // dòng của bản cũ: nay trả đủ là tự đóng
 	late := e.mustIngest(first.AccountID, e.transfer("2", first.TransferCode, 100000))
 	if late.ReviewReason != cash.ReviewOrderCancelled {
 		t.Fatalf("tiền về sau khi hoàn: %s/%s", late.State, late.ReviewReason)
