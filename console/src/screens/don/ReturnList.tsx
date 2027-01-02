@@ -51,6 +51,8 @@ import {
   PERM,
   usePerms,
   vnMidnight,
+  keptState,
+  useCursors,
 } from "../../shared/khung";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { ListBody } from "./ListBody";
@@ -64,24 +66,21 @@ import { LoadOrder } from "./useOrderJobs";
 
 type Job = { key: "print" | "receive" | "remove"; r: Return } | { key: "make"; orderId: string } | { key: "pick" };
 
+const useKeptText = keptState("");
+const useKeptSize = keptState("50");
+
 export function ReturnList() {
   const [sp, setSp] = useSearchParams();
   const { can } = usePerms();
   const phone = useIsMobile();
   const today = vnMidnight(useNow(), 0);
   const range = RANGES.find((r) => r === sp.get("ky")) ?? "30d";
-  const [text, setText] = useState("");
+  const [text, setText] = useKeptText();
   const q = useDebounced(text.trim());
-  const [size, setSize] = useState<string>("50");
-  const [at, setAt] = useState<{ key: string; cursors: string[] }>({ key: "", cursors: [] });
+  const [size, setSize] = useKeptSize();
   const [job, setJob] = useState<Job | null>(null);
 
-  const filterKey = JSON.stringify([range, q, size]);
-  const cursors = at.key === filterKey ? at.cursors : [];
-  const goTo = (next: string[]) => {
-    setAt({ key: filterKey, cursors: next });
-  };
-  const cursor = cursors.at(-1);
+  const { cursors, cursor, goTo } = useCursors([range, q, size]);
   const query = {
     kind: "customer_return" as const,
     ...rangeQuery(range, today),

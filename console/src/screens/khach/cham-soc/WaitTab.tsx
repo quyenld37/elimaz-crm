@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import { useWriteAction } from "../../../app/idempotency";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
-import { cn } from "cn";
 import {
   ColumnMenu,
   EmptyBlock,
@@ -26,8 +25,10 @@ import {
   usePerms,
   type ColumnSpec,
   type Hue,
+  keptState,
+  useKeptScroll,
 } from "../../../shared/khung";
-import { CustomerCell } from "./careParts";
+import { CustomerCell, ListScroll } from "./careParts";
 import type { CareWait, CareWaitStatus } from "../../../api";
 import { cancelCareWait, listCareWaits } from "./careApi";
 import { WAITS, WAIT_TEXT, soldOutAgain } from "./groupRules";
@@ -66,15 +67,19 @@ function Item({ w }: { w: CareWait }) {
   );
 }
 
+const useKeptStatus = keptState("");
+const useKeptText = keptState("");
+const useKeptSize = keptState("50");
+
 export function WaitTab() {
   const { can } = usePerms();
   const work = can("customer.care.work");
   const phone = useIsMobile();
   const reload = useCareReload();
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useKeptStatus();
   // Chữ tìm có thể là SĐT nên không nằm trên đường link.
-  const [text, setText] = useState("");
-  const [size, setSize] = useState("50");
+  const [text, setText] = useKeptText();
+  const [size, setSize] = useKeptSize();
   const [adding, setAdding] = useState(false);
   const q = useDebounced(text.trim());
   const picked = WAITS.find((s) => s === status);
@@ -84,6 +89,7 @@ export function WaitTab() {
     limit: Number(size),
   };
   const { pages, list } = useCareList("waits", filter, listCareWaits);
+  const scroller = useKeptScroll(pages.key + (pages.cursor ?? ""), list.data !== undefined);
   const columns = useColumns("crm.cham-soc.cho-hang.cot", COLUMNS);
   const cancel = useWriteAction(cancelCareWait);
   const rows = list.data?.items ?? [];
@@ -162,12 +168,7 @@ export function WaitTab() {
           <div className="max-md:col-span-2 max-md:[&>*]:w-full">{add}</div>
         </div>
       </div>
-      <div
-        className={cn(
-          "min-h-0 flex-1 transition-opacity md:overflow-y-auto [&_[data-slot=table-container]]:overflow-visible",
-          list.isPlaceholderData && "pointer-events-none opacity-50",
-        )}
-      >
+      <ListScroll ref={scroller} stale={list.isPlaceholderData}>
         {list.data === undefined && list.isError ? (
           <ErrorBlock error={list.error} what="khách chờ hàng" onRetry={() => void list.refetch()} />
         ) : list.data === undefined ? (
@@ -220,7 +221,7 @@ export function WaitTab() {
             onOpen={undefined}
           />
         )}
-      </div>
+      </ListScroll>
       <ListPager list={list} pages={pages} size={size} onSize={setSize} />
       {adding && (
         <WaitForm

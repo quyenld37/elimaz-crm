@@ -1,5 +1,4 @@
 // Tab Tất cả khách: mọi khách đã để lại ngày sinh, lọc theo trạng thái quà và tháng sinh, xuất danh sách.
-import { useEffect, useRef, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
@@ -27,6 +26,8 @@ import {
   useCursors,
   useDebounced,
   useLinkParams,
+  keptState,
+  useKeptScroll,
 } from "../../shared/khung";
 import { customersQuery, exportCustomers, type CustomerFilter } from "./birthdayApi";
 import { STATES, STATE_TEXT, dayMonth, viaText } from "./birthdayRules";
@@ -44,13 +45,15 @@ function State({ c }: { c: BirthdayCustomer }) {
   );
 }
 
+const useKeptText = keptState("");
+
 export function CustomersTab({ canManage }: { canManage: boolean }) {
   const phone = useIsMobile();
   const [sp, change] = useLinkParams();
   const state = STATES.find((s) => s === sp.get("tt"));
   const month = MONTHS.find((m) => String(m) === sp.get("thang"));
   const size = SIZES.find((s) => s === sp.get("dong")) ?? "50";
-  const [text, setText] = useState("");
+  const [text, setText] = useKeptText();
   const q = useDebounced(text.trim());
   const filter: CustomerFilter = {
     ...(state === undefined ? {} : { state }),
@@ -68,10 +71,7 @@ export function CustomersTab({ canManage }: { canManage: boolean }) {
   const counts = list.data?.stateCounts;
   const months = list.data?.monthCounts;
 
-  const scroller = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    scroller.current?.scrollTo({ top: 0 });
-  }, [pages.key, pages.cursor]);
+  const scroller = useKeptScroll(pages.key + (pages.cursor ?? ""), list.data !== undefined);
 
   const download = async () => {
     const r = await exporter.run(filter);

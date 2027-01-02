@@ -1,5 +1,4 @@
 // Bộ lọc dùng chung của hai tab ở /kho/phieu, nằm trong đường link; ô ID thì không.
-import { useState } from "react";
 import type { ListStockMovesData } from "../../api";
 import { useNow } from "../../app/useNow";
 import {
@@ -14,6 +13,7 @@ import {
   useDebounced,
   useDialogLink,
   vnMidnight,
+  useCursors,
 } from "../../shared/khung";
 import { MOVE_SOURCE_TEXT, type MoveSource } from "../../shared/moveLine";
 
@@ -91,20 +91,14 @@ export function useMoveFilter(f: Filters, code: string) {
 
 /** Trang thuộc về một bộ lọc: đổi bộ lọc là về trang đầu. */
 export function useMovePages(f: Filters, filter: object) {
-  const filterKey = JSON.stringify([filter, f.size]);
-  const [at, setAt] = useState<{ key: string; cursors: string[] }>({ key: "", cursors: [] });
-  const cursors = at.key === filterKey ? at.cursors : [];
-  const cursor = cursors.at(-1);
+  const { key: filterKey, cursors, cursor, goTo } = useCursors([filter, f.size]);
   const size = Number(f.size);
   return {
     filterKey,
     cursor,
     paging: { limit: size, ...(cursor === undefined ? {} : { cursor }) },
     from: (count: number) => ({ from: cursors.length * size + 1, to: cursors.length * size + count }),
-    nav: (next: string | undefined) =>
-      pageNav(cursors, next, (c) => {
-        setAt({ key: filterKey, cursors: c });
-      }),
+    nav: (next: string | undefined) => pageNav(cursors, next, goTo),
   };
 }
 

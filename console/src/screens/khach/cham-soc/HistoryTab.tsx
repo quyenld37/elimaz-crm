@@ -5,7 +5,6 @@ import { useNow } from "../../../app/useNow";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cn } from "cn";
 import {
   ColumnMenu,
   EmptyBlock,
@@ -26,9 +25,11 @@ import {
   usePerms,
   vnMidnight,
   type ColumnSpec,
+  keptState,
+  useKeptScroll,
 } from "../../../shared/khung";
 import { listCareHistory } from "./careApi";
-import { ContactBadge, CustomerCell, Reason } from "./careParts";
+import { ContactBadge, CustomerCell, Reason, ListScroll } from "./careParts";
 import { CONTACTS, CONTACT_TEXT, KIND_TEXT, METHODS, METHOD_TEXT } from "./careRules";
 import type { CareResult } from "../../../api";
 import { ResultPopup } from "./ResultPopup";
@@ -92,19 +93,22 @@ function Cell({
 
 const NONE = { range: "all", contact: "", method: "", reason: "", code: "", phone: "" };
 
+const useKeptF = keptState(NONE);
+const useKeptSize = keptState("50");
+
 export function HistoryTab({ customerId }: { customerId?: string }) {
   const one = customerId !== undefined;
   const { can } = usePerms();
   const phone = useIsMobile();
   const today = vnMidnight(useNow(), 0);
   // SĐT, mã khách không nằm trên đường link.
-  const [f, setF] = useState(NONE);
+  const [f, setF] = useKeptF();
   const set = (patch: Partial<typeof NONE>) => {
     setF((prev) => ({ ...prev, ...patch }));
   };
   const code = useDebounced(f.code.trim());
   const digits = useDebounced(f.phone.replace(/\D/gu, ""));
-  const [size, setSize] = useState("50");
+  const [size, setSize] = useKeptSize();
   const reasons = useCareReasons();
   const contact = CONTACTS.find((c) => c === f.contact);
   const method = METHODS.find((m) => m === f.method);
@@ -119,6 +123,7 @@ export function HistoryTab({ customerId }: { customerId?: string }) {
     limit: Number(size),
   };
   const { pages, list } = useCareList("history", filter, listCareHistory);
+  const scroller = useKeptScroll(pages.key + (pages.cursor ?? ""), list.data !== undefined);
   const columns = useColumns(one ? "crm.khach.cham-soc.cot" : "crm.cham-soc.lich-su.cot", one ? ONE_COLUMNS : COLUMNS);
   const [shown, setShown] = useState<CareResult | null>(null);
   const rows = list.data?.items ?? [];
@@ -193,12 +198,7 @@ export function HistoryTab({ customerId }: { customerId?: string }) {
           </div>
         )}
       </div>
-      <div
-        className={cn(
-          "min-h-0 flex-1 transition-opacity md:overflow-y-auto [&_[data-slot=table-container]]:overflow-visible",
-          list.isPlaceholderData && "pointer-events-none opacity-50",
-        )}
-      >
+      <ListScroll ref={scroller} stale={list.isPlaceholderData}>
         {list.data === undefined && list.isError ? (
           <ErrorBlock error={list.error} what="lịch sử chăm sóc" onRetry={() => void list.refetch()} />
         ) : list.data === undefined ? (
@@ -268,7 +268,7 @@ export function HistoryTab({ customerId }: { customerId?: string }) {
             onOpen={open}
           />
         )}
-      </div>
+      </ListScroll>
       <ListPager list={list} pages={pages} size={size} onSize={setSize} />
       {shown !== null && (
         <ResultPopup

@@ -1,7 +1,7 @@
 // Danh sách sản phẩm /san-pham (plan docs/plan/san-pham.md việc 1). Tiêu đề, tab, bộ lọc, chân bảng đứng yên, chỉ các
 // dòng cuộn. Bộ lọc và sắp xếp nằm trong đường link; ô ID và ô tên thì không.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { Lock, X } from "lucide-react";
 import { listWarehouses } from "../../api";
@@ -39,6 +39,8 @@ import {
   usePerms,
   usePickedCursors,
   useTableFit,
+  keptState,
+  useKeptScroll,
 } from "../../shared/khung";
 import {
   listProductRows,
@@ -117,6 +119,10 @@ const NO_FILTER = { kho: "", dm: "", ton: "", tt: "" };
 const statusQuery = (s: string): SaleStatus[] | undefined =>
   s === "" ? undefined : s === ALL ? [...STATUSES] : STATUSES.filter((x) => x === s);
 
+const useCode = keptState("");
+const useText = keptState("");
+const useFlipped = keptState<{ phone: boolean; ids: ReadonlySet<string> }>({ phone: false, ids: new Set() });
+
 export function ProductList() {
   const f = useFilters();
   const { can, loaded } = usePerms();
@@ -137,8 +143,8 @@ export function ProductList() {
     [canStock, canCost],
   );
   const columns = useColumns(PRODUCT_COLUMNS_KEY, specs, tight ? TIGHT_HIDDEN : narrow ? NARROW_HIDDEN : []);
-  const [code, setCode] = useState("");
-  const [text, setText] = useState("");
+  const [code, setCode] = useCode();
+  const [text, setText] = useText();
   const codeQ = useDebounced(code.trim());
   const q = useDebounced(text.trim());
 
@@ -175,17 +181,11 @@ export function ProductList() {
   const nextCursor = list.isPlaceholderData ? undefined : list.data?.nextCursor;
 
   // Thu gọn, mở ra được giữ khi sang trang rồi quay lại; máy tính và điện thoại mặc định khác nhau.
-  const [flipped, setFlipped] = useState<{ phone: boolean; ids: ReadonlySet<string> }>({
-    phone,
-    ids: new Set(),
-  });
+  const [flipped, setFlipped] = useFlipped();
   const flippedIds = flipped.phone === phone ? flipped.ids : new Set<string>();
 
   // Đổi trang hay bộ lọc: danh sách cuộn về đầu.
-  const scroller = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    scroller.current?.scrollTo({ top: 0 });
-  }, [filterKey, cursor]);
+  const scroller = useKeptScroll(filterKey + (cursor ?? ""), list.data !== undefined);
 
   // "Thêm mới" sau khi lưu: dựng lại form trống.
   const [round, setRound] = useState(0);

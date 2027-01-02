@@ -1,6 +1,7 @@
 // Trạng thái của danh sách: tham số trên đường link và con trỏ trang.
-import { useState } from "react";
-import { useSearchParams } from "react-router";
+import { useEffect, useState } from "react";
+import { useLocation, useSearchParams } from "react-router";
+import { keptMap } from "./kept";
 
 /** Sửa vài tham số, giữ phần còn lại (tab, ô số, số trang của danh sách); giá trị rỗng là bỏ. */
 export function patchParams(prev: URLSearchParams, patch: Readonly<Record<string, string>>): URLSearchParams {
@@ -21,10 +22,29 @@ export function useLinkParams() {
   return [sp, change] as const;
 }
 
+interface Pages {
+  key: string;
+  cursors: string[];
+  picked: ReadonlySet<string>;
+}
+const FIRST: Pages = { key: "", cursors: [], picked: new Set() };
+const keptPages = keptMap<Pages>();
+
+/** Trang và dòng tích của bộ lọc `key`, còn nguyên khi sang màn khác rồi quay lại. */
+function usePages(key: string) {
+  const step = useLocation().key;
+  const state = useState<Pages>(() => keptPages.get(`${step} ${key}`) ?? FIRST);
+  const [at] = state;
+  useEffect(() => {
+    if (at.key !== "") keptPages.put(`${step} ${at.key}`, at);
+  }, [step, at]);
+  return state;
+}
+
 /** Con trỏ các trang đã qua, thuộc về một bộ lọc: đổi bộ lọc là về trang đầu. */
 export function useCursors(filter: object) {
   const key = JSON.stringify(filter);
-  const [at, setAt] = useState<{ key: string; cursors: string[] }>({ key: "", cursors: [] });
+  const [at, setAt] = usePages(key);
   const cursors = at.key === key ? at.cursors : [];
   const cursor = cursors.at(-1);
   return {
@@ -35,7 +55,7 @@ export function useCursors(filter: object) {
     /** Thêm vào tham số gửi máy chủ. */
     page: cursor === undefined ? {} : { cursor },
     goTo: (next: string[]) => {
-      setAt({ key, cursors: next });
+      setAt({ ...FIRST, key, cursors: next });
     },
   };
 }
@@ -43,11 +63,7 @@ export function useCursors(filter: object) {
 /** Như useCursors, thêm các dòng đã tích: trang và dòng tích thuộc về một bộ lọc; sang trang là bỏ tích. */
 export function usePickedCursors(filter: object) {
   const key = JSON.stringify(filter);
-  const [at, setAt] = useState<{ key: string; cursors: string[]; picked: ReadonlySet<string> }>({
-    key: "",
-    cursors: [],
-    picked: new Set(),
-  });
+  const [at, setAt] = usePages(key);
   const { cursors, picked } = at.key === key ? at : { cursors: [], picked: new Set<string>() };
   return {
     /** Đổi khi bộ lọc đổi. */

@@ -1,5 +1,6 @@
 // Mảnh của màn danh sách: hàng tab có số đếm, thân danh sách (tải, lỗi, rỗng, các dòng), bảng nhiều cột có menu trong dòng.
-import { Fragment, useEffect, useRef, type ReactNode } from "react";
+import { useKeptScroll } from "./kept";
+import { Fragment, type ReactNode } from "react";
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "cn";
@@ -65,10 +66,7 @@ export function ListBody({
   empty: ReactNode;
   children: ReactNode;
 }) {
-  const scroller = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    scroller.current?.scrollTo({ top: 0 });
-  }, [at]);
+  const scroller = useKeptScroll(at, list.data !== undefined);
   return (
     <div ref={scroller} className="min-h-0 flex-1 md:overflow-auto [&_[data-slot=table-container]]:overflow-visible">
       {list.data === undefined ? (

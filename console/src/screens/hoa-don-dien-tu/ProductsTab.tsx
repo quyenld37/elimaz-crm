@@ -51,6 +51,7 @@ import {
   usePerms,
   usePickedCursors,
   type ColumnSpec,
+  keptState,
 } from "../../shared/khung";
 import {
   activeNamesQuery,
@@ -192,12 +193,19 @@ function NameDialog({ name, onClose }: { name: InvoiceName | undefined; onClose:
   );
 }
 
+const useNameText = keptState("");
+const useNameStatus = keptState("");
+const useNameSize = keptState("50");
+const useMatchText = keptState("");
+const useMatchCategory = keptState("");
+const useMatchSize = keptState("50");
+
 function NameList({ onMatched }: { onMatched: (nameId: string) => void }) {
   const columns = useColumns("crm.hoa-don.ten-xuat", NAME_COLUMNS);
   const phone = useIsMobile();
-  const [q, setQ] = useState("");
-  const [status, setStatus] = useState("");
-  const [size, setSize] = useState("50");
+  const [q, setQ] = useNameText();
+  const [status, setStatus] = useNameStatus();
+  const [size, setSize] = useNameSize();
   const [form, setForm] = useState<{ name: InvoiceName | undefined }>();
   const text = useDebounced(q.trim());
   const filter = {
@@ -385,9 +393,9 @@ function MatchList({
   const { can } = usePerms();
   const columns = useColumns("crm.hoa-don.ghep", MATCH_COLUMNS);
   const phone = useIsMobile();
-  const [q, setQ] = useState("");
-  const [category, setCategory] = useState("");
-  const [size, setSize] = useState("50");
+  const [q, setQ] = useMatchText();
+  const [category, setCategory] = useMatchCategory();
+  const [size, setSize] = useMatchSize();
   /** Tên vừa chọn trên dòng, chưa lưu. */
   const [draft, setDraft] = useState<Readonly<Record<string, string>>>({});
   const [asking, setAsking] = useState(false);

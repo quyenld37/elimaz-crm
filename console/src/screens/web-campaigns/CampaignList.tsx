@@ -1,7 +1,7 @@
 // Danh sách chiến dịch giảm giá (plan docs/plan/khuyen-mai.md việc 6). Thêm, sửa, xem mở popup bằng đường link (?sua=,
 // ?xem=); chữ đang tìm không nằm trên đường link.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { Plus } from "lucide-react";
 import { queryKey } from "../../app/queryClient";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,7 @@ import {
   useDebounced,
   useDialogLink,
   usePerms,
+  keptState,
 } from "../../shared/khung";
 import { copyCode } from "../../shared/copyCode";
 import { subscribeMedia } from "../../shared/media";
@@ -40,6 +41,8 @@ const isNarrow = () => window.matchMedia(NARROW).matches;
 /** Tham số mở chi tiết, form thêm và sửa. */
 const OPENERS = ["xem", "sua"];
 
+const useKeptName = keptState("");
+
 export function CampaignList() {
   const [sp, set] = useDialogLink(OPENERS);
   const tab = TABS.find((t) => t.key === sp.get("tab"))?.key ?? "all";
@@ -53,7 +56,7 @@ export function CampaignList() {
   const phone = useIsMobile();
   const narrow = useSyncExternalStore(onNarrow, isNarrow);
   const columns = useColumns(CAMPAIGN_COLUMNS_KEY, CAMPAIGN_COLUMNS, narrow ? NARROW_HIDDEN : []);
-  const [name, setName] = useState("");
+  const [name, setName] = useKeptName();
   const q = useDebounced(name.trim());
   const jobs = useCampaignJobs((c) => {
     if (viewing === c.id) set({ xem: "" });

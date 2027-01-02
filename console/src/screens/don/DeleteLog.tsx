@@ -1,7 +1,6 @@
 // Màn Lịch sử sửa xóa (plan 7e): các đơn đã xóa, mới nhất trước. Chỉ xem.
 import { addressText } from "../../shared/address";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
@@ -20,6 +19,9 @@ import {
   displayPhone,
   formatDateTime,
   pageNav,
+  keptState,
+  useCursors,
+  useKeptScroll,
 } from "../../shared/khung";
 import { chipText } from "./labels";
 import { orderHue } from "./orderBits";
@@ -48,18 +50,19 @@ function Customer({ r }: { r: DeletedOrder }) {
 
 const Status = ({ r }: { r: DeletedOrder }) => <StatusBadge hue={orderHue(r)}>{chipText(r)}</StatusBadge>;
 
+const useKeptSize = keptState("50");
+
 export function DeleteLog() {
   const phone = useIsMobile();
-  const [size, setSize] = useState<string>("50");
-  const [at, setAt] = useState<{ key: string; cursors: string[] }>({ key: "", cursors: [] });
-  const cursors = at.key === size ? at.cursors : [];
-  const cursor = cursors.at(-1);
+  const [size, setSize] = useKeptSize();
+  const { cursors, cursor, goTo } = useCursors({ size });
   const query = { limit: Number(size), ...(cursor === undefined ? {} : { cursor }) };
   const list = useQuery({
     queryKey: queryKey(ORDER_TOPIC, "deleted", query),
     placeholderData: keepPreviousData,
     queryFn: () => unwrap(listDeletedOrders({ query })),
   });
+  const scroller = useKeptScroll(size + (cursor ?? ""), list.data !== undefined);
   const rows: readonly DeletedOrder[] = list.data?.items ?? [];
   const nextCursor = list.isPlaceholderData ? undefined : list.data?.nextCursor;
   const head = "text-small font-semibold text-foreground-mid";
@@ -68,7 +71,10 @@ export function DeleteLog() {
     <div className="flex flex-col gap-3 p-4 md:h-0 md:grow md:gap-4 md:px-6 md:pt-5 md:pb-4">
       <PageHeader title="Lịch sử sửa xóa" />
       <Card className="min-h-0 flex-1 gap-0 py-0">
-        <div className="min-h-0 flex-1 md:overflow-y-auto [&_[data-slot=table-container]]:overflow-visible">
+        <div
+          ref={scroller}
+          className="min-h-0 flex-1 md:overflow-y-auto [&_[data-slot=table-container]]:overflow-visible"
+        >
           {list.data === undefined && list.isError ? (
             <ErrorBlock error={list.error} what="lịch sử sửa xóa" onRetry={() => void list.refetch()} />
           ) : list.data === undefined ? (
@@ -137,9 +143,7 @@ export function DeleteLog() {
             {...pageRange(cursors.length, size, rows.length)}
             size={size}
             onSize={setSize}
-            {...pageNav(cursors, nextCursor, (next) => {
-              setAt({ key: size, cursors: next });
-            })}
+            {...pageNav(cursors, nextCursor, goTo)}
           />
         )}
       </Card>

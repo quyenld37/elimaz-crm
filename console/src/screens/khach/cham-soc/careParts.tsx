@@ -1,5 +1,7 @@
 // Mảnh nhỏ dùng ở nhiều phần của Chăm sóc khách: tên và SĐT, nhãn loại việc, nhãn kết quả.
+import type { ReactNode, Ref } from "react";
 import { Link } from "react-router";
+import { cn } from "cn";
 import { StatusBadge, displayPhone, type Hue } from "../../../shared/khung";
 import { isMasked } from "../../../shared/phone";
 import { KIND_TEXT, contactText } from "./careRules";
@@ -67,4 +69,27 @@ export function CustomerCell({ c, link }: { c: CareCustomer; link: boolean }) {
 export function Reason({ r }: { r: CareResult }) {
   if (r.reasonName === undefined) return null;
   return <span className={r.happy === false ? "text-st-red-fg" : undefined}>{r.reasonName}</span>;
+}
+
+/** Khung cuộn của bảng trong các tab Chăm sóc; `stale`: đang tải trang mới, bảng cũ mờ đi. */
+export function ListScroll({
+  ref,
+  stale,
+  children,
+}: {
+  ref: Ref<HTMLDivElement>;
+  stale: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      ref={ref}
+      className={cn(
+        "min-h-0 flex-1 transition-opacity md:overflow-y-auto [&_[data-slot=table-container]]:overflow-visible",
+        stale && "pointer-events-none opacity-50",
+      )}
+    >
+      {children}
+    </div>
+  );
 }

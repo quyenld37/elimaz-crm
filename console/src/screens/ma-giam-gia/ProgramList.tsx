@@ -1,7 +1,7 @@
 // Danh sách coupon (plan docs/plan/khuyen-mai.md việc 1): mã lẻ và đợt mã trong một bảng như Nhanh. Thêm, sửa, xem mở
 // popup trên danh sách bằng đường link (?sua=, ?xem=); chữ đang tìm không nằm trên đường link.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { ChevronDown, Ellipsis, Lock, Settings2 } from "lucide-react";
 import { queryKey } from "../../app/queryClient";
 import { Button } from "@/components/ui/button";
@@ -36,6 +36,7 @@ import {
   useDialogLink,
   CreateMenu,
   SearchBox,
+  keptState,
 } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
 import { ProgramDetail } from "./ProgramDetail";
@@ -60,6 +61,9 @@ function parseRef(s: string | null): ProgramRef | null {
 /** Tham số mở popup xem, form thêm và sửa. */
 const OPENERS = ["xem", "sua"];
 
+const useKeptName = keptState("");
+const useKeptCode = keptState("");
+
 export function ProgramList() {
   const [sp, set] = useDialogLink(OPENERS);
   const tab = TABS.find((t) => t.key === sp.get("tab"))?.key ?? "all";
@@ -76,8 +80,8 @@ export function ProgramList() {
   const phone = useIsMobile();
   const narrow = useSyncExternalStore(onNarrow, isNarrow);
   const columns = useColumns(PROGRAM_COLUMNS_KEY, PROGRAM_COLUMNS, narrow ? NARROW_HIDDEN : []);
-  const [name, setName] = useState("");
-  const [code, setCode] = useState("");
+  const [name, setName] = useKeptName();
+  const [code, setCode] = useKeptCode();
   const q = useDebounced(name.trim());
   const codeQ = useDebounced(code.trim());
   const jobs = useProgramJobs((p) => {

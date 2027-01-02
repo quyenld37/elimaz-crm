@@ -1,7 +1,7 @@
 // Danh sách đơn /don (plan docs/plan/don-hang.md việc 1, 2). Tiêu đề, tab, bộ lọc, chân bảng đứng yên, chỉ các dòng đơn
 // cuộn. Bộ lọc và đơn đang mở nằm trong đường link; ô tìm thì không, vì có thể là SĐT khách và đường link vào log.
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { ChevronDown, Lock, Plus, Search, X } from "lucide-react";
 import {
@@ -62,6 +62,8 @@ import {
   vnMidnight,
   forgetLeave,
   AllSelect,
+  keptState,
+  useKeptScroll,
 } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
 import {
@@ -171,10 +173,13 @@ const NO_FILTER = {
   spten: "",
 };
 
+const useText = keptState("");
+const useAsked = keptState("");
+
 /** Chữ đang gõ và chữ đem đi tìm (sau khi ngừng gõ 300ms). */
 function useSearchText() {
-  const [text, setText] = useState("");
-  const [q, setQ] = useState("");
+  const [text, setText] = useText();
+  const [q, setQ] = useAsked();
   useEffect(() => {
     const t = setTimeout(() => {
       setQ(text.trim());
@@ -182,7 +187,7 @@ function useSearchText() {
     return () => {
       clearTimeout(t);
     };
-  }, [text]);
+  }, [text, setQ]);
   return {
     text,
     setText,
@@ -299,10 +304,7 @@ export function OrderList() {
   const total = counts.data === undefined ? undefined : sliceCount(counts.data, slice);
 
   // Đổi trang hay bộ lọc: danh sách cuộn về đầu.
-  const scroller = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    scroller.current?.scrollTo({ top: 0 });
-  }, [filterKey, cursor]);
+  const scroller = useKeptScroll(filterKey + (cursor ?? ""), list.data !== undefined);
   useEffect(() => {
     if (fresh === null) return;
     const t = setTimeout(() => {

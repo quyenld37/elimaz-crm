@@ -1,6 +1,6 @@
 // Việc hôm nay (việc 1): ba nhóm Quá hạn, Hôm nay, 7 ngày tới. Máy tính một bảng, điện thoại mỗi việc một thẻ.
 import { useQuery } from "@tanstack/react-query";
-import { Fragment, useState } from "react";
+import { Fragment } from "react";
 import { CircleCheckBig, Gift, Lock, MessageCircle, Phone as PhoneIcon, PhoneOff, RefreshCw } from "lucide-react";
 import { useNow } from "../../../app/useNow";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -20,11 +20,13 @@ import {
   useDebounced,
   useDialogLink,
   usePerms,
+  keptState,
+  useKeptScroll,
 } from "../../../shared/khung";
 import { searchable } from "../tabRules";
 import { careKey, listCareStaff, listCareTasks } from "./careApi";
 import { useCareList } from "./useCare";
-import { KindBadge, Phone } from "./careParts";
+import { KindBadge, Phone, ListScroll } from "./careParts";
 import {
   contactText,
   GROUPS,
@@ -41,16 +43,19 @@ import { WorkPopup } from "./WorkPopup";
 
 const REACH_ICON = { message: MessageCircle, call: PhoneIcon, visit: PhoneIcon, none: PhoneOff } as const;
 
+const useKeptText = keptState("");
+const useKeptSize = keptState("50");
+
 export function TaskList() {
   const [sp, change] = useDialogLink(TASK_OPENERS);
   const phone = useIsMobile();
   const now = useNow();
   const work = usePerms().can("customer.care.work");
   // Tên, SĐT đang tìm không nằm trên đường link.
-  const [text, setText] = useState("");
+  const [text, setText] = useKeptText();
   const typed = useDebounced(text.trim());
   const q = searchable(typed) ? typed : "";
-  const [size, setSize] = useState("50");
+  const [size, setSize] = useKeptSize();
   const kind = KINDS.find((k) => k === sp.get("loai"));
   const by = sp.get("nguoi") ?? "";
   const filter = {
@@ -60,6 +65,7 @@ export function TaskList() {
     limit: Number(size),
   };
   const { pages, list } = useCareList("tasks", filter, listCareTasks);
+  const scroller = useKeptScroll(pages.key + (pages.cursor ?? ""), list.data !== undefined);
   const staff = useQuery({ queryKey: careKey("staff"), queryFn: listCareStaff });
   const rows = list.data?.items ?? [];
   const groups = GROUPS.map((g) => ({
@@ -113,12 +119,7 @@ export function TaskList() {
           </Button>
         </div>
       )}
-      <div
-        className={cn(
-          "min-h-0 flex-1 transition-opacity md:overflow-y-auto [&_[data-slot=table-container]]:overflow-visible",
-          list.isPlaceholderData && "pointer-events-none opacity-50",
-        )}
-      >
+      <ListScroll ref={scroller} stale={list.isPlaceholderData}>
         {list.data === undefined && list.isError ? (
           <ErrorBlock error={list.error} what="danh sách việc" onRetry={() => void list.refetch()} />
         ) : list.data === undefined ? (
@@ -184,7 +185,7 @@ export function TaskList() {
             </TableBody>
           </Table>
         )}
-      </div>
+      </ListScroll>
       <div className="flex shrink-0 items-center gap-2 border-t px-4 py-2 text-small text-muted-foreground">
         <Gift aria-hidden className="size-4" /> Quà sinh nhật cần nhắn
         <Lock aria-label="Đang khóa, sẽ làm sau" className="size-3.5" />
