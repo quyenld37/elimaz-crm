@@ -267,9 +267,11 @@ trong đó 1 đơn lỗi.
 | Kiểu | Khổ | Nội dung theo mẫu của Nhanh |
 |---|---|---|
 | Phiếu gửi | A4, A5 | **Mẫu riêng cho SPX của Nhanh:** logo SPX, ID đơn, mã vận đơn; mã vạch; mã chia và mã khu vực in to; Từ, Đến (tên, SĐT, địa chỉ); dòng "ĐƠN NGOÀI SÀN"; nội dung hàng (mã - tên, SL); mã QR vận đơn, mã chia trả hàng; chỉ dẫn giao hàng (cho xem hàng, ghi chú); ngày đặt; khối lượng; tiền thu ghi **"XEM TRÊN ỨNG DỤNG TÀI XẾ"**, không in số |
-| 4 phiếu gửi 1 trang | A4 | Như phiếu gửi, thu gọn |
-| Phiếu gửi | K80 | Tên shop, mã vạch, tổng thu, người gửi, người nhận, bảng sản phẩm (tên, SL, giá) |
-| In nhãn | 105 x 60 mm | Logo hãng, mã vạch, mã đơn; Từ, Đến; mã chia; hàng hóa (tổng SL, từng món); tiền thu; cho xem hàng, ghi chú; "Chuyển hoàn sau 3 lần phát", "Lưu kho tối đa 5 ngày"; khối lượng; ô chữ ký người nhận |
+| 4 phiếu gửi 1 trang | A4 | Mẫu riêng (02/01/2027): logo, mã vạch, ID đơn; Từ, Đến; mã QR và mã chia; hàng hóa (tổng SL); tiền thu in số; cho xem hàng; khối lượng; ô chữ ký |
+| Phiếu gửi | K80 | Tên shop, mã vạch, tổng thu, ghi chú, người gửi, người nhận, số lượng, khối lượng, sản phẩm, cho xem hàng |
+| In nhãn | 105 x 60 mm | Logo hãng, mã vạch, mã đơn; Từ, Đến; mã chia; hàng hóa (tổng SL, từng món); tiền thu; cho xem hàng, ghi chú; "Chuyển hoàn sau 3 lần phát", "Lưu kho tối đa 5 ngày"; khối lượng; ô chữ ký người nhận; SĐT hai bên che còn 4 số cuối |
+
+Bốn mẫu chép lại theo phiếu Nhanh in ngày 02/01/2027 (chủ shop gửi ảnh). Chưa gửi hãng: A4, A5 và nhãn để trống chỗ mã; khổ 80mm và 4 phiếu in mã vạch của mã đơn. Có mã vận đơn thì mã vạch đổi sang mã vận đơn. Khối lượng khi chưa gửi hãng cộng từ các món, thiếu cân một món thì để trống.
 
 **Mẫu in:** nội dung mẫu để ở **một chỗ riêng**, dùng từ khóa như Nhanh (tên khách, mã vận đơn, tiền thu…), không viết cứng trong màn Đơn hàng. Lúc này mẫu cố định. Màn
 cho shop tự sửa mẫu làm ở module Cài đặt (`docs/plan/cai-dat.md`), khi đó không phải làm lại phần in.
@@ -278,7 +280,7 @@ cho shop tự sửa mẫu làm ở module Cài đặt (`docs/plan/cai-dat.md`), 
 
 **Khóa gì:** lý do không nhặt được hàng, đổi kho, sửa mẫu in.
 
-**Khi lỗi:** đơn chưa có mã vận đơn vẫn in được như Nhanh, chỗ mã vạch trên phiếu ghi "Chưa gửi hãng", màn không cảnh báo. In nhiều đơn, đơn lỗi được liệt kê, các đơn khác vẫn in. Đơn Mới mà Xác nhận bị từ chối (ví dụ đơn thiếu địa chỉ) → vẫn in, đơn giữ trạng thái Mới, báo "Đơn chưa xác nhận được" kèm lý do; thiếu địa chỉ thì có nút mở form sửa ngay ô địa chỉ (việc 2).
+**Khi lỗi:** đơn chưa có mã vận đơn vẫn in được như Nhanh, chỗ mã vận đơn để trống, màn không cảnh báo. In nhiều đơn, đơn lỗi được liệt kê, các đơn khác vẫn in. Đơn Mới mà Xác nhận bị từ chối (ví dụ đơn thiếu địa chỉ) → vẫn in, đơn giữ trạng thái Mới, báo "Đơn chưa xác nhận được" kèm lý do; thiếu địa chỉ thì có nút mở form sửa ngay ô địa chỉ (việc 2).
 
 **API và cách kiểm:** `getOrder`, `getShipment`, `confirmOrder` (đơn Mới, gọi trước), `setPackingStatus`. Kiểm thêm: in đơn Mới đủ địa chỉ (sang Đang đóng gói), in đơn Mới thiếu địa chỉ (giữ Mới, có câu báo). Kiểm bản in cả 4 khổ, đơn 1 món và 6 món, tên và địa chỉ dài, quét thử mã vạch bằng điện thoại.
 

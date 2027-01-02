@@ -117,7 +117,7 @@ XẾ" thay vì số tiền. Đơn SPX đã xem có đủ 4 kiểu in như mọi 
 - **Đơn "Mới" gửi hãng thẳng được** từ menu trạng thái, không phải xác nhận trước.
 - Khối Đơn hàng: Nguồn đơn hàng (có nút thêm nguồn), Nhãn, Nhân viên bán hàng, loại đơn. Thanh dưới: Trạng thái đơn hàng + ô Lý do.
 - **Xác nhận** có cùng khối tùy chọn đó, thêm Tự vận chuyển, Ngày giao hàng, Khai giá. Cuối màn: Thu khách, Trả shop.
-- **In & đóng gói:** chọn 1 trong 4 kiểu in; in xong đơn sang Đang đóng gói, kể cả đơn Mới chưa gửi hãng. **Không có nút gửi hãng, không
+- **In & đóng gói:** chọn 1 trong 4 kiểu in; bấm kiểu in là đơn sang Đang đóng gói, kể cả đơn Mới chưa gửi hãng. Xem lại 02/01/2027: mỗi lần bấm là một lệnh gọi máy chủ để tải phiếu, lịch trình thêm một dòng "In đơn hàng", lần đầu kèm "Đã xác nhận → Đang đóng gói"; không chờ Lưu hay Hủy ở hộp in. **Không có nút gửi hãng, không
   cảnh báo thiếu mã vận đơn.** Mã vận đơn SPX chỉ có sau khi gửi hãng, nên thứ tự
   thật là gửi hãng rồi in; mã nằm trên phiếu dạng mã vạch để shipper quét.
 - **Lịch trình:** bảng ID, Người thao tác (tên + giờ), Hành động, Trạng thái (trước → sau), mới nhất trước, hiện hết. Khối bên
