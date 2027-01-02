@@ -164831,8 +164831,20 @@ func (s *StockMove) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Discount.Set {
+			e.FieldStart("discount")
+			s.Discount.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("note")
 		e.Str(s.Note)
+	}
+	{
+		if s.OrderNote.Set {
+			e.FieldStart("orderNote")
+			s.OrderNote.Encode(e)
+		}
 	}
 	{
 		if s.CreatedByName.Set {
@@ -164876,7 +164888,7 @@ func (s *StockMove) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfStockMove = [18]string{
+var jsonFieldsNameOfStockMove = [20]string{
 	0:  "key",
 	1:  "code",
 	2:  "at",
@@ -164887,14 +164899,16 @@ var jsonFieldsNameOfStockMove = [18]string{
 	7:  "skus",
 	8:  "units",
 	9:  "total",
-	10: "note",
-	11: "createdByName",
-	12: "customerName",
-	13: "orderCode",
-	14: "orderId",
-	15: "documentId",
-	16: "stocktakeId",
-	17: "editable",
+	10: "discount",
+	11: "note",
+	12: "orderNote",
+	13: "createdByName",
+	14: "customerName",
+	15: "orderCode",
+	16: "orderId",
+	17: "documentId",
+	18: "stocktakeId",
+	19: "editable",
 }
 
 // Decode decodes StockMove from json.
@@ -165020,8 +165034,18 @@ func (s *StockMove) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"total\"")
 			}
+		case "discount":
+			if err := func() error {
+				s.Discount.Reset()
+				if err := s.Discount.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"discount\"")
+			}
 		case "note":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.Note = string(v)
@@ -165031,6 +165055,16 @@ func (s *StockMove) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"note\"")
+			}
+		case "orderNote":
+			if err := func() error {
+				s.OrderNote.Reset()
+				if err := s.OrderNote.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"orderNote\"")
 			}
 		case "createdByName":
 			if err := func() error {
@@ -165093,7 +165127,7 @@ func (s *StockMove) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"stocktakeId\"")
 			}
 		case "editable":
-			requiredBitSet[2] |= 1 << 1
+			requiredBitSet[2] |= 1 << 3
 			if err := func() error {
 				v, err := d.Bool()
 				s.Editable = bool(v)
@@ -165115,8 +165149,8 @@ func (s *StockMove) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [3]uint8{
 		0b11111111,
-		0b00000101,
-		0b00000010,
+		0b00001001,
+		0b00001000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -165214,8 +165248,20 @@ func (s *StockMoveDetail) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Discount.Set {
+			e.FieldStart("discount")
+			s.Discount.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("note")
 		e.Str(s.Note)
+	}
+	{
+		if s.OrderNote.Set {
+			e.FieldStart("orderNote")
+			s.OrderNote.Encode(e)
+		}
 	}
 	{
 		if s.CreatedByName.Set {
@@ -165264,6 +165310,12 @@ func (s *StockMoveDetail) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Profit.Set {
+			e.FieldStart("profit")
+			s.Profit.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("lines")
 		e.ArrStart()
 		for _, elem := range s.Lines {
@@ -165273,7 +165325,7 @@ func (s *StockMoveDetail) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfStockMoveDetail = [20]string{
+var jsonFieldsNameOfStockMoveDetail = [23]string{
 	0:  "key",
 	1:  "code",
 	2:  "at",
@@ -165284,16 +165336,19 @@ var jsonFieldsNameOfStockMoveDetail = [20]string{
 	7:  "skus",
 	8:  "units",
 	9:  "total",
-	10: "note",
-	11: "createdByName",
-	12: "customerName",
-	13: "orderCode",
-	14: "orderId",
-	15: "documentId",
-	16: "stocktakeId",
-	17: "editable",
-	18: "version",
-	19: "lines",
+	10: "discount",
+	11: "note",
+	12: "orderNote",
+	13: "createdByName",
+	14: "customerName",
+	15: "orderCode",
+	16: "orderId",
+	17: "documentId",
+	18: "stocktakeId",
+	19: "editable",
+	20: "version",
+	21: "profit",
+	22: "lines",
 }
 
 // Decode decodes StockMoveDetail from json.
@@ -165419,8 +165474,18 @@ func (s *StockMoveDetail) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"total\"")
 			}
+		case "discount":
+			if err := func() error {
+				s.Discount.Reset()
+				if err := s.Discount.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"discount\"")
+			}
 		case "note":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.Note = string(v)
@@ -165430,6 +165495,16 @@ func (s *StockMoveDetail) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"note\"")
+			}
+		case "orderNote":
+			if err := func() error {
+				s.OrderNote.Reset()
+				if err := s.OrderNote.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"orderNote\"")
 			}
 		case "createdByName":
 			if err := func() error {
@@ -165492,7 +165567,7 @@ func (s *StockMoveDetail) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"stocktakeId\"")
 			}
 		case "editable":
-			requiredBitSet[2] |= 1 << 1
+			requiredBitSet[2] |= 1 << 3
 			if err := func() error {
 				v, err := d.Bool()
 				s.Editable = bool(v)
@@ -165513,8 +165588,18 @@ func (s *StockMoveDetail) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"version\"")
 			}
+		case "profit":
+			if err := func() error {
+				s.Profit.Reset()
+				if err := s.Profit.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"profit\"")
+			}
 		case "lines":
-			requiredBitSet[2] |= 1 << 3
+			requiredBitSet[2] |= 1 << 6
 			if err := func() error {
 				s.Lines = make([]StockMoveLine, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -165542,8 +165627,8 @@ func (s *StockMoveDetail) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [3]uint8{
 		0b11111111,
-		0b00000101,
-		0b00001010,
+		0b00001001,
+		0b01001000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -165679,6 +165764,12 @@ func (s *StockMoveLine) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Discount.Set {
+			e.FieldStart("discount")
+			s.Discount.Encode(e)
+		}
+	}
+	{
 		if s.Image.Set {
 			e.FieldStart("image")
 			s.Image.Encode(e)
@@ -165686,17 +165777,18 @@ func (s *StockMoveLine) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfStockMoveLine = [10]string{
-	0: "variantId",
-	1: "productId",
-	2: "sku",
-	3: "productName",
-	4: "color",
-	5: "size",
-	6: "quantity",
-	7: "unitPrice",
-	8: "total",
-	9: "image",
+var jsonFieldsNameOfStockMoveLine = [11]string{
+	0:  "variantId",
+	1:  "productId",
+	2:  "sku",
+	3:  "productName",
+	4:  "color",
+	5:  "size",
+	6:  "quantity",
+	7:  "unitPrice",
+	8:  "total",
+	9:  "discount",
+	10: "image",
 }
 
 // Decode decodes StockMoveLine from json.
@@ -165811,6 +165903,16 @@ func (s *StockMoveLine) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"total\"")
+			}
+		case "discount":
+			if err := func() error {
+				s.Discount.Reset()
+				if err := s.Discount.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"discount\"")
 			}
 		case "image":
 			if err := func() error {
@@ -165957,6 +166059,12 @@ func (s *StockMoveLineItem) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Discount.Set {
+			e.FieldStart("discount")
+			s.Discount.Encode(e)
+		}
+	}
+	{
 		if s.Image.Set {
 			e.FieldStart("image")
 			s.Image.Encode(e)
@@ -165965,6 +166073,12 @@ func (s *StockMoveLineItem) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("note")
 		e.Str(s.Note)
+	}
+	{
+		if s.OrderNote.Set {
+			e.FieldStart("orderNote")
+			s.OrderNote.Encode(e)
+		}
 	}
 	{
 		if s.CreatedByName.Set {
@@ -165992,7 +166106,7 @@ func (s *StockMoveLineItem) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfStockMoveLineItem = [22]string{
+var jsonFieldsNameOfStockMoveLineItem = [24]string{
 	0:  "id",
 	1:  "moveKey",
 	2:  "code",
@@ -166009,12 +166123,14 @@ var jsonFieldsNameOfStockMoveLineItem = [22]string{
 	13: "quantity",
 	14: "unitPrice",
 	15: "total",
-	16: "image",
-	17: "note",
-	18: "createdByName",
-	19: "customerName",
-	20: "orderCode",
-	21: "orderId",
+	16: "discount",
+	17: "image",
+	18: "note",
+	19: "orderNote",
+	20: "createdByName",
+	21: "customerName",
+	22: "orderCode",
+	23: "orderId",
 }
 
 // Decode decodes StockMoveLineItem from json.
@@ -166210,6 +166326,16 @@ func (s *StockMoveLineItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"total\"")
 			}
+		case "discount":
+			if err := func() error {
+				s.Discount.Reset()
+				if err := s.Discount.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"discount\"")
+			}
 		case "image":
 			if err := func() error {
 				s.Image.Reset()
@@ -166221,7 +166347,7 @@ func (s *StockMoveLineItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"image\"")
 			}
 		case "note":
-			requiredBitSet[2] |= 1 << 1
+			requiredBitSet[2] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.Note = string(v)
@@ -166231,6 +166357,16 @@ func (s *StockMoveLineItem) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"note\"")
+			}
+		case "orderNote":
+			if err := func() error {
+				s.OrderNote.Reset()
+				if err := s.OrderNote.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"orderNote\"")
 			}
 		case "createdByName":
 			if err := func() error {
@@ -166284,7 +166420,7 @@ func (s *StockMoveLineItem) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b11111111,
 		0b00111111,
-		0b00000010,
+		0b00000100,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

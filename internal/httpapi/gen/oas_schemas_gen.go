@@ -85112,8 +85112,16 @@ type StockMove struct {
 	// Tổng tiền; vắng khi không tính được (kiểm kho, thất lạc, có dòng thiếu giá)
 	// hay phiếu ngoài giao hàng mà thiếu catalog.cost.read.
 	Total OptMoney `json:"total"`
-	Note  string   `json:"note"`
-	// Vắng khi hệ thống hay hãng làm.
+	// Phần đã giảm giá trong tiền hàng (total cộng discount là tiền theo giá bán gốc);
+	// chỉ có ở phiếu xuất giao hàng, bán lẻ và phiếu hãng đảo Thành công, vắng khi
+	// total vắng.
+	Discount OptMoney `json:"discount"`
+	Note     string   `json:"note"`
+	// Ghi chú nội bộ của đơn sinh ra phiếu, mỗi ghi chú một dòng; chỉ trả cho
+	// người có order.read.
+	OrderNote OptString `json:"orderNote"`
+	// Phiếu xuất giao hàng, bán lẻ là người phụ trách đơn, không có thì người lên
+	// đơn; phiếu khác là người ghi sổ. Vắng khi không có ai.
 	CreatedByName OptString `json:"createdByName"`
 	// Chỉ trả cho người có customer.read.
 	CustomerName OptString `json:"customerName"`
@@ -85177,9 +85185,19 @@ func (s *StockMove) GetTotal() OptMoney {
 	return s.Total
 }
 
+// GetDiscount returns the value of Discount.
+func (s *StockMove) GetDiscount() OptMoney {
+	return s.Discount
+}
+
 // GetNote returns the value of Note.
 func (s *StockMove) GetNote() string {
 	return s.Note
+}
+
+// GetOrderNote returns the value of OrderNote.
+func (s *StockMove) GetOrderNote() OptString {
+	return s.OrderNote
 }
 
 // GetCreatedByName returns the value of CreatedByName.
@@ -85267,9 +85285,19 @@ func (s *StockMove) SetTotal(val OptMoney) {
 	s.Total = val
 }
 
+// SetDiscount sets the value of Discount.
+func (s *StockMove) SetDiscount(val OptMoney) {
+	s.Discount = val
+}
+
 // SetNote sets the value of Note.
 func (s *StockMove) SetNote(val string) {
 	s.Note = val
+}
+
+// SetOrderNote sets the value of OrderNote.
+func (s *StockMove) SetOrderNote(val OptString) {
+	s.OrderNote = val
 }
 
 // SetCreatedByName sets the value of CreatedByName.
@@ -85327,8 +85355,16 @@ type StockMoveDetail struct {
 	// Tổng tiền; vắng khi không tính được (kiểm kho, thất lạc, có dòng thiếu giá)
 	// hay phiếu ngoài giao hàng mà thiếu catalog.cost.read.
 	Total OptMoney `json:"total"`
-	Note  string   `json:"note"`
-	// Vắng khi hệ thống hay hãng làm.
+	// Phần đã giảm giá trong tiền hàng (total cộng discount là tiền theo giá bán gốc);
+	// chỉ có ở phiếu xuất giao hàng, bán lẻ và phiếu hãng đảo Thành công, vắng khi
+	// total vắng.
+	Discount OptMoney `json:"discount"`
+	Note     string   `json:"note"`
+	// Ghi chú nội bộ của đơn sinh ra phiếu, mỗi ghi chú một dòng; chỉ trả cho
+	// người có order.read.
+	OrderNote OptString `json:"orderNote"`
+	// Phiếu xuất giao hàng, bán lẻ là người phụ trách đơn, không có thì người lên
+	// đơn; phiếu khác là người ghi sổ. Vắng khi không có ai.
 	CreatedByName OptString `json:"createdByName"`
 	// Chỉ trả cho người có customer.read.
 	CustomerName OptString `json:"customerName"`
@@ -85341,8 +85377,12 @@ type StockMoveDetail struct {
 	// Phiếu nhập, xuất lập tay (không phải hàng hoàn của đơn cũ).
 	Editable bool `json:"editable"`
 	// Version của phiếu kho, để sửa, xóa; chỉ có khi editable.
-	Version OptInt64        `json:"version"`
-	Lines   []StockMoveLine `json:"lines"`
+	Version OptInt64 `json:"version"`
+	// Total trừ Giá vốn lúc giao, chỉ ở phiếu xuất theo đơn; vắng khi có mã chưa có
+	// Giá vốn lúc giao, lần giao đã bị hãng đảo, hay người gọi thiếu
+	// catalog.cost.read.
+	Profit OptInt64        `json:"profit"`
+	Lines  []StockMoveLine `json:"lines"`
 }
 
 // GetKey returns the value of Key.
@@ -85395,9 +85435,19 @@ func (s *StockMoveDetail) GetTotal() OptMoney {
 	return s.Total
 }
 
+// GetDiscount returns the value of Discount.
+func (s *StockMoveDetail) GetDiscount() OptMoney {
+	return s.Discount
+}
+
 // GetNote returns the value of Note.
 func (s *StockMoveDetail) GetNote() string {
 	return s.Note
+}
+
+// GetOrderNote returns the value of OrderNote.
+func (s *StockMoveDetail) GetOrderNote() OptString {
+	return s.OrderNote
 }
 
 // GetCreatedByName returns the value of CreatedByName.
@@ -85438,6 +85488,11 @@ func (s *StockMoveDetail) GetEditable() bool {
 // GetVersion returns the value of Version.
 func (s *StockMoveDetail) GetVersion() OptInt64 {
 	return s.Version
+}
+
+// GetProfit returns the value of Profit.
+func (s *StockMoveDetail) GetProfit() OptInt64 {
+	return s.Profit
 }
 
 // GetLines returns the value of Lines.
@@ -85495,9 +85550,19 @@ func (s *StockMoveDetail) SetTotal(val OptMoney) {
 	s.Total = val
 }
 
+// SetDiscount sets the value of Discount.
+func (s *StockMoveDetail) SetDiscount(val OptMoney) {
+	s.Discount = val
+}
+
 // SetNote sets the value of Note.
 func (s *StockMoveDetail) SetNote(val string) {
 	s.Note = val
+}
+
+// SetOrderNote sets the value of OrderNote.
+func (s *StockMoveDetail) SetOrderNote(val OptString) {
+	s.OrderNote = val
 }
 
 // SetCreatedByName sets the value of CreatedByName.
@@ -85538,6 +85603,11 @@ func (s *StockMoveDetail) SetEditable(val bool) {
 // SetVersion sets the value of Version.
 func (s *StockMoveDetail) SetVersion(val OptInt64) {
 	s.Version = val
+}
+
+// SetProfit sets the value of Profit.
+func (s *StockMoveDetail) SetProfit(val OptInt64) {
+	s.Profit = val
 }
 
 // SetLines sets the value of Lines.
@@ -85601,6 +85671,10 @@ type StockMoveLine struct {
 	// Total chia quantity, làm tròn; vắng theo cùng luật với total của phiếu.
 	UnitPrice OptMoney `json:"unitPrice"`
 	Total     OptMoney `json:"total"`
+	// Phần đã giảm giá trong tiền hàng (total cộng discount là tiền theo giá bán gốc);
+	// chỉ có ở phiếu xuất giao hàng, bán lẻ và phiếu hãng đảo Thành công, vắng khi
+	// total vắng.
+	Discount OptMoney `json:"discount"`
 	// Ảnh cùng màu với biến thể, không có thì ảnh đầu của mẫu; vắng khi mẫu
 	// chưa có ảnh.
 	Image OptProductCover `json:"image"`
@@ -85649,6 +85723,11 @@ func (s *StockMoveLine) GetUnitPrice() OptMoney {
 // GetTotal returns the value of Total.
 func (s *StockMoveLine) GetTotal() OptMoney {
 	return s.Total
+}
+
+// GetDiscount returns the value of Discount.
+func (s *StockMoveLine) GetDiscount() OptMoney {
+	return s.Discount
 }
 
 // GetImage returns the value of Image.
@@ -85701,6 +85780,11 @@ func (s *StockMoveLine) SetTotal(val OptMoney) {
 	s.Total = val
 }
 
+// SetDiscount sets the value of Discount.
+func (s *StockMoveLine) SetDiscount(val OptMoney) {
+	s.Discount = val
+}
+
 // SetImage sets the value of Image.
 func (s *StockMoveLine) SetImage(val OptProductCover) {
 	s.Image = val
@@ -85729,10 +85813,17 @@ type StockMoveLineItem struct {
 	// Total chia quantity, làm tròn; vắng theo cùng luật với total.
 	UnitPrice OptMoney `json:"unitPrice"`
 	// Vắng khi không tính được, hay dòng ngoài giao hàng mà thiếu catalog.cost.read.
-	Total         OptMoney        `json:"total"`
-	Image         OptProductCover `json:"image"`
-	Note          string          `json:"note"`
-	CreatedByName OptString       `json:"createdByName"`
+	Total OptMoney `json:"total"`
+	// Phần đã giảm giá trong tiền hàng (total cộng discount là tiền theo giá bán gốc);
+	// chỉ có ở phiếu xuất giao hàng, bán lẻ và phiếu hãng đảo Thành công, vắng khi
+	// total vắng.
+	Discount OptMoney        `json:"discount"`
+	Image    OptProductCover `json:"image"`
+	Note     string          `json:"note"`
+	// Ghi chú nội bộ của đơn sinh ra phiếu, mỗi ghi chú một dòng; chỉ trả cho
+	// người có order.read.
+	OrderNote     OptString `json:"orderNote"`
+	CreatedByName OptString `json:"createdByName"`
 	// Chỉ trả cho người có customer.read.
 	CustomerName OptString `json:"customerName"`
 	OrderCode    OptString `json:"orderCode"`
@@ -85819,6 +85910,11 @@ func (s *StockMoveLineItem) GetTotal() OptMoney {
 	return s.Total
 }
 
+// GetDiscount returns the value of Discount.
+func (s *StockMoveLineItem) GetDiscount() OptMoney {
+	return s.Discount
+}
+
 // GetImage returns the value of Image.
 func (s *StockMoveLineItem) GetImage() OptProductCover {
 	return s.Image
@@ -85827,6 +85923,11 @@ func (s *StockMoveLineItem) GetImage() OptProductCover {
 // GetNote returns the value of Note.
 func (s *StockMoveLineItem) GetNote() string {
 	return s.Note
+}
+
+// GetOrderNote returns the value of OrderNote.
+func (s *StockMoveLineItem) GetOrderNote() OptString {
+	return s.OrderNote
 }
 
 // GetCreatedByName returns the value of CreatedByName.
@@ -85929,6 +86030,11 @@ func (s *StockMoveLineItem) SetTotal(val OptMoney) {
 	s.Total = val
 }
 
+// SetDiscount sets the value of Discount.
+func (s *StockMoveLineItem) SetDiscount(val OptMoney) {
+	s.Discount = val
+}
+
 // SetImage sets the value of Image.
 func (s *StockMoveLineItem) SetImage(val OptProductCover) {
 	s.Image = val
@@ -85937,6 +86043,11 @@ func (s *StockMoveLineItem) SetImage(val OptProductCover) {
 // SetNote sets the value of Note.
 func (s *StockMoveLineItem) SetNote(val string) {
 	s.Note = val
+}
+
+// SetOrderNote sets the value of OrderNote.
+func (s *StockMoveLineItem) SetOrderNote(val OptString) {
+	s.OrderNote = val
 }
 
 // SetCreatedByName sets the value of CreatedByName.

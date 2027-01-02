@@ -304,3 +304,31 @@ func TestMoveAccess_SalePrice(t *testing.T) {
 		}
 	}
 }
+
+// Chi tiết phiếu xuất: chiết khấu ai xem được phiếu cũng thấy như tiền bán, lợi nhuận cần catalog.cost.read, ghi chú của đơn cần
+// order.read. Một mã thiếu Giá vốn lúc giao thì không có lợi nhuận; phiếu nhập tay không có chiết khấu, lợi nhuận.
+func TestMoveDetailOut_OrderFacts(t *testing.T) {
+	t.Parallel()
+	sale := queries.Move{Source: queries.MoveDelivery, Total: new(int64(315000)), Gross: new(int64(350000)), OrderNote: "Gói kỹ"}
+	lines := []queries.MoveLineRow{
+		{Quantity: 2, Total: new(int64(180000)), Gross: new(int64(200000)), Cost: new(int64(80000))},
+		{Quantity: 1, Total: new(int64(135000)), Gross: new(int64(150000)), Cost: new(int64(150000))},
+	}
+	full := moveDetailOut(sale, lines, nil, moveAccess{cost: true, order: true})
+	if full.Discount.Value != 35000 || full.Profit != gen.NewOptInt64(85000) || full.OrderNote.Value != "Gói kỹ" ||
+		full.Lines[0].Discount.Value != 20000 || full.Lines[1].Discount.Value != 15000 {
+		t.Errorf("đủ quyền: %+v", full)
+	}
+	if got := moveDetailOut(sale, lines, nil, moveAccess{}); got.Discount.Value != 35000 || got.Profit.Set || got.OrderNote.Set {
+		t.Errorf("thiếu quyền giá vốn, xem đơn: %+v", got)
+	}
+	lines[1].Cost = nil
+	if got := moveDetailOut(sale, lines, nil, moveAccess{cost: true}); got.Profit.Set {
+		t.Errorf("có mã thiếu Giá vốn mà vẫn có lợi nhuận %d", got.Profit.Value)
+	}
+	stockIn := queries.Move{Source: queries.MoveSupplier, Total: new(int64(50000))}
+	if got := moveDetailOut(stockIn, []queries.MoveLineRow{{Quantity: 1, Total: new(int64(50000))}}, nil, moveAccess{cost: true}); got.Discount.Set ||
+		got.Profit.Set || got.Lines[0].Discount.Set || got.Total.Value != 50000 {
+		t.Errorf("phiếu nhập: %+v", got)
+	}
+}

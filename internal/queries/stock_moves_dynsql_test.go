@@ -115,11 +115,16 @@ type moveOrder struct {
 
 func (e *moveEnv) order(wh uuid.UUID, returns []reportseed.ReturnSpec, items ...reportseed.Item) moveOrder {
 	e.t.Helper()
-	o := moveOrder{wh: wh, spec: items}
-	o.id = e.seed.Order(reportseed.OrderSpec{
-		Items: items, History: []reportseed.Step{{To: "new", At: e.at}, {To: "delivered", At: e.at}}, Returns: returns,
-		Shipments: []reportseed.ShipmentSpec{{CarrierKey: "fake_a", Status: "delivered", CreatedAt: e.at}},
-	})
+	return e.orderOf(wh, reportseed.OrderSpec{Items: items, Returns: returns})
+}
+
+// orderOf như order, với các trường khác của spec; lịch sử và vận đơn do hàm này đặt.
+func (e *moveEnv) orderOf(wh uuid.UUID, spec reportseed.OrderSpec) moveOrder {
+	e.t.Helper()
+	spec.History = []reportseed.Step{{To: "new", At: e.at}, {To: "delivered", At: e.at}}
+	spec.Shipments = []reportseed.ShipmentSpec{{CarrierKey: "fake_a", Status: "delivered", CreatedAt: e.at}}
+	o := moveOrder{wh: wh, spec: spec.Items}
+	o.id = e.seed.Order(spec)
 	e.staff.Exec(e.t, e.tenant, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(e.t.Context(), "UPDATE ord.orders SET warehouse_id = $2 WHERE id = $1", o.id, wh); err != nil {
 			return err //nolint:wrapcheck // test
@@ -501,7 +506,7 @@ func (e *moveEnv) limited(creator uuid.UUID, fn func(ctx context.Context, tx pgx
 // checkHiddenMove: phiếu m (bản đủ là full) của đơn ngoài phạm vi không có thông tin đơn, không tìm ra theo mã.
 func (e *moveEnv) checkHiddenMove(creator uuid.UUID, m, full queries.Move) {
 	e.t.Helper()
-	if m.OrderID != nil || m.Code+m.OrderCode+m.CustomerName+m.Note != "" || m.Total != nil {
+	if m.OrderID != nil || m.Code+m.OrderCode+m.CustomerName+m.Note+m.OrderNote != "" || m.Total != nil || m.Gross != nil {
 		e.t.Errorf("phiếu của đơn ngoài phạm vi còn thông tin đơn: %+v", m)
 	}
 	for _, code := range []string{full.Code, full.OrderCode} {
@@ -547,7 +552,7 @@ func TestStockMoves_OrderView(t *testing.T) {
 	e.limited(creator, func(ctx context.Context, tx pgx.Tx) error {
 		m, lines, err := queries.StockMoveByKey(ctx, tx, allStock(), key)
 		if err == nil && (m.Units != 2 || m.Total != nil || m.OrderCode != "" || len(lines) != 1 || lines[0].Quantity != 2 ||
-			lines[0].UnitPrice != nil || lines[0].Total != nil) {
+			lines[0].UnitPrice != nil || lines[0].Total != nil || lines[0].Gross != nil || lines[0].Cost != nil) {
 			t.Errorf("mở phiếu của đơn ngoài phạm vi: %+v, dòng %+v", m, lines)
 		}
 		return err //nolint:wrapcheck // test
@@ -571,7 +576,7 @@ func TestStockMoveByKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.OrderID == nil || *m.OrderID != o.id || m.CustomerName != "Khách thử" || m.CreatedByName != "Chị Kho" ||
+	if m.OrderID == nil || *m.OrderID != o.id || m.CustomerName != "Khách thử" || m.CreatedBy != nil || m.CreatedByName != "" ||
 		m.WarehouseID != e.w1 || m.WarehouseName != "Kho 1" || m.Note != "Từ đơn hàng "+o.code || m.DocumentID != nil ||
 		m.Version != nil {
 		t.Errorf("phiếu giao hàng: %+v", m)
@@ -613,6 +618,57 @@ func TestStockMoveByKey(t *testing.T) {
 		if _, _, err := e.byKey(c.scope, c.key); !errors.Is(err, queries.ErrMoveNotFound) {
 			t.Errorf("%s: %v, muốn ErrMoveNotFound", name, err)
 		}
+	}
+}
+
+// Phiếu xuất theo đơn có tiền trước giảm, Giá vốn lúc giao, người phụ trách đơn (không có thì người lên đơn) và ghi chú nội bộ
+// của đơn; phiếu nhập tay không có các phần đó. Mã chưa có Giá vốn lúc giao thì Cost trống chứ không phải 0.
+func TestStockMoveByKey_OrderFacts(t *testing.T) {
+	t.Parallel()
+	e := newMoveEnv(t)
+	seller, creator := e.seed.Staff("Chị Bán"), e.seed.Staff("Anh Lên Đơn")
+	o := e.orderOf(e.w1, reportseed.OrderSpec{
+		Items:  []reportseed.Item{{Variant: e.dress, Qty: 2, Price: 100000}, {Variant: e.shirt, Qty: 1, Price: 150000}},
+		CareBy: seller, CreatedBy: creator, Discount: 35000,
+	})
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `INSERT INTO ord.order_notes (tenant_id, order_id, body, author_id, created_at)
+			VALUES ($1, $2, 'Gói kỹ', $3, now() - interval '2 hours'), ($1, $2, 'Khách hẹn chiều', $3, now() - interval '1 hour')`,
+			e.tenant, o.id, seller)
+		return err //nolint:wrapcheck // test
+	})
+	e.deliver(o)
+	setCosts := func(dress, shirt any) {
+		for item, cost := range map[uuid.UUID]any{o.items[0]: dress, o.items[1]: shirt} {
+			e.staff.ExecSQL(t, e.tenant, "UPDATE inventory.stock_reservations SET unit_cost = $2 WHERE order_item_id = $1", item, cost)
+		}
+	}
+	setCosts(40000, nil)
+	m, lines, err := e.byKey(allStock(), e.outKey(o))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Gross == nil || *m.Gross != 350000 || m.Total == nil || *m.Total != 315000 || m.CreatedByName != "Chị Bán" ||
+		m.OrderNote != "Gói kỹ\nKhách hẹn chiều" {
+		t.Errorf("phiếu xuất: %+v", m)
+	}
+	for _, l := range lines {
+		switch {
+		case l.Gross == nil || l.Total == nil:
+			t.Errorf("dòng thiếu tiền: %+v", l)
+		case l.VariantID == e.dress && (*l.Gross != 200000 || *l.Total != 180000 || l.Cost == nil || *l.Cost != 80000):
+			t.Errorf("dòng có giảm giá: %+v", l)
+		case l.VariantID == e.shirt && (*l.Gross != 150000 || *l.Total != 135000 || l.Cost != nil):
+			t.Errorf("dòng chưa có Giá vốn: %+v", l)
+		}
+	}
+	e.staff.ExecSQL(t, e.tenant, "UPDATE ord.orders SET care_by = NULL WHERE id = $1", o.id)
+	if m, _, err := e.byKey(allStock(), e.outKey(o)); err != nil || m.CreatedByName != "Anh Lên Đơn" {
+		t.Errorf("không có người phụ trách: %q, %v", m.CreatedByName, err)
+	}
+	doc, lines, err := e.byKey(allStock(), e.seen)
+	if err != nil || doc.Gross != nil || doc.OrderNote != "" || doc.CreatedByName != "Chị Kho" || lines[0].Gross != nil || lines[0].Cost != nil {
+		t.Errorf("phiếu nhập: %+v, %+v, %v", doc, lines, err)
 	}
 }
 
@@ -846,7 +902,7 @@ func lineID(r queries.MoveWithLine) string { return r.Key + ":" + r.Line.Variant
 
 // moveHead là phần chung của phiếu mà dòng nào của nó cũng mang.
 func moveHead(m queries.Move) string {
-	return fmt.Sprint(m.Code, m.Direction, m.Source, m.At.UnixMicro(), m.WarehouseID, m.WarehouseName, m.Note,
+	return fmt.Sprint(m.Code, m.Direction, m.Source, m.At.UnixMicro(), m.WarehouseID, m.WarehouseName, m.Note, m.OrderNote,
 		m.CreatedByName, m.CustomerName, m.OrderCode, m.OrderID)
 }
 
@@ -857,7 +913,7 @@ func lineValue(l queries.MoveLineRow) string {
 		}
 		return *v
 	}
-	return fmt.Sprint(l.ProductID, l.SKU, l.ProductName, l.Color, l.Size, l.Quantity, money(l.UnitPrice), money(l.Total),
+	return fmt.Sprint(l.ProductID, l.SKU, l.ProductName, l.Color, l.Size, l.Quantity, money(l.UnitPrice), money(l.Total), money(l.Gross),
 		l.ImageID, l.ImageFileID)
 }
 

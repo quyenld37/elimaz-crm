@@ -21,7 +21,7 @@ import {
   usePerms,
   useKeptScroll,
 } from "../../shared/khung";
-import { MOVE_SOURCE_TEXT, variantLabel, type MoveLine } from "../../shared/moveLine";
+import { MOVE_SOURCE_TEXT, listPrice, moveNote, variantLabel, type MoveLine } from "../../shared/moveLine";
 import { Direction, LinePrice, LineQuantity, MoveLineCard, OrderLink, lineIdClass } from "../../shared/moveLineParts";
 import { NO_FILTER, filterChips, useMoveFilter, useMovePages, type Filters } from "./moveFilters";
 import {
@@ -243,8 +243,8 @@ function Cell({ id, line: l, c, canOrder, onOpen }: CellProps & { id: LineColumn
           {c.folded("sku") && (
             <div className="text-xs [overflow-wrap:anywhere] text-foreground-mid tabular-nums">{l.sku}</div>
           )}
-          {c.folded("note") && l.note !== "" && (
-            <div className="line-clamp-2 text-xs text-foreground-mid [overflow-wrap:anywhere]">{l.note}</div>
+          {c.folded("note") && moveNote(l) !== "" && (
+            <div className="line-clamp-2 text-xs text-foreground-mid [overflow-wrap:anywhere]">{moveNote(l)}</div>
           )}
           {c.folded("customer") && l.customerName !== undefined && (
             <div className="truncate text-xs text-foreground-mid">Khách {l.customerName}</div>
@@ -254,20 +254,22 @@ function Cell({ id, line: l, c, canOrder, onOpen }: CellProps & { id: LineColumn
     case "units":
       return <LineQuantity line={l} />;
     case "price":
-      return <LinePrice value={l.unitPrice} />;
+      return <LinePrice value={listPrice(l)} />;
+    case "discount":
+      return <LinePrice value={l.discount} />;
     case "total":
       return (
         <>
           <LinePrice value={l.total} />
           {c.folded("price") && l.unitPrice !== undefined && (
             <div className="text-xs text-foreground-mid">
-              Giá <LinePrice value={l.unitPrice} />
+              Giá <LinePrice value={listPrice(l)} />
             </div>
           )}
         </>
       );
     case "note":
-      return <div className="line-clamp-3 [overflow-wrap:anywhere]">{l.note}</div>;
+      return <div className="line-clamp-3 [overflow-wrap:anywhere]">{moveNote(l)}</div>;
     case "by":
       return <div className="line-clamp-2 wrap-anywhere">{l.createdByName ?? "—"}</div>;
     case "customer":
@@ -279,6 +281,7 @@ const ALIGN: Partial<Record<LineColumnId, string>> = {
   id: "pl-4",
   units: "text-right",
   price: "text-right",
+  discount: "text-right",
   total: "text-right",
   note: "pl-4",
 };
