@@ -5229,6 +5229,10 @@ export type OrderDuplicate = {
 export type OrderDuplicatePage = {
     items: Array<OrderDuplicate>;
     nextCursor?: string;
+    /**
+     * Chỉ khi hỏi theo orderId. Số đơn nghi trùng nằm ngoài giới hạn xem đơn của người gọi (không trả mã); vắng khi không có
+     */
+    hiddenCount?: number;
 };
 
 export type ResolveOrderDuplicateRequest = {
@@ -20788,6 +20792,10 @@ export type ListOrderDuplicatesData = {
     body?: never;
     path?: never;
     query?: {
+        /**
+         * Chỉ các cặp của đơn này, `order` là chính nó; đơn ngoài giới hạn xem chỉ được đếm ở hiddenCount
+         */
+        orderId?: string;
         /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */

@@ -870,7 +870,7 @@ function itemOf(r: Row): Obj {
     careBy: o.careBy,
     createdAt: o.createdAt,
     channel: o.channel,
-    duplicateSuspect: o.duplicateSuspect ?? false,
+    duplicateSuspect: suspect(r),
     packingStatus: o.packingStatus,
     ...(s === undefined
       ? {}
@@ -1060,7 +1060,7 @@ function match(q: URLSearchParams, viewer: Viewer) {
       (variant === null || objs(o.items).some((x) => x.variantId === variant)) &&
       (group === null || inGroup(r, group)) &&
       (type === null || typeOf(o) === type) &&
-      (q.get("duplicateSuspect") !== "true" || o.duplicateSuspect === true) &&
+      (q.get("duplicateSuspect") !== "true" || suspect(r)) &&
       (warehouse === null || warehouse === o.warehouseId) &&
       (channels.length === 0 || channels.includes(str(o.channel))) &&
       inReport(r, q)
@@ -1367,6 +1367,57 @@ for (let k = 0; k < 160; k++) {
   const older = ROWS.findIndex((r) => str(r.order.createdAt) < str(row.order.createdAt));
   ROWS.splice(older < 0 ? ROWS.length : older, 0, row);
 }
+
+// Khách lên nhiều đơn giống nhau trong một ngày (plan việc 12b): cùng khách với đơn thứ 4 đang có nhãn Nghi trùng.
+const TWINS = new Set<unknown>([id(0x10, 3)]);
+const NOT_TWINS = new Set<string>();
+const pairOf = (a: unknown, b: unknown) => [str(a), str(b)].sort().join(" ");
+for (const [n, t] of [
+  { hours: 2.2, label: "new", take: [0, 1] },
+  { hours: 5, label: "shipping", take: [0] },
+  { hours: 20, label: "delivered", take: [1] },
+].entries()) {
+  const src = ROWS.find((r) => r.order.id === id(0x10, 3));
+  if (src === undefined) break;
+  const at = new Date(START - t.hours * HOUR).toISOString();
+  const row = buildRow(
+    9_400 + LABELS.indexOf(t.label) - (9_400 % LABELS.length),
+    START,
+    t.label === "delivered" ? at : undefined,
+  );
+  const o = src.order;
+  Object.assign(row.order, {
+    code: `DH${String(26_004_790 - n * 4)}`,
+    createdAt: at,
+    channel: o.channel,
+    createdBy: o.createdBy,
+    careBy: o.careBy,
+    trafficSourceId: o.trafficSourceId,
+    customerId: o.customerId,
+    customer: o.customer,
+    shipAddress: o.shipAddress,
+    items: objs(o.items)
+      .filter((_, k) => t.take.includes(k))
+      .map((x, k) => ({ ...x, id: id(0x21, 99_000 + n * 10 + k) })),
+  });
+  money(row.order);
+  TWINS.add(row.order.id);
+  const older = ROWS.findIndex((r) => str(r.order.createdAt) < at);
+  ROWS.splice(older < 0 ? ROWS.length : older, 0, row);
+}
+/** Các đơn còn nghi trùng với đơn r, mới nhất trước. */
+const twinsOf = (r: Row): Row[] =>
+  r.label === "cancelled" || !TWINS.has(r.order.id)
+    ? []
+    : ROWS.filter(
+        (x) =>
+          x !== r &&
+          x.label !== "cancelled" &&
+          TWINS.has(x.order.id) &&
+          !NOT_TWINS.has(pairOf(x.order.id, r.order.id)) &&
+          objs(x.order.items).some((a) => objs(r.order.items).some((b) => a.variantId === b.variantId)),
+      );
+const suspect = (r: Row) => twinsOf(r).length > 0;
 
 for (const r of ROWS) {
   if (r.label === "cancelled") addDebt(r, "order_cancel", num(r.order.prepaidTotal));
@@ -1811,6 +1862,21 @@ export function donGia(
     }
     case "GET /coupon-check":
       return ok(checkCode(q.get("code") ?? "", Number(q.get("base") ?? "0")));
+    case "GET /order-duplicates": {
+      const r = ROWS.find((x) => x.order.id === q.get("orderId"));
+      if (r === undefined) return err(404, "not_found");
+      const all = twinsOf(r);
+      const seen = all.filter((x) => listed(x.order, viewer));
+      return ok({
+        items: seen.map((x) => ({
+          order: itemOf(r),
+          otherOrder: itemOf(x),
+          matchedBy: "customer",
+          createdAt: r.order.createdAt,
+        })),
+        ...(all.length > seen.length ? { hiddenCount: all.length - seen.length } : {}),
+      });
+    }
     case "GET /order-duplicate-check": {
       const variants = q.getAll("variantIds");
       return ok({
@@ -2055,6 +2121,22 @@ export function donGia(
       default:
         return undefined;
     }
+  }
+
+  const pair = /^\/order-duplicates\/([^/]+)\/([^/]+)\/resolve$/u.exec(path);
+  if (pair !== null) {
+    const [x, y] = [pair[1], pair[2]].map((v) => ROWS.find((r) => r.order.id === v));
+    if (x === undefined || y === undefined) return err(404, "not_found");
+    if (body.action !== "not_duplicate") return err(400, "invalid_input");
+    NOT_TWINS.add(pairOf(x.order.id, y.order.id));
+    return ok({
+      order: itemOf(x),
+      otherOrder: itemOf(y),
+      matchedBy: "customer",
+      createdAt: x.order.createdAt,
+      resolution: "not_duplicate",
+      resolvedAt: nowISO(),
+    });
   }
 
   const m = /^\/orders\/([^/]+)(?:\/(.+))?$/u.exec(path);

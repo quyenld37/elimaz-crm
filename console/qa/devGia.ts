@@ -228,7 +228,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
     }
     if (
       profile === "thuong" &&
-      /^\/api\/v1\/(address-changes|affiliate|callback-tasks|care|order-requests|orders|deleted-orders|order-duplicate-check|shipments|shipping-quotes|returns|refund-obligations|customers|deleted-customers|admin-units|old-admin-units|carrier-accounts|carrier-locations|fulfillment-settings|customer-levels|settings\/(shipping-fee-rules|shop|print-templates|loyalty|payment)|payment-accounts|payments\/connection-status|bank-transactions|coupon-check|coupons|coupon-batches|promotion|web-campaign[a-z-]*|flash-sales|birthday-[a-z]+|catalog\/variants\/search|catalog\/categories|gia|traffic-sources|identity\/users|inventory\/warehouses(\/[^/]+\/pickup|$))/u.test(
+      /^\/api\/v1\/(address-changes|affiliate|callback-tasks|care|order-requests|orders|deleted-orders|order-duplicate-check|order-duplicates|shipments|shipping-quotes|returns|refund-obligations|customers|deleted-customers|admin-units|old-admin-units|carrier-accounts|carrier-locations|fulfillment-settings|customer-levels|settings\/(shipping-fee-rules|shop|print-templates|loyalty|payment)|payment-accounts|payments\/connection-status|bank-transactions|coupon-check|coupons|coupon-batches|promotion|web-campaign[a-z-]*|flash-sales|birthday-[a-z]+|catalog\/variants\/search|catalog\/categories|gia|traffic-sources|identity\/users|inventory\/warehouses(\/[^/]+\/pickup|$))/u.test(
         pathname,
       )
     ) {

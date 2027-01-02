@@ -13,6 +13,7 @@ import { ErrorBlock, PERM, usePerms } from "../../shared/khung";
 import { PayLinkDialog } from "../payments/PayLinkDialog";
 import { SHIPMENT_TOPIC } from "../shipping/useShipment";
 import { CancelOrder } from "./CancelOrder";
+import { DuplicatesPopup } from "./DuplicatesPopup";
 import { DeleteOrder } from "./DeleteOrder";
 import { copyDraft, type FormDraft } from "./formRules";
 import { failToast, sendAct, type Act } from "./orderActions";
@@ -64,12 +65,15 @@ export function useOrderJobs(
 ): {
   run: (act: ActKey, o: { id: string; code: string }) => void;
   busy: string | null;
+  /** Mở popup các đơn nghi trùng với đơn này. */
+  showTwins: (id: string) => void;
   dialogs: ReactNode;
 } {
   const qc = useQueryClient();
   const { can } = usePerms();
   const [busy, setBusy] = useState<string | null>(null);
   const [dialog, setDialog] = useState<{ key: DialogKey; id: string } | null>(null);
+  const [twins, setTwins] = useState<string | null>(null);
   const write = useWriteAction(sendAct);
   const sync = useWriteAction((key, b: { id: string }) =>
     unwrap(syncShipment({ path: { id: b.id }, headers: { "Idempotency-Key": key } })),
@@ -148,37 +152,50 @@ export function useOrderJobs(
   return {
     run,
     busy,
-    dialogs: dialog !== null && (
-      <LoadOrder key={dialog.id} id={dialog.id} onClose={close}>
-        {(o) => {
-          switch (dialog.key) {
-            case "cancel":
-              return <CancelOrder o={o} onClose={close} />;
-            case "delete":
-              return <DeleteOrder o={o} onClose={close} onDone={onDeleted} />;
-            case "askReturn":
-              return <AskReturn o={o} onClose={close} />;
-            case "receive":
-              return <ReceiveReturn o={o} onClose={close} />;
-            case "makeReturn":
-              return <ReturnForm o={o} onClose={close} />;
-            case "payLink":
-              return <PayLinkDialog o={o} onClose={close} />;
-            case "reopen":
-            case "reopenShip":
-              return (
-                <ReopenOrder
-                  o={o}
-                  onClose={close}
-                  onDone={() => {
-                    close();
-                    if (dialog.key === "reopenShip") go(o.id, "gui");
-                  }}
-                />
-              );
-          }
-        }}
-      </LoadOrder>
+    showTwins: setTwins,
+    dialogs: (
+      <>
+        {twins !== null && (
+          <DuplicatesPopup
+            id={twins}
+            onClose={() => {
+              setTwins(null);
+            }}
+          />
+        )}
+        {dialog !== null && (
+          <LoadOrder key={dialog.id} id={dialog.id} onClose={close}>
+            {(o) => {
+              switch (dialog.key) {
+                case "cancel":
+                  return <CancelOrder o={o} onClose={close} />;
+                case "delete":
+                  return <DeleteOrder o={o} onClose={close} onDone={onDeleted} />;
+                case "askReturn":
+                  return <AskReturn o={o} onClose={close} />;
+                case "receive":
+                  return <ReceiveReturn o={o} onClose={close} />;
+                case "makeReturn":
+                  return <ReturnForm o={o} onClose={close} />;
+                case "payLink":
+                  return <PayLinkDialog o={o} onClose={close} />;
+                case "reopen":
+                case "reopenShip":
+                  return (
+                    <ReopenOrder
+                      o={o}
+                      onClose={close}
+                      onDone={() => {
+                        close();
+                        if (dialog.key === "reopenShip") go(o.id, "gui");
+                      }}
+                    />
+                  );
+              }
+            }}
+          </LoadOrder>
+        )}
+      </>
     ),
   };
 }
