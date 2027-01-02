@@ -545,3 +545,49 @@ func TestDuplicates_ConsumerClock(t *testing.T) {
 		t.Errorf("mốc cặp %v, muốn %v (đồng hồ của consumer)", got.CreatedAt, clock)
 	}
 }
+
+// DuplicatesOf: mọi đơn còn nghi trùng với một đơn, mới tạo trước, hỏi được từ cả hai phía của cặp; cặp đã kết luận và đơn
+// đã hủy rời danh sách mà cặp khác không đổi; đơn không có → rỗng.
+func TestDuplicates_OfOrder(t *testing.T) {
+	t.Parallel()
+	d := newDupEnv(t)
+	v := d.variant(250000, 20)
+	o1, o2, o3 := d.place(shipPhone, at(10), v), d.place(shipPhone, at(12), v), d.place(shipPhone, at(14), v)
+	d.drain()
+	check := func(name string, id uuid.UUID, want ...uuid.UUID) {
+		t.Helper()
+		var got []uuid.UUID
+		if err := d.app(func(tx pgx.Tx) error {
+			twins, hidden, err := order.DuplicatesOf(t.Context(), tx, d.seller, id)
+			got = nil
+			for _, w := range twins {
+				got = append(got, w.OrderID)
+				if w.MatchedBy == "" || w.CreatedAt.IsZero() {
+					t.Errorf("%s: cặp thiếu cách khớp hay lúc phát hiện: %+v", name, w)
+				}
+			}
+			if hidden != 0 {
+				t.Errorf("%s: hidden = %d, muốn 0", name, hidden)
+			}
+			return err //nolint:wrapcheck // test
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: %v, muốn %v", name, got, want)
+		}
+	}
+	check("đơn đầu", o1.ID, o3.ID, o2.ID)
+	check("đơn giữa", o2.ID, o3.ID, o1.ID)
+	check("đơn không có", uuid.New())
+	if err := d.resolve(o2.ID, o1.ID, order.DuplicateNotDuplicate); err != nil {
+		t.Fatal(err)
+	}
+	check("sau khi báo không trùng", o2.ID, o3.ID)
+	check("đơn kia còn cặp khác", o1.ID, o3.ID)
+	if err := d.resolve(o2.ID, o3.ID, order.DuplicateCancelOther); err != nil {
+		t.Fatal(err)
+	}
+	check("sau khi hủy đơn kia", o2.ID)
+	check("đơn đã hủy", o3.ID)
+}

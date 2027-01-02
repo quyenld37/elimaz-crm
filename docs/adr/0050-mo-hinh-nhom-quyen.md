@@ -78,7 +78,7 @@ Không nhóm nào nhận được các khóa này cho tới khi có dòng riêng
 | `reporting.launch.*`, `channel.golive`, `conversation.t2.read`, `inventory.stocktake.opening`, `inventory.legacy_return.create`, `fulfillment.unmatched.read` | Việc của đợt chuyển sang CRM |
 | `fulfillment.auto_dispatch.*`, `order.web_intake.manage`, `order.fallback.import` | Công tắc ảnh hưởng cả shop |
 | `catalog.import`, `customer.import` | Nhập hàng loạt từ tệp (điều phối chốt cho `catalog.import`) |
-| `order.duplicates.resolve`, `fulfillment.manual_status`, `inventory.suppliers.manage`, `live.operate`, `report.export`, `report.exports.manage`, `customer.export` | Dòng tương ứng của bảng tích đang khóa |
+| `fulfillment.manual_status`, `inventory.suppliers.manage`, `live.operate`, `report.export`, `report.exports.manage`, `customer.export` | Dòng tương ứng của bảng tích đang khóa |
 | `customer.merge`, `customer.tags.manage`, `customer.feedback.*`, `order.discount.approve`, `fulfillment.correct`, `inventory.aged.read` | Không dòng nào nói tới việc này |
 | `cash.statements.*`, `cash.adjust`, `cash.refunds.waive` | Tiền; chưa có dòng |
 

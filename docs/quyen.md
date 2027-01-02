@@ -205,7 +205,7 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `order.discount.approve` | none | M2 | owner | Duyệt đơn giảm tay vượt ngưỡng; tự lên đơn giảm vượt ngưỡng không phải chờ |
 | `order.return` | none | M2 | owner, controller, store_manager, cs_lead, cs, sales, director | Tạo phiếu trả hàng, đổi hàng (M3 dùng lại); đổi hàng cần thêm `order.create` ở kho của đơn gốc, giảm dòng ở đơn thay thế cần thêm `order.discount` |
 | `order.return.receive` | none | M2 | owner, controller, store_manager, stock_keeper, stock_staff, director | Nhận hàng trả về kho, ghi tình trạng từng dòng (M3 dùng lại) |
-| `order.duplicates.resolve` | none | M2 | owner | Xử lý cặp đơn có thể trùng; hủy đơn đã gửi hãng cần thêm `fulfillment.cancel` ở kho của đơn (PQ-1) |
+| `order.duplicates.resolve` | none | M2 | owner, controller, store_manager, cs_lead, cs, sales, director | Xử lý cặp đơn có thể trùng, đi kèm `order.cancel` (chủ shop 02/01/2027, migration `0922`); hủy đơn đã gửi hãng cần thêm `fulfillment.cancel` ở kho của đơn (PQ-1) |
 | `order.settings.manage` | toàn shop | M2 | owner, controller | Cài đặt đơn của shop (ngưỡng duyệt giảm giá…); ngưỡng nhóm khách (Task 573) |
 | `promotion.read` | none | M2 | owner, controller, store_manager, cs_lead, director | Xem mã giảm giá, đợt mã (M5 dùng lại) |
 | `promotion.manage` | toàn shop | M2 | owner, controller, store_manager, cs_lead, director | Tạo, sửa, ngừng mã giảm giá và đợt mã |

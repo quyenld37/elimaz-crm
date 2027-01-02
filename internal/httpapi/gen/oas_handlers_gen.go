@@ -34598,6 +34598,10 @@ func (s *Server) handleListOrderDuplicatesRequest(args [0]string, argsEscaped bo
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "orderId",
+					In:   "query",
+				}: params.OrderId,
+				{
 					Name: "cursor",
 					In:   "query",
 				}: params.Cursor,

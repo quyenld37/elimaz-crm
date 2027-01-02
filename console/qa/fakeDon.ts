@@ -1865,6 +1865,8 @@ export function donGia(
     case "GET /order-duplicates": {
       const r = ROWS.find((x) => x.order.id === q.get("orderId"));
       if (r === undefined) return err(404, "not_found");
+      const no = denied(r, viewer, method);
+      if (no !== null) return no;
       const all = twinsOf(r);
       const seen = all.filter((x) => listed(x.order, viewer));
       return ok({
@@ -2127,6 +2129,9 @@ export function donGia(
   if (pair !== null) {
     const [x, y] = [pair[1], pair[2]].map((v) => ROWS.find((r) => r.order.id === v));
     if (x === undefined || y === undefined) return err(404, "not_found");
+    if (!can("order.duplicates.resolve")) return err(403, "forbidden");
+    const no = denied(x, viewer, method) ?? denied(y, viewer, method);
+    if (no !== null) return no;
     if (body.action !== "not_duplicate") return err(400, "invalid_input");
     NOT_TWINS.add(pairOf(x.order.id, y.order.id));
     return ok({

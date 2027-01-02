@@ -80,7 +80,9 @@ type OrderFilter struct {
 	TrackingCode string
 	// VariantID: chỉ đơn có dòng của biến thể này (index order_items_variant).
 	VariantID *uuid.UUID
-	Search    OrderSearch
+	// IDs: chỉ các đơn này (khóa chính); nil không lọc, rỗng là không đơn nào.
+	IDs    []uuid.UUID
+	Search OrderSearch
 	// StatusGroup: chỉ đơn thuộc nhóm trạng thái này (orderview.StatusGroupOf); "" không lọc, nhóm lạ →
 	// ErrInvalidOrderFilter.
 	StatusGroup orderview.StatusGroup
@@ -579,6 +581,9 @@ func orderFieldConds(f OrderFilter, a *sqlArgs) []string {
 	}
 	if f.WarehouseID != nil {
 		where = append(where, "o.warehouse_id = "+a.add(*f.WarehouseID))
+	}
+	if f.IDs != nil {
+		where = append(where, "o.id = ANY("+a.add(f.IDs)+"::uuid[])")
 	}
 	if f.VariantID != nil {
 		where = append(where, "EXISTS (SELECT 1 FROM ord.order_items_v AS vi WHERE vi.tenant_id = o.tenant_id"+

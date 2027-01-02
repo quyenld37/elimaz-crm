@@ -105567,11 +105567,18 @@ func (s *OrderDuplicatePage) encodeFields(e *jx.Encoder) {
 			s.NextCursor.Encode(e)
 		}
 	}
+	{
+		if s.HiddenCount.Set {
+			e.FieldStart("hiddenCount")
+			s.HiddenCount.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfOrderDuplicatePage = [2]string{
+var jsonFieldsNameOfOrderDuplicatePage = [3]string{
 	0: "items",
 	1: "nextCursor",
+	2: "hiddenCount",
 }
 
 // Decode decodes OrderDuplicatePage from json.
@@ -105610,6 +105617,16 @@ func (s *OrderDuplicatePage) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"nextCursor\"")
+			}
+		case "hiddenCount":
+			if err := func() error {
+				s.HiddenCount.Reset()
+				if err := s.HiddenCount.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"hiddenCount\"")
 			}
 		default:
 			return d.Skip()

@@ -66,14 +66,14 @@ export function useOrderJobs(
   run: (act: ActKey, o: { id: string; code: string }) => void;
   busy: string | null;
   /** Mở popup các đơn nghi trùng với đơn này. */
-  showTwins: (id: string) => void;
+  showTwins: (id: string, readOnly?: boolean) => void;
   dialogs: ReactNode;
 } {
   const qc = useQueryClient();
   const { can } = usePerms();
   const [busy, setBusy] = useState<string | null>(null);
   const [dialog, setDialog] = useState<{ key: DialogKey; id: string } | null>(null);
-  const [twins, setTwins] = useState<string | null>(null);
+  const [twins, setTwins] = useState<{ id: string; readOnly: boolean } | null>(null);
   const write = useWriteAction(sendAct);
   const sync = useWriteAction((key, b: { id: string }) =>
     unwrap(syncShipment({ path: { id: b.id }, headers: { "Idempotency-Key": key } })),
@@ -152,12 +152,15 @@ export function useOrderJobs(
   return {
     run,
     busy,
-    showTwins: setTwins,
+    showTwins: (id, readOnly = false) => {
+      setTwins({ id, readOnly });
+    },
     dialogs: (
       <>
         {twins !== null && (
           <DuplicatesPopup
-            id={twins}
+            id={twins.id}
+            readOnly={twins.readOnly}
             onClose={() => {
               setTwins(null);
             }}

@@ -317,7 +317,7 @@ function View({
           <DuplicateBadge
             code={o.code}
             onOpen={() => {
-              p.jobs.showTwins(o.id);
+              p.jobs.showTwins(o.id, !writable);
             }}
           />
         )}

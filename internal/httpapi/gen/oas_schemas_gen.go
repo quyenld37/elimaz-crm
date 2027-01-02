@@ -58103,6 +58103,9 @@ func (s *OrderDuplicateMatchedBy) UnmarshalText(data []byte) error {
 type OrderDuplicatePage struct {
 	Items      []OrderDuplicate `json:"items"`
 	NextCursor OptString        `json:"nextCursor"`
+	// Chỉ khi hỏi theo orderId. Số đơn nghi trùng nằm ngoài giới hạn xem đơn của
+	// người gọi (không trả mã); vắng khi không có.
+	HiddenCount OptInt32 `json:"hiddenCount"`
 }
 
 // GetItems returns the value of Items.
@@ -58115,6 +58118,11 @@ func (s *OrderDuplicatePage) GetNextCursor() OptString {
 	return s.NextCursor
 }
 
+// GetHiddenCount returns the value of HiddenCount.
+func (s *OrderDuplicatePage) GetHiddenCount() OptInt32 {
+	return s.HiddenCount
+}
+
 // SetItems sets the value of Items.
 func (s *OrderDuplicatePage) SetItems(val []OrderDuplicate) {
 	s.Items = val
@@ -58123,6 +58131,11 @@ func (s *OrderDuplicatePage) SetItems(val []OrderDuplicate) {
 // SetNextCursor sets the value of NextCursor.
 func (s *OrderDuplicatePage) SetNextCursor(val OptString) {
 	s.NextCursor = val
+}
+
+// SetHiddenCount sets the value of HiddenCount.
+func (s *OrderDuplicatePage) SetHiddenCount(val OptInt32) {
+	s.HiddenCount = val
 }
 
 func (*OrderDuplicatePage) listOrderDuplicatesRes() {}

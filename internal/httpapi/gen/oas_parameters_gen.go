@@ -49225,12 +49225,25 @@ func decodeListOpeningStocktakesParams(args [0]string, argsEscaped bool, r *http
 
 // ListOrderDuplicatesParams is parameters of listOrderDuplicates operation.
 type ListOrderDuplicatesParams struct {
+	// Chỉ các cặp của đơn này, không phân trang (bỏ qua cursor, limit): order luôn là
+	// chính nó, hai đơn có đủ sản phẩm và vận đơn; đơn ngoài giới hạn xem chỉ
+	// được đếm ở hiddenCount.
+	OrderId OptUUID `json:",omitempty,omitzero"`
 	// Chuỗi mờ nextCursor của trang trước; gửi lại nguyên.
 	Cursor OptString `json:",omitempty,omitzero"`
 	Limit  OptInt32  `json:",omitempty,omitzero"`
 }
 
 func unpackListOrderDuplicatesParams(packed middleware.Parameters) (params ListOrderDuplicatesParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "orderId",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.OrderId = v.(OptUUID)
+		}
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "cursor",
@@ -49254,6 +49267,47 @@ func unpackListOrderDuplicatesParams(packed middleware.Parameters) (params ListO
 
 func decodeListOrderDuplicatesParams(args [0]string, argsEscaped bool, r *http.Request) (params ListOrderDuplicatesParams, _ error) {
 	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: orderId.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "orderId",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotOrderIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotOrderIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.OrderId.SetTo(paramsDotOrderIdVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "orderId",
+			In:   "query",
+			Err:  err,
+		}
+	}
 	// Decode query: cursor.
 	if err := func() error {
 		cfg := uri.QueryParameterDecodingConfig{

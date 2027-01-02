@@ -210,8 +210,8 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | Copy đơn hàng | Tách quyền | `order.create` |  |
 | Gộp đơn hàng | Khóa |  | Đang khóa ở `don-hang.md` |
 | Danh sách đơn hàng đã bị xóa | Chờ máy chủ |  | Tab Lịch sử sửa xóa, don-hang.md việc 7e |
-| Kiểm tra đơn trùng | Khóa | `order.duplicates.resolve` | Màn Đơn trùng đang khóa |
-| Đổi trạng thái và ngày giao hàng | Tách quyền | `order.confirm`, `order.cancel` | Chờ xác nhận, Hủy đơn; ngày giao hàng CRM chưa có |
+| Kiểm tra đơn trùng | Khóa |  | Màn Đơn trùng đang khóa; popup Nghi trùng đi kèm Hủy đơn |
+| Đổi trạng thái và ngày giao hàng | Tách quyền | `order.confirm`, `order.cancel` | Chờ xác nhận, Hủy đơn, kèm "Không trùng" ở popup Nghi trùng (`order.duplicates.resolve`); ngày giao hàng CRM chưa có |
 | Đổi đơn Thành công sang trạng thái khác | Khóa | `fulfillment.correct` | Không có trong menu trạng thái của plan Đơn hàng |
 | Đổi đơn sang trạng thái Thành công | Khóa | `fulfillment.manual_status` | Chỉ dùng cho đơn tự giao, chưa có trên màn |
 | Chuyển đơn sang kho khác | Khóa |  | Đang khóa ở `don-hang.md` |

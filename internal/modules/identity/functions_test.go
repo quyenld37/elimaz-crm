@@ -169,7 +169,7 @@ func TestFunctions_WholeJob(t *testing.T) {
 		"order.return.receive", "inventory.receipt.create", "customer.phone.read",
 	}
 	sell := []identity.Permission{
-		"order.create", "order.update", "order.confirm", "order.cancel", "order.return", "order.return.read", "customer.create",
+		"order.create", "order.update", "order.confirm", "order.cancel", "order.duplicates.resolve", "order.return", "order.return.read", "customer.create",
 		"customer.detail", "customer.phone.read", "inventory.balance.read",
 	}
 	for role, want := range map[string][]identity.Permission{

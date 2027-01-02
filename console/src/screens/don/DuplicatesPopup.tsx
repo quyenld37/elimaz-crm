@@ -64,7 +64,16 @@ const NO_CANCEL: Partial<Record<OrderListItem["label"], string>> = {
   cancel_requested: "Đang chờ hãng trả lời",
 };
 
-export function DuplicatesPopup({ id, onClose }: { id: string; onClose: () => void }) {
+export function DuplicatesPopup({
+  id,
+  readOnly = false,
+  onClose,
+}: {
+  id: string;
+  /** Đơn ngoài phần được xem, chỉ mở ra đọc: không hủy, không kết luận. */
+  readOnly?: boolean;
+  onClose: () => void;
+}) {
   const qc = useQueryClient();
   const { can } = usePerms();
   const [cancelling, setCancelling] = useState<string | null>(null);
@@ -104,7 +113,7 @@ export function DuplicatesPopup({ id, onClose }: { id: string; onClose: () => vo
     void qc.invalidateQueries({ queryKey: queryKey(ORDER_TOPIC) });
   };
 
-  const clears = can(PERM.orderDuplicates) && twins.length > 0 && hidden === 0;
+  const clears = !readOnly && can(PERM.orderDuplicates) && twins.length > 0 && hidden === 0;
   return (
     <Popup
       icon={Copy}
@@ -133,7 +142,14 @@ export function DuplicatesPopup({ id, onClose }: { id: string; onClose: () => vo
         ) : (
           <ul className="flex flex-col gap-3">
             {[me, ...twins].map((o) => (
-              <Twin key={o.id} o={o} me={me} can={can} busy={running} onCancel={setCancelling} />
+              <Twin
+                key={o.id}
+                o={o}
+                me={me}
+                can={readOnly && o.id === me.id ? () => false : can}
+                busy={running}
+                onCancel={setCancelling}
+              />
             ))}
           </ul>
         )}

@@ -471,13 +471,13 @@ Chủ shop 02/01/2027: muốn biết đơn trùng với đơn nào và xử lý 
 
 **Khi lỗi:** chưa tải được → một câu và nút Thử lại. Đơn vừa đổi ở chỗ khác → báo, tải lại. Hết đơn trùng → "Không còn đơn nào nghi trùng".
 
-**Quyền:** hủy đơn theo quyền Hủy đơn đang có (đã gửi hãng thì thêm quyền hủy vận đơn). "Không trùng" cần `order.duplicates.resolve`, hiện chỉ Chủ shop có; ai được bấm: chờ chủ shop chốt.
+**Quyền:** hủy đơn theo quyền Hủy đơn đang có (đã gửi hãng thì thêm quyền hủy vận đơn). "Không trùng": ai hủy được đơn thì bấm được (`order.duplicates.resolve` đi kèm `order.cancel`). Đơn chỉ được xem thì không có nút.
 
 **API và cách kiểm:** `listOrderDuplicates` thêm `orderId` và `hiddenCount`; `cancelOrder` lý do `duplicate`; `resolveOrderDuplicate` hành động `not_duplicate` cho từng cặp. Mức giống do màn tính từ `lines`. Kiểm: trùng 1 đơn, trùng nhiều đơn, giống hệt, chung một phần, đơn đã gửi hãng, đơn đã giao, thiếu quyền, lỗi mạng.
 
 - [x] Dựng màn bằng dữ liệu giả (02/01/2027)
-- [ ] Chủ shop chốt màn
-- [ ] Nối API: bộ lọc `orderId`, `hiddenCount`, quyền, kèm test
+- [x] Chủ shop chốt màn (02/01/2027)
+- [x] Nối API: bộ lọc `orderId`, `hiddenCount`, quyền, kèm test
 
 ## Việc 13 (khóa, để sau). Đóng gói bằng quét mã
 

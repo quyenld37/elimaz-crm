@@ -187,7 +187,7 @@ don-hang/quan-ly-don-hang/copy-don-hang	don-hang/quan-ly-don-hang	3	Copy đơn h
 don-hang/quan-ly-don-hang/gop-don-hang	don-hang/quan-ly-don-hang	3	Gộp đơn hàng	locked			controller cs_lead cs director
 don-hang/quan-ly-don-hang/danh-sach-don-hang-da-bi-xoa	don-hang/quan-ly-don-hang	3	Danh sách đơn hàng đã bị xóa	ready	order.deleted.read		controller store_manager cs_lead cs director
 don-hang/quan-ly-don-hang/kiem-tra-don-trung	don-hang/quan-ly-don-hang	3	Kiểm tra đơn trùng	locked			controller cs_lead cs
-don-hang/quan-ly-don-hang/doi-trang-thai-va-ngay-giao-hang	don-hang/quan-ly-don-hang	3	Đổi trạng thái và ngày giao hàng	ready	order.cancel		controller store_manager cs_lead cs sales director
+don-hang/quan-ly-don-hang/doi-trang-thai-va-ngay-giao-hang	don-hang/quan-ly-don-hang	3	Đổi trạng thái và ngày giao hàng	ready	order.cancel	order.duplicates.resolve	controller store_manager cs_lead cs sales director
 don-hang/quan-ly-don-hang/doi-don-thanh-cong-sang-trang-thai-khac	don-hang/quan-ly-don-hang	3	Đổi đơn Thành công sang trạng thái khác	locked			controller cs_lead cs
 don-hang/quan-ly-don-hang/doi-don-sang-trang-thai-thanh-cong	don-hang/quan-ly-don-hang	3	Đổi đơn sang trạng thái Thành công	locked			
 don-hang/quan-ly-don-hang/chuyen-don-sang-kho-khac	don-hang/quan-ly-don-hang	3	Chuyển đơn sang kho khác	locked			controller cs_lead cs director

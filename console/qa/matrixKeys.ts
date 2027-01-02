@@ -74,7 +74,7 @@ export const ROW_KEYS: readonly RowKey[] = [
   k("Đơn hàng>Gửi đơn hàng sang hãng vận chuyển", "fulfillment.ship", "fulfillment.quote"),
   k("Đơn hàng>Copy đơn hàng", "order.copy"),
   k("Đơn hàng>Danh sách đơn hàng đã bị xóa", "order.deleted.read"),
-  k("Đơn hàng>Đổi trạng thái và ngày giao hàng", "order.cancel"),
+  k("Đơn hàng>Đổi trạng thái và ngày giao hàng", "order.cancel", "order.duplicates.resolve"),
   k("Đơn hàng>Hủy đơn hàng đã gửi HVC", "fulfillment.cancel"),
   k("Đơn hàng>In nhãn đơn hàng", "fulfillment.print"),
   k("Đơn hàng>Cho tự sửa chiết khấu đơn hàng", "order.discount"),

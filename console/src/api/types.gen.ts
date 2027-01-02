@@ -20793,7 +20793,7 @@ export type ListOrderDuplicatesData = {
     path?: never;
     query?: {
         /**
-         * Chỉ các cặp của đơn này, `order` là chính nó; đơn ngoài giới hạn xem chỉ được đếm ở hiddenCount
+         * Chỉ các cặp của đơn này, không phân trang (bỏ qua cursor, limit): order luôn là chính nó, hai đơn có đủ sản phẩm và vận đơn; đơn ngoài giới hạn xem chỉ được đếm ở hiddenCount
          */
         orderId?: string;
         /**

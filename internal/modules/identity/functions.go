@@ -150,7 +150,6 @@ func ownerOnly() map[Permission]string {
 		"order.fallback.import":             ownerSwitch,
 		"catalog.import":                    ownerBulk,
 		"customer.import":                   ownerBulk,
-		"order.duplicates.resolve":          ownerRowLocked,
 		"fulfillment.manual_status":         ownerRowLocked,
 		"inventory.suppliers.manage":        ownerRowLocked,
 		"live.operate":                      ownerRowLocked,

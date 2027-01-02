@@ -59,6 +59,8 @@ const (
 	defaultDuplicatePage = 50
 	maxDuplicatePage     = 200
 	maxCheckVariants     = 100
+	// maxDuplicatesOf: cùng đơn đang hỏi vừa một trang danh sách đơn (queries.MaxOrderListLimit).
+	maxDuplicatesOf = 99
 	// maxDuplicateCursorLen: 20 chữ số + 2 dấu chấm + 2 × 36 ký tự uuid.
 	maxDuplicateCursorLen = 20 + 2 + 2*36
 )
@@ -360,6 +362,30 @@ func ListDuplicates(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, after *D
 		})
 	}
 	return out, next, nil
+}
+
+// Twin là một đơn còn nghi trùng với đơn đang hỏi: mã đơn, cách khớp, lúc phát hiện.
+type Twin struct {
+	OrderID   uuid.UUID
+	MatchedBy string
+	CreatedAt time.Time
+}
+
+// DuplicatesOf trả các đơn còn nghi trùng với đơn id của người bán sellerID (cặp chưa xử lý, hai đơn đều chưa hủy), mới
+// tạo trước, tối đa 99. Đơn ngoài giới hạn xem của người gọi (PQ-5) chỉ được đếm ở hidden. Đơn id không có → rỗng.
+func DuplicatesOf(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID) (twins []Twin, hidden int, err error) {
+	rows, err := store.New(tx).OpenDuplicatesOf(ctx, store.OpenDuplicatesOfParams{ID: id, SellerID: sellerID, MaxRows: maxDuplicatesOf})
+	if err != nil {
+		return nil, 0, fmt.Errorf("đọc đơn nghi trùng của đơn: %w", err)
+	}
+	for _, r := range rows {
+		if !r.OrderVisible {
+			hidden++
+			continue
+		}
+		twins = append(twins, Twin{OrderID: r.ID, MatchedBy: r.MatchedBy, CreatedAt: r.CreatedAt})
+	}
+	return twins, hidden, nil
 }
 
 // GetDuplicate trả cặp (orderID, otherOrderID) của người bán sellerID theo chiều đó (mọi kết luận). Không có cặp →

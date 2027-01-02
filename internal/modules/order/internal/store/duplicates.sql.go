@@ -318,6 +318,58 @@ func (q *Queries) LockDuplicateLink(ctx context.Context, arg LockDuplicateLinkPa
 	return i, err
 }
 
+const openDuplicatesOf = `-- name: OpenDuplicatesOf :many
+SELECT t.id, l.matched_by, l.created_at, ord.order_visible(t.id)::boolean AS order_visible
+FROM ord.order_duplicate_links l
+JOIN ord.orders x ON x.id = $1::uuid
+JOIN ord.orders t ON t.id = CASE WHEN l.order_id = $1::uuid THEN l.other_order_id ELSE l.order_id END
+WHERE (l.order_id = $1::uuid OR l.other_order_id = $1::uuid) AND l.resolution IS NULL
+  AND x.seller_id = $2 AND t.seller_id = $2
+  AND x.status <> 'cancelled' AND t.status <> 'cancelled' AND x.deleted_at IS NULL AND t.deleted_at IS NULL
+ORDER BY 4 DESC, t.created_at DESC, t.id DESC
+LIMIT $3
+`
+
+type OpenDuplicatesOfParams struct {
+	ID       uuid.UUID
+	SellerID uuid.UUID
+	MaxRows  int32
+}
+
+type OpenDuplicatesOfRow struct {
+	ID           uuid.UUID
+	MatchedBy    string
+	CreatedAt    time.Time
+	OrderVisible bool
+}
+
+// Các đơn còn nghi trùng với đơn id (cặp chưa xử lý, hai đơn đều chưa hủy, chưa xóa). order_visible sai: ngoài giới hạn
+// xem của người gọi (PQ-5), bên gọi chỉ đếm. Đơn xem được trước, mới nhất trước.
+func (q *Queries) OpenDuplicatesOf(ctx context.Context, arg OpenDuplicatesOfParams) ([]OpenDuplicatesOfRow, error) {
+	rows, err := q.db.Query(ctx, openDuplicatesOf, arg.ID, arg.SellerID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OpenDuplicatesOfRow{}
+	for rows.Next() {
+		var i OpenDuplicatesOfRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.MatchedBy,
+			&i.CreatedAt,
+			&i.OrderVisible,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const orderSummaries = `-- name: OrderSummaries :many
 SELECT o.id, o.code, o.status, o.pending_reason, o.packing_status, o.customer_id, c.root_id, r.full_name AS root_name,
        o.ship_phone, o.grand_total, o.cod_amount, o.channel, o.traffic_source_id, o.care_by, o.created_at,

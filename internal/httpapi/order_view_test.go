@@ -266,6 +266,7 @@ func TestOrderView_ListsHideOthers(t *testing.T) {
 	t.Parallel()
 	e := newOrderViewEnv(t)
 	ids := e.refSeed()
+	e.twin(ids[refOrder], e.order(orderClerk))
 	var code, customer string
 	e.staff.Exec(t, e.shop.Tenant, func(tx pgx.Tx) error {
 		return tx.QueryRow(t.Context(), "SELECT code, customer_id::text FROM ord.orders WHERE id = $1", ids[refOrder]).Scan(&code, &customer)
@@ -825,4 +826,49 @@ func TestViewLimitsAPI(t *testing.T) {
 		AND before->>'ownOrders' = 'false' AND after->>'ownOrders' = 'true'`); n != 1 {
 		t.Errorf("audit: %d dòng, muốn 1", n)
 	}
+}
+
+// twin ghi cặp nghi trùng chưa xử lý của hai đơn.
+func (e *orderViewEnv) twin(a, b uuid.UUID) {
+	e.t.Helper()
+	e.staff.ExecSQL(e.t, e.shop.Tenant, `INSERT INTO ord.order_duplicate_links (tenant_id, order_id, other_order_id, matched_by)
+		VALUES ($1, least($2::uuid, $3::uuid), greatest($2::uuid, $3::uuid), 'phone')`, e.shop.Tenant, a, b)
+}
+
+// Đơn nghi trùng của một đơn: đơn của người khác chỉ được đếm, không lộ mã; hỏi đơn người khác → 403, báo không trùng với đơn
+// đó cũng 403. Bật "Chi tiết đơn hàng": hỏi được đơn người khác, đơn thứ ba ngoài phạm vi vẫn chỉ được đếm.
+func TestOrderView_DuplicatesOfOrder(t *testing.T) {
+	t.Parallel()
+	e := newOrderViewEnv(t)
+	mine, mineToo, other, third := e.order(viewSeller), e.order(viewSeller), e.order(orderClerk), e.order(orderClerk)
+	e.twin(mine, mineToo)
+	e.twin(mine, other)
+	e.twin(other, third)
+	check := func(name string, id uuid.UUID, hidden any, want uuid.UUID, secret uuid.UUID) {
+		t.Helper()
+		rec := e.as(viewSeller, http.MethodGet, "/api/v1/order-duplicates?orderId="+id.String(), "")
+		got := mustOK(t, name, rec, http.StatusOK)
+		items, _ := got["items"].([]any)
+		if len(items) != 1 || got["hiddenCount"] != hidden {
+			t.Fatalf("%s: %v", name, got)
+		}
+		pair, _ := items[0].(map[string]any)
+		me, _ := pair["order"].(map[string]any)
+		twin, _ := pair["otherOrder"].(map[string]any)
+		if me["id"] != id.String() || twin["id"] != want.String() {
+			t.Errorf("%s: cặp %v, %v; muốn %s, %s", name, me["id"], twin["id"], id, want)
+		}
+		if strings.Contains(rec.Body.String(), secret.String()) {
+			t.Errorf("%s: lộ mã đơn ngoài phạm vi", name)
+		}
+	}
+	e.limit(identity.ViewLimits{OwnOrders: true})
+	check("đơn của mình", mine, float64(1), mineToo, other)
+	expect(t, "đơn người khác", e.as(viewSeller, http.MethodGet, "/api/v1/order-duplicates?orderId="+other.String(), ""),
+		http.StatusForbidden, "forbidden")
+	expect(t, "không trùng với đơn người khác", e.as(viewSeller, http.MethodPost,
+		"/api/v1/order-duplicates/"+mine.String()+"/"+other.String()+"/resolve", `{"action":"not_duplicate"}`),
+		http.StatusForbidden, "forbidden")
+	e.limit(identity.ViewLimits{OwnOrders: true, OpenOtherOrders: true})
+	check("mở đơn người khác", other, float64(1), mine, third)
 }
