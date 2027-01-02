@@ -87,12 +87,17 @@ func ListBrands(ctx context.Context, tx pgx.Tx) ([]Brand, error) {
 	return out, nil
 }
 
+// brandInput kiểm Writer rồi chuẩn hóa phần nhập.
+func (w Writer) brandInput(in BrandInput) (BrandInput, error) {
+	if err := w.check(); err != nil {
+		return BrandInput{}, err
+	}
+	return in.normalize()
+}
+
 // CreateBrand tạo thương hiệu. Lỗi: ErrInvalidInput, ErrAlreadyExists (trùng tên hay mã).
 func (w Writer) CreateBrand(ctx context.Context, tx pgx.Tx, in BrandInput, actor identity.AuthUser) (Brand, error) {
-	if err := w.check(); err != nil {
-		return Brand{}, err
-	}
-	in, err := in.normalize()
+	in, err := w.brandInput(in)
 	if err != nil {
 		return Brand{}, err
 	}
@@ -114,15 +119,12 @@ func (w Writer) CreateBrand(ctx context.Context, tx pgx.Tx, in BrandInput, actor
 func (w Writer) UpdateBrand(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, in BrandInput,
 	actor identity.AuthUser,
 ) (Brand, error) {
-	if err := w.check(); err != nil {
-		return Brand{}, err
-	}
-	in, err := in.normalize()
+	in, err := w.brandInput(in)
 	if err != nil {
 		return Brand{}, err
 	}
 	q := store.New(tx)
-	before, err := lockBrand(ctx, q, id, version)
+	before, err := w.lockBrand(ctx, q, id, version)
 	if err != nil {
 		return Brand{}, err
 	}
@@ -146,11 +148,8 @@ func (w Writer) UpdateBrand(ctx context.Context, tx pgx.Tx, id uuid.UUID, versio
 // DeleteBrand xóa thương hiệu id khi version còn khớp và không mẫu chưa xóa nào gắn; mẫu đã xóa đang gắn thì bỏ thương
 // hiệu. Lỗi: ErrNotFound, ErrVersionConflict, *BrandInUseError.
 func (w Writer) DeleteBrand(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, actor identity.AuthUser) error {
-	if err := w.check(); err != nil {
-		return err
-	}
 	q := store.New(tx)
-	before, err := lockBrand(ctx, q, id, version)
+	before, err := w.lockBrand(ctx, q, id, version)
 	if err != nil {
 		return err
 	}
@@ -171,7 +170,10 @@ func (w Writer) DeleteBrand(ctx context.Context, tx pgx.Tx, id uuid.UUID, versio
 }
 
 // lockBrand khóa dòng thương hiệu (ADR-46 nhóm 4: trước mẫu) và so version.
-func lockBrand(ctx context.Context, q *store.Queries, id uuid.UUID, version int64) (Brand, error) {
+func (w Writer) lockBrand(ctx context.Context, q *store.Queries, id uuid.UUID, version int64) (Brand, error) {
+	if err := w.check(); err != nil {
+		return Brand{}, err
+	}
 	row, err := q.LockBrand(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Brand{}, ErrNotFound

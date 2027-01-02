@@ -58,14 +58,16 @@ export const renameNote = (products: number) =>
 
 export const usedText = (products: number) => `Đang dùng ở ${formatCount(products)} sản phẩm, chưa xóa được`;
 
-/** Câu cho lỗi ghi; `attribute_in_use` ở màn này nói rõ số sản phẩm, khác câu chung của errors.ts. */
-export function attributeErrorText(error: unknown): string {
-  if (error instanceof ApiError && error.code === "attribute_in_use") {
-    const n = error.details.products;
-    return typeof n === "number" ? usedText(n) : "Đang có sản phẩm dùng, chưa xóa được";
-  }
-  return errorMessage(error);
+/** Câu khi máy chủ từ chối xóa vì còn sản phẩm dùng (mã lỗi code kèm số sản phẩm); lỗi khác là câu chung. */
+export function inUseErrorText(error: unknown, code: string, unknownCount: string): string {
+  if (!(error instanceof ApiError) || error.code !== code) return errorMessage(error);
+  const n = error.details.products;
+  return typeof n === "number" ? usedText(n) : unknownCount;
 }
+
+/** Câu cho lỗi ghi; `attribute_in_use` ở màn này nói rõ số sản phẩm, khác câu chung của errors.ts. */
+export const attributeErrorText = (error: unknown) =>
+  inUseErrorText(error, "attribute_in_use", "Đang có sản phẩm dùng, chưa xóa được");
 
 export interface AttributeDraft {
   name: string;

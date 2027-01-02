@@ -1,7 +1,6 @@
 // Màn Thương hiệu (plan việc 15): bảng, lọc Tên, Mã, Trạng thái; thêm, sửa, xóa.
 import { useState } from "react";
 import { Award, Ellipsis, Plus } from "lucide-react";
-import { cn } from "cn";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -11,14 +10,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { Brand } from "../../api";
 import {
   EmptyBlock,
   ErrorBlock,
   FilterSelect,
-  INPUT,
   LoadingLines,
   PageHeader,
   StatusBadge,
@@ -29,6 +26,7 @@ import { usedText } from "./attributeRules";
 import { BrandForm } from "./BrandForm";
 import { BRAND_STATUS, brandErrorText, filterBrands, removeBrand, useBrands, type BrandFilter } from "./brandQuery";
 import { ConfirmDelete } from "./ConfirmDelete";
+import { FilterInput } from "./FilterInput";
 
 const NO_FILTER: BrandFilter = { name: "", code: "", status: "" };
 const STATUS_OPTIONS = [
@@ -52,17 +50,9 @@ export function BrandList() {
   const add = () => {
     setEditing({});
   };
-  const search = (key: "name" | "code", label: string, width: string) => (
-    <Input
-      aria-label={label}
-      placeholder={label}
-      className={cn(INPUT, "min-w-0 flex-1", width)}
-      value={filter[key]}
-      onChange={(e) => {
-        setFilter((f) => ({ ...f, [key]: e.target.value }));
-      }}
-    />
-  );
+  const onFilter = (change: Partial<typeof filter>) => {
+    setFilter((f) => ({ ...f, ...change }));
+  };
   const status = (b: Brand) => (
     <StatusBadge hue={BRAND_STATUS[b.status].hue}>{BRAND_STATUS[b.status].label}</StatusBadge>
   );
@@ -109,8 +99,20 @@ export function BrandList() {
       />
       <Card className="min-h-0 flex-1 gap-0 py-0">
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b p-3">
-          {search("name", "Tên thương hiệu", "basis-40 md:max-w-64")}
-          {search("code", "Mã thương hiệu", "basis-32 md:max-w-48")}
+          <FilterInput
+            field="name"
+            label="Tên thương hiệu"
+            className="basis-40 md:max-w-64"
+            filter={filter}
+            onFilter={onFilter}
+          />
+          <FilterInput
+            field="code"
+            label="Mã thương hiệu"
+            className="basis-32 md:max-w-48"
+            filter={filter}
+            onFilter={onFilter}
+          />
           <FilterSelect
             label="Trạng thái"
             value={filter.status}

@@ -4,6 +4,7 @@
 // POST /api/v1/gia/san-pham/nguoi-khac {"code": "<mã thương hiệu>"} (lần lưu sau báo 409).
 import type { AuditLog, Brand, ProductPromotion } from "../src/api/index.ts";
 import { PRODUCTS, id, type Product } from "./fakeSanPhamList.ts";
+import { err, ok, str } from "./fakeThuocTinh.ts";
 
 type Obj = Record<string, unknown>;
 type FakeBrand = Omit<Brand, "productCount">;
@@ -37,12 +38,6 @@ export function touchBrand(code: unknown): void {
   for (const b of BRANDS) if (b.code !== "" && b.code === code) b.version++;
 }
 
-const err = (status: number, error: string, more: Obj = {}) => ({
-  status,
-  body: { error, request_id: "qa-7f3a2c", ...more },
-});
-const ok = (body: unknown, status = 200) => ({ status, body });
-const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const same = (a: string, b: string) => a !== "" && a.toLowerCase() === b.toLowerCase();
 
 let seq = 0;

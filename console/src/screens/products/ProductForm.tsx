@@ -8,7 +8,6 @@ import {
   getProduct,
   getProductClassification,
   listSuppliers,
-  listTags,
   listWarehouses,
   type Attribute,
   type Product,
@@ -35,9 +34,7 @@ import {
   useLeaveGuard,
   usePerms,
 } from "../../shared/khung";
-import { addValue, attributesKey, useAttributes } from "./attributeQuery";
-import { useBrands } from "./brandQuery";
-import { useCategories } from "./categoryQuery";
+import { addValue, attributesKey } from "./attributeQuery";
 import { draftFromProduct, emptyDraft, validate, type Draft } from "./editRules";
 import { commonOf, fillNew, setAll, type Bulk, type BulkKey, type Change } from "./formBlocks";
 import { ArticleEditor } from "./ArticleEditor";
@@ -55,6 +52,7 @@ import { missingOf } from "./shelfRules";
 import { WebsiteTab } from "./WebsiteTab";
 import { useUploads } from "../../shared/useUpload";
 import { hasOpening, imagesOf, useSaveProduct, type SaveFail, type StepName } from "./useSaveProduct";
+import { useProductChoices } from "./tagQuery";
 import type { Choice } from "./ValuePicker";
 
 type FormTab = "basic" | "website";
@@ -293,10 +291,7 @@ function Editor({
   }, [jump]);
   const { progress } = save;
 
-  const categories = useCategories();
-  const attributes = useAttributes();
-  const brands = useBrands();
-  const tags = useQuery({ queryKey: queryKey(TOPICS.product, "tags"), queryFn: () => unwrap(listTags()) });
+  const { categories, attributes, brands, tags } = useProductChoices();
   const withOpening = adding && canStock;
   const warehouses = useQuery({
     queryKey: queryKey("inventory.warehouses"),

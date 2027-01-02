@@ -123,14 +123,26 @@ func (h *handler) ListBrands(ctx context.Context) (gen.ListBrandsRes, error) {
 	return &out, nil
 }
 
+// brandInput đọc phần nhập chung của hai thân yêu cầu tạo và sửa.
+func brandInput(r interface {
+	GetName() gen.ClassName
+	GetCode() gen.OptString
+	GetNote() gen.OptString
+	GetPosition() gen.OptPosition
+	GetStatus() gen.OptBrandStatus
+},
+) catalog.BrandInput {
+	return catalog.BrandInput{
+		Name: string(r.GetName()), Code: r.GetCode().Value, Note: r.GetNote().Value, Position: int32(r.GetPosition().Value),
+		Status: string(r.GetStatus().Value),
+	}
+}
+
 // CreateBrand (POST /api/v1/catalog/brands, catalog.brand.manage) → 201.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CreateBrand(ctx context.Context, req *gen.BrandInput, _ gen.CreateBrandParams) (gen.CreateBrandRes, error) {
-	in := catalog.BrandInput{
-		Name: string(req.Name), Code: req.Code.Value, Note: req.Note.Value, Position: int32(req.Position.Value),
-		Status: string(req.Status.Value),
-	}
+	in := brandInput(req)
 	return h.brandWrite(ctx, http.StatusCreated, func(tx pgx.Tx, w catalog.Writer, u identity.AuthUser) (catalog.Brand, error) {
 		return w.CreateBrand(ctx, tx, in, u)
 	})
@@ -140,10 +152,7 @@ func (h *handler) CreateBrand(ctx context.Context, req *gen.BrandInput, _ gen.Cr
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) UpdateBrand(ctx context.Context, req *gen.UpdateBrandRequest, params gen.UpdateBrandParams) (gen.UpdateBrandRes, error) {
-	in := catalog.BrandInput{
-		Name: string(req.Name), Code: req.Code.Value, Note: req.Note.Value, Position: int32(req.Position.Value),
-		Status: string(req.Status.Value),
-	}
+	in := brandInput(req)
 	return h.brandWrite(ctx, http.StatusOK, func(tx pgx.Tx, w catalog.Writer, u identity.AuthUser) (catalog.Brand, error) {
 		return w.UpdateBrand(ctx, tx, params.ID, req.Version, in, u)
 	})
@@ -206,10 +215,7 @@ func (h *handler) ListProductHistory(ctx context.Context, params gen.ListProduct
 		if err != nil {
 			return err //nolint:wrapcheck // identity đã bọc
 		}
-		out = make(gen.ListProductHistoryOKApplicationJSON, 0, len(rows))
-		for _, r := range rows {
-			out = append(out, auditLogOut(r))
-		}
+		out = auditLogsOut(rows)
 		return nil
 	})
 	if err != nil {

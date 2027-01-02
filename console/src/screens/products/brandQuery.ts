@@ -1,12 +1,12 @@
 // Thương hiệu: danh sách dùng chung cho màn Thương hiệu, chi tiết và form sản phẩm; luật thuần của màn Thương hiệu.
 import { useQuery } from "@tanstack/react-query";
 import { deleteBrand, listBrands, type Brand, type BrandInput } from "../../api";
-import { ApiError, errorMessage, unwrap } from "../../app/errors";
+import { ApiError, unwrap } from "../../app/errors";
 import { TOPICS, queryKey } from "../../app/queryClient";
 import { foldText } from "../../shared/foldText";
 import type { Hue } from "../../shared/khung";
 import type { Versioned } from "./attributeQuery";
-import { usedText } from "./attributeRules";
+import { inUseErrorText } from "./attributeRules";
 
 export const brandsKey = queryKey(TOPICS.product, "brands");
 export const brandsQuery = { queryKey: brandsKey, queryFn: () => unwrap(listBrands()) };
@@ -70,9 +70,5 @@ export const brandBody = (d: BrandDraft): BrandInput => ({
 
 export function brandErrorText(error: unknown): string {
   if (error instanceof ApiError && error.code === "already_exists") return "Đã có thương hiệu cùng tên hoặc cùng mã";
-  if (error instanceof ApiError && error.code === "brand_in_use") {
-    const n = error.details.products;
-    return typeof n === "number" ? usedText(n) : "Đang có sản phẩm gắn, chưa xóa được";
-  }
-  return errorMessage(error);
+  return inUseErrorText(error, "brand_in_use", "Đang có sản phẩm gắn, chưa xóa được");
 }

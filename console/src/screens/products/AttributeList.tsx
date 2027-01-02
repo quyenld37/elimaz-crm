@@ -4,14 +4,11 @@ import { ListPlus, Lock, Plus, Tags } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { cn } from "cn";
 import {
   ColumnMenu,
   EmptyBlock,
   ErrorBlock,
-  INPUT,
   LoadingLines,
   LockedItems,
   PageHeader,
@@ -30,6 +27,7 @@ import { AttributeCards, AttributeTable, type AttributeActions } from "./Attribu
 import { AttributeValues } from "./AttributeValues";
 import type { Attribute } from "../../api";
 import { ConfirmDelete } from "./ConfirmDelete";
+import { FilterInput } from "./FilterInput";
 
 const NO_FILTER: AttributeFilter = { id: "", name: "", code: "" };
 
@@ -69,17 +67,9 @@ export function AttributeList() {
     },
   };
 
-  const search = (key: keyof AttributeFilter, label: string, width: string) => (
-    <Input
-      aria-label={label}
-      placeholder={label}
-      className={cn(INPUT, "min-w-0 flex-1", width)}
-      value={filter[key]}
-      onChange={(e) => {
-        setFilter((f) => ({ ...f, [key]: e.target.value }));
-      }}
-    />
-  );
+  const onFilter = (change: Partial<typeof filter>) => {
+    setFilter((f) => ({ ...f, ...change }));
+  };
 
   return (
     <div className="flex flex-col gap-3 p-4 md:h-0 md:grow md:gap-4 md:px-6 md:pt-5 md:pb-4">
@@ -115,9 +105,21 @@ export function AttributeList() {
           </div>
         </Tabs>
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b p-3">
-          {search("id", "ID", "basis-20 md:max-w-32")}
-          {search("name", "Tên thuộc tính", "basis-40 md:max-w-64")}
-          {search("code", "Mã thuộc tính", "basis-32 md:max-w-48")}
+          <FilterInput field="id" label="ID" className="basis-20 md:max-w-32" filter={filter} onFilter={onFilter} />
+          <FilterInput
+            field="name"
+            label="Tên thuộc tính"
+            className="basis-40 md:max-w-64"
+            filter={filter}
+            onFilter={onFilter}
+          />
+          <FilterInput
+            field="code"
+            label="Mã thuộc tính"
+            className="basis-32 md:max-w-48"
+            filter={filter}
+            onFilter={onFilter}
+          />
           <LockedItems items={["Nhóm thuộc tính", "Danh mục"]} />
           {!phone && (
             <div className="ml-auto">

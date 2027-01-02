@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Plus } from "lucide-react";
-import { getProductClassification, listTags } from "../../api";
+import { getProductClassification } from "../../api";
 import { unwrap } from "../../app/errors";
 import { TOPICS, queryKey } from "../../app/queryClient";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -19,16 +19,14 @@ import {
   formatDateTime,
   formatMoney,
 } from "../../shared/khung";
-import { useAttributes } from "./attributeQuery";
 import { isProtected } from "./attributeRules";
-import { useBrands } from "./brandQuery";
-import { useCategories } from "./categoryQuery";
 import { chosenAttributes, profits, rangeText } from "./detailRules";
 import type { Product } from "../../api";
 import type { VariantStock } from "../../shared/productRows";
 import { Available, Count } from "./ProductTable";
 import { fetchProductRow } from "./productRow";
 import { STATUS_CHIP, categoryOptions } from "./productRules";
+import { useProductChoices } from "./tagQuery";
 import { variantLabel } from "../../shared/moveLine";
 
 function Info({ label, children }: { label: string; children: ReactNode }) {
@@ -71,10 +69,7 @@ export function DetailInfo({
     queryKey: queryKey(TOPICS.product, "classification", product.id),
     queryFn: () => unwrap(getProductClassification({ path: { id: product.id } })),
   });
-  const categories = useCategories();
-  const attributes = useAttributes();
-  const brands = useBrands();
-  const tags = useQuery({ queryKey: queryKey(TOPICS.product, "tags"), queryFn: () => unwrap(listTags()) });
+  const { categories, attributes, brands, tags } = useProductChoices();
   // Giá vốn và số tồn không nằm trong getProduct.
   const row = useQuery({
     queryKey: queryKey(TOPICS.balance, "product-row", product.id, product.code),

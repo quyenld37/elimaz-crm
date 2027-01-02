@@ -160,10 +160,10 @@ type ProductPatch struct {
 // details trả phần ProductDetails của mẫu sau khi áp bản sửa lên d.
 func (p ProductPatch) details(d ProductDetails) ProductDetails {
 	if p.BrandID != nil {
-		d.BrandID = idOrNil(*p.BrandID)
+		d.BrandID = idOrNil(p.BrandID)
 	}
 	if p.SupplierID != nil {
-		d.SupplierID = idOrNil(*p.SupplierID)
+		d.SupplierID = idOrNil(p.SupplierID)
 	}
 	if p.Barcode != nil {
 		d.Barcode = *p.Barcode
@@ -177,12 +177,12 @@ func (p ProductPatch) details(d ProductDetails) ProductDetails {
 	return d
 }
 
-// idOrNil: uuid.Nil → nil (không có).
-func idOrNil(id uuid.UUID) *uuid.UUID {
-	if id == uuid.Nil {
+// idOrNil: con trỏ tới uuid.Nil (yêu cầu bỏ gắn) → nil.
+func idOrNil(id *uuid.UUID) *uuid.UUID {
+	if *id == uuid.Nil {
 		return nil
 	}
-	return &id
+	return id
 }
 
 // forbidden: after (mẫu sau sửa, đã chuẩn hóa) khác before (mẫu đang lưu) ở phần người sửa phải giữ nguyên.
