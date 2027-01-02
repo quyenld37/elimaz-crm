@@ -468,6 +468,7 @@ var Routes = []Route{
 	{Method: "GET", Pattern: "GET /api/v1/orders/counts", OperationID: "countOrders", Permission: "order.read", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/orders/packing", OperationID: "setPackingStatus", Permission: "fulfillment.pack", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/orders/points-preview", OperationID: "previewOrderPoints", Permission: "order.create", Write: true, IdempotencyMode: "exempt", IdempotencyReason: "Chỉ tính điểm từ thân yêu cầu, không ghi dữ liệu", Auth: "access"},
+	{Method: "POST", Pattern: "POST /api/v1/orders/print-log", OperationID: "logOrderPrint", Permission: "fulfillment.print", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/orders/shipping-fee", OperationID: "pickShippingFee", Permission: "order.create", Write: true, IdempotencyMode: "exempt", IdempotencyReason: "Chỉ tính phí gợi ý từ thân yêu cầu, không ghi dữ liệu", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/orders/{id}", OperationID: "getOrder", Permission: "order.read", Auth: "access"},
 	{Method: "PATCH", Pattern: "PATCH /api/v1/orders/{id}", OperationID: "updateOrder", Permission: "order.update", Write: true, IdempotencyMode: "required", Auth: "access"},

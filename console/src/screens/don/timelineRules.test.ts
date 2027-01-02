@@ -63,6 +63,7 @@ it("lịch trình đơn: tạo, đổi trạng thái, chờ, sửa, ghi chú; lo
     change: "Giảm 50.000đ",
   });
   expect(one("claim")).toMatchObject({ action: "Nhận đơn", change: null });
+  expect(one("print")).toMatchObject({ action: "In đơn hàng", change: null });
   expect(one("la-hoac")).toBeUndefined();
 });
 

@@ -25,10 +25,15 @@ const (
 	TimelinePayment  = "payment"
 	TimelineReturn   = "return"
 	TimelineClaim    = "claim"
+	TimelinePrint    = "print"
 )
 
 // ActionClaim là audit "nhận đơn": nhân viên mở tab Xác nhận của đơn, mỗi người mỗi đơn một dòng (xem Claim).
 const ActionClaim = "order.claim"
+
+// ActionPrint là audit "in đơn hàng", mỗi lần in một dòng. Không ghi vào lịch sử trạng thái: báo cáo lấy giờ giao, giờ hoàn từ
+// đó, in lại đơn đã giao sẽ làm lệch ngày.
+const ActionPrint = "order.print"
 
 // ActionLinkCancelShipped là audit "hệ thống hủy link thanh toán vì đơn đã gửi hãng"; lịch trình hiện nó thành ghi chú của hệ
 // thống mang câu noteLinkCancelShipped.
@@ -60,7 +65,7 @@ type AuditChange struct {
 type AuditSource func(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) ([]AuditChange, error)
 
 // OrderTimelineItem là một mục của lịch sử thao tác đơn. Kind là TimelineStatus (RefID: dòng lịch sử trạng thái),
-// TimelineEdit (RefID: dòng audit), TimelineNote (RefID: ghi chú), TimelineReturn (RefID: phiếu trả), TimelineClaim (RefID: dòng audit), TimelineShipment,
+// TimelineEdit (RefID: dòng audit), TimelineNote (RefID: ghi chú), TimelineReturn (RefID: phiếu trả), TimelineClaim, TimelinePrint (RefID: dòng audit), TimelineShipment,
 // TimelinePayment (lớp HTTP trộn từ internal/queries). ActorID nil khi không rõ người làm; ActorType là staff, system,
 // carrier, customer, service (I09: mọi mục đều có nguồn; edit là staff; note là staff, hoặc system với
 // ActionLinkCancelShipped). Summary chỉ mang trạng thái, lý do, tên trường đã đổi
@@ -172,12 +177,16 @@ func returnItem(id uuid.UUID, code, kind, status, step string, at time.Time, act
 	return it
 }
 
-// auditItem dựng mục của audit a: nhận đơn, hệ thống hủy link thanh toán, hay lần sửa đơn (editItem); audit khác → false.
+// auditItem dựng mục của audit a: nhận đơn, in đơn, hệ thống hủy link thanh toán, hay lần sửa đơn (editItem); audit khác → false.
 func auditItem(a AuditChange) (OrderTimelineItem, bool) {
 	switch a.Action {
-	case ActionClaim:
+	case ActionClaim, ActionPrint:
+		kind := TimelineClaim
+		if a.Action == ActionPrint {
+			kind = TimelinePrint
+		}
 		return OrderTimelineItem{
-			At: a.At, Kind: TimelineClaim, RefID: a.ID, ActorID: a.ActorID, ActorType: inventory.ActorStaff,
+			At: a.At, Kind: kind, RefID: a.ID, ActorID: a.ActorID, ActorType: inventory.ActorStaff,
 			Summary: map[string]string{},
 		}, true
 	case ActionLinkCancelShipped:

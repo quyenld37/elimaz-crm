@@ -30168,6 +30168,7 @@ func (*ErrorStatusCode) listWarehousesRes()                 {}
 func (*ErrorStatusCode) listWebCampaignsRes()               {}
 func (*ErrorStatusCode) listWebsitesRes()                   {}
 func (*ErrorStatusCode) lockStaffRes()                      {}
+func (*ErrorStatusCode) logOrderPrintRes()                  {}
 func (*ErrorStatusCode) loginRes()                          {}
 func (*ErrorStatusCode) logoutRes()                         {}
 func (*ErrorStatusCode) markAffiliatePayoutFailedRes()      {}
@@ -42085,6 +42086,26 @@ func (s *LiveSlot) SetTo(val string) {
 // SetTrafficSourceId sets the value of TrafficSourceId.
 func (s *LiveSlot) SetTrafficSourceId(val uuid.UUID) {
 	s.TrafficSourceId = val
+}
+
+// LogOrderPrintNoContent is response for LogOrderPrint operation.
+type LogOrderPrintNoContent struct{}
+
+func (*LogOrderPrintNoContent) logOrderPrintRes() {}
+
+// Ref: #/components/schemas/LogOrderPrintRequest
+type LogOrderPrintRequest struct {
+	OrderIds []uuid.UUID `json:"orderIds"`
+}
+
+// GetOrderIds returns the value of OrderIds.
+func (s *LogOrderPrintRequest) GetOrderIds() []uuid.UUID {
+	return s.OrderIds
+}
+
+// SetOrderIds sets the value of OrderIds.
+func (s *LogOrderPrintRequest) SetOrderIds(val []uuid.UUID) {
+	s.OrderIds = val
 }
 
 // LoginNoContent is response for Login operation.
@@ -87537,7 +87558,7 @@ type TimelineItem struct {
 	At time.Time `json:"at"`
 	// Chuỗi mở, không phải enum (M4 thêm conversation, call; C7, Task 169). Khách: order_created,
 	// order_status, note, merge, merge_undone, tag. Đơn: status, edit, note; M3 thêm shipment, payment,
-	// return; claim là nhân viên nhận đơn.
+	// return; claim là nhân viên nhận đơn, print là một lần in đơn.
 	Kind  string    `json:"kind"`
 	RefId uuid.UUID `json:"refId"`
 	Actor OptActor  `json:"actor"`

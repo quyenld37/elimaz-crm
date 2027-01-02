@@ -101,6 +101,7 @@ function rowOf(t: TimelineItem, before: string | undefined, manyShipments: boole
     };
   }
   if (t.kind === "claim") return { action: "Nhận đơn", change: null, detail: null };
+  if (t.kind === "print") return { action: "In đơn hàng", change: null, detail: null };
   if (t.kind === "payment") {
     // Tiền trả trước: ghi số trước, số sau; phiếu giảm (số âm) không hiện thành một lần thu.
     const prepaid = s.method === "deposit" ? "Tiền đặt cọc" : s.method === "bank_transfer" ? "Tiền chuyển khoản" : null;

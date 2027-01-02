@@ -108,6 +108,7 @@ func orderRoutes() map[string]orderRule {
 			readsOnly: true, hidden: errSourceHidden,
 		},
 		"setPackingStatus":             body(refOrder, "orderIds"),
+		"logOrderPrint":                reads(body(refOrder, "orderIds")),
 		"createCallLog":                body(refOrder, "orderId"),
 		"attachBankTransaction":        body(refOrder, "orderId"),
 		"createAffiliateChangeRequest": body(refOrder, "orderId"),

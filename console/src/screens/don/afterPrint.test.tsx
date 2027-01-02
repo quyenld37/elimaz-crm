@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Như Nhanh: hộp in đóng lại là đơn chưa gửi hãng sang Đang đóng gói, không hỏi; đơn đã gửi hãng giữ nguyên.
+// Như Nhanh: hộp in đóng lại là ghi lần in vào lịch trình, đơn chưa gửi hãng sang Đang đóng gói, không hỏi; đơn đã gửi hãng giữ nguyên.
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Order } from "../../api";
@@ -55,22 +55,25 @@ const paths = (f: { writes: { path: string }[] }) => f.writes.map((w) => w.path)
 it("xác nhận đơn Mới rồi chuyển mọi đơn chưa gửi hãng, không hỏi", async () => {
   const fake = await show([order("a", "confirmed"), order("b", "new")]);
   await waitFor(() => {
-    expect(paths(fake)).toEqual(["/api/v1/orders/b/confirm", "/api/v1/orders/packing"]);
+    expect(paths(fake)).toEqual(["/api/v1/orders/print-log", "/api/v1/orders/b/confirm", "/api/v1/orders/packing"]);
   });
-  expect(fake.writes[1]?.body).toEqual({ orderIds: ["a", "b"], to: "picking" });
+  expect(fake.writes[0]?.body).toEqual({ orderIds: ["a", "b"] });
+  expect(fake.writes[2]?.body).toEqual({ orderIds: ["a", "b"], to: "picking" });
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 it("in chung đơn đã gửi hãng và chưa gửi: chỉ chuyển đơn chưa gửi", async () => {
   const fake = await show([order("a", "confirmed", { currentShipmentId: "s1" }), order("b", "confirmed")]);
   await waitFor(() => {
-    expect(fake.writes[0]?.body).toEqual({ orderIds: ["b"], to: "picking" });
+    expect(fake.writes[1]?.body).toEqual({ orderIds: ["b"], to: "picking" });
   });
-  expect(fake.writes).toHaveLength(1);
+  expect(fake.writes[0]?.body).toEqual({ orderIds: ["a", "b"] });
+  expect(fake.writes).toHaveLength(2);
 });
 
-it("đơn đã gửi hãng: không đổi trạng thái", async () => {
+it("đơn đã gửi hãng: chỉ ghi lần in, không đổi trạng thái", async () => {
   const fake = await show([order("a", "confirmed", { currentShipmentId: "s1" })]);
-  await Promise.resolve();
-  expect(fake.writes).toEqual([]);
+  await waitFor(() => {
+    expect(paths(fake)).toEqual(["/api/v1/orders/print-log"]);
+  });
 });

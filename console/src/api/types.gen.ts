@@ -4384,7 +4384,7 @@ export type Note = {
 export type TimelineItem = {
     at: string;
     /**
-     * Chuỗi mở, không phải enum (M4 thêm conversation, call; C7, Task 169). Khách: order_created, order_status, note, merge, merge_undone, tag. Đơn: status, edit, note; M3 thêm shipment, payment, return; claim là nhân viên nhận đơn.
+     * Chuỗi mở, không phải enum (M4 thêm conversation, call; C7, Task 169). Khách: order_created, order_status, note, merge, merge_undone, tag. Đơn: status, edit, note; M3 thêm shipment, payment, return; claim là nhân viên nhận đơn, print là một lần in đơn.
      */
     kind: string;
     refId: string;
@@ -7312,6 +7312,10 @@ export type PickingOrder = {
 export type PickingList = {
     lines: Array<PickingLine>;
     orders: Array<PickingOrder>;
+};
+
+export type LogOrderPrintRequest = {
+    orderIds: Array<string>;
 };
 
 export type SetPackingStatusRequest = {
@@ -24180,6 +24184,37 @@ export type SetPackingStatusResponses = {
 };
 
 export type SetPackingStatusResponse = SetPackingStatusResponses[keyof SetPackingStatusResponses];
+
+export type LogOrderPrintData = {
+    body: LogOrderPrintRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/orders/print-log';
+};
+
+export type LogOrderPrintErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type LogOrderPrintError = LogOrderPrintErrors[keyof LogOrderPrintErrors];
+
+export type LogOrderPrintResponses = {
+    /**
+     * Đã ghi
+     */
+    204: void;
+};
+
+export type LogOrderPrintResponse = LogOrderPrintResponses[keyof LogOrderPrintResponses];
 
 export type ListCallbackTasksData = {
     body?: never;

@@ -434,6 +434,7 @@ const (
 	ListWebCampaignsOperation               OperationName = "ListWebCampaigns"
 	ListWebsitesOperation                   OperationName = "ListWebsites"
 	LockStaffOperation                      OperationName = "LockStaff"
+	LogOrderPrintOperation                  OperationName = "LogOrderPrint"
 	LoginOperation                          OperationName = "Login"
 	LogoutOperation                         OperationName = "Logout"
 	MarkAffiliatePayoutFailedOperation      OperationName = "MarkAffiliatePayoutFailed"
