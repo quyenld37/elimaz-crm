@@ -267,7 +267,10 @@ function Twin({
               {act === "cancel" ? <CircleX /> : <Undo2 />} {act === "cancel" ? "Hủy đơn" : "Báo hãng hủy"}
             </Button>
           ) : (
-            <span className="text-small text-foreground-mid">{NO_CANCEL[o.label] ?? "Bạn chưa có quyền hủy đơn"}</span>
+            <span className="text-small text-foreground-mid">
+              {NO_CANCEL[o.label] ??
+                (can(PERM.orderCancel) ? "Bạn chưa có quyền báo hãng hủy" : "Bạn chưa có quyền hủy đơn")}
+            </span>
           )}
         </div>
       </div>
