@@ -9,7 +9,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ChevronDown, ChevronLeft, ChevronRight, MapPin, Phone, Printer, StickyNote, X } from "lucide-react";
 import { toast } from "sonner";
-import { addOrderNote, claimOrder, type Order, type OrderItem } from "../../api";
+import { addOrderNote, claimOrder, type Order, type OrderItem, type Shipment } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey, subscribeChanged } from "../../app/queryClient";
@@ -203,11 +203,12 @@ function GoOrder({ id, code, onGo }: { id: string; code: string; onGo: (id: stri
 }
 
 /** Đơn đầy đủ nhìn từ menu trạng thái. */
-const menuOf = (o: Order, shipment: { trackingCode?: string } | undefined, hold: string | undefined): MenuOrder => ({
+const menuOf = (o: Order, shipment: Shipment | undefined, hold: string | undefined): MenuOrder => ({
   label: o.label ?? "new",
   cancelKind: cancelKindOf(o),
   // Vận đơn chưa tải xong thì coi như còn mã: không để lộ Xóa, Sửa ở đơn đã gửi hãng.
   tracking: shipment === undefined ? o.currentShipmentId !== undefined : (shipment.trackingCode ?? "") !== "",
+  notSent: shipment?.createState === "not_sent",
   isReturn: returnLinkOf(o).isReturn,
   hold,
 });

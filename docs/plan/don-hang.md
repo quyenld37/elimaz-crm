@@ -478,6 +478,9 @@ Chủ shop 02/01/2027: muốn biết đơn trùng với đơn nào và xử lý 
 **Bấm từng bước:**
 - Mã đơn → mở đơn đó ở tab mới, popup vẫn còn để so.
 - **Hủy đơn** ở một dòng (có ở cả đơn đang xem) → hộp hủy đơn như việc 7a, chọn sẵn lý do "Đơn trùng", có dòng nhắc hỏi khách → bấm Hủy đơn lần nữa mới hủy. Hủy xong về lại popup, đơn đó rời danh sách.
+- Hãng chắc chưa nhận đơn ("Chưa gửi được hãng", chủ shop duyệt 02/01/2027): khối Vận chuyển hiện lý do hãng báo; Thao tác
+  trong chi tiết đơn mở lại **Sửa** (gỡ vận đơn hỏng, lần gửi sau là mã mới) và **Hủy đơn** (hủy ngay, không hỏi hãng). Ở danh
+  sách vẫn khóa, mở đơn ra để làm.
 - Đơn đã gửi hãng: nút là **Báo hãng hủy**, đơn ở lại danh sách với dòng "Đang chờ hãng trả lời".
 - **Không trùng** ở chân popup → bỏ nghi trùng giữa đơn đang xem và mọi đơn trong danh sách, nhãn của đơn đang xem mất. Hai đơn kia nếu trùng nhau thì vẫn còn nhãn. Sau này có đơn mới giống nữa thì nhãn hiện lại.
 

@@ -47,6 +47,11 @@ export function OrderShipment({ o, can }: { o: Order; can: (p: string) => boolea
   );
 }
 
+function CreateError({ s }: { s: Shipment }) {
+  if (s.createError === undefined) return null;
+  return <p className="break-words">Lý do: {s.createError}</p>;
+}
+
 function Body({ s, o, can }: { s: Shipment; o: Order; can: (p: string) => boolean }) {
   const qc = useQueryClient();
   const now = useNow();
@@ -158,7 +163,13 @@ function Body({ s, o, can }: { s: Shipment; o: Order; can: (p: string) => boolea
         )}
         {s.createState === "not_sent" && !closed && (
           <div className="flex flex-col items-start gap-3 rounded-lg bg-st-amber-bg p-3">
-            <p className="text-st-amber-fg">Hãng chưa nhận đơn này.</p>
+            <div className="text-st-amber-fg">
+              <p>Hãng chưa nhận đơn này. Gửi lại, hoặc sửa đơn rồi gửi như đơn mới.</p>
+              <CreateError s={s} />
+              {s.createError?.startsWith("spx_13103") === true && (
+                <p>Gửi lại mà vẫn báo trùng mã thì bấm Thao tác → Sửa, lưu rồi gửi: CRM dùng mã mới.</p>
+              )}
+            </div>
             {writable && can(PERM.shipmentShip) && (
               <Button
                 variant="outline"
@@ -177,9 +188,10 @@ function Body({ s, o, can }: { s: Shipment; o: Order; can: (p: string) => boolea
           </div>
         )}
         {s.createState === "unknown" && (
-          <p className="rounded-lg bg-st-amber-bg px-3 py-2 text-st-amber-fg">
-            Chưa rõ hãng đã nhận. Bấm Kiểm tra với hãng, đừng gửi lại.
-          </p>
+          <div className="rounded-lg bg-st-amber-bg px-3 py-2 text-st-amber-fg">
+            <p>Chưa rõ hãng đã nhận. CRM đang tự hỏi lại hãng, đừng gửi lại.</p>
+            <CreateError s={s} />
+          </div>
         )}
         {s.stuckSince !== undefined && !closed && (
           <p className="rounded-lg bg-st-red-bg px-3 py-2 text-st-red-fg">

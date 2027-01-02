@@ -97,7 +97,7 @@ type ShipmentView struct {
 	// Sort: mã chia in trên phiếu gửi; rỗng khi hãng chưa cho.
 	Sort SortCodes
 	// CreateError: vì sao không tạo được vận đơn ("<mã>: <thông điệp đã che>"; hãng từ chối hay tài khoản hãng không
-	// dùng được); chỉ có khi CancelKind create_rejected.
+	// dùng được); chỉ có khi CancelKind create_rejected, hay đang tạo mà CreateState not_sent, unknown.
 	CreateError string
 	// AddressFilled: chính lần Ship này đã điền địa chỉ mặc định của khách vào đơn (cho audit, không lưu).
 	AddressFilled bool
@@ -522,7 +522,8 @@ func viewOf(r store.OrderShipmentViewsRow) ShipmentView {
 		LabelReady: r.LabelReady, Partial: r.Partial, Version: r.Version, WarehouseID: r.WarehouseID,
 		Sort: SortCodes{Sort: r.SortCode, Zone: r.ZoneCode, Return: r.ReturnSortCode},
 	}
-	if v.CancelKind == "create_rejected" {
+	waiting := v.Status == string(StatusCreating) && (v.CreateState == create.StateNotSent || v.CreateState == create.StateUnknown)
+	if v.CancelKind == "create_rejected" || waiting {
 		v.CreateError = r.LastCarrierError.String
 	}
 	if r.WeightGrams.Valid {

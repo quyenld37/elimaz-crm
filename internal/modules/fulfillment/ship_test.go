@@ -147,6 +147,13 @@ func TestShip_ConfirmedNotSentThenResend(t *testing.T) {
 	if v := e.view(s.ID); v.CreateState != "not_sent" || v.Status != "creating" || e.carrier.Calls("create") != 1 || e.inDoubtMarked(s.ID) {
 		t.Fatalf("sau xác nhận chưa gửi: %s %s, gọi %d, dấu %v", v.CreateState, v.Status, e.carrier.Calls("create"), e.inDoubtMarked(s.ID))
 	}
+	if e.openAnomalies(s.ID, "in_doubt_create") != 0 || e.view(s.ID).NeedsReview {
+		t.Fatal("hãng xác nhận chưa có đơn mà việc không rõ còn mở")
+	}
+	e.ownerExec("UPDATE fulfillment.shipments SET last_carrier_error = 'spx_x: lý do', last_carrier_error_at = now() WHERE id = $1", s.ID)
+	if got := e.view(s.ID).CreateError; got != "spx_x: lý do" {
+		t.Fatalf("CreateError = %q, muốn lý do hãng báo", got)
+	}
 	before := e.view(s.ID).Version
 	v, err := e.resend(s.ID)
 	if err != nil || v.CreateState != "pending" || v.Version != before+1 {

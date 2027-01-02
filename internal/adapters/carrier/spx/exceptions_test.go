@@ -140,6 +140,30 @@ func TestCreateGenericFailure(t *testing.T) {
 	safeRetry(t, "13101 ở ret_code cả lô", err, "spx_13101")
 }
 
+// SPX thật báo trùng order_id bằng 13101 "order id duplicate" (02/01/2027), không phải 13103 như tài liệu → tra 1.3
+// ngay như 13103, không gửi lại: thấy → đúng vận đơn cũ; không thấy → không rõ kèm câu cho người đọc. Cả ở fail_list
+// lẫn ret_code của lô.
+func TestCreateDuplicateAs13101(t *testing.T) {
+	for _, inFail := range []bool{true, false} {
+		e := newEnv(t)
+		first, err := e.ad.CreateShipment(ctx(t), e.acc, createReq(e, "E270102DUP001"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.srv.SetRet(carriertest.OpCreate, 13101, inFail)
+		e.srv.SetMessage(carriertest.OpCreate, "Order ID duplicate")
+		again, err := e.ad.CreateShipment(ctx(t), e.acc, createReq(e, "E270102DUP001"))
+		if err != nil || again.TrackingCode != first.TrackingCode {
+			t.Errorf("fail_list %v: trùng mã = %+v %v, muốn %s", inFail, again, err, first.TrackingCode)
+		}
+		_, err = e.ad.CreateShipment(ctx(t), e.acc, createReq(e, "E270102DUP002"))
+		notSafe(t, "trùng mã mà tra không thấy", err, fulfillment.ClassUnknownOutcome, "spx_13103_duplicate")
+		if messageOf(err) == "" {
+			t.Errorf("fail_list %v: trùng mã mà không có câu cho nhân viên", inFail)
+		}
+	}
+}
+
 // Mã của Guide "Error codes mapping": mã "thất bại chung" (chỉ "... Failed", "unexpected error", "try again") → chưa
 // gửi, gửi lại an toàn; mã nói rõ sai dữ liệu (tham số, địa chỉ, quá cân, COD) → từ chối, không gửi lại.
 func TestGenericCodes(t *testing.T) {

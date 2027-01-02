@@ -500,7 +500,7 @@ func (c *CreateCommand) OnDone(ctx context.Context, j queue.Job, result json.Raw
 //   - in_doubt → create_state unknown, needs_review, anomaly in_doubt_create (VC16): không tự gửi lại; tra lại
 //     (ResolveInDoubt) hay nhân viên xử lý (ResolveCreate).
 //   - dead, expired mà chắc chưa tạo (chưa gửi được, tra lại xác nhận chưa có) → create_state not_sent; vận đơn vẫn
-//     creating và gắn đơn, chờ "Gửi lại" (Q-5).
+//     creating và gắn đơn, chờ "Gửi lại" (Q-5). Trước đó "không rõ" thì đóng việc in_doubt_create.
 //   - dead do hãng từ chối (dấu rejected của Execute), hay chắc chưa tạo mà vận đơn có ý định hủy → cancelled
 //     (cancel_kind create_rejected hay ý định hủy), gỡ khỏi đơn (order.Writer.DetachShipment; ý định order_cancel:
 //     OnShipmentCancelConfirmed, đơn cancel_requested thành cancelled, nhả held), phát shipment.status_changed.
@@ -524,7 +524,15 @@ func (c *CreateCommand) OnTerminal(ctx context.Context, j queue.Job, status stri
 	}
 	s := row.createShipment(j.ID)
 	intent := row.intent(s)
-	switch create.Terminal(s, status, intent) {
+	act := create.Terminal(s, status, intent)
+	if s.State == create.StateUnknown && act != create.ActNone { // hãng vừa xác nhận chưa có đơn: hết "không rõ"
+		if err := q.ResolveCreateAnomaly(ctx, store.ResolveCreateAnomalyParams{
+			ShipmentID: row.ID, Resolution: pgtype.Text{String: create.ResultNotCreated, Valid: true},
+		}); err != nil {
+			return fmt.Errorf("đóng việc không rõ đã tạo: %w", err)
+		}
+	}
+	switch act {
 	case create.ActNone:
 		return nil
 	case create.ActUnknown:

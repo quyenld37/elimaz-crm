@@ -89,6 +89,15 @@ describe("orderMenu", () => {
     expect(orderMenu({ label: "new", cancelKind: "customer", tracking: false }, () => false)).toEqual([]);
   });
 
+  it("hãng chắc chưa nhận đơn: Sửa, Hủy mở lại, Xóa còn khóa; thiếu quyền hủy vận đơn thì không sửa được", () => {
+    const o = { label: "sending", notSent: true } as const;
+    expect(acts(o)).toEqual(["check", "view", "copy", "editUnsent", "cancel"]);
+    expect(acts(o, (p) => p !== "fulfillment.cancel")).not.toContain("editUnsent");
+    expect(
+      orderMenu({ cancelKind: "customer", tracking: false, ...o }, all).find((m) => m.text === "Xóa")?.act,
+    ).toBeUndefined();
+  });
+
   it("mục đang chờ hãng trả lời cũng ẩn khi thiếu quyền của việc đó", () => {
     const waiting = (can: (p: string) => boolean) =>
       orderMenu({ label: "sending", cancelKind: "customer", tracking: false }, can).flatMap((m) =>

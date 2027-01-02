@@ -102,13 +102,15 @@ const (
 	retVerifyAccount  = 12051
 	retAccountLocked  = 12052
 	retDuplicateOrder = 13103
-	retUnableCancel   = 13002
-	retNotFound       = 13251
-	retCutoff         = 10080
-	retServerError    = 99001
-	retDBRead         = 99002
-	retNoRecord       = 99003
-	retBusy           = 99004
+	// 13101 CreateOrderFailedCode (1.2); kèm "order id duplicate" thì là trùng mã (duplicateOrder).
+	retCreateFailed = 13101
+	retUnableCancel = 13002
+	retNotFound     = 13251
+	retCutoff       = 10080
+	retServerError  = 99001
+	retDBRead       = 99002
+	retNoRecord     = 99003
+	retBusy         = 99004
 	// 13407 TicketResolveFailedCode (1.12): "confirm failed because of inner problem, please try again".
 	retConfirmRetry = 13407
 	// 13001 CancelOrderFailedCode (1.4): "Cancel Order Failed." (không nói lý do; sự cố 01/12/2026).
@@ -126,7 +128,7 @@ const maxMessage = 200
 // đơn", Task 129), 13002, 13402, 13404–13406 (trạng thái không cho).
 func generic(ret int) bool {
 	switch ret {
-	case retCancelFailed, 13101, 13102, 13151, 13201, 13301, 13401, 13403, retConfirmRetry,
+	case retCancelFailed, retCreateFailed, 13102, 13151, 13201, 13301, 13401, 13403, retConfirmRetry,
 		10020, 10044, 10045, 10049, 10052:
 		return true
 	}
