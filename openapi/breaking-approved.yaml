@@ -88,3 +88,4 @@ approved:
   - {operationId: updateAutomationRule, reason: "Tab Tự động của Hộp chat (chủ shop chốt mockup 01/01/2027: mỗi khách một lần trên một bài); số giờ chặn trả lời lặp nâng tối đa từ 72 lên 8760; chỉ mở rộng, chưa màn nào dùng trường này", approvedOn: 2027-01-01}
   - {operationId: startZaloOAuth, reason: "Gỡ đường nối thẳng Zalo OA, trang Zalo OA đã chạy qua Pancake (chủ shop 01/01/2027: Chốt, gỡ Zalo); màn hình không còn gọi", approvedOn: 2027-01-01}
   - {operationId: connectZaloOA, reason: "Gỡ đường nối thẳng Zalo OA, trang Zalo OA đã chạy qua Pancake (chủ shop 01/01/2027: Chốt, gỡ Zalo); màn hình không còn gọi", approvedOn: 2027-01-01}
+  - {operationId: getWebPaymentLink, reason: "Link thanh toán của đơn đã đủ tiền báo đơn đã đủ tiền thay vì 404 (chủ shop 02/01/2027: Sửa cả ba); phản hồi thêm lý do đóng paid; chỉ mở rộng, website phải hiểu giá trị mới trước khi CRM lên trang thật", approvedOn: 2027-01-02}

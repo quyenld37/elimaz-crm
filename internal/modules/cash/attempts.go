@@ -35,8 +35,12 @@ const (
 	AttemptCancelled = "cancelled"
 )
 
-// CloseShipped là lý do đóng lượt (CHECK close_reason, migration 0907): hệ thống hủy link vì đơn đã gửi hãng.
-const CloseShipped = "shipped"
+// Lý do lượt đã đóng. CloseShipped (CHECK close_reason, migration 0907): hệ thống hủy link vì đơn đã gửi hãng. ClosePaid
+// chỉ AttemptByLink trả, không ghi vào bảng: đơn đã nhận đủ tiền theo đường khác (tiền mặt, gắn tay, lượt khác).
+const (
+	CloseShipped = "shipped"
+	ClosePaid    = "paid"
+)
 
 // transferCodeTries: số lần sinh mã khác khi trùng mã đã có của shop (32^8 mã, trùng là rất hiếm).
 const transferCodeTries = 5
@@ -56,7 +60,7 @@ type AttemptView struct {
 	Origin                 string
 	Amount                 int64
 	TransferCode, Status   string
-	// CloseReason: CloseShipped, hay rỗng khi Status đã nói đủ.
+	// CloseReason: CloseShipped, ClosePaid, hay rỗng khi Status đã nói đủ.
 	CloseReason       string
 	ExpiresAt         time.Time
 	PaidAt            *time.Time

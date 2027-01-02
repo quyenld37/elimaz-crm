@@ -218,6 +218,52 @@ func TestPaymentLink_TotalChanged_Cancels(t *testing.T) {
 	}
 }
 
+// Link đã hủy hay hết hạn mà đơn nhận đủ tiền theo đường khác: khách mở thấy ClosePaid. Mới trả một phần, đơn đã hủy: như
+// trước (không có link, hết hạn không lý do).
+func TestPaymentLink_PaidOtherway(t *testing.T) {
+	t.Parallel()
+	for what, c := range map[string]struct {
+		expire, cancelOrder bool
+		cash                int64
+		reason              string
+		gone                bool
+	}{
+		"tiền mặt đủ, link bị hủy":         {cash: 630000, reason: cash.ClosePaid},
+		"hết hạn rồi tiền mặt đủ":          {expire: true, cash: 630000, reason: cash.ClosePaid},
+		"tiền mặt một phần, link bị hủy":   {cash: 200000, gone: true},
+		"hết hạn rồi tiền mặt một phần":    {expire: true, cash: 200000},
+		"đủ tiền rồi hủy đơn, link bị hủy": {cash: 630000, cancelOrder: true, gone: true},
+		"hết hạn, đủ tiền rồi hủy đơn":     {expire: true, cash: 630000, cancelOrder: true},
+	} {
+		t.Run(what, func(t *testing.T) {
+			t.Parallel()
+			e := newAttemptEnv(t)
+			o := e.newOrder()
+			l := e.mustLink(o.ID)
+			status := cash.AttemptCancelled
+			if c.expire {
+				e.now = e.now.Add(31 * time.Minute)
+				e.expire()
+				status = cash.AttemptExpired
+			}
+			e.mustRecord(o.ID, cash.MethodCash, c.cash)
+			if c.cancelOrder {
+				e.staff.ExecSQL(t, e.tenant, `UPDATE ord.orders SET status = 'cancelled', cancelled_at = now() WHERE id = $1`, o.ID)
+			}
+			got, err := e.byLink(e.tenant, l.URL)
+			if c.gone {
+				if !errors.Is(err, cash.ErrPaymentLinkNotFound) {
+					t.Fatalf("mở link: %+v %v, muốn không có link", got, err)
+				}
+				return
+			}
+			if err != nil || got.ID != l.Attempt.ID || got.Status != status || got.CloseReason != c.reason {
+				t.Errorf("mở link: %s/%q %v, muốn %s/%q", got.Status, got.CloseReason, err, status, c.reason)
+			}
+		})
+	}
+}
+
 // Hủy link: version cũ bị từ chối, hủy xong mã chuyển khoản tra ra lượt đã hủy, là điều kiện để TT-5 đưa tiền theo mã đó vào Cần
 // xử lý (bảng giao dịch ngân hàng chưa có ở TT-8). Không còn link, link đã trả, lượt của website: không hủy được.
 func TestPaymentLink_PaidAfterCancel_GoesReview(t *testing.T) {

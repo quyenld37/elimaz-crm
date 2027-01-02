@@ -15,10 +15,17 @@ import (
 
 const attemptByLinkHash = `-- name: AttemptByLinkHash :one
 SELECT a.id, a.order_id, a.account_id, a.origin, a.amount, a.transfer_code, a.status, a.expires_at, a.paid_at,
-       a.created_at, a.version, COALESCE(a.close_reason, '')::text AS close_reason, p.bank_bin, p.bank_name, p.account_number, p.account_name
+       a.created_at, a.version,
+       CASE WHEN a.status IN ('cancelled', 'expired') AND s.settled THEN 'paid' ELSE COALESCE(a.close_reason, '') END::text AS close_reason,
+       p.bank_bin, p.bank_name, p.account_number, p.account_name
 FROM cash.payment_attempts AS a
 JOIN cash.payment_provider_accounts AS p ON p.id = a.account_id
-WHERE a.link_token_sha256 = $1::bytea AND (a.status <> 'cancelled' OR a.close_reason = 'shipped')
+JOIN ord.orders_v AS o ON o.id = a.order_id
+CROSS JOIN LATERAL (
+    SELECT o.status <> 'cancelled' AND o.deleted_at IS NULL AND o.order_type <> 'customer_return'
+           AND o.prepaid_total > 0 AND o.prepaid_total >= o.grand_total AS settled
+) AS s
+WHERE a.link_token_sha256 = $1::bytea AND (a.status <> 'cancelled' OR a.close_reason = 'shipped' OR s.settled)
 `
 
 type AttemptByLinkHashRow struct {
@@ -40,8 +47,9 @@ type AttemptByLinkHashRow struct {
 	AccountName   string
 }
 
-// Lượt của link khách mở, cùng cột với LatestAttempt; lượt đã hủy coi như không có, trừ khi hủy vì đơn đã gửi hãng. Index
-// payment_attempts_link_token.
+// Lượt của link khách mở, cùng cột với LatestAttempt; lượt đã hủy coi như không có, trừ khi hủy vì đơn đã gửi hãng hay đơn
+// bán (chưa hủy, chưa xóa) đã nhận đủ tiền theo đường khác. Lượt đã đóng của đơn đủ tiền: close_reason là 'paid' (chỉ tính lúc đọc, không
+// có trong bảng), đứng trước 'shipped'. Index payment_attempts_link_token.
 func (q *Queries) AttemptByLinkHash(ctx context.Context, hash []byte) (AttemptByLinkHashRow, error) {
 	row := q.db.QueryRow(ctx, attemptByLinkHash, hash)
 	var i AttemptByLinkHashRow

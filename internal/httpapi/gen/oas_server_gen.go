@@ -2105,10 +2105,12 @@ type Handler interface {
 	//
 	// Chỉ mã đơn, số tiền, mã QR, tài khoản nhận, hạn, tình trạng; không tên, SĐT,
 	// địa chỉ khách, món hàng. Token sai, của shop khác, link đã hủy → 404 not_found;
-	// riêng link tự hủy vì đơn đã gửi hãng → 200, closedReason shipped, và payment không
-	// còn mã QR, tài khoản nhận (qrPayload, bankBin, bankName, accountNumber, accountName là
-	// chuỗi rỗng): link đã đóng thì không đưa chỗ chuyển tiền. Token là bí mật:
-	// website không ghi vào log. Đọc thẳng database, không bộ đệm.
+	// riêng link tự hủy vì đơn đã gửi hãng → 200, closedReason shipped; link đã hủy hay
+	// hết hạn mà đơn (chưa hủy) đã nhận đủ tiền theo đường khác → 200,
+	// closedReason paid. Cả hai: payment không còn mã QR, tài khoản nhận (qrPayload, bankBin,
+	// bankName, accountNumber, accountName là chuỗi rỗng): link đã đóng thì không đưa chỗ
+	// chuyển tiền. Token là bí mật: website không ghi vào log. Đọc thẳng database, không
+	// bộ đệm.
 	//
 	// GET /api/v1/web/payment-links/{token}
 	GetWebPaymentLink(ctx context.Context, params GetWebPaymentLinkParams) (GetWebPaymentLinkRes, error)

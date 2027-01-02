@@ -99158,7 +99158,8 @@ func (*WebOrderView) webGetOrderRes() {}
 type WebPaymentLink struct {
 	OrderCode string `json:"orderCode"`
 	// Vì sao link đóng; shipped là đơn đã gửi hãng, khách thanh toán khi nhận hàng
-	// (payment.status là cancelled).
+	// (payment.status là cancelled); paid là đơn đã nhận đủ tiền theo đường khác
+	// (payment.status là cancelled hay expired).
 	ClosedReason OptWebPaymentLinkClosedReason `json:"closedReason"`
 	Payment      WebOrderPayment               `json:"payment"`
 }
@@ -99196,17 +99197,20 @@ func (s *WebPaymentLink) SetPayment(val WebOrderPayment) {
 func (*WebPaymentLink) getWebPaymentLinkRes() {}
 
 // Vì sao link đóng; shipped là đơn đã gửi hãng, khách thanh toán khi nhận hàng
-// (payment.status là cancelled).
+// (payment.status là cancelled); paid là đơn đã nhận đủ tiền theo đường khác
+// (payment.status là cancelled hay expired).
 type WebPaymentLinkClosedReason string
 
 const (
 	WebPaymentLinkClosedReasonShipped WebPaymentLinkClosedReason = "shipped"
+	WebPaymentLinkClosedReasonPaid    WebPaymentLinkClosedReason = "paid"
 )
 
 // AllValues returns all WebPaymentLinkClosedReason values.
 func (WebPaymentLinkClosedReason) AllValues() []WebPaymentLinkClosedReason {
 	return []WebPaymentLinkClosedReason{
 		WebPaymentLinkClosedReasonShipped,
+		WebPaymentLinkClosedReasonPaid,
 	}
 }
 
@@ -99214,6 +99218,8 @@ func (WebPaymentLinkClosedReason) AllValues() []WebPaymentLinkClosedReason {
 func (s WebPaymentLinkClosedReason) MarshalText() ([]byte, error) {
 	switch s {
 	case WebPaymentLinkClosedReasonShipped:
+		return []byte(s), nil
+	case WebPaymentLinkClosedReasonPaid:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -99225,6 +99231,9 @@ func (s *WebPaymentLinkClosedReason) UnmarshalText(data []byte) error {
 	switch WebPaymentLinkClosedReason(data) {
 	case WebPaymentLinkClosedReasonShipped:
 		*s = WebPaymentLinkClosedReasonShipped
+		return nil
+	case WebPaymentLinkClosedReasonPaid:
+		*s = WebPaymentLinkClosedReasonPaid
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

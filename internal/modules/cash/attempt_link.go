@@ -40,7 +40,7 @@ var (
 	ErrPaymentLinkUnavailable = errors.New("cash: đơn không tạo được link thanh toán")
 	// ErrPaymentJustReceived: lượt vừa nhận tiền trong lúc nhân viên hủy link hay đổi sang COD.
 	ErrPaymentJustReceived = errors.New("cash: khách vừa chuyển khoản")
-	// ErrPaymentLinkNotFound: token sai, của shop khác, hay lượt đã hủy (trừ hủy vì đơn đã gửi hãng).
+	// ErrPaymentLinkNotFound: token sai, của shop khác, hay lượt đã hủy (trừ hủy vì đơn đã gửi hãng, đơn đã đủ tiền).
 	ErrPaymentLinkNotFound = errors.New("cash: không có link thanh toán")
 )
 
@@ -211,8 +211,8 @@ func (s *Service) lockUnpaid(ctx context.Context, tx pgx.Tx, q *store.Queries, o
 }
 
 // AttemptByLink đọc lượt của link mang token (khách mở trang trả tiền) trong shop của tx: đang chờ, đã trả, hết hạn,
-// hay đã hủy vì đơn gửi hãng (CloseShipped). Token sai, của shop khác, lượt hủy vì lý do khác → ErrPaymentLinkNotFound.
-// Tìm theo băm nên thời gian so không cho biết gì về token.
+// hay đã hủy vì đơn gửi hãng (CloseShipped). Lượt đã hủy, hết hạn mà đơn (chưa hủy) đã nhận đủ tiền theo đường khác →
+// ClosePaid. Token sai, của shop khác, lượt hủy vì lý do khác → ErrPaymentLinkNotFound. Tìm theo băm nên thời gian so không cho biết gì về token.
 func (*Service) AttemptByLink(ctx context.Context, tx pgx.Tx, token logging.Secret) (AttemptView, error) {
 	r, err := store.New(tx).AttemptByLinkHash(ctx, linkTokenHash(token))
 	if errors.Is(err, pgx.ErrNoRows) {
