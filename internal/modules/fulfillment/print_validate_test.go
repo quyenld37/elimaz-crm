@@ -253,7 +253,7 @@ func fillTemplate(tpl, value string, rows int, isList func(string) bool) string 
 	out.WriteString(tpl)
 	return fillKeyword.ReplaceAllStringFunc(out.String(), func(k string) string {
 		if strings.HasPrefix(k, "{{{") {
-			if slices.Contains([]string{"{{{maVach}}}", "{{{maQR}}}"}, k) {
+			if slices.Contains([]string{"{{{maVach}}}", "{{{maVachDon}}}", "{{{maQR}}}"}, k) {
 				return "<svg></svg>"
 			}
 			return value // chèn không lọc

@@ -29,13 +29,35 @@ export const shopValues = (s: ShopProfile, warehouseId?: string): Values => {
   };
 };
 
+/** Nhãn của Nhanh che SĐT, chừa 4 số cuối. */
+export const hidePhone = (phone: string) => {
+  const digits = phone.replace(/[^\d*]/gu, "");
+  return digits === "" ? "" : `******${digits.slice(-4)}`;
+};
+
+/** Cân của vận đơn; chưa gửi hãng thì cộng từ các món, thiếu cân một món là bỏ trống chứ không in số hụt. */
+const weightOf = (o: Order, s: Shipment | undefined): number | undefined => {
+  if (s?.weightGrams !== undefined) return s.weightGrams;
+  let sum = 0;
+  for (const it of o.items) {
+    if (it.weightGrams === undefined) return undefined;
+    sum += it.weightGrams * it.qty;
+  }
+  return sum > 0 ? sum : undefined;
+};
+
 export function orderValues(o: Order, s: Shipment | undefined, shop: ShopProfile): Values {
   const a = o.shipAddress;
   const code = s?.trackingCode ?? "";
   const options = s?.options;
+  const from = shopValues(shop, o.warehouseId);
+  const phone = displayPhone(a?.phone ?? "");
+  const weight = weightOf(o, s);
   return {
-    ...shopValues(shop, o.warehouseId),
+    ...from,
+    sdtShopAn: hidePhone(typeof from.sdtShop === "string" ? from.sdtShop : ""),
     maDon: o.code,
+    maVachDon: barcodeSvg(o.code),
     // "self": hãng tự giao (fulfillment.SelfCarrierKey).
     tuGiao: s?.carrierKey === "self" ? "1" : "",
     maVanDon: code,
@@ -48,12 +70,13 @@ export function orderValues(o: Order, s: Shipment | undefined, shop: ShopProfile
     maKhuVuc: s?.zoneCode ?? "",
     maChiaTra: s?.returnSortCode ?? "",
     tenKhach: a?.name ?? o.customer?.fullName ?? "",
-    sdt: displayPhone(a?.phone ?? ""),
+    sdt: phone,
+    sdtAn: hidePhone(phone),
     diaChi: addressText(a),
     ngayDat: formatDate(o.createdAt),
-    khoiLuong: s?.weightGrams === undefined ? "" : `${formatCount(s.weightGrams)} g`,
+    khoiLuong: weight === undefined ? "" : `${formatCount(weight)} gram`,
     tienThu: formatMoney(o.codAmount),
-    xemHang: options?.inspection === "none" ? "Không cho xem hàng" : "Cho xem hàng, không thử",
+    xemHang: options?.inspection === "none" ? "Không cho xem hàng" : "Cho xem, không thử hàng",
     ghiChu: o.carrierNote ?? "",
     tongSL: formatCount(o.items.reduce((n, i) => n + i.qty, 0)),
     sanPham: o.items.map((it, i) => ({

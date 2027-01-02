@@ -48,47 +48,57 @@ export interface PrintKind {
   copies?: number;
 }
 
-const BARCODE = `{{#coMa}}<div class="vach">{{{maVach}}}</div><div class="ma">{{maVanDon}}</div>{{/coMa}}{{#chuaGui}}<div class="trong">Chưa gửi hãng, chưa có mã vận đơn</div>{{/chuaGui}}`;
+// Bố cục bốn phiếu chép từ Nhanh (đơn 02/01/2027, chưa gửi hãng). Nhanh để trống chỗ mã khi chưa gửi; có mã thì mã vạch,
+// mã QR, mã chia nằm vào đúng các ô trống đó. Nhãn không có mã QR: 60 mm không đủ chỗ, địa chỉ dài là mã bị cắt.
+const BARCODE = `{{#coMa}}<div class="vach">{{{maVach}}}</div><div class="ma">{{maVanDon}}</div>{{/coMa}}`;
+/** Khổ nhỏ của Nhanh luôn có mã vạch: chưa gửi hãng thì là mã đơn. */
+const BARCODE_ANY = `${BARCODE}{{#chuaGui}}<div class="vach">{{{maVachDon}}}</div><div class="ma">{{maDon}}</div>{{/chuaGui}}`;
+const QR = `{{#coMa}}<div class="qr">{{{maQR}}}</div><div class="nho">{{#maChia}}Mã chia: <b>{{maChia}}</b>{{/maChia}}{{#maKhuVuc}} {{maKhuVuc}}{{/maKhuVuc}}{{#maChiaTra}}<br>Trả hàng: <b>{{maChiaTra}}</b>{{/maChiaTra}}</div>{{/coMa}}`;
+
+const LOGO_CSS = `.logo{color:#ee4d2d;font-size:7mm;font-weight:900;font-style:italic;line-height:1.1}`;
 
 const SPX_CSS = `
-.phieu{border:.4mm solid black;display:flex;flex-direction:column;font-size:3.6mm;line-height:1.35}
-.phieu>*+*{border-top:.3mm solid black}
-.o{padding:2mm 3mm}.hai{display:grid;grid-template-columns:1fr 1fr}.hai>*+*{border-left:.3mm solid black}
-.dau{display:flex;justify-content:space-between;align-items:center;gap:4mm}
-.logo{font-size:7mm;font-weight:800;line-height:1.1}.chia{font-size:11mm;font-weight:800;text-align:center;line-height:1.2}
-.vach{height:16mm}.ma{text-align:center;font-weight:700;letter-spacing:.3mm}.ngoai{text-align:center;font-weight:700}
-.hang{flex:1;display:grid;grid-template-columns:1fr 30mm;gap:3mm}.qr{width:30mm;height:30mm}
-.thu{font-size:4.6mm;font-weight:800}.nho{font-size:3mm}`;
+.phieu{border:.3mm solid black;font-size:3.5mm;line-height:1.6}
+.phieu>*+*{border-top:.3mm dashed black}
+.o{padding:1.2mm 1.5mm}.hai{display:grid;grid-template-columns:1fr 1fr}.hai>*+*{border-left:.3mm dashed black}
+.dau{display:grid;grid-template-columns:1fr 1fr;align-items:center;padding:4mm 1.5mm}${LOGO_CSS}
+.chia{min-height:3mm;font-size:11mm;font-weight:800;text-align:center;line-height:1.2}
+.vach{height:16mm}.ma{text-align:center;font-weight:700;letter-spacing:.3mm}
+.ngoai{text-align:center;font-weight:700;font-size:6mm;line-height:1.5}.mon{padding-left:2.5mm}
+.qr{width:30mm;height:30mm;margin:0 auto}.nho{text-align:center;font-size:3mm}
+.ngay{text-align:center;font-size:5mm}.thu{font-size:5mm;font-weight:700}.khong{border-left:0!important}`;
 
 const SPX_BODY = `
 <section class="phieu">
-  <div class="o dau"><div class="logo">SPX Express</div><div>ID đơn: <b>{{maDon}}</b></div></div>
+  <div class="dau"><div class="logo">SPX Express</div><div>ID đơn hàng: <b>{{maDon}}</b><br>Mã vận đơn: <b>{{maVanDon}}</b></div></div>
   <div class="o">${BARCODE}</div>
   <div class="hai"><div class="chia">{{maChia}}</div><div class="chia">{{maKhuVuc}}</div></div>
   <div class="hai">
-    <div class="o"><b>Từ:</b> {{tenShop}}<br>{{diaChiShop}}<br>{{sdtShop}}</div>
-    <div class="o"><b>Đến:</b> <b>{{tenKhach}}</b><br>{{diaChi}}<br><b>{{sdt}}</b></div>
+    <div class="o"><b>Từ:</b> {{tenShop}}<br>{{sdtShop}}<br>{{diaChiShop}}</div>
+    <div class="o"><b>Đến:</b> {{tenKhach}}<br>{{sdt}}<br>{{diaChi}}</div>
   </div>
-  <div class="o ngoai">ĐƠN NGOÀI SÀN</div>
-  <div class="o hang">
-    <div><b>Nội dung hàng (tổng SL: {{tongSL}})</b>{{#sanPham}}<div>{{stt}}. {{ma}} - {{ten}}, SL: {{sl}}</div>{{/sanPham}}</div>
-    <div><div class="qr">{{{maQR}}}</div>{{#maChiaTra}}<div class="nho">Trả hàng: <b>{{maChiaTra}}</b></div>{{/maChiaTra}}</div>
+  <div class="ngoai">ĐƠN NGOÀI SÀN</div>
+  <div class="hai">
+    <div class="o">Nội dung hàng{{#sanPham}}<div class="mon">{{ma}} - {{ten}}, SL: {{sl}}</div>{{/sanPham}}</div>
+    <div class="o">{{#coMa}}<div class="qr">{{{maQR}}}</div>{{/coMa}}{{#maChiaTra}}<div class="nho">Trả hàng: <b>{{maChiaTra}}</b></div>{{/maChiaTra}}</div>
   </div>
-  <div class="o"><b>Chỉ dẫn giao hàng:</b> {{xemHang}}{{#ghiChu}}. {{ghiChu}}{{/ghiChu}}</div>
+  <div class="hai">
+    <div class="o"><b>Chỉ dẫn giao hàng:</b><div class="mon"><b>{{xemHang}}</b>{{#ghiChu}}, {{ghiChu}}{{/ghiChu}}</div></div>
+    <div class="o">Ngày đặt hàng:<div class="ngay">{{ngayDat}}</div></div>
+  </div>
   <div class="hai">
     <div class="o">Tiền thu người nhận:<div class="thu">XEM TRÊN ỨNG DỤNG TÀI XẾ</div></div>
-    <div class="o">Ngày đặt: {{ngayDat}}<br>Khối lượng: {{khoiLuong}}<br><span class="nho">Chữ ký người nhận:</span></div>
+    <div class="o khong">Khối lượng: {{khoiLuong}}</div>
   </div>
 </section>`;
 
-const A5_CSS = `${SPX_CSS} .phieu{width:134mm;min-height:194mm}`;
 const A5: PrintKind = {
   key: "a5",
   text: "Khổ A5",
   width: 148,
   page: "148mm 210mm",
   perSheet: 1,
-  css: A5_CSS,
+  css: `${SPX_CSS} .phieu{width:134mm}.thu{font-size:4.2mm}`,
   body: SPX_BODY,
 };
 const A4: PrintKind = {
@@ -97,16 +107,41 @@ const A4: PrintKind = {
   text: "Khổ A4",
   width: 210,
   page: "210mm 297mm",
-  css: `${SPX_CSS} .phieu{width:196mm;min-height:200mm;font-size:4.4mm}.vach{height:22mm}.chia{font-size:15mm}`,
+  css: `${SPX_CSS} .phieu{width:196mm}.vach{height:20mm}.logo{font-size:9mm}`,
 };
 const A4X4: PrintKind = {
-  ...A4,
   key: "a4x4",
   text: "In 4 phiếu gửi 1 trang A4",
+  width: 210,
+  page: "210mm 297mm",
   perSheet: 4,
-  css: `${SPX_CSS} .to{display:grid;grid-template-columns:96mm 96mm;grid-auto-rows:139mm;gap:4mm}
-.phieu{overflow:hidden;font-size:2.8mm}.o{padding:1.2mm 2mm}.logo{font-size:5mm}.vach{height:10mm}.chia{font-size:7mm}
-.hang{grid-template-columns:1fr 20mm;overflow:hidden;min-height:0}.qr{width:20mm;height:20mm}.thu{font-size:3mm}.nho{font-size:2.4mm}`,
+  css: `
+.to{display:grid;grid-template-columns:96mm 96mm;grid-template-rows:139mm 139mm;gap:4mm;align-items:start}
+.phieu{border:.3mm solid black;font-size:3.1mm;line-height:1.45;max-height:139mm;display:flex;flex-direction:column;overflow:hidden}
+.phieu>*{flex-shrink:0}.phieu>*+*{border-top:.3mm dashed black}
+.o{padding:1mm 1.5mm}.hai{display:grid;grid-template-columns:1fr 1fr}.phieu>.hang{flex-shrink:1;min-height:0;overflow:hidden}.hang>*+*{border-left:.3mm dashed black}
+${LOGO_CSS}.logo{font-size:5.5mm}.vach{height:10mm}.ma{text-align:center;letter-spacing:.2mm}.mon{padding-left:2.5mm}
+.qr{width:24mm;height:24mm;margin:0 auto}.nho{text-align:center;font-size:2.8mm}.thu{font-size:4.6mm;font-weight:800;padding-left:3mm}
+.ky{border:.3mm solid black;height:20mm;margin-top:1.5mm;text-align:center;font-weight:700}`,
+  body: `
+<section class="phieu">
+  <div class="hai">
+    <div class="o logo">SPX Express</div>
+    <div class="o">${BARCODE_ANY}ID đơn hàng: <b>{{maDon}}</b></div>
+  </div>
+  <div class="hai">
+    <div class="o"><b>Từ: {{tenShop}} {{sdtShop}}</b><br>{{diaChiShop}}</div>
+    <div class="o"><b>Đến: {{tenKhach}}<br>{{sdt}}</b><br>{{diaChi}}</div>
+  </div>
+  <div class="hai hang">
+    <div class="o">${QR}</div>
+    <div class="o">Hàng hóa (Tổng SL: {{tongSL}}){{#sanPham}}<div class="mon">{{ten}}, SL: {{sl}}</div>{{/sanPham}}</div>
+  </div>
+  <div class="hai">
+    <div class="o">Tiền thu người nhận:<div class="thu">{{tienThu}}</div><b>{{xemHang}}</b>{{#ghiChu}}<br>{{ghiChu}}{{/ghiChu}}</div>
+    <div class="o">Khối lượng: {{khoiLuong}}<div class="ky">Chữ ký người nhận</div></div>
+  </div>
+</section>`,
 };
 const K80: PrintKind = {
   key: "k80",
@@ -115,21 +150,22 @@ const K80: PrintKind = {
   page: "cuon",
   perSheet: 1,
   css: `
-.to{padding:3mm 4mm}.phieu{width:72mm;font-size:3.4mm;line-height:1.35}
-.shop{text-align:center;font-size:5mm;font-weight:800}.giua{text-align:center}.vach{height:14mm}.ma{text-align:center;font-weight:700}
-.tong{text-align:center;font-size:5mm;font-weight:800;margin:2mm 0}.ke{border-top:.3mm dashed black;margin:2mm 0;padding-top:2mm}
-table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:.8mm 0}th:nth-child(n+2),td:nth-child(n+2){text-align:right;padding-left:2mm;white-space:nowrap}`,
+.to{padding:3mm 4mm}.phieu{width:72mm;font-size:3.4mm;line-height:1.5;overflow-wrap:anywhere}
+.shop{text-align:center;font-size:5mm;font-weight:800}.vach{height:13mm}.ma{text-align:center;letter-spacing:.2mm}
+.sdt{white-space:nowrap}.phieu>.dong{margin-top:.8mm}.xem{text-align:center;font-weight:700;text-transform:uppercase;margin-top:1mm}`,
   body: `
 <section class="phieu">
   <div class="shop">{{tenShop}}</div>
-  <div class="giua">Đơn {{maDon}} · {{ngayDat}}</div>
-  ${BARCODE}
-  <div class="tong">Tổng thu: {{tienThu}}</div>
-  <div class="ke"><b>Người gửi:</b> {{tenShop}}{{#sdtShop}} - {{sdtShop}}{{/sdtShop}}<br>{{diaChiShop}}</div>
-  <div class="ke"><b>Người nhận:</b> {{tenKhach}} - <b>{{sdt}}</b><br>{{diaChi}}</div>
-  <table class="ke"><thead><tr><th>Sản phẩm</th><th>SL</th><th>Giá</th></tr></thead>
-  <tbody>{{#sanPham}}<tr><td>{{ten}}</td><td>{{sl}}</td><td>{{gia}}</td></tr>{{/sanPham}}</tbody></table>
-  {{#ghiChu}}<div class="ke">Ghi chú: {{ghiChu}}</div>{{/ghiChu}}
+  ${BARCODE_ANY}
+  {{#coMa}}<div class="dong">ID đơn hàng: <b>{{maDon}}</b></div>{{/coMa}}
+  <div class="dong">Tổng thu: <b>{{tienThu}}</b></div>
+  <div class="dong"><b>Ghi chú:</b> {{ghiChu}}</div>
+  <div class="dong"><b>Người gửi:</b> {{tenShop}}{{#sdtShop}} - {{sdtShop}}{{/sdtShop}}{{#diaChiShop}} - {{diaChiShop}}{{/diaChiShop}}</div>
+  <div class="dong"><b>Người nhận:</b> {{tenKhach}} - <span class="sdt">{{sdt}}</span> - {{diaChi}}</div>
+  <div class="dong"><b>Hàng hóa</b> (Số lượng: {{tongSL}})</div>
+  <div class="dong"><b>Khối lượng:</b> {{khoiLuong}}</div>
+  <div class="dong"><b>Sản phẩm:</b>{{#sanPham}}<div>{{ten}}, SL: {{sl}}</div>{{/sanPham}}</div>
+  <div class="xem">_{{xemHang}}_</div>
 </section>`,
 };
 const NHAN: PrintKind = {
@@ -139,26 +175,26 @@ const NHAN: PrintKind = {
   page: "105mm 60mm",
   perSheet: 1,
   css: `
-.to{padding:1.5mm}.phieu{width:102mm;height:57mm;border:.3mm solid black;font-size:2.35mm;line-height:1.25;display:grid;grid-template-rows:auto auto 1fr auto;overflow:hidden}
-.phieu>*+*{border-top:.25mm solid black}.o{padding:.8mm 1.5mm;overflow:hidden}
-.dau{display:grid;grid-template-columns:24mm 1fr 24mm;align-items:center;gap:2mm}.logo{font-size:4mm;font-weight:800;line-height:1.05}
-.vach{height:7mm}.ma{text-align:center;font-weight:700;font-size:2.7mm}.trong{text-align:center;font-weight:700}
-.hai{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr);min-height:0;overflow:hidden}.hai>*+*{border-left:.25mm solid black}
-.chia{font-size:4.4mm;font-weight:800}.thu{font-size:3.6mm;font-weight:800}.ky{text-align:center}`,
+.to{padding:1.5mm}.phieu{width:102mm;height:57mm;border:.4mm solid black;font-size:2.3mm;line-height:1.22;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;overflow:hidden}
+.phieu>*+*{border-top:.3mm solid black}.o{padding:.6mm 1.2mm;overflow:hidden}
+.hai{display:grid;grid-template-columns:41mm 1fr;grid-template-rows:minmax(0,1fr);min-height:0;overflow:hidden}.hai>*+*{border-left:.3mm solid black}
+${LOGO_CSS}.logo{font-size:4.2mm}.vach{height:7mm}.ma{display:inline;font-weight:700;margin-right:2mm}.id{display:inline}.hop{border:.25mm solid black;padding:.4mm .8mm}
+.chia{font-size:5mm;font-weight:800;line-height:1.1}
+.thu{font-size:3.4mm;font-weight:800}.ky{border:.25mm solid black;height:8.5mm;text-align:center}.ky b{font-size:2.7mm}`,
   body: `
 <section class="phieu">
-  <div class="o dau"><div class="logo">SPX Express</div><div>${BARCODE}</div><div>Mã đơn<br><b>{{maDon}}</b><div class="chia">{{maChia}}</div></div></div>
+  <div class="hai"><div class="o logo">SPX Express</div><div class="o">${BARCODE}<div class="id">ID đơn hàng: <b>{{maDon}}</b></div></div></div>
   <div class="hai">
-    <div class="o"><b>Từ:</b> {{tenShop}}{{#sdtShop}} - {{sdtShop}}{{/sdtShop}}<br>{{diaChiShop}}</div>
-    <div class="o"><b>Đến:</b> <b>{{tenKhach}}</b> - <b>{{sdt}}</b><br>{{diaChi}}</div>
+    <div class="o"><b>Từ: {{tenShop}}</b><br>{{sdtShopAn}}<br>{{diaChiShop}}</div>
+    <div class="o"><b>Đến: {{tenKhach}}</b><br>{{sdtAn}}<br>{{diaChi}}</div>
   </div>
   <div class="hai">
-    <div class="o"><b>Hàng hóa (tổng SL: {{tongSL}})</b>{{#sanPham}}<div>{{ten}}, SL: {{sl}}</div>{{/sanPham}}</div>
-    <div class="o">Tiền thu: <span class="thu">{{tienThu}}</span><br>{{xemHang}}{{#ghiChu}}<br>Ghi chú: {{ghiChu}}{{/ghiChu}}</div>
+    <div class="o"><div class="chia">{{maChia}} {{maKhuVuc}}</div>{{#maChiaTra}}Trả hàng: <b>{{maChiaTra}}</b>{{/maChiaTra}}</div>
+    <div class="o">Hàng hóa (Tổng SL: {{tongSL}})<div class="hop">{{#sanPham}}<div>{{sl}} x {{ten}}</div>{{/sanPham}}</div></div>
   </div>
   <div class="hai">
-    <div class="o">Khối lượng: {{khoiLuong}}<br>Chuyển hoàn sau 3 lần phát. Lưu kho tối đa 5 ngày.</div>
-    <div class="o ky">Chữ ký người nhận<br><br><br></div>
+    <div class="o">Tiền thu người nhận: <span class="thu">{{tienThu}}</span><br>- <b>{{xemHang}}</b>{{#ghiChu}}, {{ghiChu}}{{/ghiChu}}<br>- Chuyển hoàn sau 3 lần phát<br>- Lưu kho tối đa 5 ngày</div>
+    <div class="o">Khối lượng: {{khoiLuong}}<div class="ky"><b>Chữ ký người nhận</b><br>Xác nhận hàng nguyên vẹn, không bị móp/vỡ</div></div>
   </div>
 </section>`,
 };

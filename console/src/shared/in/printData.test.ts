@@ -62,3 +62,31 @@ it("chỉ vận đơn của hãng tự giao mới đánh dấu shop tự giao", 
   expect(orderValues(order, { ...ship, carrierKey: "spx" }, shop).tuGiao).toBe("");
   expect(orderValues(order, undefined, shop).tuGiao).toBe("");
 });
+
+it("chưa gửi hãng: khối lượng cộng từ các món; thiếu cân một món thì để trống", () => {
+  const item = (qty: number, weightGrams?: number) => ({
+    id: `i${String(qty)}`,
+    position: 1,
+    variantId: "v1",
+    sku: "A",
+    name: "Áo",
+    qty,
+    unitPrice: 0,
+    netAmount: 0,
+    weightGrams,
+  });
+  const weight = (items: Order["items"]) => orderValues({ ...order, items }, undefined, shop).khoiLuong;
+  expect(weight([item(2, 150), item(1, 200)])).toBe("500 gram");
+  expect(weight([item(2, 150), item(1)])).toBe("");
+  expect(weight([])).toBe("");
+});
+
+it("SĐT che chỉ còn 4 số cuối, kể cả số máy chủ đã che; không có SĐT thì để trống", () => {
+  const phone = (p: string) =>
+    orderValues(
+      { ...order, shipAddress: { name: "", line: "", provinceCode: "", wardCode: "", phone: p } },
+      undefined,
+      shop,
+    ).sdtAn;
+  expect([phone("+84900000111"), phone("******0111"), phone("")]).toEqual(["******0111", "******0111", ""]);
+});

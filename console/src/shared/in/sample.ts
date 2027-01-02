@@ -2,7 +2,7 @@
 import { qrSvg } from "../qr";
 import { senderOf, type ShopProfile } from "../shopProfile";
 import { barcodeSvg } from "./code128";
-import { DEFAULT_SHOP_NAME } from "./printData";
+import { DEFAULT_SHOP_NAME, hidePhone } from "./printData";
 import type { PrintKey, Values } from "./printTemplates";
 
 const CODE = "SPXVN000000000001";
@@ -81,6 +81,9 @@ export function sampleValues(kind: PrintKey, shop: ShopProfile | undefined): Val
     ...common,
     diaChi: "Số 2 ngõ 3 đường Thử, Phường Mẫu, Thành phố Hà Nội",
     maVanDon: CODE,
+    maVachDon: barcodeSvg(common.maDon),
+    sdtAn: hidePhone(common.sdt),
+    sdtShopAn: hidePhone(common.sdtShop),
     coMa: CODE,
     chuaGui: "",
     maVach: barcodeSvg(CODE),
@@ -89,9 +92,9 @@ export function sampleValues(kind: PrintKey, shop: ShopProfile | undefined): Val
     maKhuVuc: "A12",
     maChiaTra: "HN-SOC",
     ngayDat: "25/12/2026",
-    khoiLuong: "900 g",
+    khoiLuong: "900 gram",
     tienThu: "1.147.000đ",
-    xemHang: "Cho xem hàng, không thử",
+    xemHang: "Cho xem, không thử hàng",
     ghiChu: "Giao giờ hành chính",
     tongSL: "3",
   };

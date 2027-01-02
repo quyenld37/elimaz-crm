@@ -1,16 +1,16 @@
 
 <section class="phieu">
-  <div class="o dau"><div class="logo">SPX Express</div><div>{{#coMa}}<div class="vach">{{{maVach}}}</div><div class="ma">{{maVanDon}}</div>{{/coMa}}{{#chuaGui}}<div class="trong">Chưa gửi hãng, chưa có mã vận đơn</div>{{/chuaGui}}</div><div>Mã đơn<br><b>{{maDon}}</b><div class="chia">{{maChia}}</div></div></div>
+  <div class="hai"><div class="o logo">SPX Express</div><div class="o">{{#coMa}}<div class="vach">{{{maVach}}}</div><div class="ma">{{maVanDon}}</div>{{/coMa}}<div class="id">ID đơn hàng: <b>{{maDon}}</b></div></div></div>
   <div class="hai">
-    <div class="o"><b>Từ:</b> {{tenShop}}{{#sdtShop}} - {{sdtShop}}{{/sdtShop}}<br>{{diaChiShop}}</div>
-    <div class="o"><b>Đến:</b> <b>{{tenKhach}}</b> - <b>{{sdt}}</b><br>{{diaChi}}</div>
+    <div class="o"><b>Từ: {{tenShop}}</b><br>{{sdtShopAn}}<br>{{diaChiShop}}</div>
+    <div class="o"><b>Đến: {{tenKhach}}</b><br>{{sdtAn}}<br>{{diaChi}}</div>
   </div>
   <div class="hai">
-    <div class="o"><b>Hàng hóa (tổng SL: {{tongSL}})</b>{{#sanPham}}<div>{{ten}}, SL: {{sl}}</div>{{/sanPham}}</div>
-    <div class="o">Tiền thu: <span class="thu">{{tienThu}}</span><br>{{xemHang}}{{#ghiChu}}<br>Ghi chú: {{ghiChu}}{{/ghiChu}}</div>
+    <div class="o"><div class="chia">{{maChia}} {{maKhuVuc}}</div>{{#maChiaTra}}Trả hàng: <b>{{maChiaTra}}</b>{{/maChiaTra}}</div>
+    <div class="o">Hàng hóa (Tổng SL: {{tongSL}})<div class="hop">{{#sanPham}}<div>{{sl}} x {{ten}}</div>{{/sanPham}}</div></div>
   </div>
   <div class="hai">
-    <div class="o">Khối lượng: {{khoiLuong}}<br>Chuyển hoàn sau 3 lần phát. Lưu kho tối đa 5 ngày.</div>
-    <div class="o ky">Chữ ký người nhận<br><br><br></div>
+    <div class="o">Tiền thu người nhận: <span class="thu">{{tienThu}}</span><br>- <b>{{xemHang}}</b>{{#ghiChu}}, {{ghiChu}}{{/ghiChu}}<br>- Chuyển hoàn sau 3 lần phát<br>- Lưu kho tối đa 5 ngày</div>
+    <div class="o">Khối lượng: {{khoiLuong}}<div class="ky"><b>Chữ ký người nhận</b><br>Xác nhận hàng nguyên vẹn, không bị móp/vỡ</div></div>
   </div>
 </section>

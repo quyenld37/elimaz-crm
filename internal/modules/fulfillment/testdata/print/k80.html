@@ -1,12 +1,14 @@
 
 <section class="phieu">
   <div class="shop">{{tenShop}}</div>
-  <div class="giua">Đơn {{maDon}} · {{ngayDat}}</div>
-  {{#coMa}}<div class="vach">{{{maVach}}}</div><div class="ma">{{maVanDon}}</div>{{/coMa}}{{#chuaGui}}<div class="trong">Chưa gửi hãng, chưa có mã vận đơn</div>{{/chuaGui}}
-  <div class="tong">Tổng thu: {{tienThu}}</div>
-  <div class="ke"><b>Người gửi:</b> {{tenShop}}{{#sdtShop}} - {{sdtShop}}{{/sdtShop}}<br>{{diaChiShop}}</div>
-  <div class="ke"><b>Người nhận:</b> {{tenKhach}} - <b>{{sdt}}</b><br>{{diaChi}}</div>
-  <table class="ke"><thead><tr><th>Sản phẩm</th><th>SL</th><th>Giá</th></tr></thead>
-  <tbody>{{#sanPham}}<tr><td>{{ten}}</td><td>{{sl}}</td><td>{{gia}}</td></tr>{{/sanPham}}</tbody></table>
-  {{#ghiChu}}<div class="ke">Ghi chú: {{ghiChu}}</div>{{/ghiChu}}
+  {{#coMa}}<div class="vach">{{{maVach}}}</div><div class="ma">{{maVanDon}}</div>{{/coMa}}{{#chuaGui}}<div class="vach">{{{maVachDon}}}</div><div class="ma">{{maDon}}</div>{{/chuaGui}}
+  {{#coMa}}<div class="dong">ID đơn hàng: <b>{{maDon}}</b></div>{{/coMa}}
+  <div class="dong">Tổng thu: <b>{{tienThu}}</b></div>
+  <div class="dong"><b>Ghi chú:</b> {{ghiChu}}</div>
+  <div class="dong"><b>Người gửi:</b> {{tenShop}}{{#sdtShop}} - {{sdtShop}}{{/sdtShop}}{{#diaChiShop}} - {{diaChiShop}}{{/diaChiShop}}</div>
+  <div class="dong"><b>Người nhận:</b> {{tenKhach}} - <span class="sdt">{{sdt}}</span> - {{diaChi}}</div>
+  <div class="dong"><b>Hàng hóa</b> (Số lượng: {{tongSL}})</div>
+  <div class="dong"><b>Khối lượng:</b> {{khoiLuong}}</div>
+  <div class="dong"><b>Sản phẩm:</b>{{#sanPham}}<div>{{ten}}, SL: {{sl}}</div>{{/sanPham}}</div>
+  <div class="xem">_{{xemHang}}_</div>
 </section>
