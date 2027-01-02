@@ -623,7 +623,7 @@ Kiểm: chỉ cọc; chỉ chuyển khoản; cả hai; trả đủ 100% (thu h�
 | Lưu code | Commit: toàn bộ giao diện mới đang nằm trên máy, chưa commit lần nào | Chủ shop bảo commit |
 | Module Cài đặt | Mẫu in; thêm nguồn đơn hàng (`docs/plan/cai-dat.md`) | Tới lượt module Cài đặt |
 
-**Đang khóa trên màn, chưa hẹn ngày:** xác nhận thanh toán, khiếu nại, biên bản bàn giao, GH1P; tab Thanh toán, API; nhập từ file; nhãn, tệp đính kèm; đặt cọc, chuyển khoản, quẹt thẻ; tạo link thanh toán, sửa COD; đổi kho; lý do không nhặt được hàng; ĐVT, IMEI, VAT, mô tả; hãng khác, tự vận chuyển, ngày giao hàng, mã khuyến mại của hãng. Chủ shop 23/12 (tối) xác nhận vẫn khóa: đặt cọc và chuyển khoản trước ở đơn bán; gắn nhãn đơn (shop không dùng); xuất dữ liệu ra Excel.
+**Đang khóa trên màn, chưa hẹn ngày:** xác nhận thanh toán, khiếu nại, biên bản bàn giao, GH1P; tab Thanh toán (tab API đã bỏ khỏi chi tiết đơn, chủ shop 02/01/2027); nhập từ file; nhãn, tệp đính kèm; đặt cọc, chuyển khoản, quẹt thẻ; tạo link thanh toán, sửa COD; đổi kho; lý do không nhặt được hàng; ĐVT, IMEI, VAT, mô tả; hãng khác, tự vận chuyển, ngày giao hàng, mã khuyến mại của hãng. Chủ shop 23/12 (tối) xác nhận vẫn khóa: đặt cọc và chuyển khoản trước ở đơn bán; gắn nhãn đơn (shop không dùng); xuất dữ liệu ra Excel.
 
 ## Chưa rõ
 
