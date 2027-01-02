@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Label, StarText } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import { AreaField } from "../../shared/AreaField";
@@ -298,7 +298,9 @@ export function FeeRuleForm({
 
 const Group = ({ title, children }: PropsWithChildren<{ title: string }>) => (
   <fieldset className="flex min-w-0 flex-col gap-3 border-t pt-3">
-    <legend className="float-left w-full text-base font-semibold">{title}</legend>
+    <legend className="float-left w-full text-base font-semibold">
+      <StarText>{title}</StarText>
+    </legend>
     {children}
   </fieldset>
 );

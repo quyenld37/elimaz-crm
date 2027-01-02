@@ -8,7 +8,7 @@ import { useWriteAction } from "../../../app/idempotency";
 import { Button } from "@/components/ui/button";
 import { FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Label, StarText } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -166,7 +166,9 @@ export function GroupPopup({ g, onClose }: { g?: CareGroup; onClose: () => void 
         />
         <div role="group" aria-label="Điều kiện" className="flex flex-col gap-2">
           <FieldLabel asChild>
-            <span>Điều kiện *</span>
+            <span>
+              <StarText>Điều kiện *</StarText>
+            </span>
           </FieldLabel>
           {rows.map((r, i) => {
             const bad = tried && conditionValue(r) === undefined;
