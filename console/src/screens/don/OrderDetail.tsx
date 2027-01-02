@@ -50,6 +50,7 @@ import {
 import { SHIPMENT_TOPIC, useCurrentShipment } from "../shipping/useShipment";
 import { isMasked } from "../../shared/phone";
 import { NO_PREPAID, prepaidShown } from "./formRules";
+import { DuplicateBadge } from "./DuplicatesPopup";
 import { CarrierRefused } from "./CarrierRefused";
 import { CarrierSim } from "./CarrierSim";
 import { NO_STAFF } from "../../shared/orderReport";
@@ -312,7 +313,14 @@ function View({
         />
         {/* Đang chờ khách chuyển khoản thì chưa phải đơn COD. */}
         {!link.isReturn && pay.hold === undefined && <PayBadge grandTotal={o.grandTotal} codAmount={o.codAmount} />}
-        {o.duplicateSuspect === true && <StatusBadge hue="orange">Nghi trùng</StatusBadge>}
+        {o.duplicateSuspect === true && (
+          <DuplicateBadge
+            code={o.code}
+            onOpen={() => {
+              p.jobs.showTwins(o.id, !writable);
+            }}
+          />
+        )}
         {link.isReturn && <StatusBadge hue="gray">Khách trả lại hàng</StatusBadge>}
         <span className="ml-auto flex gap-2 max-md:hidden">
           {print}

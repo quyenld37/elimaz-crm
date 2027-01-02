@@ -32,10 +32,11 @@ import {
   PickAll,
 } from "../../shared/khung";
 import { isMasked } from "../../shared/phone";
+import { DuplicateBadge } from "./DuplicatesPopup";
 import { areaText, receivedText } from "./listRules";
 import { OrderStatusBadge } from "./orderBits";
 import type { OrderColumnId } from "./orderColumns";
-import { cancelKindOf, type ActKey, type MenuOrder } from "./orderMenu";
+import { menuOrder, type ActKey } from "./orderMenu";
 import { returnLinkOf } from "./returnRules";
 import { StatusMenu } from "./StatusMenu";
 import { usePayLink } from "../payments/attemptData";
@@ -58,17 +59,10 @@ export interface RowProps {
   fresh: string | null;
   onAct: (act: ActKey, o: OrderListItem) => void;
   onlyCustomer: (id: string) => void;
+  /** Mở popup các đơn nghi trùng. */
+  onTwins: (id: string) => void;
   newFor: (o: OrderListItem) => void;
 }
-
-const menuOrder = (o: OrderListItem, hold: string | undefined): MenuOrder => ({
-  label: o.label,
-  cancelKind: cancelKindOf(o),
-  tracking: (o.shipment?.trackingCode ?? "") !== "",
-  backAtShop: o.shipment?.status === "returned",
-  isReturn: returnLinkOf(o).isReturn,
-  hold,
-});
 
 /** Dòng dưới mã đơn của đơn khách trả lại hàng: tên loại đơn và đường về đơn gốc. */
 function FromOrder({ o, p }: { o: OrderListItem; p: RowProps }) {
@@ -181,11 +175,18 @@ function PhoneMenu({ o, p }: { o: OrderListItem; p: RowProps }) {
   );
 }
 
-function Flags({ o }: { o: OrderListItem }) {
+function Flags({ o, onTwins }: { o: OrderListItem; onTwins: (id: string) => void }) {
   if (!o.duplicateSuspect && o.customerOftenReturns !== true) return null;
   return (
     <div className="mt-1 flex flex-wrap gap-1">
-      {o.duplicateSuspect && <StatusBadge hue="orange">Nghi trùng</StatusBadge>}
+      {o.duplicateSuspect && (
+        <DuplicateBadge
+          code={o.code}
+          onOpen={() => {
+            onTwins(o.id);
+          }}
+        />
+      )}
       {o.customerOftenReturns === true && <StatusBadge hue="orange">Hay hoàn</StatusBadge>}
     </div>
   );
@@ -363,7 +364,7 @@ function OrderCell({
           </div>
           <div className="truncate font-semibold">{o.customerName}</div>
           {!c.has("address") && <div className="line-clamp-2 text-xs text-foreground-mid">{address}</div>}
-          <Flags o={o} />
+          <Flags o={o} onTwins={p.onTwins} />
         </>
       );
     case "address":
@@ -540,7 +541,7 @@ export function PhoneRow({ o, ...p }: RowProps & { o: OrderListItem }) {
         <div className="line-clamp-1 text-xs text-foreground-mid">
           {[listTime(o.createdAt, p.today), received, areaText(o)].filter((x) => x !== "").join(" · ")}
         </div>
-        <Flags o={o} />
+        <Flags o={o} onTwins={p.onTwins} />
       </div>
       {linesOf(o).map((l, i) => (
         <div key={i} className={cn("flex items-start gap-3", i > 0 && "border-t pt-2.5")}>

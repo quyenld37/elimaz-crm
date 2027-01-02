@@ -46,46 +46,52 @@ func (h *handler) ListOrders(ctx context.Context, params gen.ListOrdersParams) (
 		}
 		cursor = queries.OrderCursor{CreatedAt: c.CreatedAt, ID: c.ID}
 	}
-	var (
-		rows   []queries.OrderListRow
-		next   queries.OrderCursor
-		names  map[uuid.UUID]string
-		lines  map[uuid.UUID]orderListLines
-		extras map[uuid.UUID]order.ListExtra
-		old    map[string]customer.OldArea
-		rr     customer.ReturnRisk
-	)
-	err = h.readOrders(ctx, u, params.Q.Or(""), params.CustomerId, &f, func(tx pgx.Tx) (err error) {
-		rows, next, err = queries.OrderList(ctx, tx, f, cursor, int(params.Limit.Or(0)))
+	var next queries.OrderCursor
+	out := &gen.OrderPage{Items: []gen.OrderListItem{}}
+	err = h.readOrders(ctx, u, params.Q.Or(""), params.CustomerId, &f, func(tx pgx.Tx) error {
+		rows, after, err := queries.OrderList(ctx, tx, f, cursor, int(params.Limit.Or(0)))
 		if err != nil {
 			return orderListErr(err)
 		}
-		names, err = actorNamesOf(ctx, tx, rows, func(r queries.OrderListRow) *uuid.UUID { return r.CareBy })
-		if err != nil {
-			return err
-		}
-		if lines, extras, err = h.orderPageParts(ctx, tx, f.SellerID, rows); err != nil {
-			return err
-		}
-		old, err = oldAreasOf(ctx, tx, slices.Collect(maps.Values(extras)), func(x order.ListExtra) order.ShipAddress { return x.ShipAddress })
-		if err != nil {
-			return err
-		}
-		// Ngưỡng "Hay hoàn" của cài đặt vận chuyển (cùng nguồn với getCustomerDeliveryStats).
-		set, _, err := fulfillment.LoadSettings(ctx, tx)
-		if err != nil {
-			return err //nolint:wrapcheck // fulfillment đã bọc
-		}
-		rr = customer.ReturnRisk{
-			WatchMinReturned: set.ReturnRisk.WatchMinReturned, HighMinReturned: set.ReturnRisk.HighMinReturned,
-			HighRateBP: set.ReturnRisk.HighRateBP,
-		}
-		return nil
+		next = after
+		out.Items, err = h.orderPageItems(ctx, tx, f.SellerID, rows)
+		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("danh sách đơn: %w", err)
 	}
-	out := &gen.OrderPage{Items: make([]gen.OrderListItem, 0, len(rows))}
+	if next != (queries.OrderCursor{}) {
+		out.NextCursor = gen.NewOptString(order.Cursor{CreatedAt: next.CreatedAt, ID: next.ID}.String())
+	}
+	return out, nil
+}
+
+// orderPageItems dựng các dòng danh sách đơn của rows, cùng thứ tự: dòng sản phẩm, ảnh, vận đơn, địa chỉ, tên nhân viên,
+// "Hay hoàn". Dùng chung cho listOrders và đơn nghi trùng của một đơn.
+func (h *handler) orderPageItems(ctx context.Context, tx pgx.Tx, seller uuid.UUID, rows []queries.OrderListRow,
+) ([]gen.OrderListItem, error) {
+	names, err := actorNamesOf(ctx, tx, rows, func(r queries.OrderListRow) *uuid.UUID { return r.CareBy })
+	if err != nil {
+		return nil, err
+	}
+	lines, extras, err := h.orderPageParts(ctx, tx, seller, rows)
+	if err != nil {
+		return nil, err
+	}
+	old, err := oldAreasOf(ctx, tx, slices.Collect(maps.Values(extras)), func(x order.ListExtra) order.ShipAddress { return x.ShipAddress })
+	if err != nil {
+		return nil, err
+	}
+	// Ngưỡng "Hay hoàn" của cài đặt vận chuyển (cùng nguồn với getCustomerDeliveryStats).
+	set, _, err := fulfillment.LoadSettings(ctx, tx)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // fulfillment đã bọc
+	}
+	rr := customer.ReturnRisk{
+		WatchMinReturned: set.ReturnRisk.WatchMinReturned, HighMinReturned: set.ReturnRisk.HighMinReturned,
+		HighRateBP: set.ReturnRisk.HighRateBP,
+	}
+	out := make([]gen.OrderListItem, 0, len(rows))
 	for _, r := range rows {
 		item := orderPageItemOut(r, names, lines[r.ID])
 		if x, ok := extras[r.ID]; ok {
@@ -96,10 +102,7 @@ func (h *handler) ListOrders(ctx context.Context, params gen.ListOrdersParams) (
 			item.ReturnOrders = l.returns
 		}
 		item.CustomerOftenReturns = gen.NewOptBool(customer.RiskOfCounts(r.CustomerDelivered, r.CustomerReturned, rr) == customer.RiskHigh)
-		out.Items = append(out.Items, item)
-	}
-	if next != (queries.OrderCursor{}) {
-		out.NextCursor = gen.NewOptString(order.Cursor{CreatedAt: next.CreatedAt, ID: next.ID}.String())
+		out = append(out, item)
 	}
 	return out, nil
 }

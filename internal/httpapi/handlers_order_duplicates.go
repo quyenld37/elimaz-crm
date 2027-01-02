@@ -14,6 +14,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/platform/queue"
+	"elimaz.com.vn/crm/internal/queries"
 )
 
 // CheckOrderDuplicates (GET /api/v1/order-duplicate-check, order.create; Task M2-23): cảnh báo ở form trước khi tạo —
@@ -55,13 +56,16 @@ func (h *handler) CheckOrderDuplicates(ctx context.Context, params gen.CheckOrde
 }
 
 // ListOrderDuplicates (GET /api/v1/order-duplicates, order.read): cặp nghi trùng chưa xử lý của người bán mặc định,
-// mới nhất trước, trang theo nextCursor; con trỏ hỏng → 400.
+// mới nhất trước, trang theo nextCursor; con trỏ hỏng → 400. Có orderId: mọi đơn nghi trùng với đơn đó (duplicatesOfOrder).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) ListOrderDuplicates(ctx context.Context, params gen.ListOrderDuplicatesParams) (gen.ListOrderDuplicatesRes, error) {
 	u, ok := authUser(ctx)
 	if !ok {
 		return nil, errNoAuthUser
+	}
+	if id, ok := params.OrderId.Get(); ok {
+		return h.duplicatesOfOrder(ctx, u, id)
 	}
 	var after *order.DuplicateCursor
 	if s, ok := params.Cursor.Get(); ok {
@@ -94,6 +98,53 @@ func (h *handler) ListOrderDuplicates(ctx context.Context, params gen.ListOrderD
 	}
 	if next != nil {
 		out.NextCursor = gen.NewOptString(next.String())
+	}
+	return out, nil
+}
+
+// duplicatesOfOrder là các đơn nghi trùng với đơn id, không phân trang: order luôn là đơn id, mỗi đơn đủ như một dòng danh
+// sách đơn (sản phẩm, vận đơn). Đơn ngoài giới hạn xem chỉ được đếm ở hiddenCount. Đơn id không có → 404.
+func (h *handler) duplicatesOfOrder(ctx context.Context, u identity.AuthUser, id uuid.UUID) (*gen.OrderDuplicatePage, error) {
+	out := &gen.OrderDuplicatePage{}
+	err := h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) error {
+		twins, hidden, err := order.DuplicatesOf(ctx, tx, seller, id)
+		if err != nil {
+			return err //nolint:wrapcheck // order đã bọc
+		}
+		ids := []uuid.UUID{id}
+		for _, t := range twins {
+			ids = append(ids, t.OrderID)
+		}
+		// Không đặt View: orderGate đã xét đơn id, DuplicatesOf đã bỏ đơn ngoài giới hạn xem.
+		rows, _, err := queries.OrderList(ctx, tx, queries.OrderFilter{SellerID: seller, IDs: ids}, queries.OrderCursor{}, len(ids))
+		if err != nil {
+			return orderListErr(err)
+		}
+		items, err := h.orderPageItems(ctx, tx, seller, rows)
+		if err != nil {
+			return err
+		}
+		byID := make(map[uuid.UUID]gen.OrderListItem, len(items))
+		for _, it := range items {
+			byID[it.ID] = it
+		}
+		me, ok := byID[id]
+		if !ok {
+			return fmt.Errorf("%w: đơn của danh sách nghi trùng", order.ErrNotFound)
+		}
+		out.Items = make([]gen.OrderDuplicate, 0, len(twins))
+		for _, t := range twins {
+			out.Items = append(out.Items, gen.OrderDuplicate{
+				Order: me, OtherOrder: byID[t.OrderID], MatchedBy: gen.OrderDuplicateMatchedBy(t.MatchedBy), CreatedAt: t.CreatedAt,
+			})
+		}
+		if hidden > 0 {
+			out.HiddenCount = gen.NewOptInt32(int32n(hidden))
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("đơn nghi trùng của đơn: %w", err)
 	}
 	return out, nil
 }

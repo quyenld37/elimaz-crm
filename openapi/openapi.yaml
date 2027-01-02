@@ -5882,6 +5882,15 @@ paths:
       summary: 'Cặp đơn nghi trùng chưa xử lý, mới nhất trước (Task M2-23)'
       x-permission: order.read
       parameters:
+        - name: orderId
+          in: query
+          required: false
+          description: >-
+            Chỉ các cặp của đơn này, không phân trang (bỏ qua cursor, limit): order luôn là chính nó, hai đơn có đủ sản phẩm và
+            vận đơn; đơn ngoài giới hạn xem chỉ được đếm ở hiddenCount
+          schema:
+            type: string
+            format: uuid
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -25570,6 +25579,10 @@ components:
             $ref: "#/components/schemas/OrderDuplicate"
         nextCursor:
           type: string
+        hiddenCount:
+          type: integer
+          format: int32
+          description: Chỉ khi hỏi theo orderId. Số đơn nghi trùng nằm ngoài giới hạn xem đơn của người gọi (không trả mã); vắng khi không có
     ResolveOrderDuplicateRequest:
       type: object
       additionalProperties: false

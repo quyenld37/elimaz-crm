@@ -173,6 +173,7 @@ func TestOrderListPlans(t *testing.T) {
 		// PR 4 của plan đơn hàng máy chủ: lọc theo sản phẩm, theo mã vận đơn (vận đơn đã tra sẵn).
 		{"lọc sản phẩm", queries.OrderFilter{VariantID: &variant}, queries.OrderCursor{}},
 		{"lọc sản phẩm trang sau", queries.OrderFilter{VariantID: &variant}, mid},
+		{"các đơn theo khóa chính", queries.OrderFilter{IDs: []uuid.UUID{uuid.New(), uuid.New()}}, queries.OrderCursor{}},
 		{"lọc mã vận đơn", queries.WithTrackingShipments(queries.OrderFilter{}, "TR123", []uuid.UUID{uuid.New(), uuid.New()}), queries.OrderCursor{}},
 		// PR BC-4: danh sách mở từ một ô báo cáo trạng thái, kỳ 31 ngày.
 		{"ô báo cáo, ngày tạo", cell(orderview.DateCreated, orderview.ReportShipping), queries.OrderCursor{}},

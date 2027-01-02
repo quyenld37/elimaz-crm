@@ -449,6 +449,36 @@ màn làm dở. Làm cùng lúc phần menu của bốn tệp kia (`tong.md`): g
 **API và cách kiểm:** thiếu API gom theo khách, thêm ở việc 9. API đang có, `listOrderDuplicates`, tính khác Nhanh: ghép từng cặp đơn cùng khách hoặc cùng SĐT **và có chung sản phẩm**; tiếp tục dùng cho nhãn "Nghi trùng". Kiểm: khách 2 đơn, 5 đơn,
 không có đơn trùng, tên và địa chỉ dài, hơn 1 trang.
 
+## Việc 12b. Popup "Nghi trùng"
+
+Chủ shop 02/01/2027: muốn biết đơn trùng với đơn nào và xử lý tại chỗ. Nhanh không có phần này. Màn Đơn trùng (việc 12) vẫn khóa.
+
+**Mở từ đâu:** bấm nhãn "Nghi trùng" ở danh sách đơn hoặc ở đầu chi tiết đơn. Popup mở tại chỗ, không rời màn.
+
+**Hiện gì:**
+- Khách, SĐT. Đơn đang xem đứng đầu, rồi các đơn nghi trùng với nó, mới nhất trước.
+- Mỗi đơn: mã, trạng thái, tiền hàng, giờ tạo, sản phẩm. Đơn chỉ chung một phần thì sản phẩm trùng có chữ "trùng".
+- Mức giống: **Giống hệt** (cùng sản phẩm, cùng số lượng) hoặc **Chung N sản phẩm**.
+- Đơn ngoài phần nhân viên được xem chỉ báo số lượng, không hiện mã.
+
+**Bấm từng bước:**
+- Mã đơn → mở đơn đó ở tab mới, popup vẫn còn để so.
+- **Hủy đơn** ở một dòng (có ở cả đơn đang xem) → hộp hủy đơn như việc 7a, chọn sẵn lý do "Đơn trùng", có dòng nhắc hỏi khách → bấm Hủy đơn lần nữa mới hủy. Hủy xong về lại popup, đơn đó rời danh sách.
+- Đơn đã gửi hãng: nút là **Báo hãng hủy**, đơn ở lại danh sách với dòng "Đang chờ hãng trả lời".
+- **Không trùng** ở chân popup → bỏ nghi trùng giữa đơn đang xem và mọi đơn trong danh sách, nhãn của đơn đang xem mất. Hai đơn kia nếu trùng nhau thì vẫn còn nhãn. Sau này có đơn mới giống nữa thì nhãn hiện lại.
+
+**Khóa gì:** không. Đơn đã giao, đang hoàn, thất bại: không có nút hủy, ghi lý do.
+
+**Khi lỗi:** chưa tải được → một câu và nút Thử lại. Đơn vừa đổi ở chỗ khác → báo, tải lại. Hết đơn trùng → "Không còn đơn nào nghi trùng".
+
+**Quyền:** hủy đơn theo quyền Hủy đơn đang có (đã gửi hãng thì thêm quyền hủy vận đơn). "Không trùng": ai hủy được đơn thì bấm được (`order.duplicates.resolve` đi kèm `order.cancel`). Đơn chỉ được xem thì không có nút.
+
+**API và cách kiểm:** `listOrderDuplicates` thêm `orderId` và `hiddenCount`; `cancelOrder` lý do `duplicate`; `resolveOrderDuplicate` hành động `not_duplicate` cho từng cặp. Mức giống do màn tính từ `lines`. Kiểm: trùng 1 đơn, trùng nhiều đơn, giống hệt, chung một phần, đơn đã gửi hãng, đơn đã giao, thiếu quyền, lỗi mạng.
+
+- [x] Dựng màn bằng dữ liệu giả (02/01/2027)
+- [x] Chủ shop chốt màn (02/01/2027)
+- [x] Nối API: bộ lọc `orderId`, `hiddenCount`, quyền, kèm test
+
 ## Việc 13 (khóa, để sau). Đóng gói bằng quét mã
 
 **Mở từ đâu:** menu Đơn hàng → Đóng gói.

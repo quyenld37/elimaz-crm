@@ -19,6 +19,7 @@ export const PERM = {
   orderPrice: "order.price",
   orderConfirm: "order.confirm",
   orderCancel: "order.cancel",
+  orderDuplicates: "order.duplicates.resolve",
   orderDelete: "order.delete",
   orderDeletedRead: "order.deleted.read",
   returnRead: "order.return.read",

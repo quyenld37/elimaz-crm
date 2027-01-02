@@ -122,3 +122,60 @@ func checkCareBy(t *testing.T, what string, items []any, withID any, who uuid.UU
 		}
 	}
 }
+
+// Hỏi theo đơn (popup Nghi trùng): order là chính đơn đó, mỗi đơn có đủ sản phẩm; đơn kia đã gửi hãng thì có vận đơn. Báo
+// không trùng hết thì danh sách rỗng, nhãn nghi trùng mất. Đơn không có → 404, mã sai dạng → 400.
+func TestOrderAPI_DuplicatesOfOrder(t *testing.T) {
+	t.Parallel()
+	e := newOrderAPIEnv(t)
+	e.m2Prepare()
+	e.grantUser(orderDupResolver, "order.read", "order.duplicates.resolve")
+	v, l := e.variant(e.shop.Seller, 250000, 10), e.variant(e.shop.Seller, 100000, 10)
+	o1 := e.mustCreate("t1", m2Body("confirmed", fullAddr, 0, m2Line(v, 1, 0)+","+m2Line(l, 1, 0)))
+	o2 := e.mustCreate("t2", m2Body("confirmed", fullAddr, 0, m2Line(v, 2, 0)))
+	e.detectDuplicates(o2["id"])
+	e.shipOrder(uuid.MustParse(fmt.Sprint(o2["id"])))
+	list := func(id any) map[string]any {
+		return mustOK(t, "đơn trùng", e.get(orderDupResolver, fmt.Sprintf("/api/v1/order-duplicates?orderId=%v", id)), http.StatusOK)
+	}
+	for _, c := range []struct {
+		name                   string
+		id, other              any
+		lines, otherLines, qty int
+	}{{"hỏi đơn đầu", o1["id"], o2["id"], 2, 1, 2}, {"hỏi đơn sau", o2["id"], o1["id"], 1, 2, 1}} {
+		got := list(c.id)
+		items, _ := got["items"].([]any)
+		if len(items) != 1 || got["hiddenCount"] != nil || got["nextCursor"] != nil {
+			t.Fatalf("%s: %v", c.name, got)
+		}
+		pair, _ := items[0].(map[string]any)
+		me, _ := pair["order"].(map[string]any)
+		other, _ := pair["otherOrder"].(map[string]any)
+		mine, _ := me["lines"].([]any)
+		theirs, _ := other["lines"].([]any)
+		if me["id"] != c.id || other["id"] != c.other || len(mine) != c.lines || len(theirs) != c.otherLines {
+			t.Fatalf("%s: %v", c.name, pair)
+		}
+		if first, _ := theirs[0].(map[string]any); first["qty"] != float64(c.qty) || first["sku"] == "" {
+			t.Errorf("%s: dòng đầu của đơn kia %v", c.name, first)
+		}
+		for _, o := range []map[string]any{me, other} {
+			if (o["shipment"] != nil) != (o["id"] == o2["id"]) {
+				t.Errorf("%s: vận đơn của %v = %v", c.name, o["id"], o["shipment"])
+			}
+		}
+	}
+	mustOK(t, "không trùng", serveAs(e.srv, e.keys, http.MethodPost,
+		fmt.Sprintf("/api/v1/order-duplicates/%v/%v/resolve", o2["id"], o1["id"]), orderDupResolver, "k1",
+		`{"action":"not_duplicate"}`), http.StatusOK)
+	if items, _ := list(o1["id"])["items"].([]any); len(items) != 0 {
+		t.Errorf("sau không trùng: %v", items)
+	}
+	if n := e.count(`SELECT count(*) FROM ord.orders WHERE duplicate_suspect`); n != 0 {
+		t.Errorf("còn %d đơn nghi trùng", n)
+	}
+	expect(t, "đơn không có", e.get(orderDupResolver, "/api/v1/order-duplicates?orderId="+uuid.NewString()), http.StatusNotFound, "not_found")
+	if rec := e.get(orderDupResolver, "/api/v1/order-duplicates?orderId=xx"); rec.Code != http.StatusBadRequest {
+		t.Errorf("mã sai dạng: %d %s", rec.Code, rec.Body.String())
+	}
+}

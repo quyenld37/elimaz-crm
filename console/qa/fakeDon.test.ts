@@ -38,3 +38,13 @@ describe("createOrder giả", () => {
     expect(post({ ...base, customerId: other?.id, phoneFromOrderId: from, shipAddress: ship })?.status).toBe(422);
   });
 });
+
+describe("đơn nghi trùng giả", () => {
+  it("nhãn ở chi tiết khớp danh sách, có ở mọi đơn của nhóm trùng", () => {
+    const get = (path: string) =>
+      donGia("GET", new URL(`http://gia/api/v1${path}`), {})?.body as Record<string, unknown>;
+    const items = get("/orders?duplicateSuspect=true").items as { id: string }[];
+    expect(items.length).toBeGreaterThan(1);
+    for (const { id } of items) expect(get(`/orders/${id}`).duplicateSuspect).toBe(true);
+  });
+});

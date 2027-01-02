@@ -16,7 +16,16 @@ import { isConflict } from "../../shared/khung";
 
 const KINDS = (["customer", "out_of_stock"] as const).map((key) => ({ key, text: KIND_TEXT[key] }));
 
-export function CancelOrder({ o, onClose }: { o: Order; onClose: () => void }) {
+export function CancelOrder({
+  o,
+  duplicate = false,
+  onClose,
+}: {
+  o: Order;
+  /** Hủy vì trùng đơn khác: chọn sẵn lý do, nhắc hỏi khách. */
+  duplicate?: boolean;
+  onClose: () => void;
+}) {
   const qc = useQueryClient();
   const shipped = o.currentShipmentId !== undefined;
   const [kind, setKind] = useState<CancelKind>("customer");
@@ -51,6 +60,9 @@ export function CancelOrder({ o, onClose }: { o: Order; onClose: () => void }) {
       reasons={STAFF_REASONS[shipped ? "customer" : kind].map((key) => ({ key, text: REASON_TEXT[key] }))}
       note={false}
       pick="none"
+      {...(duplicate
+        ? { start: "duplicate" as const, ask: "Khách có thể đặt nhiều đơn thật. Hỏi khách trước khi hủy." }
+        : {})}
       busy={write.pending}
       error={isConflict(write.error) ? TEXT_CONFLICT : write.message}
       onClose={onClose}

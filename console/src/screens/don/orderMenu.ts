@@ -1,7 +1,8 @@
 // Menu trạng thái của một đơn, như menu ở nút trạng thái của Nhanh (plan việc 2): mỗi trạng thái làm được gì, mục nào
 // hiện mà khóa. Dùng chung cho danh sách và menu Thao tác của chi tiết. Máy chủ vẫn kiểm lại từng thao tác.
-import type { CancelReason, OrderCancelKind, OrderLabel } from "../../api";
+import type { CancelReason, OrderCancelKind, OrderLabel, OrderListItem } from "../../api";
 import { PERM, visibleItems, type Need } from "../../shared/khung/perms";
+import { returnLinkOf } from "./returnRules";
 
 export type ActKey =
   | "view"
@@ -217,3 +218,13 @@ export function cancelKindOf(o: {
   if (["draft_expired", "duplicate", "payment_timeout"].includes(o.cancelReason ?? "")) return "system";
   return "customer";
 }
+
+/** Dòng của danh sách đơn, đọc cho menu. */
+export const menuOrder = (o: OrderListItem, hold?: string): MenuOrder => ({
+  label: o.label,
+  cancelKind: cancelKindOf(o),
+  tracking: (o.shipment?.trackingCode ?? "") !== "",
+  backAtShop: o.shipment?.status === "returned",
+  isReturn: returnLinkOf(o).isReturn,
+  hold,
+});

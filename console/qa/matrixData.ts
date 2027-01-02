@@ -1590,6 +1590,7 @@ export const SEED_ROWS: readonly SeedRow[] = [
     name: "Đổi trạng thái và ngày giao hàng",
     state: "ready",
     key: "order.cancel",
+    with: ["order.duplicates.resolve"],
     needsKey: true,
     defaultFor: ["controller", "cs_lead", "cs", "director"],
   },

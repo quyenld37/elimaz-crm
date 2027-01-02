@@ -339,6 +339,7 @@ export function OrderList() {
     payOf: (o) => rowPayMark(o, list.data, now),
     fresh,
     onAct: jobs.run,
+    onTwins: jobs.showTwins,
     onlyCustomer: (id) => {
       f.set({ ...NO_FILTER, khach: id, ky: "all", nhom: "", con: "" });
     },

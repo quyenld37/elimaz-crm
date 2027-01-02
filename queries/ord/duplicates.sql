@@ -94,6 +94,19 @@ WHERE a.seller_id = @seller_id AND b.seller_id = @seller_id AND l.resolution IS 
 ORDER BY l.created_at DESC, l.order_id DESC, l.other_order_id DESC
 LIMIT @max_rows;
 
+-- name: OpenDuplicatesOf :many
+-- Các đơn còn nghi trùng với đơn id (cặp chưa xử lý, hai đơn đều chưa hủy, chưa xóa). order_visible sai: ngoài giới hạn
+-- xem của người gọi (PQ-5), bên gọi chỉ đếm. Đơn xem được trước, mới nhất trước.
+SELECT t.id, l.matched_by, l.created_at, ord.order_visible(t.id)::boolean AS order_visible
+FROM ord.order_duplicate_links l
+JOIN ord.orders x ON x.id = @id::uuid
+JOIN ord.orders t ON t.id = CASE WHEN l.order_id = @id::uuid THEN l.other_order_id ELSE l.order_id END
+WHERE (l.order_id = @id::uuid OR l.other_order_id = @id::uuid) AND l.resolution IS NULL
+  AND x.seller_id = @seller_id AND t.seller_id = @seller_id
+  AND x.status <> 'cancelled' AND t.status <> 'cancelled' AND x.deleted_at IS NULL AND t.deleted_at IS NULL
+ORDER BY 4 DESC, t.created_at DESC, t.id DESC
+LIMIT @max_rows;
+
 -- name: OrderSummaries :many
 -- Tóm tắt các đơn ids của người bán cho danh sách (nhãn, khách gốc, số dòng, người phụ trách).
 SELECT o.id, o.code, o.status, o.pending_reason, o.packing_status, o.customer_id, c.root_id, r.full_name AS root_name,

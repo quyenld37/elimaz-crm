@@ -117,6 +117,7 @@ func orderRoutes() map[string]orderRule {
 		"renderReplyTemplate":          reads(body(refOrder, "orderId")),
 		"listRefundObligations":        query(refOrder, "orderId"),
 		"checkCoupon":                  query(refOrder, "orderId"),
+		"listOrderDuplicates":          {refs: []orderRef{{kind: refOrder, query: "orderId"}}, filtered: true},
 		"getPickingList":               query(refShipment, "shipmentIds"),
 		"createLabelBatch":             body(refShipment, "shipmentIds"),
 		"createCodAdjustment":          body(refShipment, "shipmentId"),
@@ -182,7 +183,7 @@ func invoiceOrderRoutes() map[string]orderRule {
 // kê, cuộc gọi).
 func orderListRoutes() []string {
 	return []string{
-		"listOrders", "countOrders", "getTodo", "listDeletedOrders", "checkOrderDuplicates", "listOrderDuplicates", "listReturns",
+		"listOrders", "countOrders", "getTodo", "listDeletedOrders", "checkOrderDuplicates", "listReturns",
 		"listCustomerPurchases", "listCustomerPointEntries", "getCustomerTimeline", "getConversationCustomerCard", "listStuckShipments",
 		"listCarrierCancelledShipments", "listShipmentsForReview", "listCallbackTasks", "listDispatchReviews",
 		"listOrderRequests", "countOrderRequests", "listPendingDrafts", "countLivePending", "getLiveCommentContext",

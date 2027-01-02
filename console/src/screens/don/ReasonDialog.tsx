@@ -23,6 +23,8 @@ export function ReasonDialog<K extends string>({
   onKind,
   note = true,
   pick = "first",
+  start,
+  ask,
   busy,
   error,
   onConfirm,
@@ -44,17 +46,22 @@ export function ReasonDialog<K extends string>({
   note?: boolean;
   /** none: chưa chọn sẵn lý do nào, chưa chọn thì chưa bấm xác nhận được. */
   pick?: "first" | "none";
+  /** Lý do chọn sẵn. */
+  start?: K;
+  /** Câu nhắc nền vàng, dưới tóm tắt đơn. */
+  ask?: string;
   busy: boolean;
   error: string | null;
   onConfirm: (reason: K | undefined, note: string) => void;
   onClose: () => void;
 }) {
-  const [reason, setReason] = useState<K | undefined>(pick === "first" ? reasons[0]?.key : undefined);
+  const [reason, setReason] = useState<K | undefined>(start ?? (pick === "first" ? reasons[0]?.key : undefined));
   const [value, setValue] = useState("");
   return (
     <Popup icon={icon} tone="danger" title={title} text={text} busy={busy} onClose={onClose}>
       <PopupBody>
         <OrderBrief o={o} />
+        {ask !== undefined && <p className="rounded-lg bg-st-amber-bg px-3 py-2 text-st-amber-fg">{ask}</p>}
         {kinds !== undefined && (
           <div className="flex flex-col gap-2">
             <span id="kieu-ten" className="text-sm font-medium">
