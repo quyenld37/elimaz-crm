@@ -14,7 +14,10 @@ export interface Dong {
   variantId: string;
   /** Luôn dương, dấu lấy từ direction. */
   quantity: number;
+  /** Sau giảm giá. */
   unitPrice?: number;
+  /** Giảm giá của cả dòng. */
+  discount?: number;
 }
 export interface Phieu {
   key: string;
@@ -25,6 +28,7 @@ export interface Phieu {
   source: MoveSource;
   lines: Dong[];
   note: string;
+  orderNote?: string;
   createdByName?: string;
   customerName?: string;
   orderCode?: string;
@@ -220,10 +224,12 @@ function history(): Phieu[] {
     const lines = Array.from({ length: count }, (_, n): Dong => {
       const v = POOL[(i * 7 + n) % POOL.length] ?? POOL[0];
       const unitPrice = i === 3 || source === "stocktake" ? undefined : source === "delivery" ? v?.price : v?.costPrice;
+      const quantity = 1 + ((i + n) % (source === "supplier" ? 48 : 3));
       return {
         variantId: v?.id ?? "",
-        quantity: 1 + ((i + n) % (source === "supplier" ? 48 : 3)),
+        quantity,
         ...(unitPrice === undefined ? {} : { unitPrice }),
+        ...(source !== "delivery" || direction === "in" ? {} : { discount: n % 2 === 0 ? 20_000 * quantity : 0 }),
       };
     });
     const o = source === "delivery" ? delivered[order++ % Math.max(delivered.length, 1)] : undefined;
@@ -248,7 +254,12 @@ function history(): Phieu[] {
               : i % 6 === 0
                 ? "Hỏng"
                 : "",
-      ...(source === "delivery" ? {} : { createdByName: i % 5 === 0 ? "quan-ly-kho@elimaz.example" : "Thủ kho (giả)" }),
+      // Phiếu xuất theo đơn: người phụ trách đơn; đơn web không có ai.
+      ...(source === "delivery"
+        ? direction === "in" || i % 3 === 0
+          ? {}
+          : { createdByName: "Nhân viên bán hàng (giả)", orderNote: "Khách hẹn giao sau 17h" }
+        : { createdByName: i % 5 === 0 ? "quan-ly-kho@elimaz.example" : "Thủ kho (giả)" }),
       ...(o === undefined ? {} : { orderCode: o.code, orderId: o.id, customerName: o.customerName }),
       ...(manual ? { documentId: id(0x86, 800_000 + i) } : {}),
       ...(source === "stocktake" ? { stocktakeId: id(0x88, i) } : {}),
@@ -327,7 +338,9 @@ function lineOf(p: Phieu, l: Dong): { productId: string; line: Obj } | undefined
       color: hit.v.color,
       size: hit.v.size,
       quantity: l.quantity,
-      ...(unitPrice === undefined ? {} : { unitPrice, total: unitPrice * l.quantity }),
+      ...(unitPrice === undefined
+        ? {}
+        : { unitPrice, total: unitPrice * l.quantity, ...(l.discount === undefined ? {} : { discount: l.discount }) }),
       ...imageOf(hit.p),
     },
   };
@@ -342,6 +355,7 @@ const about = (p: Phieu): Obj => ({
   direction: p.direction,
   source: p.source,
   note: p.note,
+  orderNote: p.orderNote,
   createdByName: p.createdByName,
   customerName: p.customerName,
   orderCode: p.orderCode,
@@ -364,13 +378,29 @@ function rowOf(p: Phieu): Obj {
     skus: p.lines.length,
     units: p.lines.reduce((n, l) => n + l.quantity, 0),
     total,
+    ...(total === undefined || p.lines.every((l) => l.discount === undefined)
+      ? {}
+      : { discount: p.lines.reduce((n, l) => n + (l.discount ?? 0), 0) }),
     editable: editable(p),
   };
+}
+
+/** Lợi nhuận của phiếu xuất theo đơn: tiền bán trừ giá vốn, thiếu quyền giá hay thiếu giá vốn thì không có. */
+function profitOf(p: Phieu): Obj {
+  if (view.gia === false || p.source !== "delivery" || p.direction === "in") return {};
+  let profit = 0;
+  for (const l of p.lines) {
+    const cost = find(l.variantId)?.v.costPrice;
+    if (cost === undefined || l.unitPrice === undefined) return {};
+    profit += (l.unitPrice - cost) * l.quantity;
+  }
+  return { profit };
 }
 
 function detailOf(p: Phieu): Obj {
   return {
     ...rowOf(p),
+    ...profitOf(p),
     ...(editable(p) ? { version: p.version } : {}),
     // Dòng của phiếu (StockMoveLine) có productId, dòng xuất nhập (StockMoveLineItem) thì không.
     lines: p.lines.flatMap((l) => {

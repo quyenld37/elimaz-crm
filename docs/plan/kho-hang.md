@@ -66,7 +66,7 @@ Không mục nào bị bỏ.
 - Tiêu đề, nút **Thêm mới ▾**: Nhập kho, Xuất kho, Nhập excel (khóa).
 - Tab: Phiếu xuất nhập kho; Sản phẩm xuất nhập kho (việc 9).
 - Bộ lọc: Kho hàng, ID, Loại (Nhập, Xuất), Kiểu, Ngày; nút Cột, Thao tác ▾.
-- Bảng: ID và ngày giờ, Kho hàng, Loại và kiểu, SP, SL, Tiền hàng (Nhanh gọi "Tổng tiền thanh toán"; đổi tên 31/12 theo chủ shop, vì số này chưa trừ phí trả hàng), Chiết khấu (khóa), Người tạo, Khách hàng, Đính kèm (khóa), Ghi chú, menu.
+- Bảng: ID và ngày giờ, Kho hàng, Loại và kiểu, SP, SL, Tiền hàng (Nhanh gọi "Tổng tiền thanh toán"; đổi tên 31/12 theo chủ shop, vì số này chưa trừ phí trả hàng), Chiết khấu, Người tạo, Khách hàng, Đính kèm (khóa), Ghi chú, menu.
 - **Nhập và Xuất phân biệt bằng chữ, biểu tượng mũi tên và dấu:** nhập +48, xuất −2.
 - Kiểu dùng chữ của Nhanh, chỉ hiện kiểu CRM có: Giao hàng (đơn gửi đi), Nhà cung cấp, Bù trừ kiểm kho, Khác. Các kiểu còn lại nằm trong ô lọc, có ổ khóa.
 - Phiếu do đơn hàng sinh ra: chỉ xem, có link mở đơn.
@@ -125,11 +125,11 @@ Không mục nào bị bỏ.
 
 **Mở từ đâu:** bấm một dòng ở danh sách.
 
-**Hiện gì:** đầu popup: ID, loại, kho, người tạo, ngày giờ. Bảng: #, Ảnh, Sản phẩm, Mã, SL, Giá, Tổng. Dưới: tổng SL, tổng tiền, ghi chú. Phiếu xuất không ghi giá thì cột Giá để "—".
+**Hiện gì:** đầu popup: ID, loại, kho, người tạo, ngày giờ. Bảng: #, Ảnh, Sản phẩm, Mã, SL, Giá, Tổng. Dưới: tổng SL, tổng tiền, ghi chú. Phiếu xuất theo đơn và phiếu hãng đảo Thành công thêm (chủ shop 02/01/2027, theo phiếu giao hàng của Nhanh): cột Chiết khấu, Giá là giá trước khi giảm, chân phiếu có Tiền theo giá gốc, Chiết khấu, Lợi nhuận kèm %. Lợi nhuận = tổng tiền trừ Giá vốn lúc giao, chỉ người xem được giá vốn thấy, trống khi có mã chưa có Giá vốn lúc giao. Người tạo của phiếu xuất theo đơn là người phụ trách đơn, không có thì người lên đơn, đơn web để trống. Ghi chú thêm ghi chú nội bộ của đơn, chỉ người xem được đơn thấy. Phiếu xuất không ghi giá thì cột Giá để "—".
 
 **Bấm từng bước:** bấm sản phẩm → mở chi tiết sản phẩm. Phiếu của đơn hàng → chỉ xem, có link mở đơn. Phiếu lập tay → có Sửa phiếu, Xóa phiếu (việc 4b).
 
-**Khóa gì:** In phiếu, Xuất dữ liệu; Nhãn; Ảnh, Upload; cột VAT, Đơn vị tính, Chiết khấu, Ghi chú dòng.
+**Khóa gì:** In phiếu, Xuất dữ liệu; Nhãn; Ảnh, Upload; cột VAT, Đơn vị tính, Ghi chú dòng.
 
 **Khi lỗi:** như quy ước chung.
 
@@ -209,7 +209,7 @@ Chủ shop 23/12 (tối) hỏi tính năng này có dùng nhiều không. Đã m
 
 **Mở từ đâu:** tab thứ hai ở việc 1; từ một dòng của danh sách Sản phẩm, mở ra đã lọc sẵn sản phẩm đó (bấm Mã sản phẩm hay biểu tượng trên dòng: hai bản ghi về Nhanh đang lệch nhau, xem mục Rà 24/12 ở cuối tệp của `san-pham.md`); tab XNK trong chi tiết sản phẩm.
 
-**Hiện gì:** mỗi dòng một lần nhập hay xuất của một sản phẩm: ID và ngày, Kho, Mã, Sản phẩm, SL, Giá, Tổng tiền, Ghi chú, Người tạo, Khách. Các cột Lô, Đơn vị tính, Giá vốn, Chiết khấu, Số hóa đơn VAT: khóa.
+**Hiện gì:** mỗi dòng một lần nhập hay xuất của một sản phẩm: ID và ngày, Kho, Mã, Sản phẩm, SL, Giá (trước khi giảm), Chiết khấu, Tổng tiền, Ghi chú, Người tạo, Khách. Các cột Lô, Đơn vị tính, Giá vốn, Số hóa đơn VAT: khóa.
 
 **Bấm từng bước:** lọc sản phẩm, ngày → bấm ID mở phiếu hoặc đơn. Chỉ xem.
 

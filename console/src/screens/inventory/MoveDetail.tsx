@@ -18,14 +18,14 @@ import {
   thumbSrc,
   usePerms,
 } from "../../shared/khung";
-import { MOVE_SOURCE_TEXT } from "../../shared/moveLine";
+import { MOVE_SOURCE_TEXT, listPrice } from "../../shared/moveLine";
 import { Direction, OrderLink } from "../../shared/moveLineParts";
 import { Units } from "./MoveTable";
 import { moveActions, moveRights } from "./moveActions";
 import { useStockMove } from "./useStockMove";
 import { MovePending } from "./MovePending";
 
-const LATER = ["In phiếu", "Xuất dữ liệu", "Nhãn", "Ảnh", "Upload", "VAT", "Đơn vị tính", "Chiết khấu", "Ghi chú dòng"];
+const LATER = ["In phiếu", "Xuất dữ liệu", "Nhãn", "Ảnh", "Upload", "VAT", "Đơn vị tính", "Ghi chú dòng"];
 
 const Price = ({ value }: { value: number | undefined }) => (value === undefined ? "—" : <Money value={value} />);
 
@@ -119,6 +119,13 @@ export function MoveDetail({
 
 function Body({ move, canProduct }: { move: StockMoveDetail; canProduct: boolean }) {
   const phone = useIsMobile();
+  // Chỉ phiếu bán có chiết khấu; phiếu nhập, xuất tay không thêm cột trống.
+  const sold = move.discount !== undefined;
+  const notes = [move.note, move.orderNote ?? ""].filter((x) => x !== "").join("\n");
+  const percent =
+    move.profit === undefined || move.total === undefined || move.total === 0
+      ? undefined
+      : ((move.profit / move.total) * 100).toFixed(1).replace(".", ",");
   return (
     <>
       <div className="min-h-0 flex-1 overflow-y-auto bg-card [&_[data-slot=table-container]]:overflow-visible">
@@ -135,12 +142,17 @@ function Body({ move, canProduct }: { move: StockMoveDetail; canProduct: boolean
                   </div>
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                     <span className="tabular-nums">
-                      {formatCount(l.quantity)} × <Price value={l.unitPrice} />
+                      {formatCount(l.quantity)} × <Price value={listPrice(l)} />
                     </span>
                     <span className="font-semibold">
                       <Price value={l.total} />
                     </span>
                   </div>
+                  {l.discount !== undefined && l.discount > 0 && (
+                    <div className="text-xs text-foreground-mid">
+                      Chiết khấu <Price value={l.discount} />
+                    </div>
+                  )}
                 </div>
               </li>
             ))}
@@ -155,6 +167,7 @@ function Body({ move, canProduct }: { move: StockMoveDetail; canProduct: boolean
                 <TableHead className="w-36">Mã</TableHead>
                 <TableHead className="w-16 text-right">SL</TableHead>
                 <TableHead className="w-28 text-right">Giá</TableHead>
+                {sold && <TableHead className="w-28 text-right">Chiết khấu</TableHead>}
                 <TableHead className="w-36 pr-6 text-right">Tổng</TableHead>
               </TableRow>
             </TableHeader>
@@ -172,8 +185,13 @@ function Body({ move, canProduct }: { move: StockMoveDetail; canProduct: boolean
                   <TableCell className="text-xs [overflow-wrap:anywhere] tabular-nums">{l.sku}</TableCell>
                   <TableCell className="text-right font-semibold tabular-nums">{formatCount(l.quantity)}</TableCell>
                   <TableCell className="text-right">
-                    <Price value={l.unitPrice} />
+                    <Price value={listPrice(l)} />
                   </TableCell>
+                  {sold && (
+                    <TableCell className="text-right">
+                      <Price value={l.discount} />
+                    </TableCell>
+                  )}
                   <TableCell className="pr-6 text-right">
                     <Price value={l.total} />
                   </TableCell>
@@ -187,7 +205,7 @@ function Body({ move, canProduct }: { move: StockMoveDetail; canProduct: boolean
         <div className="min-w-0 flex-1">
           <div className="text-small font-semibold text-foreground-mid">Ghi chú</div>
           <div className="max-h-16 overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere] md:max-h-24">
-            {move.note === "" ? "—" : move.note}
+            {notes === "" ? "—" : notes}
           </div>
         </div>
         <dl className="flex shrink-0 flex-col gap-1 md:w-64">
@@ -197,12 +215,36 @@ function Body({ move, canProduct }: { move: StockMoveDetail; canProduct: boolean
               <Units row={move} />
             </dd>
           </div>
+          {move.discount !== undefined && move.total !== undefined && (
+            <>
+              <div className="flex justify-between gap-3">
+                <dt>Tiền theo giá gốc</dt>
+                <dd>
+                  <Money value={move.total + move.discount} />
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt>Chiết khấu</dt>
+                <dd>
+                  <Money value={move.discount} />
+                </dd>
+              </div>
+            </>
+          )}
           <div className="flex items-baseline justify-between gap-3">
             <dt>Tổng tiền hàng</dt>
             <dd className="text-base font-semibold">
               <Price value={move.total} />
             </dd>
           </div>
+          {move.profit !== undefined && (
+            <div className="flex justify-between gap-3">
+              <dt>Lợi nhuận{percent !== undefined && ` (${percent}%)`}</dt>
+              <dd className="font-semibold">
+                <Money value={move.profit} />
+              </dd>
+            </div>
+          )}
         </dl>
       </footer>
     </>

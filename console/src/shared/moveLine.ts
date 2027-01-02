@@ -27,7 +27,11 @@ export interface MoveLine {
   quantity: number;
   unitPrice?: number;
   total?: number;
+  /** Phần đã giảm giá; total là số sau giảm. Chỉ có ở phiếu bán. */
+  discount?: number;
   note: string;
+  /** Ghi chú nội bộ của đơn sinh ra phiếu. */
+  orderNote?: string;
   createdByName?: string;
   customerName?: string;
   moveKey: string;
@@ -39,6 +43,16 @@ export interface MoveLine {
 
 export const variantLabel = (v: { color: string; size: string }) =>
   [v.color, v.size].filter((x) => x !== "").join(" · ");
+
+/** Giá một cái trước khi giảm, như cột Giá của Nhanh; phiếu không có giảm giá thì là đơn giá của phiếu. */
+export const listPrice = (l: Pick<MoveLine, "unitPrice" | "total" | "discount" | "quantity">): number | undefined =>
+  l.discount === undefined || l.total === undefined
+    ? l.unitPrice
+    : Math.round((l.total + l.discount) / Math.max(l.quantity, 1));
+
+/** Ghi chú trên một dòng danh sách: của phiếu rồi tới của đơn. */
+export const moveNote = (r: Pick<MoveLine, "note" | "orderNote">) =>
+  [r.note, r.orderNote ?? ""].filter((x) => x !== "").join(" · ");
 
 export const signedQuantity = (l: Pick<MoveLine, "direction" | "quantity">) =>
   l.direction === "out" ? -l.quantity : l.quantity;

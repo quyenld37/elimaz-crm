@@ -65,15 +65,19 @@ type MoveFilter struct {
 
 // Move là một phiếu. Code: mã phiếu kho, mã đơn (giao hàng), mã phiếu trả hay mã phiên kiểm. Total nil: không tính được
 // (kiểm kho, thất lạc, có dòng thiếu giá). Version chỉ có ở phiếu sửa được (Editable). Bên gọi tự bỏ Total (phiếu ngoài
-// giao hàng) khi thiếu quyền xem giá, CustomerName khi thiếu quyền xem khách.
+// giao hàng) khi thiếu quyền xem giá, CustomerName khi thiếu quyền xem khách, OrderNote khi thiếu quyền xem đơn.
+//
+// Gross là tiền theo giá bán gốc của phần hàng trong phiếu, chưa trừ giảm giá; chỉ có ở phiếu xuất giao hàng, bán lẻ và phiếu
+// hãng đảo Thành công. Người tạo của phiếu xuất giao hàng, bán lẻ là người phụ trách đơn, không có thì người lên đơn, như Nhanh
+// (chủ shop 02/01/2027); phiếu khác là người ghi sổ. OrderNote: các ghi chú nội bộ của đơn, mỗi ghi chú một dòng.
 type Move struct {
 	Key, Code, Direction, Source           string
 	At                                     time.Time
 	WarehouseID                            uuid.UUID
 	WarehouseName                          string
 	SKUs, Units                            int
-	Total                                  *int64
-	Note                                   string
+	Total, Gross                           *int64
+	Note, OrderNote                        string
 	CreatedBy                              *uuid.UUID
 	CreatedByName, CustomerName, OrderCode string
 	OrderID, DocumentID, StocktakeID       *uuid.UUID
@@ -83,12 +87,13 @@ type Move struct {
 }
 
 // MoveLineRow là một biến thể của phiếu. UnitPrice là Total chia Quantity, làm tròn. Ảnh: cùng màu trước, rồi ảnh đầu
-// của mẫu.
+// của mẫu. Gross như Move. Cost là Giá vốn lúc giao của phần hàng này, chỉ StockMoveByKey trả và chỉ có ở phiếu xuất theo đơn
+// mà mọi phần đã giao của dòng đơn đều có Giá vốn; bên gọi tự bỏ khi thiếu quyền xem giá vốn.
 type MoveLineRow struct {
 	VariantID, ProductID          uuid.UUID
 	SKU, ProductName, Color, Size string
 	Quantity                      int
-	UnitPrice, Total              *int64
+	UnitPrice, Total, Gross, Cost *int64
 	ImageID, ImageFileID          *uuid.UUID
 }
 
@@ -199,6 +204,7 @@ type moveSource struct {
 // kiện chọn dòng sổ.
 type ledgerMoves struct {
 	key, direction, stocktake, order, ret, amount string
+	gross, item                                   string // giá bán gốc của phần hàng; dòng đơn (phiếu xuất)
 	joins, cond                                   string
 	source                                        string // rỗng: kiểu đầu của nguồn
 }
@@ -209,19 +215,20 @@ func moveSources() []moveSource {
 	// Tiền của phần giao = net_amount trừ floor(net_amount × phần chưa giao / quantity), như lịch sử mua của khách
 	// (purchaseLinesSQL).
 	const sold = "i.net_amount - div(i.net_amount::numeric * (i.quantity - abs(l.delta)), i.quantity)"
+	const gross = "i.unit_price::numeric * abs(l.delta)"
 	const bySign = "CASE WHEN l.delta > 0 THEN 'in' ELSE 'out' END"
 	return []moveSource{
 		{[]string{MoveSupplier, MoveOther}, both, func(d moveDocs) []uuid.UUID { return d.documents }, nil},
 		// Đơn sang Thành công, giao đủ hay một phần: các dòng sổ của một lần giao cùng giờ ghi.
 		{[]string{MoveDelivery, MoveRetail}, []string{MoveOut}, func(d moveDocs) []uuid.UUID { return d.reservations }, &ledgerMoves{
 			key:       "'out:' || i.order_id::text || ':' || (extract(epoch FROM l.created_at) * 1000000)::bigint::text",
-			direction: "'out'", order: "i.order_id", amount: sold,
+			direction: "'out'", order: "i.order_id", amount: sold, gross: gross, item: "r.order_item_id",
 			source: storeSource(MoveRetail), joins: soldItemSQL() + storeJoinSQL("ord.orders_v AS n WHERE n.id = i.order_id"),
 			cond: "l.doc_type = 'order' AND l.step IN ('consume', 'consume_partial')",
 		}},
 		// Hãng đảo Thành công: chứng từ là sự kiện vận đơn.
 		{[]string{MoveDelivery}, in, func(d moveDocs) []uuid.UUID { return d.events }, &ledgerMoves{
-			key: "'back:' || l.doc_id::text", direction: "'in'", order: "o.id", amount: sold, joins: reversedItemSQL(),
+			key: "'back:' || l.doc_id::text", direction: "'in'", order: "o.id", amount: sold, gross: gross, joins: reversedItemSQL(),
 			cond: "l.doc_type = 'adjust' AND l.step = 'reverse_consume'",
 		}},
 		// Phiếu khách trả, đổi đã nhập kho: tiền là tiền hoàn của biến thể.
@@ -287,7 +294,7 @@ func moveLinesSQL(s moveSelect, a *sqlArgs) string {
 	}
 	return "SELECT u.* FROM (" + strings.Join(parts, "\nUNION ALL\n") + `
 ) AS u (key, at, warehouse_id, direction, source, document_id, stocktake_id, order_id, return_id, actor_id, variant_id,
-        qty, amount)
+        qty, amount, gross, order_item_id)
 WHERE ` + cond
 }
 
@@ -301,7 +308,7 @@ func documentMovesSQL(where string) string {
        CASE WHEN d.kind = 'import' OR (d.kind = 'adjust' AND i.quantity > 0) THEN 'in' ELSE 'out' END,
        CASE WHEN d.kind IN ('import', 'export') AND d.party = 'supplier' THEN 'supplier' ELSE 'other' END,
        d.document_id, NULL::uuid, NULL::uuid, NULL::uuid, coalesce(d.created_by, d.posted_by),
-       i.variant_id, abs(i.quantity)::bigint, i.unit_cost::numeric * abs(i.quantity)
+       i.variant_id, abs(i.quantity)::bigint, i.unit_cost::numeric * abs(i.quantity), NULL::numeric, NULL::uuid
 FROM inventory.stock_documents_v AS d
 CROSS JOIN LATERAL (
     SELECT n.variant_id, n.quantity, n.unit_cost FROM inventory.stock_document_lines_v AS n
@@ -315,7 +322,8 @@ func (m ledgerMoves) sql(source, where string) string {
 	col := func(expr, typ string) string { return cmp.Or(expr, "NULL") + "::" + typ }
 	return "SELECT " + m.key + ", l.created_at, l.warehouse_id, " + m.direction + ", " + cmp.Or(m.source, "'"+source+"'") + ", NULL::uuid, " +
 		col(m.stocktake, "uuid") + ", " + col(m.order, "uuid") + ", " + col(m.ret, "uuid") + `,
-       CASE WHEN l.actor_type = 'staff' THEN l.actor_id END, l.variant_id, abs(l.delta)::bigint, (` + cmp.Or(m.amount, "NULL") + `)::numeric
+       CASE WHEN l.actor_type = 'staff' THEN l.actor_id END, l.variant_id, abs(l.delta)::bigint, (` + cmp.Or(m.amount, "NULL") + `)::numeric,
+       ` + col(m.gross, "numeric") + ", " + col(m.item, "uuid") + `
 FROM inventory.stock_ledger_v AS l ` + m.joins + `
 WHERE l.bucket = 'on_hand' AND ` + m.cond + where
 }
@@ -326,7 +334,7 @@ func soldItemSQL() string {
     SELECT v.order_item_id FROM inventory.stock_reservations_v AS v WHERE v.reservation_id = l.doc_id LIMIT 1
 ) AS r
 CROSS JOIN LATERAL (
-    SELECT n.order_id, n.quantity, n.net_amount FROM ord.order_items_v AS n WHERE n.id = r.order_item_id LIMIT 1
+    SELECT n.order_id, n.quantity, n.net_amount, n.unit_price FROM ord.order_items_v AS n WHERE n.id = r.order_item_id LIMIT 1
 ) AS i`
 }
 
@@ -340,7 +348,7 @@ func reversedItemSQL() string {
     WHERE e.id = l.doc_id LIMIT 1
 ) AS o ON true
 LEFT JOIN LATERAL (
-    SELECT n.quantity, n.net_amount FROM ord.order_items_v AS n
+    SELECT n.quantity, n.net_amount, n.unit_price FROM ord.order_items_v AS n
     WHERE n.seller_id = o.seller_id AND n.order_id = o.id AND n.variant_id = l.variant_id LIMIT 1
 ) AS i ON true`
 }
@@ -357,8 +365,10 @@ func refundSQL() string {
 ) AS x ON true`
 }
 
-// moveTotalSQL: tổng amount của nhóm; NULL khi có dòng thiếu giá hay vượt số tiền lớn nhất của API.
-const moveTotalSQL = `CASE WHEN count(amount) = count(*) AND sum(amount) <= 9007199254740991 THEN sum(amount)::bigint END`
+// moveTotalSQL: tổng cột col của nhóm; NULL khi có dòng thiếu giá hay vượt số tiền lớn nhất của API.
+func moveTotalSQL(col string) string {
+	return "CASE WHEN count(" + col + ") = count(*) AND sum(" + col + ") <= 9007199254740991 THEN sum(" + col + ")::bigint END"
+}
 
 // stockMovesSQL gom lines (moveLinesSQL) thành phiếu: tổng số phiếu theo bộ lọc và một trang (limit + 1 dòng) sau con
 // trỏ. Luôn trả ít nhất một dòng (trang trống: key NULL) để còn tổng. Thông tin đi kèm chỉ đọc cho các phiếu của trang.
@@ -380,22 +390,22 @@ func stockMovesSQL(lines string, a *sqlArgs, cursor *MoveCursor, limit int) stri
     SELECT key, min(at) AS at, any_value(warehouse_id) AS warehouse_id, any_value(direction) AS direction,
            any_value(source) AS source, any_value(document_id) AS document_id, any_value(stocktake_id) AS stocktake_id,
            any_value(order_id) AS order_id, any_value(return_id) AS return_id, any_value(actor_id) AS actor_id,
-           count(DISTINCT variant_id) AS skus, sum(qty)::bigint AS units, %s AS total
+           count(DISTINCT variant_id) AS skus, sum(qty)::bigint AS units, %s AS total,
+           %s AS gross
     FROM lines GROUP BY key
 ), page AS (
     SELECT * FROM moves WHERE %s
     ORDER BY at DESC, key COLLATE "C" DESC LIMIT %s
 )
 SELECT t.n, p.key, p.at, p.warehouse_id, coalesce(w.name, ''), p.direction, p.source, p.skus, p.units,
-       CASE WHEN r.visible THEN p.total END,
-       p.document_id, p.stocktake_id, o.id, p.actor_id, coalesce(u.display_name, ''),
+       CASE WHEN r.visible THEN p.total END, CASE WHEN r.visible THEN p.gross END,
+       p.document_id, p.stocktake_id, o.id, u.id, coalesce(u.display_name, ''),
        coalesce(d.code, st.code, r.code, o.code, ''), coalesce(o.code, ''), coalesce(o.customer_name, ''),
-       coalesce(d.note, ''), CASE WHEN d.kind IN ('import', 'export') AND NOT d.legacy THEN d.version END,
+       coalesce(d.note, ''), coalesce(o.note, ''), CASE WHEN d.kind IN ('import', 'export') AND NOT d.legacy THEN d.version END,
        NOT coalesce(r.visible, true)
 FROM (SELECT count(*) AS n FROM moves) AS t
 LEFT JOIN page AS p ON true
 LEFT JOIN inventory.warehouses_v AS w ON w.warehouse_id = p.warehouse_id
-LEFT JOIN identity.users_v AS u ON u.id = p.actor_id
 LEFT JOIN LATERAL (
     SELECT n.code, n.note, n.kind, n.version,
            EXISTS (SELECT 1 FROM inventory.legacy_returns_v AS g WHERE g.stock_document_id = n.document_id) AS legacy
@@ -412,27 +422,37 @@ LEFT JOIN LATERAL (
     CROSS JOIN LATERAL (SELECT g.scope_id IS NULL OR ord.order_visible(g.scope_id) AS visible) AS f
 ) AS r ON true
 LEFT JOIN LATERAL (
-    SELECT n.id, n.code, g.full_name AS customer_name
+    SELECT n.id, n.code, g.full_name AS customer_name, coalesce(n.care_by, n.created_by) AS staff_id,
+           (SELECT string_agg(x.body, E'\n' ORDER BY x.created_at, x.id) FROM ord.order_notes_v AS x WHERE x.order_id = n.id) AS note
     FROM ord.orders_v AS n
     LEFT JOIN customer.customers_v AS c ON c.id = n.customer_id
     LEFT JOIN customer.customers_v AS g ON g.id = c.root_id
     WHERE n.id = r.order_id AND ord.order_visible(n.id) LIMIT 1
 ) AS o ON true
-ORDER BY p.at DESC, p.key COLLATE "C" DESC`, lines, moveTotalSQL, after, a.add(limit+1))
+LEFT JOIN identity.users_v AS u ON u.id = CASE WHEN p.order_id IS NOT NULL AND p.direction = 'out' THEN o.staff_id ELSE p.actor_id END
+ORDER BY p.at DESC, p.key COLLATE "C" DESC`, lines, moveTotalSQL("amount"), moveTotalSQL("gross"), after, a.add(limit+1))
 }
 
-// moveDetailSQL gom lines của một phiếu theo biến thể (cả mẫu đã xóa), kèm ảnh như danh sách đơn.
+// moveDetailSQL gom lines của một phiếu theo biến thể (cả mẫu đã xóa), kèm ảnh như danh sách đơn. Giá vốn tính
+// như báo cáo Lợi nhuận (reporting.salesCosts): phần của dòng đơn trong phiếu nhân Giá vốn bình quân các lần đã giao.
 func moveDetailSQL(lines string) string {
 	return fmt.Sprintf(`WITH lines AS (%s
 ), g AS (
-    SELECT variant_id, sum(qty)::bigint AS units, %s AS total FROM lines GROUP BY variant_id
+    SELECT l.variant_id, sum(l.qty)::bigint AS units, %s AS total, %s AS gross, %s AS cost
+    FROM (SELECT n.*, div(c.total * n.qty, c.issued) AS cost FROM lines AS n
+          LEFT JOIN LATERAL (
+              SELECT sum(ic.quantity)::numeric AS issued,
+                     CASE WHEN count(*) = count(ic.unit_cost) THEN sum(ic.quantity::numeric * ic.unit_cost) END AS total
+              FROM inventory.order_item_costs_v AS ic WHERE ic.order_item_id = n.order_item_id
+          ) AS c ON true) AS l
+    GROUP BY l.variant_id
 )
 SELECT g.variant_id, v.product_id, v.sku, v.product_name, v.color, v.size, g.units,
-       round(g.total::numeric / g.units)::bigint, g.total, img.image_id, img.file_id
+       round(g.total::numeric / g.units)::bigint, g.total, g.gross, g.cost, img.image_id, img.file_id
 FROM g
 JOIN catalog.variants_v AS v ON v.variant_id = g.variant_id
 %s
-ORDER BY v.sku, g.variant_id`, lines, moveTotalSQL, variantImageJoin)
+ORDER BY v.sku, g.variant_id`, lines, moveTotalSQL("amount"), moveTotalSQL("gross"), moveTotalSQL("cost"), variantImageJoin)
 }
 
 // docsOfCodeSQL tìm chứng từ của mã $1: phiếu kho, phiên kiểm, phiếu trả đúng mã; đơn đúng mã thì mọi giữ hàng, phiếu
@@ -567,7 +587,7 @@ func StockMoveByKey(ctx context.Context, tx pgx.Tx, scope StockScope, key string
 	}
 	lines, err := pgx.CollectRows(res, func(row pgx.CollectableRow) (l MoveLineRow, err error) {
 		err = row.Scan(&l.VariantID, &l.ProductID, &l.SKU, &l.ProductName, &l.Color, &l.Size, &l.Quantity, &l.UnitPrice,
-			&l.Total, &l.ImageID, &l.ImageFileID)
+			&l.Total, &l.Gross, &l.Cost, &l.ImageID, &l.ImageFileID)
 		return l, err //nolint:wrapcheck // bọc ở dưới
 	})
 	if err != nil {
@@ -575,7 +595,7 @@ func StockMoveByKey(ctx context.Context, tx pgx.Tx, scope StockScope, key string
 	}
 	if rows[0].OrderHidden {
 		for i := range lines {
-			lines[i].UnitPrice, lines[i].Total = nil, nil
+			lines[i].UnitPrice, lines[i].Total, lines[i].Gross, lines[i].Cost = nil, nil, nil, nil
 		}
 	}
 	return rows[0], lines, nil
@@ -617,9 +637,9 @@ func readMoves(ctx context.Context, tx pgx.Tx, s moveSelect, cursor *MoveCursor,
 		skus, units            *int
 	)
 	if _, err := pgx.ForEachRow(res, []any{
-		&total, &key, &at, &warehouse, &m.WarehouseName, &direction, &source, &skus, &units, &m.Total, &m.DocumentID,
-		&m.StocktakeID, &m.OrderID, &m.CreatedBy, &m.CreatedByName, &m.Code, &m.OrderCode, &m.CustomerName, &m.Note, &m.Version,
-		&m.OrderHidden,
+		&total, &key, &at, &warehouse, &m.WarehouseName, &direction, &source, &skus, &units, &m.Total, &m.Gross, &m.DocumentID,
+		&m.StocktakeID, &m.OrderID, &m.CreatedBy, &m.CreatedByName, &m.Code, &m.OrderCode, &m.CustomerName, &m.Note, &m.OrderNote,
+		&m.Version, &m.OrderHidden,
 	}, func() error {
 		if key == nil {
 			return nil
@@ -664,7 +684,7 @@ type MoveLineFilter struct {
 	VariantID, ProductID *uuid.UUID
 }
 
-// MoveWithLine là một biến thể trong một phiếu. SKUs, Units, Total của Move tính riêng cho dòng này.
+// MoveWithLine là một biến thể trong một phiếu. SKUs, Units, Total, Gross của Move tính riêng cho dòng này.
 type MoveWithLine struct {
 	Move
 	Line MoveLineRow
@@ -674,7 +694,7 @@ type MoveWithLine struct {
 // theo từng mã của từng phiếu.
 func perVariantSQL(lines string) string {
 	return `SELECT l.key || ':' || l.variant_id::text AS key, l.at, l.warehouse_id, l.direction, l.source, l.document_id,
-       l.stocktake_id, l.order_id, l.return_id, l.actor_id, l.variant_id, l.qty, l.amount
+       l.stocktake_id, l.order_id, l.return_id, l.actor_id, l.variant_id, l.qty, l.amount, l.gross
 FROM (` + lines + `) AS l`
 }
 
@@ -705,7 +725,7 @@ func StockMoveLines(ctx context.Context, tx pgx.Tx, f MoveLineFilter) (rows []Mo
 	}
 	for i := range rows {
 		l := variantRows[ids[i]]
-		l.Quantity, l.Total = rows[i].Units, rows[i].Total
+		l.Quantity, l.Total, l.Gross = rows[i].Units, rows[i].Total, rows[i].Gross
 		if l.Total != nil {
 			// Làm tròn nửa lên như round() của moveDetailSQL; tiền không âm.
 			price := (2**l.Total + int64(l.Quantity)) / (2 * int64(l.Quantity))

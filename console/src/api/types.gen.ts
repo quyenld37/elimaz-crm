@@ -3643,9 +3643,14 @@ export type StockMove = {
      */
     units: number;
     total?: Money;
+    discount?: Money;
     note: string;
     /**
-     * Vắng khi hệ thống hay hãng làm
+     * Ghi chú nội bộ của đơn sinh ra phiếu, mỗi ghi chú một dòng; chỉ trả cho người có order.read
+     */
+    orderNote?: string;
+    /**
+     * Phiếu xuất giao hàng, bán lẻ là người phụ trách đơn, không có thì người lên đơn; phiếu khác là người ghi sổ. Vắng khi không có ai
      */
     createdByName?: string;
     /**
@@ -3687,6 +3692,7 @@ export type StockMoveLine = {
     quantity: number;
     unitPrice?: Money;
     total?: Money;
+    discount?: Money;
     image?: ProductCover;
 };
 
@@ -3695,6 +3701,10 @@ export type StockMoveDetail = StockMove & {
      * Version của phiếu kho, để sửa, xóa; chỉ có khi editable
      */
     version?: number;
+    /**
+     * total trừ Giá vốn lúc giao, chỉ ở phiếu xuất theo đơn; vắng khi có mã chưa có Giá vốn lúc giao, lần giao đã bị hãng đảo, hay người gọi thiếu catalog.cost.read
+     */
+    profit?: number;
     lines: Array<StockMoveLine>;
 };
 
@@ -3727,8 +3737,13 @@ export type StockMoveLineItem = {
     quantity: number;
     unitPrice?: Money;
     total?: Money;
+    discount?: Money;
     image?: ProductCover;
     note: string;
+    /**
+     * Ghi chú nội bộ của đơn sinh ra phiếu, mỗi ghi chú một dòng; chỉ trả cho người có order.read
+     */
+    orderNote?: string;
     createdByName?: string;
     /**
      * Chỉ trả cho người có customer.read

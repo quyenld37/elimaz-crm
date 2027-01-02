@@ -17,8 +17,8 @@ import {
   formatCount,
   formatDateTime,
 } from "../../shared/khung";
-import { MOVE_SOURCE_TEXT } from "../../shared/moveLine";
-import { Direction, OrderLink } from "../../shared/moveLineParts";
+import { MOVE_SOURCE_TEXT, moveNote } from "../../shared/moveLine";
+import { Direction, LinePrice, OrderLink } from "../../shared/moveLineParts";
 import { moveActions, type MoveRights } from "./moveActions";
 import type { MoveColumnId } from "./moveColumns";
 
@@ -140,6 +140,8 @@ function Cell({ id, row, c, ...p }: RowProps & { id: MoveColumnId; row: StockMov
       return <Units row={row} />;
     case "total":
       return <Total row={row} />;
+    case "discount":
+      return <LinePrice value={row.discount} />;
     case "by":
       return <div className="line-clamp-2 wrap-anywhere">{row.createdByName ?? "—"}</div>;
     case "customer":
@@ -147,7 +149,7 @@ function Cell({ id, row, c, ...p }: RowProps & { id: MoveColumnId; row: StockMov
     case "note":
       return (
         <>
-          <div className="line-clamp-2 [overflow-wrap:anywhere]">{row.note}</div>
+          <div className="line-clamp-2 [overflow-wrap:anywhere]">{moveNote(row)}</div>
           {c.folded("customer") && row.customerName !== undefined && (
             <div className="truncate text-xs text-foreground-mid">Khách {row.customerName}</div>
           )}
@@ -163,6 +165,7 @@ const ALIGN: Partial<Record<MoveColumnId, string>> = {
   skus: "text-right",
   units: "text-right",
   total: "text-right",
+  discount: "text-right",
   by: "pl-4",
 };
 
@@ -248,8 +251,8 @@ export function PhoneCard({ row, ...p }: RowProps & { row: StockMove }) {
           {[row.createdByName, row.customerName].filter(Boolean).join(" · ")}
         </div>
       )}
-      {row.note !== "" && (
-        <div className="line-clamp-2 text-xs text-foreground-mid [overflow-wrap:anywhere]">{row.note}</div>
+      {moveNote(row) !== "" && (
+        <div className="line-clamp-2 text-xs text-foreground-mid [overflow-wrap:anywhere]">{moveNote(row)}</div>
       )}
     </li>
   );

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { cn } from "cn";
 import { Money, formatCount, formatDateTime } from "./khung";
-import { MOVE_SOURCE_TEXT, signedQuantity, variantLabel, type MoveLine } from "./moveLine";
+import { MOVE_SOURCE_TEXT, listPrice, moveNote, signedQuantity, variantLabel, type MoveLine } from "./moveLine";
 
 /** Nhập, xuất phân biệt bằng chữ và mũi tên, không chỉ bằng màu. */
 export function Direction({ row }: { row: Pick<MoveLine, "direction"> }) {
@@ -84,13 +84,19 @@ export function MoveLineCard({ line, id, canOrder }: { line: MoveLine; id: React
         {line.unitPrice !== undefined && (
           <>
             {" · Giá "}
-            <LinePrice value={line.unitPrice} />
+            <LinePrice value={listPrice(line)} />
+          </>
+        )}
+        {line.discount !== undefined && line.discount > 0 && (
+          <>
+            {" · Giảm "}
+            <LinePrice value={line.discount} />
           </>
         )}
       </div>
       {people !== "" && <div className="truncate text-xs text-foreground-mid">{people}</div>}
-      {line.note !== "" && (
-        <div className="line-clamp-2 text-xs text-foreground-mid [overflow-wrap:anywhere]">{line.note}</div>
+      {moveNote(line) !== "" && (
+        <div className="line-clamp-2 text-xs text-foreground-mid [overflow-wrap:anywhere]">{moveNote(line)}</div>
       )}
     </li>
   );

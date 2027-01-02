@@ -23,7 +23,7 @@ import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
 import { TOPICS, queryKey } from "../../app/queryClient";
-import { MOVE_SOURCE_TEXT, variantLabel, type MoveLine } from "../../shared/moveLine";
+import { MOVE_SOURCE_TEXT, listPrice, moveNote, variantLabel, type MoveLine } from "../../shared/moveLine";
 import { Direction, LinePrice, LineQuantity, MoveLineCard, OrderLink, lineIdClass } from "../../shared/moveLineParts";
 import { VariantSelect } from "./VariantSelect";
 
@@ -152,12 +152,17 @@ export function DetailMoves({
                       <LineQuantity line={l} />
                     </TableCell>
                     <TableCell className="text-right">
-                      <LinePrice value={l.unitPrice} />
+                      <LinePrice value={listPrice(l)} />
                     </TableCell>
                     <TableCell className="text-right">
                       <LinePrice value={l.total} />
+                      {l.discount !== undefined && l.discount > 0 && (
+                        <div className="text-xs text-foreground-mid">
+                          Giảm <LinePrice value={l.discount} />
+                        </div>
+                      )}
                     </TableCell>
-                    <TableCell className="min-w-32 whitespace-normal">{l.note}</TableCell>
+                    <TableCell className="min-w-32 whitespace-normal">{moveNote(l)}</TableCell>
                     <TableCell className="whitespace-normal">{l.createdByName ?? "—"}</TableCell>
                     <TableCell className="pr-4 whitespace-normal">{l.customerName ?? "—"}</TableCell>
                   </TableRow>

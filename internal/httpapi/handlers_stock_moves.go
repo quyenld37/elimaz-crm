@@ -24,11 +24,13 @@ const (
 	moveMaxWindow     = 366 * 24 * time.Hour
 )
 
-// moveAccess là quyền xem hai trường nhạy cảm của phiếu.
-type moveAccess struct{ cost, customer bool }
+// moveAccess là quyền xem các trường nhạy cảm của phiếu; order: ghi chú nội bộ của đơn.
+type moveAccess struct{ cost, customer, order bool }
 
 func moveAccessOf(u identity.AuthUser) moveAccess {
-	return moveAccess{cost: costAccess(u).Allowed, customer: identity.Can(u, permCustomerRead, nil)}
+	return moveAccess{
+		cost: costAccess(u).Allowed, customer: identity.Can(u, permCustomerRead, nil), order: identity.Can(u, permOrdRead, nil),
+	}
 }
 
 // money: tiền của phiếu giao hàng, bán lẻ, trả hàng tại quầy là tiền bán, ai xem được phiếu đều thấy; tiền của phiếu khác
@@ -196,6 +198,7 @@ func moveLineItemOut(r queries.MoveWithLine, covers map[uuid.UUID]catalog.Image,
 		WarehouseName: m.WarehouseName, Direction: m.Direction, Source: m.Source, VariantId: l.VariantID, Sku: l.SKU,
 		ProductName: l.ProductName, Color: l.Color, Size: l.Size, Quantity: int32n(l.Quantity), Total: m.Total, Note: m.Note,
 		CreatedByName: m.CreatedByName, CustomerName: m.CustomerName, OrderCode: m.OrderCode, OrderId: m.OrderId,
+		Discount: m.Discount, OrderNote: m.OrderNote,
 	}
 	if access.money(r.Move) {
 		out.UnitPrice = moneyOut(l.UnitPrice)
@@ -213,7 +216,27 @@ func moneyOut(v *int64) gen.OptMoney {
 	return gen.NewOptMoney(gen.Money(*v))
 }
 
-// moveOut dựng dòng danh sách; thiếu quyền thì bỏ trống tiền, tên khách.
+// discountOut là phần giảm giá: tiền theo giá bán gốc trừ tiền thật; thiếu một trong hai thì vắng.
+func discountOut(gross, total *int64) gen.OptMoney {
+	if gross == nil || total == nil {
+		return gen.OptMoney{}
+	}
+	return gen.NewOptMoney(gen.Money(*gross - *total))
+}
+
+// moveProfitOut là lợi nhuận của phiếu: tổng tiền trừ Giá vốn lúc giao; vắng khi có dòng thiếu tiền hay thiếu Giá vốn.
+func moveProfitOut(lines []queries.MoveLineRow) gen.OptInt64 {
+	var sum int64
+	for _, l := range lines {
+		if l.Total == nil || l.Cost == nil {
+			return gen.OptInt64{}
+		}
+		sum += *l.Total - *l.Cost
+	}
+	return gen.NewOptInt64(sum)
+}
+
+// moveOut dựng dòng danh sách; thiếu quyền thì bỏ trống tiền, tên khách, ghi chú của đơn.
 func moveOut(m queries.Move, access moveAccess) gen.StockMove {
 	out := gen.StockMove{
 		Key: m.Key, Code: m.Code, At: m.At, WarehouseId: m.WarehouseID, WarehouseName: m.WarehouseName,
@@ -222,7 +245,10 @@ func moveOut(m queries.Move, access moveAccess) gen.StockMove {
 		OrderId: optUUIDOut(m.OrderID), DocumentId: optUUIDOut(m.DocumentID), StocktakeId: optUUIDOut(m.StocktakeID), Editable: m.Editable,
 	}
 	if access.money(m) {
-		out.Total = moneyOut(m.Total)
+		out.Total, out.Discount = moneyOut(m.Total), discountOut(m.Gross, m.Total)
+	}
+	if access.order {
+		out.OrderNote = nonEmpty(m.OrderNote)
 	}
 	if access.customer {
 		out.CustomerName = nonEmpty(m.CustomerName)
@@ -237,8 +263,11 @@ func moveDetailOut(m queries.Move, lines []queries.MoveLineRow, covers map[uuid.
 		Key: r.Key, Code: r.Code, At: r.At, WarehouseId: r.WarehouseId, WarehouseName: r.WarehouseName, Direction: r.Direction,
 		Source: r.Source, Skus: r.Skus, Units: r.Units, Total: r.Total, Note: r.Note, CreatedByName: r.CreatedByName,
 		CustomerName: r.CustomerName, OrderCode: r.OrderCode, OrderId: r.OrderId, DocumentId: r.DocumentId,
-		StocktakeId: r.StocktakeId, Editable: r.Editable, Version: optInt(m.Version),
+		StocktakeId: r.StocktakeId, Editable: r.Editable, Version: optInt(m.Version), Discount: r.Discount, OrderNote: r.OrderNote,
 		Lines: make([]gen.StockMoveLine, 0, len(lines)),
+	}
+	if access.cost {
+		out.Profit = moveProfitOut(lines)
 	}
 	for _, l := range lines {
 		line := gen.StockMoveLine{
@@ -246,7 +275,7 @@ func moveDetailOut(m queries.Move, lines []queries.MoveLineRow, covers map[uuid.
 			Quantity: int32n(l.Quantity),
 		}
 		if access.money(m) {
-			line.UnitPrice, line.Total = moneyOut(l.UnitPrice), moneyOut(l.Total)
+			line.UnitPrice, line.Total, line.Discount = moneyOut(l.UnitPrice), moneyOut(l.Total), discountOut(l.Gross, l.Total)
 		}
 		if c, ok := covers[l.VariantID]; ok {
 			line.Image = gen.NewOptProductCover(coverOut(c))
