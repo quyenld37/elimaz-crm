@@ -340,7 +340,7 @@ function View({
                   {t.text}
                 </TabsTrigger>
               ))}
-            {full && <LockedTabs items={["Thanh toán", "API"]} className={TAB} />}
+            {full && <LockedTabs items={["Thanh toán"]} className={TAB} />}
           </TabsList>
         </div>
       </Tabs>
